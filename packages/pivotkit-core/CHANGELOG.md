@@ -8,6 +8,12 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ### Fixed
 
+- **Breaking** for hosts overriding English relative-description labels: each `ranges` phrase now
+  includes its preposition, and `relative` uses "{field} is {range}" / "{field} is not {range}".
+  English relative filter descriptions use "in this year", "before the last 2 months" and
+  "in the next day" instead of malformed phrases and singular "1 day"
+  ([#925](https://github.com/eizedev/pivotkit/issues/925)).
+
 - Preserve signed expanded-year days and minutes in descriptions, relative anchors and ranges
   ([#374](https://github.com/eizedev/pivotkit/pull/374), thanks @KirDE).
 - `describeView` no longer adds "(rolling)" to a "this" range: the engine keeps the current unit

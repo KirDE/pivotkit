@@ -120,6 +120,7 @@ These changes are on `main` and come with the next release.
 
 | Change | Applies to you when | Action |
 | --- | --- | --- |
+| **Breaking:** English relative filter descriptions put the preposition in each `ranges` phrase, not in `relative` | a host overrides English `describeLabels.ranges` or `describeLabels.relative` | give each range its preposition (such as "in the past {count} days") and use "{field} is {range}" / "{field} is not {range}" for `relative`; German overrides are unchanged |
 | `create_link` takes a group of up to 256 characters in `access.group`, as long as a sign-in's group may be (was 200) | an MCP client keeps the tool list of an earlier connection | connect the client again, so it sees the new input |
 
 ### From 0.11 to 0.12 { #from-0-11 }
