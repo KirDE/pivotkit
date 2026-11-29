@@ -8,13 +8,16 @@ import {
 } from "../src/view-ops.js";
 import {
     binProblem, filterState, measureChoices, removeRules, setItemFilter, setLabelFilter, setTopFilter,
-    setValueFilter, totalNoEffect, TOTALS, updateValue, withMeasure
+    parseTarget, setValueFilter, totalNoEffect, TOTALS, updateValue, withMeasure
 } from "../src/menu-ops.js";
 import { refLabel, sortText, valueConditionText } from "../src/names.js";
 import { LABELS, fill } from "../src/labels.js";
+// the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
+import "../src/deferred.js";
 import { en as menuEn } from "../src/menu-labels.js";
 import { de as menuDe } from "../src/menu-labels-de.js";
 import { CHART_TYPES, CHART_TYPE_NAMES, chartTypeOf } from "../src/chart-types.js";
+import { MENU } from "./helpers.js";
 
 const data = encode([
     { Region: "North", Product: "A", Units: 3, Date: "2026-01-05" },
@@ -23,7 +26,6 @@ const data = encode([
 ]);
 const norm = (v) => normalize(v, data).view;
 // the labels the menus see (menuLabels): the first load's with the menus' own texts
-const MENU = { en: { ...LABELS.en, ...menuEn }, de: { ...LABELS.de, ...menuDe } };
 const empty = norm({});
 
 test("adding a field: an axis takes it from the other axis, Values adds a value, Filters an empty filter", () => {
@@ -138,7 +140,7 @@ test("sort, values, collapse, chart", () => {
     assert.deepEqual(toggleCollapsed(v, "rows", ["North"]).collapsed.rows, []);
     assert.deepEqual(reorder(v, "rows", 0, 1).collapsed.rows, [], "collapsed paths belong to the old field order");
     const c = setChart(v, "stacked");
-    assert.deepEqual([c.display, c.chart], ["chart", { type: "bar", stacked: true, horizontal: false, valueLabels: "auto", legend: "auto", title: null, smooth: false, axisLabels: "auto", groupLabels: "auto", labelPosition: "outside" }]);
+    assert.deepEqual([c.display, c.chart], ["chart", { type: "bar", stacked: true, horizontal: false, valueLabels: "auto", legend: "auto", title: null, smooth: false, axisLabels: "auto", groupLabels: "auto", labelPosition: "outside", tooltip: "auto", zoom: "auto", stackPercent: false, hidden: [], referenceLines: { average: false, trend: false, target: null, extremes: false }, colors: [], tooltipShare: false }]);
     assert.equal(chartTypeOf(c.chart), "stacked");
     assert.equal(isEmptyView(empty), true);
     assert.equal(defaultAgg("date"), "count");
@@ -210,6 +212,10 @@ test("the chart type table: every entry round-trips and is a chart type of the c
     assert.equal(chartTypeOf({ type: "area", stacked: true }), "area");
     assert.equal(chartTypeOf({ type: "line", stacked: true }), "line");
     assert.equal(chartTypeOf({ type: "pie", horizontal: true }), "pie");
+    // the picker offers bars and lines and the treemap (#518), after the types before them
+    assert.deepEqual(CHART_TYPE_NAMES.slice(-2), ["combo", "treemap"]);
+    assert.equal(CHART_TYPES.combo.icon, "combo");
+    assert.equal(CHART_TYPES.treemap.icon, "treemap");
 });
 
 test("a date placed on an axis or in Filters comes grouped; a value gets the host's defaults", () => {
@@ -289,9 +295,9 @@ test("the range form: the numbers of a field, and a start too far from them", ()
 
 test("chart display settings change without the type, and stay when the type changes", () => {
     const v = norm({ rows: ["Region"], values: [{ field: "Units", agg: "sum" }] });
-    const shown = setChartDisplay(v, { valueLabels: "value", legend: "bottom", title: "Units", smooth: true, axisLabels: "auto", groupLabels: "auto", labelPosition: "inside" });
+    const shown = setChartDisplay(v, { valueLabels: "value", legend: "bottom", title: "Units", smooth: true, axisLabels: "auto", groupLabels: "auto", labelPosition: "inside", tooltip: "axis", colors: [], tooltipShare: false });
     // the type stays the view's default: automatic, until the user picks one
-    assert.deepEqual(shown.chart, { type: "auto", stacked: false, horizontal: false, valueLabels: "value", legend: "bottom", title: "Units", smooth: true, axisLabels: "auto", groupLabels: "auto", labelPosition: "inside" });
+    assert.deepEqual(shown.chart, { type: "auto", stacked: false, horizontal: false, valueLabels: "value", legend: "bottom", title: "Units", smooth: true, axisLabels: "auto", groupLabels: "auto", labelPosition: "inside", tooltip: "axis", zoom: "auto", stackPercent: false, hidden: [], referenceLines: { average: false, trend: false, target: null, extremes: false }, colors: [], tooltipShare: false });
     // the display mode is the user's: a setting does not switch to the chart
     assert.equal(shown.display, "table");
     const line = setChart(shown, "line");
@@ -301,6 +307,36 @@ test("chart display settings change without the type, and stay when the type cha
     const auto = setChart(line, "auto");
     assert.deepEqual([auto.chart.type, auto.chart.stacked, auto.chart.horizontal, auto.chart.title], ["auto", false, false, "Units"]);
     assert.deepEqual(norm(auto).chart, auto.chart);
+});
+
+test("reference lines: a display setting, the chart type stays; a pie keeps them for later (#48)", () => {
+    const v = setChart(norm({ rows: ["Region"], values: [{ field: "Units", agg: "sum" }] }), "bar");
+    const average = setChartDisplay(v, { referenceLines: { ...v.chart.referenceLines, average: true } });
+    assert.deepEqual(average.chart.referenceLines, { average: true, trend: false, target: null, extremes: false });
+    const target = setChartDisplay(average, { referenceLines: { ...average.chart.referenceLines, target: 1500 } });
+    assert.deepEqual(target.chart.referenceLines, { average: true, trend: false, target: 1500, extremes: false });
+    assert.equal(target.chart.type, "bar");
+    assert.deepEqual(v.chart.referenceLines, { average: false, trend: false, target: null, extremes: false }, "the view itself is not changed");
+    // a pie keeps them for when the chart has bars again
+    const pie = setChart(target, "pie");
+    assert.deepEqual(setChart(pie, "line").chart.referenceLines, target.chart.referenceLines);
+    assert.deepEqual(norm(target).chart, target.chart);
+});
+
+test("a target typed as a percentage is a share: 25% is 0.25, or 25 for a value that counts in percent (#48)", () => {
+    assert.equal(parseTarget("25%", "en-US", "percent"), 0.25);
+    assert.equal(parseTarget(" 12,5 % ", "de-DE", "percent:1"), 0.125);
+    assert.equal(parseTarget("25%", "en-US", "percent100:1"), 25);
+    assert.equal(parseTarget("0.25", "en-US", "percent"), 0.25, "the share itself as it is");
+    // the numbers of a filter's value: the locale's marks, a plain number with a point anywhere
+    assert.equal(parseTarget("1.500", "de-DE", "number"), 1500);
+    assert.equal(parseTarget("1500.5", "de-DE", "number"), 1500.5);
+    assert.equal(parseTarget("lots", "en-US", "number"), null);
+    assert.equal(parseTarget("%", "en-US", "percent"), null);
+    // "%" means a share only for a value shown in percent: elsewhere it is no number
+    assert.equal(parseTarget("25%", "en-US", "number"), null);
+    assert.equal(parseTarget("25%", "en-US", undefined), null);
+    assert.equal(parseTarget("", "en-US", "percent"), null);
 });
 
 test("the menu says what a filter keeps, in short: shown of total, the text condition, the value condition", () => {
@@ -414,7 +450,8 @@ test("sort by a chosen value and top N by a chosen value reach the engine", () =
 
 test("expand all and collapse all are offered only when they change something, and say why not", () => {
     const one = norm({ rows: ["Region"], values: [{ field: "Units", agg: "sum" }] });
-    assert.deepEqual(rowFolding(one, []), { canExpand: false, canCollapse: false, collapsed: 0, open: 0, why: { expand: "expandNothing", collapse: "collapseNeedsRows" } });
+    // one field in Rows: both say they need two fields, the one reason that helps (#580)
+    assert.deepEqual(rowFolding(one, []), { canExpand: false, canCollapse: false, collapsed: 0, open: 0, why: { expand: "collapseNeedsRows", collapse: "collapseNeedsRows" } });
     const two = norm({ rows: ["Region", "Product"], values: [{ field: "Units", agg: "sum" }] });
     const outer = [["North"], ["South"], ["West"]];
     assert.deepEqual(rowFolding(two, outer), { canExpand: false, canCollapse: true, collapsed: 0, open: 3, why: { expand: "expandNothing", collapse: null } });
@@ -425,7 +462,7 @@ test("expand all and collapse all are offered only when they change something, a
         all = toggleCollapsed(all, "rows", p);
     }
     assert.deepEqual(rowFolding(all, outer), { canExpand: true, canCollapse: false, collapsed: 3, open: 0, why: { expand: null, collapse: "collapseAllDone" } });
-    // every reason rowFolding returns is a key of the menus' texts (the Options menu shows it), in both languages
+    // every reason rowFolding returns is a key of the menus' texts (the settings menus show it), in both languages
     const reasons = new Set([one, two, some, all].flatMap((v) => Object.values(rowFolding(v, outer).why)).concat(Object.values(rowFolding(one, []).why)).filter(Boolean));
     assert.deepEqual([...reasons].sort(), ["collapseAllDone", "collapseNeedsRows", "expandNothing"]);
     for (const key of reasons) {
@@ -462,15 +499,18 @@ test("a table header sorts: a value's header the innermost row field by it, a ro
     let v = norm({ rows: ["Region", "Product"], values: [{ field: "Units", agg: "sum" }] });
     const targets = headers(v).map((c) => headerSortTarget(v, c, typeOf));
     assert.deepEqual(targets, [{ field: "Region" }, { field: "Product" }, { field: "Product", ref: units }]);
-    // with a column field and two values: only the grand total column's value headers sort
+    // with a column field and two values: each value's header sorts by it in its column (#70), the
+    // grand total column's over the whole row
     v = norm({ rows: ["Region"], cols: ["Product"], values: [{ field: "Units", agg: "sum" }, { agg: "count" }] });
     const sortable = headers(v).map((c) => headerSortTarget(v, c, typeOf)).filter((t) => t?.ref);
-    assert.deepEqual(sortable, [{ field: "Region", ref: units }, { field: "Region", ref: { field: null, agg: "count" } }]);
-    // no row field, a value that gives no number, a column field's name: nothing to sort
+    assert.deepEqual(sortable.filter((t) => !t.column), [{ field: "Region", ref: units }, { field: "Region", ref: { field: null, agg: "count" } }]);
+    assert.ok(sortable.some((t) => t.column?.length === 1 && t.ref.agg === "count"));
+    // no row field, a value that gives no number: nothing to sort
     assert.equal(headerSortTarget(norm({ values: [{ field: "Units", agg: "sum" }] }), { kind: "colHeader", valueIndex: 0, colPath: [] }, typeOf), null);
     const listed = norm({ rows: ["Region"], values: [{ field: "Product", agg: "listUnique" }] });
     assert.equal(headerSortTarget(listed, { kind: "colHeader", valueIndex: 0, colPath: [] }, typeOf), null);
-    assert.equal(headerSortTarget(norm({ rows: ["Region"], cols: ["Product"] }), { kind: "corner", field: "Product" }, typeOf), null);
+    // a column field's name sorts that field (#70)
+    assert.deepEqual(headerSortTarget(norm({ rows: ["Region"], cols: ["Product"] }), { kind: "corner", field: "Product" }, typeOf), { field: "Product" });
 });
 
 test("a click on a value's header: largest first, smallest first, the default order; on a row field's name: A to Z and Z to A (#55)", () => {
@@ -524,7 +564,10 @@ test("the picker's search finds an item whatever its case and whitespace (#159)"
     // data copied from a web page holds a no-break space; what is typed holds a plain one
     const items = [{ label: "ACTIVE\u00A0DIRECTORY" }, { label: "Active  Directory admins" }, { label: "Other" }];
     assert.deepEqual(searchItems(items, "ACTIVE DIRECTORY").map((i) => i.label), ["ACTIVE\u00A0DIRECTORY", "Active  Directory admins"]);
-    assert.deepEqual(searchItems(items, " active directory ").length, 2);
+    assert.equal(searchItems(items, " active directory ").length, 2);
+    // no search: the list itself, which filter.jsx reads as "no search is on"
+    assert.equal(searchItems(items, ""), items);
+    assert.equal(searchItems(items, " \u00A0 "), items);
     assert.equal(searchItems(items, "  ").length, 3);
 });
 
@@ -553,4 +596,9 @@ test("the menus' operators and version 2's: a negation is the positive operator 
     assert.deepEqual(selectedItems(only, "Region", all), [null]);
     assert.equal(isFiltered(norm({ filters: [emptyPick("Region")] }), "Region"), false);
     assert.equal(isFiltered(kept, "Region"), true);
+});
+
+test("a chart type picked while table and chart are side by side keeps both (#51)", async () => {
+    assert.equal(setChart({ display: "both", chart: { type: "bar" } }, "line").display, "both");
+    assert.equal(setChart({ display: "table", chart: { type: "bar" } }, "line").display, "chart");
 });

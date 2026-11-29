@@ -3,11 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encode, normalize } from "pivotkit-core";
-import { LABELS } from "../src/labels.js";
-import { en as menuEn } from "../src/menu-labels.js";
-import { de as menuDe } from "../src/menu-labels-de.js";
+// the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
+import "../src/deferred.js";
 import { setItemFilter, setTopFilter, setValueFilter } from "../src/menu-ops.js";
-import { afterDelete, axisTopics, entryIds, formatLabel, optionTopics, rowName, searchEntries, searchHits, SEARCH_HITS, stepIndex, TOP_COUNTS, topText, typeAheadIndex, valueTopics } from "../src/menu-topics.js";
+import { setSort, withHostOrders } from "../src/view-ops.js";
+import { afterDelete, axisTopics, entryIds, formatLabel, moreTopics, rowFoldTexts, rowName, searchEntries, searchHits, SEARCH_HITS, stepIndex, tableTopics, TOP_COUNTS, topText, typeAheadIndex, valueTopics } from "../src/menu-topics.js";
+import { MENU } from "./helpers.js";
 
 const data = encode([
     { Region: "North", Product: "A", Units: 3, Date: "2026-01-05" },
@@ -15,7 +16,6 @@ const data = encode([
     { Region: "West", Product: "A", Units: 1, Date: "2026-02-20" }
 ]);
 const norm = (v) => normalize(v, data).view;
-const MENU = { en: { ...LABELS.en, ...menuEn }, de: { ...LABELS.de, ...menuDe } };
 const types = new Map([["region", "string"], ["product", "string"], ["units", "number"], ["date", "date"]]);
 const byId = (topics, id) => topics.find((t) => t.id === id);
 const choice = (topic, id) => topic.groups.flatMap((g) => g.choices).find((c) => c.id === id);
@@ -23,10 +23,10 @@ const units = { field: "Units", agg: "sum" };
 
 const axis = (view, field = "Region", extra = {}) => axisTopics({ view, zone: "rows", index: view.rows.indexOf(field), field, types, labels: MENU.en, locale: "en-US", ...extra });
 
-test("a field's first level: sort side by side, by its one value inline, Filter, Top items, Move to; each says what is set", () => {
+test("a field's first level: sort side by side, by its one value inline, Default order, Filter, Top items, Name, Move to; each says what is set", () => {
     const view = norm({ rows: ["Region"], values: [units] });
     const topics = axis(view);
-    assert.deepEqual(topics.map((t) => [t.id, t.kind]), [["sort", "segmented"], ["sortValue", "inline"], ["filter", "panel"], ["top", "panel"], ["move", "menu"]]);
+    assert.deepEqual(topics.map((t) => [t.id, t.kind]), [["sort", "segmented"], ["sortValue", "inline"], ["sortDefault", "inline"], ["filter", "panel"], ["top", "panel"], ["name", "panel"], ["move", "menu"]]);
     const sort = byId(topics, "sort");
     assert.deepEqual(sort.groups[0].choices.map((c) => [c.text, c.checked]), [["A to Z", true], ["Z to A", false]]);
     assert.deepEqual(byId(topics, "sortValue").groups[0].choices.map((c) => c.text), ["Largest Sum of Units first", "Smallest Sum of Units first"]);
@@ -52,6 +52,53 @@ test("a choice changes the view as the menu did: sort, and the history's note", 
     assert.equal(choice(byId(topics, "sortValue"), "sort-value-desc-0").checked, true);
     assert.equal(choice(byId(topics, "sort"), "sort-label-asc").checked, false);
     assert.deepEqual([byId(topics, "sortValue").state, byId(topics, "sortValue").changed], ["Largest Sum of Units first", true]);
+});
+
+test("Default order takes the field back to the order of a new view, from a sort by a value, by one column or by label; greyed out with the reason while it is in it (#917)", () => {
+    const sortDefault = (view, field = "Region", extra) => choice(byId(axis(view, field, extra), "sortDefault"), "sort-default");
+    // a text field: A to Z without a sort entry
+    const fresh = norm({ rows: ["Region"], cols: ["Product"], values: [units] });
+    const off = sortDefault(fresh);
+    assert.deepEqual([off.text, off.icon, off.disabled, off.reason], ["Default order", "reset", true, "Already the default order."]);
+    assert.equal(byId(axis(fresh), "sortDefault").title, "Sort order");
+    for (const sort of [{ by: "value", order: "desc", value: units }, { by: "value", order: "asc", value: units, column: ["A"] }, { by: "label", order: "desc" }]) {
+        const sorted = norm(setSort(fresh, "Region", sort));
+        const on = sortDefault(sorted);
+        assert.deepEqual([on.disabled, on.reason], [false, undefined]);
+        const { view, note } = on.change();
+        assert.deepEqual(view, fresh);
+        // its own undo text: "default order of Region"
+        assert.deepEqual(note, { step: "sortDefault", field: "Region" });
+        // the search finds it by "reset" and "unsorted" too
+        assert.equal(on.keywords, "reset unsorted");
+    }
+    // A to Z written as an entry (a loaded view) is the default too
+    assert.equal(sortDefault(norm(setSort(fresh, "Region", { by: "label", order: "asc" }))).disabled, true);
+    // a date: oldest first
+    const dates = norm({ rows: ["Date"], values: [units] });
+    const newest = choice(byId(axis(dates, "Date"), "sort"), "sort-label-desc").change().view;
+    const back = sortDefault(newest, "Date").change().view;
+    assert.deepEqual(back.sort, []);
+    assert.deepEqual([choice(byId(axis(back, "Date"), "sort"), "sort-label-asc").checked, sortDefault(back, "Date").disabled], [true, true]);
+    // a field in the host's order (fieldDefaults.order): it comes back once the entry is gone, as every view shown gets it (withHostOrders)
+    const order = ["West", "North", "South"];
+    const host = { defaultsOf: (f) => (f === "Region" ? { order } : undefined) };
+    const orderOf = (f) => host.defaultsOf(f)?.order;
+    const hosted = norm(withHostOrders(fresh, orderOf));
+    assert.equal(sortDefault(hosted, "Region", host).disabled, true);
+    const az = norm(choice(byId(axis(hosted, "Region", host), "sort"), "sort-label-asc").change().view);
+    assert.deepEqual(az.sort, [{ field: "Region", by: "label", order: "asc" }]);
+    const reset = sortDefault(az, "Region", host);
+    assert.equal(reset.disabled, false);
+    assert.deepEqual(norm(withHostOrders(reset.change().view, orderOf)), hosted);
+    // another custom order is not the host's: compared item by item, as the field's type writes them
+    assert.equal(sortDefault(norm(setSort(hosted, "Region", { by: "custom", order: "asc", items: ["North", "West", "South"] })), "Region", host).disabled, false);
+    const years = { defaultsOf: () => ({ order: ["3", "1", "7"] }) };
+    const numbers = norm({ rows: ["Units"], values: [{ field: "Region", agg: "count" }], sort: [{ field: "Units", by: "custom", order: "asc", items: [3, 1, 7] }] });
+    assert.equal(sortDefault(numbers, "Units", years).disabled, true);
+    // German
+    const de = choice(byId(axisTopics({ view: fresh, zone: "rows", index: 0, field: "Region", types, labels: MENU.de, locale: "de-DE" }), "sortDefault"), "sort-default");
+    assert.deepEqual([de.text, de.reason, de.keywords], ["Standardreihenfolge", "Bereits die Standardreihenfolge.", "zurücksetzen unsortiert"]);
 });
 
 test("several values to sort by: a level of their own; dates sort Oldest and Newest", () => {
@@ -81,7 +128,7 @@ test("a date's Group level: one column with hints, under the two group headings,
     const view = norm({ rows: ["Date"], values: [units] });
     const group = byId(axis(view, "Date"), "group");
     assert.equal(group.kind, "menu");
-    assert.deepEqual(group.groups.map((g) => g.title), ["Along the time line", "Same period every year", undefined]);
+    assert.deepEqual(group.groups.map((g) => g.title), ["One item per period", "Same period, years combined", undefined]);
     assert.deepEqual([group.state, group.changed], ["None", false]);
     const month = choice(group, "group-month");
     assert.deepEqual([month.text, month.hint, month.closes], ["Month of year", "Jan of every year", true]);
@@ -110,8 +157,12 @@ test("a value's first level: Summarize by, Show as and Number format as levels, 
     const format = byId(topics, "format");
     // pivotkit-core's currency is the euro unless the view says another
     assert.equal(choice(format, "format-currency").hint, "€1,234.50");
-    assert.equal(choice(format, "format-percent").hint, "25.6%");
+    // Percent reads the value as a share: its example says so
+    assert.equal(choice(format, "format-percent").hint, "0.25 → 25%");
     assert.deepEqual(format.groups.map((g) => g.title), [undefined, "More formats"]);
+    // no two entries look the same: each example is its own
+    const hints = format.groups.flatMap((g) => g.choices).filter((c) => c.hint).map((c) => c.hint);
+    assert.deepEqual(hints, [...new Set(hints)]);
     // a choice applies at once and the menu stays open
     const scaled = choice(byId(topics, "highlight"), "cond-colorScale");
     assert.equal(scaled.closes, undefined);
@@ -133,47 +184,91 @@ test("Show as: a calculation along an axis adds the Along choices; a text value 
     assert.deepEqual(valueTopics({ view: list, index: 0, types, labels: MENU.en, locale: "en-US" }).map((t) => t.id), ["summarize", "name", "move"]);
 });
 
-test("Options: totals as switches (off with the reason where they change nothing), Rows, help, the shortcuts as a level", () => {
+test("Table settings: totals as switches (off with the reason where they change nothing), then Expand all and Collapse all with what Collapse all keeps (#580)", () => {
     const calls = [];
     const act = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
     const view = norm({ rows: ["Region"], values: [units] });
-    const topics = optionTopics({ view, labels: MENU.en, folding: { canExpand: false, canCollapse: true, why: { expand: "expandNothing" } }, tips: { controls: true, on: true, canReset: false }, explanations: { on: false }, act });
-    assert.deepEqual(topics.map((t) => [t.id, t.kind]), [["totals", "inline"], ["rows", "inline"], ["help", "inline"], ["shortcuts", "panel"]]);
+    const topics = tableTopics({ view, labels: MENU.en, folding: { canExpand: false, canCollapse: false, why: { expand: "expandNothing", collapse: "collapseNeedsRows" } }, act });
+    assert.deepEqual(topics.map((t) => [t.id, t.kind]), [["totals", "inline"], ["rows", "inline"]]);
     const col = choice(byId(topics, "totals"), "total-grandTotalColumn");
     // on in the view, but disabled: no tick, since the table has no such column (#156)
     assert.equal(view.totals.grandTotalColumn, true);
     assert.deepEqual([col.checkbox, col.checked, col.disabled, col.reason, col.info], [true, false, true, "Needs a field in Columns.", "grandTotalColumn"]);
     const row = choice(byId(topics, "totals"), "total-grandTotalRow");
     assert.deepEqual([row.checked, row.disabled], [true, false]);
-    choice(byId(topics, "totals"), "total-grandTotalRow").run();
-    choice(byId(topics, "help"), "show-explanations").run();
-    assert.deepEqual(calls, [["total", "grandTotalRow", false], ["explain", true]]);
-    // nothing folds any more: no "Reset menu sections"
-    assert.deepEqual(byId(topics, "help").groups[0].choices.map((c) => c.id), ["show-tips", "show-explanations", "reset-tips"]);
+    row.run();
+    assert.deepEqual(calls.splice(0), [["total", "grandTotalRow", false]]);
     assert.deepEqual([choice(byId(topics, "rows"), "expand-all").disabled, choice(byId(topics, "rows"), "expand-all").reason], [true, "Nothing is collapsed."]);
-    assert.equal(choice(byId(topics, "help"), "reset-tips").disabled, true);
-    // a host that decides the tips and explanations itself: no switches for them
-    const hosted = optionTopics({ view, labels: MENU.en, folding: { canExpand: true, canCollapse: true, why: {} }, tips: { controls: false, on: true, canReset: false }, explanations: null, act });
-    assert.deepEqual(byId(hosted, "help").groups[0].choices, []);
+    // one field in Rows: Collapse all says why, and names no field
+    const lone = choice(byId(topics, "rows"), "collapse-all");
+    assert.deepEqual([lone.text, lone.disabled, lone.reason, lone.hint], ["Collapse all", true, "Needs two or more fields in Rows.", undefined]);
+    // two fields: Collapse all says what it keeps, in the chart's words
+    const two = norm({ rows: ["Region", "Product"], values: [units] });
+    const named = tableTopics({ view: two, labels: MENU.en, folding: { canExpand: false, canCollapse: true, why: { expand: "expandNothing", collapse: null } }, act });
+    const collapse = choice(byId(named, "rows"), "collapse-all");
+    assert.deepEqual([collapse.text, collapse.hint, collapse.closes], ["Collapse all", "Show Region only", true]);
+    collapse.run();
+    choice(byId(named, "rows"), "expand-all").run();
+    assert.deepEqual(calls, [["collapse"], ["expand"]]);
+    assert.equal(choice(byId(tableTopics({ view: two, labels: MENU.de, folding: { canExpand: true, canCollapse: true, why: {} }, act }), "rows"), "collapse-all").hint, "Nur Region zeigen");
+});
+
+test("More: Help first, a level with the tips' switches and the keyboard shortcuts as a level of its own (#580)", () => {
+    const calls = [];
+    const act = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
+    const topics = moreTopics({ labels: MENU.en, tips: { controls: true, on: true, canReset: false }, explanations: { on: false }, act });
+    assert.deepEqual(topics.map((t) => [t.id, t.kind, Boolean(t.hidden)]), [["help", "menu", false], ["shortcuts", "panel", true]]);
+    const help = byId(topics, "help");
+    // its row names both, its level says Help (#580 review)
+    assert.deepEqual([help.title, help.levelTitle, help.testId], ["Help and keyboard shortcuts", "Help", "more-help"]);
+    assert.equal(byId(moreTopics({ labels: MENU.de, tips: { controls: true, on: true, canReset: false }, explanations: null, act }), "help").title, "Hilfe und Tastenkürzel");
+    assert.deepEqual(help.groups[0].choices.map((c) => c.id), ["show-tips", "show-explanations", "reset-tips", "shortcuts"]);
+    assert.deepEqual([choice(help, "show-tips").checkbox, choice(help, "show-tips").checked], [true, true]);
+    assert.equal(choice(help, "reset-tips").disabled, true);
+    // the shortcuts open their own level, titled under Help
+    assert.deepEqual([choice(help, "shortcuts").open, byId(topics, "shortcuts").levelTitle], ["shortcuts", "Help › Keyboard shortcuts"]);
+    choice(help, "show-explanations").run();
+    choice(help, "show-tips").run();
+    assert.deepEqual(calls, [["explain", true], ["tipsOn", false]]);
+    // a host that decides the tips and explanations itself: only the shortcuts
+    const hosted = moreTopics({ labels: MENU.en, tips: { controls: false, on: true, canReset: false }, explanations: null, act });
+    assert.deepEqual(byId(hosted, "help").groups[0].choices.map((c) => c.id), ["shortcuts"]);
+});
+
+test("the words of folding the groups of Rows: the fields' names, the plain words with one field (#580)", () => {
+    const two = norm({ rows: ["Region", "Product"], values: [units] });
+    assert.deepEqual(rowFoldTexts(two, MENU.en), { expand: "Show each Product", collapse: "Show Region only", named: true });
+    const three = norm({ rows: ["Region", "Product", "Date"], values: [units] });
+    // Collapse all keeps the first field, Expand all shows the last one's items
+    assert.deepEqual(rowFoldTexts(three, MENU.en), { expand: "Show each Date", collapse: "Show Region only", named: true });
+    assert.deepEqual(rowFoldTexts(norm({ rows: ["Region"], values: [units] }), MENU.en), { expand: "Show details", collapse: "Show group totals only", named: false });
+    assert.deepEqual(rowFoldTexts(norm({ values: [units] }), MENU.de), { expand: "Details zeigen", collapse: "Nur Gruppensummen zeigen", named: false });
 });
 
 test("search: every choice of every level with its path, and the panels; all words must match; the start of a text first", () => {
     const view = norm({ rows: ["Region"], values: [units] });
     const entries = searchEntries(valueTopics({ view, index: 0, types, labels: MENU.en, locale: "en-US" }));
-    const hit = (q) => searchHits(entries, q, "en-US").map((e) => `${e.text} | ${e.path}`);
+    const hit = (q) => searchHits(entries, q, "en-US").hits.map((e) => `${e.text} | ${e.path}`);
     assert.deepEqual(hit("currency"), ["Currency | Number format"]);
     assert.deepEqual(hit("compact"), ["Compact (1.2K) | Number format › More formats"]);
     // the path counts: "format" finds the formats, the words in any order
-    assert.ok(hit("format whole").includes("Whole number | Number format › More formats"));
+    assert.ok(hit("format whole").includes("Number, no decimals | Number format"));
     assert.deepEqual(hit("name"), ["Name | "]);
     assert.deepEqual(hit("   "), []);
     assert.deepEqual(hit("nothing like this"), []);
-    assert.ok(searchHits(entries, "o", "en-US").length <= SEARCH_HITS);
+    assert.ok(searchHits(entries, "o", "en-US").hits.length <= SEARCH_HITS);
+    assert.equal(searchHits(entries, "o", "en-US").hasMore, true);
+    assert.equal(searchHits(entries, "currency", "en-US").hasMore, false);
+    assert.equal(searchHits(entries, "   ", "en-US").hasMore, false);
+    // more than SEARCH_HITS matching: exactly that many is all of them, one more is not
+    const many = (n) => Array.from({ length: n }, (_, i) => /** @type {any} */ ({ id: `e${i}`, text: `Entry ${i}`, path: "", topic: {} }));
+    assert.deepEqual([SEARCH_HITS, SEARCH_HITS + 1].map((n) => searchHits(many(n), "entry", "en-US")).map((r) => [r.hits.length, r.hasMore]), [[SEARCH_HITS, false], [SEARCH_HITS, true]]);
     // a field's: the Filter panel is an entry that opens it
     const field = searchEntries(axis(view));
     // the Filter panel's own entries (its rules) are found by its title too
-    assert.deepEqual(searchHits(field, "filt", "en-US").map((e) => [e.id, Boolean(e.choice)]), [["open-filter", false], ["open-filter-rules", false], ["open-filter-text", false], ["open-filter-value", false], ["move-filters", true]]);
-    assert.deepEqual(searchHits(field, "move col", "en-US").map((e) => e.id), ["move-cols"]);
+    // ("Filter by name" and "Filter by total" start with the words, the rules have them in their path)
+    assert.deepEqual(searchHits(field, "filt", "en-US").hits.map((e) => [e.id, Boolean(e.choice)]), [["open-filter", false], ["open-filter-text", false], ["open-filter-value", false], ["open-filter-rules", false], ["move-filters", true]]);
+    assert.deepEqual(searchHits(field, "move col", "en-US").hits.map((e) => e.id), ["move-cols"]);
 });
 
 test("the keys of a menu: arrows around the ends, Home and End; type-ahead moves on with one letter, stays with more", () => {
@@ -192,6 +287,11 @@ test("the keys of a menu: arrows around the ends, Home and End; type-ahead moves
     assert.equal(typeAheadIndex(texts, 1, "so"), 1);
     assert.equal(typeAheadIndex(texts, 0, "x"), null);
     assert.equal(typeAheadIndex(["Ändern", "Zeile"], -1, "ä", "de-DE"), 0);
+    // the language decides: in Turkish "i" is the lower case of "İ", not of "I"
+    const cities = ["Istanbul", "İzmir"];
+    assert.equal(typeAheadIndex(cities, -1, "i", "tr"), 1);
+    assert.equal(typeAheadIndex(cities, -1, "i", "en"), 0);
+    assert.equal(typeAheadIndex(cities, -1, "ı", "tr"), 0);
 });
 
 test("a row's name says its state and a change in words, not only with the dot", () => {
@@ -213,17 +313,19 @@ test("the Views menu's entries: ids by group, name and repeat; after a delete th
 test("search: the shares of Show as come first for percent and %; the conditions and Top 5 are entries; rename finds Name", () => {
     const view = norm({ rows: ["Region"], values: [units] });
     const value = searchEntries(valueTopics({ view, index: 0, types, labels: MENU.en, locale: "en-US" }));
-    const first = (q) => searchHits(value, q, "en-US").map((e) => e.text);
+    const first = (q) => searchHits(value, q, "en-US").hits.map((e) => e.text);
     assert.equal(first("percent")[0], "% of grand total");
     assert.ok(first("percent").includes("Percent"), "the format of that name is still found");
     assert.equal(first("%")[0], "% of grand total");
     assert.deepEqual(first("rename"), ["Name"]);
     const field = searchEntries(axis(view));
-    const hits = (q) => searchHits(field, q, "en-US");
-    assert.deepEqual(hits("rule on the name").map((e) => [e.id, e.focus]), [["open-filter-text", "conditions"]]);
-    assert.ok(hits("compare its total").some((e) => e.id === "open-filter-value" && e.focus === "conditions"));
+    const hits = (q) => searchHits(field, q, "en-US").hits;
+    assert.deepEqual(hits("filter by name").map((e) => [e.id, e.focus]), [["open-filter-text", "conditions"]]);
+    assert.ok(hits("filter by total").some((e) => e.id === "open-filter-value" && e.focus === "conditions"));
     // "rule" finds the rules, and opens the level on them
-    assert.deepEqual(hits("rule").map((e) => e.id).slice(0, 2), ["open-filter-rules", "open-filter-text"]);
+    assert.equal(hits("rule")[0].id, "open-filter-rules");
+    assert.ok(hits("rule").some((e) => e.id === "open-filter-text"));
+    assert.ok(hits("rule").some((e) => e.id === "open-filter-value"));
     const top5 = hits("top 5")[0];
     assert.equal(top5.text, "Top 5");
     assert.deepEqual(top5.choice.change().view.filters.map((f) => [f.type, f.count]), [["top", 5]]);
@@ -235,9 +337,31 @@ test("a format the menu does not offer (number:1) is a checked entry of its own,
     const format = byId(valueTopics({ view, index: 0, types, labels: MENU.en, locale: "en-US" }), "format");
     assert.deepEqual([format.state, choice(format, "format-current").text, choice(format, "format-current").checked], ["Number, 1 decimal", "Number, 1 decimal", true]);
     assert.equal(formatLabel("number:3", MENU.de, "de-DE"), "Zahl, 3 Dezimalstellen");
-    assert.equal(formatLabel("currency:USD", MENU.en, "en-US"), "Currency");
+    assert.equal(formatLabel("currency:USD", MENU.en, "en-US"), "Currency (USD)");
     // an offered one has no such entry
     assert.equal(choice(byId(valueTopics({ view: norm({ rows: ["Region"], values: [units] }), index: 0, types, labels: MENU.en, locale: "en-US" }), "format"), "format-current"), undefined);
+});
+
+test("a currency of the view is listed once: the euro (pivotkit-core's default) is Currency, another one a checked entry with its example", () => {
+    const formatOf = (f) => byId(valueTopics({ view: norm({ rows: ["Region"], values: [{ ...units, format: f }] }), index: 0, types, labels: MENU.en, locale: "en-US" }), "format");
+    const euro = formatOf("currency:EUR");
+    const all = euro.groups.flatMap((g) => g.choices);
+    assert.deepEqual(all.filter((c) => c.text === "Currency").map((c) => [c.id, c.checked]), [["format-currency", true]]);
+    assert.equal(euro.state, "Currency");
+    const dollar = formatOf("currency:USD");
+    const current = choice(dollar, "format-current");
+    assert.deepEqual([current.text, current.checked, current.hint], ["Currency (USD)", true, "$1,234.50"]);
+    assert.equal(dollar.state, "Currency (USD)");
+    assert.equal(choice(dollar, "format-currency").checked, false);
+});
+
+test("a view's integer format is the menu's Number, no decimals: one entry checked, named as it is", () => {
+    const view = norm({ rows: ["Region"], values: [{ ...units, format: "integer" }] });
+    const format = byId(valueTopics({ view, index: 0, types, labels: MENU.en, locale: "en-US" }), "format");
+    const checked = format.groups.flatMap((g) => g.choices).filter((c) => c.checked);
+    assert.deepEqual(checked.map((c) => c.id), ["format-number:0"]);
+    assert.equal(format.state, "Number, no decimals");
+    assert.equal(choice(format, "format-current"), undefined);
 });
 
 test("Highlight: the checked choice changes nothing; None or Data bars and back bring the value's own colours back", () => {
@@ -255,4 +379,38 @@ test("Highlight: the checked choice changes nothing; None or Data bars and back 
     const bars = norm(choice(highlight(view), "cond-dataBar").change().view);
     assert.deepEqual(choice(highlight(bars, () => [view]), "cond-colorScale").change().view.values[0].conditional, own);
     assert.deepEqual(choice(highlight(bars), "cond-colorScale").change().view.values[0].conditional, { type: "colorScale" });
+});
+
+test("Highlight › Colour scale offers its colours in a level: the theme's first, then blue to orange, blue to red, red to green", async () => {
+    const { COLOR_SCALES } = await import("pivotkit-core");
+    const off = valueTopics({ view: norm({ rows: ["Region"], values: [units] }), index: 0, types, labels: MENU.en, locale: "en-US" });
+    assert.equal(byId(off, "scaleColors"), undefined, "no colours to pick without a colour scale");
+    const view = norm({ rows: ["Region"], values: [{ ...units, conditional: { type: "colorScale" } }] });
+    const topic = byId(valueTopics({ view, index: 0, types, labels: MENU.en, locale: "en-US" }), "scaleColors");
+    const choices = topic.groups.flatMap((g) => g.choices);
+    assert.deepEqual(choices.map((c) => [c.id, c.text, c.checked]), [
+        ["scale-theme", "Theme colours, light to dark", true],
+        ["scale-blueOrange", "Low blue, high orange", false],
+        ["scale-blueRed", "Low blue, high red", false],
+        ["scale-redGreen", "Low red, high green", false]
+    ]);
+    assert.equal(topic.state, "Theme colours, light to dark");
+    assert.equal(topic.changed, false);
+    // red and green: said that some people cannot tell them apart
+    assert.ok(choices[3].note.length > 10);
+    // a choice writes the view's own colours (conditional.colors); the theme's writes none
+    const orange = choices[1].change().view;
+    assert.deepEqual(orange.values[0].conditional, { type: "colorScale", colors: [...COLOR_SCALES.blueOrange] });
+    const back = byId(valueTopics({ view: norm(orange), index: 0, types, labels: MENU.en, locale: "en-US" }), "scaleColors");
+    assert.equal(back.state, "Low blue, high orange");
+    assert.equal(back.changed, true);
+    assert.deepEqual(back.groups.flatMap((g) => g.choices).find((c) => c.id === "scale-theme").change().view.values[0].conditional, { type: "colorScale", colors: [] });
+    // colours of the view's own (from JSON) stay a choice of their own, checked
+    const own = norm({ rows: ["Region"], values: [{ ...units, conditional: { type: "colorScale", colors: ["#000000", "#ffffff"] } }] });
+    const ownTopic = byId(valueTopics({ view: own, index: 0, types, labels: MENU.en, locale: "en-US" }), "scaleColors");
+    assert.deepEqual(ownTopic.groups.flatMap((g) => g.choices).filter((c) => c.checked).map((c) => c.id), ["scale-own"]);
+    assert.equal(ownTopic.state, "The view's own colours");
+    // German
+    const de = byId(valueTopics({ view, index: 0, types, labels: MENU.de, locale: "de-DE" }), "scaleColors");
+    assert.deepEqual(de.groups.flatMap((g) => g.choices).map((c) => c.text), ["Farben des Designs, hell bis dunkel", "Niedrig blau, hoch orange", "Niedrig blau, hoch rot", "Niedrig rot, hoch grün"]);
 });

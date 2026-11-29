@@ -6,9 +6,10 @@
 // checked is what the user sees: the chips stay in their zones, the table and the chips' filter
 // marks stay as they were, and no dragged chip follows the pointer.
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, chips, expect, openRules, openZones, tableRows, test, toolbar } from "./fixtures.js";
+import { chipMenu, chips, expect, openRules, openZones, tableRows, test, toolbar, twoFrames } from "./fixtures.js";
 
-const MONTH = "Date by month of year";
+/** The start view's month grouping, by its short name (fieldLabels). */
+const MONTH = "Month";
 const MEAN = "Average of Mean °C";
 const ZONES = ["filters", "cols", "rows", "values"];
 
@@ -42,10 +43,26 @@ async function inZone(page, zone, at = { x: 0.5, y: 0.6 }) {
 }
 
 /**
- * A real mouse sequence: down at `from`, moves through `points` in small steps, up. Returns how many
- * dragged chips (the drag overlay) were on the page after each move.
+ * The empty part of a zone after its last chip (a shelf holds its chips at its left and is only as
+ * wide as its line gives it): a drop there lands at the zone's end.
  */
-async function press(page, from, points) {
+async function zoneEnd(page, zone) {
+    return page.locator(`[data-zone="${zone}"]`).evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const last = [...el.querySelectorAll(".pk-chip")].at(-1)?.getBoundingClientRect();
+        const left = last ? last.right : box.left;
+        const mid = last ? last.top + last.height / 2 : box.top + box.height / 2;
+        return { x: (left + box.right) / 2, y: mid };
+    });
+}
+
+/**
+ * A real mouse sequence: down at `from`, moves through `points` in small steps, up. Returns how many
+ * dragged chips (the drag overlay) were on the page after each move. With `dropOn`, the release waits
+ * until that zone shows it takes the drop, as a person waits for the mark: dnd-kit drops on the target
+ * of its last render, and a busy WebKit can take the release before it has drawn the last moves (#416).
+ */
+async function press(page, from, points, { dropOn } = {}) {
     const overlays = [];
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -53,6 +70,7 @@ async function press(page, from, points) {
         await page.mouse.move(p.x, p.y, { steps: 8 });
         overlays.push(await page.locator(".pk-overlay").count());
     }
+    if (dropOn) await expect(page.locator(`[data-zone="${dropOn}"]`), `${dropOn} shows it takes the drop`).toHaveClass(/\bpk-over\b/);
     await page.mouse.up();
     // dnd-kit swallows clicks for 50 ms after a drag; a drop would be done by now
     await page.waitForTimeout(150);
@@ -78,7 +96,8 @@ async function closeChipMenu(page) {
     const menu = page.locator(".pk-chip-menu");
     for (let i = 0; i < 4 && (await menu.count()); i++) {
         await page.keyboard.press("Escape");
-        await page.waitForTimeout(50);
+        // the menu has drawn what is left of it
+        await twoFrames(page);
     }
     await expect(menu).toHaveCount(0);
 }
@@ -108,6 +127,7 @@ test.describe("a press inside a chip's menu never drags the chip", () => {
                 overlays.push(await page.locator(".pk-overlay").count());
             }
             await page.mouse.up();
+            // no drop, also after dnd-kit's 50 ms after a drag
             await page.waitForTimeout(150);
             expect(overlays, "no dragged chip follows the pointer").toEqual([0, 0]);
             expect((await seen(page)).zones).toEqual(before.zones);
@@ -119,6 +139,8 @@ test.describe("a press inside a chip's menu never drags the chip", () => {
     }
 
     test("Reset filter clicked with a small jitter while the pointer is over Values: only the picks go", async ({ page }) => {
+        // a window where each shelf takes a line of its own: Values lies under the menu's Reset filter
+        await page.setViewportSize({ width: 1024, height: 1000 });
         await open(page);
         const menu = await monthFilterWithPick(page);
         const reset = menu.getByTestId("filter-reset");
@@ -162,6 +184,7 @@ test.describe("a press inside a chip's menu never drags the chip", () => {
         await page.mouse.move(over.x, over.y, { steps: 8 });
         overlays.push(await page.locator(".pk-overlay").count());
         await page.mouse.up();
+        // no drop, also after dnd-kit's 50 ms after a drag
         await page.waitForTimeout(150);
         expect(overlays, "no dragged chip follows the pointer").toEqual([0, 0]);
         expect(await seen(page)).toEqual(before);
@@ -213,7 +236,7 @@ test.describe("a press inside another menu drags nothing", () => {
         expect(await seen(page)).toEqual(before);
     });
 
-    for (const id of ["options", "views"]) {
+    for (const id of ["table-settings", "views"]) {
         test(`the ${id} menu: text pressed and moved over Columns and Values`, async ({ page }) => {
             await open(page);
             await toolbar(page, id);
@@ -246,6 +269,7 @@ test.describe("a press inside another menu drags nothing", () => {
             overlays.push(await page.locator(".pk-overlay").count());
         }
         await touch("touchEnd");
+        // no drop, also after dnd-kit's 50 ms after a drag
         await page.waitForTimeout(150);
         expect(overlays, "no dragged chip follows the finger").toEqual(overlays.map(() => 0));
         expect(await seen(page)).toEqual(before);
@@ -258,18 +282,20 @@ test.describe("dragging still works", () => {
         await monthFilterWithPick(page);
         await closeChipMenu(page);
         const handle = page.locator(`[data-zone="cols"] .pk-chip[data-chip="${MONTH}"] .pk-handle`);
-        const overlays = await press(page, await centre(handle), [{ x: (await centre(handle)).x + 12, y: (await centre(handle)).y + 12 }, await inZone(page, "rows", { x: 0.8, y: 0.5 })]);
+        const from = await centre(handle);
+        const overlays = await press(page, from, [{ x: from.x + 12, y: from.y + 12 }, await zoneEnd(page, "rows")], { dropOn: "rows" });
         expect(overlays.at(-1), "the dragged chip follows the pointer").toBe(1);
-        expect(await chips(page, "rows")).toEqual(["City", MONTH]);
-        expect(await chips(page, "cols")).toEqual([]);
+        // the drop is drawn on the next render, which a busy runner can delay
+        await expect.poll(() => chips(page, "rows")).toEqual(["City", MONTH]);
+        await expect.poll(() => chips(page, "cols")).toEqual([]);
     });
 
     test("a field from the field list onto Rows", async ({ page }) => {
         await open(page);
         const field = page.locator('.pk-field[data-field="Season"]');
         const from = await centre(field.locator(".pk-handle"));
-        const overlays = await press(page, from, [{ x: from.x + 12, y: from.y + 12 }, await inZone(page, "rows", { x: 0.8, y: 0.5 })]);
+        const overlays = await press(page, from, [{ x: from.x + 12, y: from.y + 12 }, await zoneEnd(page, "rows")], { dropOn: "rows" });
         expect(overlays.at(-1), "the dragged field follows the pointer").toBe(1);
-        expect(await chips(page, "rows")).toEqual(["City", "Season"]);
+        await expect.poll(() => chips(page, "rows")).toEqual(["City", "Season"]);
     });
 });

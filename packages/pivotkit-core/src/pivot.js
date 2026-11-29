@@ -15,14 +15,14 @@
 
 import { aggregatorOf } from "./aggregators.js";
 import { derivedColumn } from "./derive.js";
-import { checkLimit, expect } from "./errors.js";
+import { PivotkitError, checkLimit, expect } from "./errors.js";
 import { isEncoded } from "./encode.js";
 import { applyFilters, todayOf } from "./filters.js";
 import { DEFAULT_LABELS, labelOf, ranksOf } from "./labels.js";
 import { KEEPS_VALUES_WEIGHT, resolveLimits } from "./limits.js";
 import { SHOW_AS } from "./show-as.js";
 import { buildTree, groupBy } from "./tree.js";
-import { resolveLocale, optionsOf } from "./util.js";
+import { resolveLocale, optionsOf, shown, unknownOptionLocale } from "./util.js";
 import { issueOf, normalize } from "./view.js";
 
 /** @typedef {import("./tree.js").PivotNode} PivotNode */
@@ -225,7 +225,7 @@ function sortAxis(tree, fields, columns, sortOf, valueOfNode, ranks) {
                 return pa === pb ? 0 : pa === Infinity ? 1 : pb === Infinity ? -1 : (pa - pb) * dir;
             });
         } else if (spec.by === "value") {
-            const vals = new Map(node.children.map((c) => [c, valueOfNode(c, spec.value)]));
+            const vals = new Map(node.children.map((c) => [c, valueOfNode(c, spec.value, spec.column)]));
             node.children.sort((a, b) => {
                 const va = vals.get(a);
                 const vb = vals.get(b);
@@ -245,28 +245,74 @@ function sortAxis(tree, fields, columns, sortOf, valueOfNode, ranks) {
     walk(tree.root);
 }
 
+/** `options.strict`: false when left out; anything but a boolean is a programmer error. */
+function strictOf(options) {
+    const strict = options.strict === undefined ? false : options.strict;
+    if (typeof strict !== "boolean") {
+        throw new PivotkitError("INVALID_OPTION", `computePivot: strict must be true or false, got ${JSON.stringify(strict)}`);
+    }
+    return strict;
+}
+
+/** A number, or null for anything else (a cell without rows). */
+const num = (v) => (typeof v === "number" ? v : null);
+
+/**
+ * The value of a cell as shown: the raw aggregate, or "show values as" computed from it. One per
+ * pivot result: it keeps the running sums and sorted values of the sibling groups (show-as.js).
+ * @param {any} view  the normalized view
+ * @param {PivotNode} rowRoot
+ * @param {PivotNode} colRoot
+ * @param {(rowNode: PivotNode, colNode: PivotNode, vi: number) => any} value  the raw aggregate
+ * @returns {(rowNode: PivotNode, colNode: PivotNode, vi: number) => any}
+ */
+function displayOf(view, rowRoot, colRoot, value) {
+    const memo = new Map();
+    return (rowNode, colNode, vi) => {
+        const spec = view.values[vi];
+        const v = value(rowNode, colNode, vi);
+        if (!spec.showAs) {
+            return v;
+        }
+        return SHOW_AS[spec.showAs.type].compute(num(v), { rowNode, colNode, rowRoot, colRoot, raw: (r, c) => num(value(r, c, vi)), axis: spec.showAs.axis, memo, key: vi });
+    };
+}
+
 /**
  * Pivots encoded data with a view.
  *
  * @param {import("./encode.js").Encoded} data  from encode()
  * @param {unknown} viewInput  a view; normalized here, so it may come straight from a user
- * @param {{ locale?: string, now?: Date | number | string, limits?: Partial<import("./limits.js").Limits> }} [options]  locale: used
+ * @param {{ locale?: string, now?: Date | number | string, limits?: Partial<import("./limits.js").Limits>, strict?: boolean }} [options]  locale: used
  *   when the view names none (natural sort, label filters, labels); default "en-US". now: today for
  *   relative date ranges ("the last 5 years"), a Date, epoch ms or an ISO string read in the data's
  *   time zone; default the current time (an invalid one throws INVALID_OPTION). limits: the view
  *   limits for normalize(), `work` for the cell updates (computed before the trees are built),
  *   `groups` for the nodes of both key trees and `pivotCells` for the cells (each counted while it
- *   grows); more throws a PivotkitError (LIMIT_EXCEEDED)
+ *   grows); more throws a PivotkitError (LIMIT_EXCEEDED). strict: a view with an error issue (a field
+ *   the data lacks, a time zone that is not the data's) throws INVALID_VIEW with the issues in
+ *   `details.issues`, instead of pivoting what is left of it (#563); default false
  * @returns {PivotResult}
  */
 export function computePivot(data, viewInput, options) {
     options = optionsOf(options, "computePivot");
+    const strict = strictOf(options);
     expect(isEncoded(data), "computePivot(data, view): data must come from encode()");
     const limits = resolveLimits(options);
     const { view, issues } = normalize(viewInput, data, options);
     const locale = resolveLocale(view.formatting.locale, options.locale);
+    // an option's locale the runtime has no data for: the default, said as a warning (the view's own wins)
+    if (!view.formatting.locale && unknownOptionLocale(options.locale)) {
+        issues.push(issueOf("locale", `unknown locale ${JSON.stringify(options.locale)}; ${locale} is used`, "unknownLocale", { value: shown(options.locale) }, "warning"));
+    }
     if (view.formatting.timeZone && view.formatting.timeZone !== data.timeZone) {
         issues.push(issueOf("formatting.timeZone", `the view was made for ${view.formatting.timeZone}, the data is encoded in ${data.timeZone}; pass timeZone to encode()`, "timeZoneMismatch", { value: view.formatting.timeZone, zone: data.timeZone }));
+    }
+    if (strict) {
+        const errors = issues.filter((i) => i.severity !== "warning");
+        if (errors.length) {
+            throw new PivotkitError("INVALID_VIEW", `computePivot: the view has ${errors.length === 1 ? "an error" : `${errors.length} errors`}: ${errors.slice(0, 3).map((i) => `${i.path || "view"}: ${i.message}`).join("; ")}`, { issues: errors });
+        }
     }
     const columnOf = columnResolver(data, view);
     const ranks = (column) => ranksOf(column, locale, data.cache);
@@ -325,10 +371,17 @@ export function computePivot(data, viewInput, options) {
     const colTree = { ...buildTree(colColumns, rows, { max: limits.groups, used: rowTree.nodes.length }), depth: colColumns.length };
 
     const { value: measureValue, has: hasRows } = aggregateCells(data, measures, columnOf, locale, rows, rowTree, colTree, limits.pivotCells);
-    const num = (v) => (typeof v === "number" ? v : null);
 
     const sortOf = new Map(view.sort.map((s) => [s.field, s]));
-    sortAxis(rowTree, view.rows, rowColumns, sortOf, (n, ref) => num(measureValue(n, colTree.root, measureIndex.get(refKey(ref)))), ranks);
+    // a row field sorted by a value in one column (its items, outermost first): that column's node,
+    // false when the data has no such column (every row then sorts last, by label). Found once per
+    // sort entry, not per row: a search per row would cost rows x columns
+    const found = new Map();
+    const columnNode = (path) => found.get(path) ?? found.set(path, path.reduce((node, key) => node && node.children.find((c) => c.key === key), colTree.root) || false).get(path);
+    sortAxis(rowTree, view.rows, rowColumns, sortOf, (n, ref, column) => {
+        const col = column ? columnNode(column) : colTree.root;
+        return col ? num(measureValue(n, col, measureIndex.get(refKey(ref)))) : null;
+    }, ranks);
     sortAxis(colTree, view.cols, colColumns, sortOf, (n, ref) => num(measureValue(rowTree.root, n, measureIndex.get(refKey(ref)))), ranks);
 
     const valueTypes = view.values.map((v) => {
@@ -343,21 +396,7 @@ export function computePivot(data, viewInput, options) {
     const value = (rowNode, colNode, vi) => measureValue(rowNode, colNode, valueMeasure[vi]);
 
     /** The value as shown: after "show values as". */
-    const display = (rowNode, colNode, vi) => {
-        const spec = view.values[vi];
-        const v = value(rowNode, colNode, vi);
-        if (!spec.showAs) {
-            return v;
-        }
-        return SHOW_AS[spec.showAs.type].compute(num(v), {
-            rowNode,
-            colNode,
-            rowRoot: rowTree.root,
-            colRoot: colTree.root,
-            raw: (r, c) => num(value(r, c, vi)),
-            axis: spec.showAs.axis
-        });
-    };
+    const display = displayOf(view, rowTree.root, colTree.root, value);
 
     return {
         view,

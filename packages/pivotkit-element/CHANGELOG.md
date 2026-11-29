@@ -6,6 +6,338 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-29
+
+### Added
+
+- `server-url`, `server-source` and `server-params` with the property `getToken`: the report reads
+  its rows from pivotkit-server, as pivotkit-react's `server` does. `refresh()` reads them again.
+  Each state is a `pivot-server-state` event. See pivotkit-react's changelog
+  ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- A load group `server`: the rows' state, the network code and the states load once `server-url`
+  is set. A page without it loads none of them. The states' style rules reuse the empty report's,
+  and their icons load with them.
+- A live report tries again on its own after a busy server's `Retry-After`, and names its
+  parameters by the server's `title` for them. See pivotkit-react's changelog
+  ([#1018](https://github.com/eizedev/pivotkit/issues/1018),
+  [#1019](https://github.com/eizedev/pivotkit/issues/1019)).
+
+### Changed
+
+- Bundles pivotkit-core 0.12.0, pivotkit-react 0.12.0 and pivotkit-report 0.8.0.
+- With all changes in this release, the first load is 181.8 KiB gzip on an official Node 24 build,
+  in 16 files (was 180.0 KiB in 13), within its budget of 182.5 KiB. On the first chart, 262.8 KiB
+  load with ECharts. The menus grow to 60.6 KiB (the share note's parameters), and the new group
+  `server` loads 6.6 KiB. The budgets of chart, menus, texts and report rise to 262.8, 61, 8.9 and
+  29.8 KiB; `server` has 6.6 KiB.
+- A treemap's labels are white at each tile's top left, and a tile too light for them is drawn
+  darker, just enough for 4.6:1. New tokens `--pk-chart-tile-text`, `--pk-chart-tile-contrast`,
+  `--pk-chart-tile-size`, `--pk-chart-tile-weight` and `--pk-chart-tile-padding`. See
+  pivotkit-react's changelog ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+- The README names the table and chart side by side, a file people drop onto the report where you
+  allow it, and rows read live from pivotkit-server.
+- The README's table of docs links is shorter: one row per topic, plus the live demo and the FAQ
+  ([#1030](https://github.com/eizedev/pivotkit/pull/1030), thanks @ItsHardikSoni).
+
+### Fixed
+
+- The chart draws again when its `--pk-*` tokens change without a theme switch, and measures a
+  translucent text colour as drawn. See pivotkit-react's and pivotkit-core's changelogs
+  ([#1000](https://github.com/eizedev/pivotkit/issues/1000)).
+- Chart settings › Entries of a treemap shows each tile's colour. See pivotkit-react's changelog
+  ([#1009](https://github.com/eizedev/pivotkit/issues/1009)).
+- The menu search says when it shows only the first 8 results. See pivotkit-react's changelog
+  ([#851](https://github.com/eizedev/pivotkit/issues/851), [#941](https://github.com/eizedev/pivotkit/pull/941), thanks @harshita-jangra).
+  Its German text is why the `texts` budget rises.
+
+## [0.11.0] - 2026-11-26
+
+### Added
+
+- The import preview lets a person pick a column's decimal mark. See pivotkit-react's changelog.
+  The import group grows to 23.7 KiB gzip on an official Node 24 build, its budget to 23.9 KiB
+  ([#787](https://github.com/eizedev/pivotkit/issues/787)).
+- A field's menu has Default order, and Chart settings says what its unclear choices do. See
+  pivotkit-react's changelog. On an official Node 24 build the menus group grows to 60.3 KiB gzip, its budget
+  to 60.3 KiB, and the texts group, with the German menu texts, to 8.7 KiB, its budget to 8.8 KiB
+  ([#916](https://github.com/eizedev/pivotkit/issues/916),
+  [#917](https://github.com/eizedev/pivotkit/issues/917),
+  [#963](https://github.com/eizedev/pivotkit/issues/963)).
+
+### Changed
+
+- Bundles pivotkit-core 0.11.0, pivotkit-react 0.11.0 and pivotkit-report 0.7.0.
+- With all changes below, the first load is 180.0 KiB gzip on an official Node 24 build, in 13 files
+  (was 182.3 KiB), within its budget of 182.5 KiB. On the first chart, 261.8 KiB load with ECharts.
+  The other groups: export 13.2 KiB, report 29.7 KiB. Their budgets rise to 262.0, 13.7 and 29.7 KiB.
+- The zones' colours and the field names in the table's header (see pivotkit-react) are part of the
+  first load ([#920](https://github.com/eizedev/pivotkit/issues/920)).
+- Code the first load does not need loads on demand
+  ([#772](https://github.com/eizedev/pivotkit/issues/772)):
+  - the chart's events and each draw load with ECharts;
+  - pivotkit-core's view description and Excel number formats load with the HTML report;
+  - pivotkit-core's Excel number formats load with the export;
+  - the German words of the HTML report's filters and summary load with the report
+    ([#798](https://github.com/eizedev/pivotkit/issues/798)).
+- pivotkit-core's fix of text on coloured fills and of high and low points beside grouped bars loads
+  with the chart ([#913](https://github.com/eizedev/pivotkit/issues/913),
+  [#914](https://github.com/eizedev/pivotkit/issues/914)).
+- The README says that a minor release of 0.x can break things, with links to Versioning and Upgrading.
+
+### Fixed
+
+- An element added to the page again while a link is in the page's address opens the link. Before,
+  it threw a `TypeError` and showed nothing, as pivotkit-react did
+  ([#735](https://github.com/eizedev/pivotkit/issues/735)).
+
+## [0.10.0] - 2026-11-24
+
+### Changed
+
+- Bundles pivotkit-core 0.10.0, pivotkit-react 0.10.0 and pivotkit-report 0.6.0.
+- **Breaking:** the theme token `--pk-knob` and the label `settingsShort` are gone, as in
+  pivotkit-react. A page that sets either removes it; see
+  [Upgrading](https://pivotkit.eize.dev/getting-started/upgrading/).
+- The README, the package's page on npm, no longer carries a paragraph on what dates say. It said
+  nothing about the web component, and the docs describe dates.
+- The first load grows with pivotkit-core's and pivotkit-react's fixes of this release: 182.3 KiB
+  gzip on an official Node 24 build, in 13 files instead of 12. Its budget goes to 182.5 KiB, the
+  import group's to 23.2 KiB, the unused group's to 6.5 KiB and the report group's to 24.5 KiB
+  ([#782](https://github.com/eizedev/pivotkit/pull/782), [#786](https://github.com/eizedev/pivotkit/pull/786),
+  [#796](https://github.com/eizedev/pivotkit/pull/796)).
+
+### Fixed
+
+- The package root exports the types of every event detail and property: `TipDismiss`, `DataLoad`,
+  `SourceEntry`, `SourceSwitch`, `ReaderPlugin` and `ColumnarData` came only from
+  `pivotkit-element/element`.
+- Headers that wrap between words only, one note above the result at a time on a phone and a
+  clearer tip on an empty report. See pivotkit-react's changelog.
+- The chart's point menu without a tooltip over it, the fade of a cut-off menu and the euro listed
+  once in Number format. See pivotkit-react's changelog.
+- The buttons beside the tabs Table and Chart are no longer cut off. See pivotkit-react's changelog
+  ([#706](https://github.com/eizedev/pivotkit/issues/706)).
+- The filter's **Only**, the Filter level's wording, the number formats and the Publish icon of
+  My views. See pivotkit-react's changelog.
+- The menus count with the host's `limits`, a part that failed to load loads again on the next try,
+  an error note stays until someone closes it, the report ignores a too long view kept for the tab,
+  the zone's flash and the empty report's chips follow `--pk-duration`, the report reads
+  `chartOptions` without calling a getter, a `fileName` such as `aux.data` is safe on Windows,
+  type-ahead uses the menu's language, and the settings button shows its icon only on a phone. See
+  pivotkit-react's changelog.
+
+## [0.9.0] - 2026-11-22
+
+### Added
+
+- A menu at a clicked point of the chart, to show its rows or filter by it. See pivotkit-react's
+  changelog ([#53](https://github.com/eizedev/pivotkit/issues/53)). `pivot-cell-click` for a chart
+  point comes at **Show the rows** or a double click.
+- A name of the report's own for a field. See pivotkit-react's changelog
+  ([#158](https://github.com/eizedev/pivotkit/issues/158)).
+- The table and the chart side by side on a wide report. See pivotkit-react's changelog
+  ([#51](https://github.com/eizedev/pivotkit/issues/51)).
+- A date in Filters can be grouped from its chip's menu. See pivotkit-react's changelog
+  ([#100](https://github.com/eizedev/pivotkit/issues/100)).
+- A tip on stacked bars of a value that does not add up. See pivotkit-react's changelog
+  ([#536](https://github.com/eizedev/pivotkit/issues/536)).
+- Colour scales to pick in the value menu. See pivotkit-react's changelog
+  ([#95](https://github.com/eizedev/pivotkit/issues/95)).
+- Sort by one column with a click on its name. See pivotkit-react's changelog
+  ([#70](https://github.com/eizedev/pivotkit/issues/70)).
+- Bars and lines, and a treemap, from pivotkit-react. ECharts' treemap loads with the chart: the
+  chart group's budget goes to 259.5 KiB. The first load does not grow
+  ([chart types](https://pivotkit.eize.dev/use/charts/#chart-types), [#518](https://github.com/eizedev/pivotkit/issues/518)).
+- The warning above the result names a field that a view names twice, and two fields of one name.
+  See pivotkit-react's changelog ([#699](https://github.com/eizedev/pivotkit/issues/699)).
+- High and low points on a chart, from pivotkit-react. ECharts' markPoint loads with the chart,
+  inside the chart group's budget of 259.5 KiB. The German menu texts' budget goes to 8.5 KiB
+  ([high and low points](https://pivotkit.eize.dev/use/charts/#high-and-low-points), [#574](https://github.com/eizedev/pivotkit/issues/574)).
+
+### Changed
+
+- Bundles pivotkit-core 0.9.0, pivotkit-react 0.9.0 and pivotkit-report 0.5.0.
+- Plainer words in the filter and "Filter by …" on the buttons that add a rule. See
+  pivotkit-react's changelog ([#595](https://github.com/eizedev/pivotkit/issues/595),
+  [#177](https://github.com/eizedev/pivotkit/issues/177)).
+- On a touch screen every button takes a finger, at least 44 x 44 px. See pivotkit-react's
+  changelog ([#72](https://github.com/eizedev/pivotkit/issues/72)).
+- The first load is about 6 KiB smaller (gzip). Three parts load later
+  ([#546](https://github.com/eizedev/pivotkit/issues/546)):
+    - The German texts of the first render load before a German report renders. Until then the
+      report shows its skeleton without a word. It never shows English first. A report that changes
+      its language keeps its texts until the new ones are there. After 4 seconds without them, the
+      report shows in English.
+    - The tips' table loads right after the first render. A tip shows a moment later. The notices
+      that the result is cut or empty stay in the first load.
+    - The style rules only the menus use load with the menus.
+- A German report pays for this: its texts are one more request before the first render. Measured
+  in Chromium with 1.6 Mbit/s, 150 ms latency and the processor slowed down 4 times, median of 11
+  cold loads: a German report rendered about 0.18 s later, an English one about 0.03 s sooner.
+  Without throttling both stayed within a few milliseconds.
+- Every boolean attribute reads `"false"`, in any case and with spaces around it, as off.
+  `save-templates`, `can-publish`, `allow-import` and `loading` were on with any value, `"false"`
+  included ([#548](https://github.com/eizedev/pivotkit/issues/548)).
+
+### Fixed
+
+- Bundles pivotkit-react's fix of **Show the rows** in the menu at a chart point
+  ([#705](https://github.com/eizedev/pivotkit/issues/705)). The element does not change: it always
+  sends `pivot-cell-click`, so the entry always does something.
+
+## [0.8.2] - 2026-11-19
+
+### Fixed
+
+- Bundles pivotkit-react 0.8.2. The arrow keys in a long table no longer leave the focus one cell
+  behind. See pivotkit-react's changelog ([#416](https://github.com/eizedev/pivotkit/issues/416)).
+
+## [0.8.1] - 2026-11-18
+
+### Added
+
+- Theme tokens for the tabs, icon buttons, button frames and primary buttons. Set on
+  `<pivot-report>`, they reach these parts inside the shadow root. See pivotkit-react's changelog
+  ([#604](https://github.com/eizedev/pivotkit/issues/604)).
+
+### Changed
+
+- Bundles pivotkit-react 0.8.1.
+- The four zones form an even 2×2 grid with equal halves, and one column on a narrow report. Each
+  zone has a frame (`--pk-zone-border`). See pivotkit-react's changelog
+  ([#605](https://github.com/eizedev/pivotkit/issues/605)).
+
+## [0.8.0] - 2026-11-18
+
+### Upgrading from 0.7
+
+- Table and Chart are tabs on top of the result, with "Table settings" or "Chart settings" beside
+  them. The chart type button, Options and Layout left the toolbar. More is always at its end, with
+  Help first. The zones fold under the heading "Fields in the report", and Swap rows and columns sits
+  at the end of that row. The labels `layout`, `showLayout`, `options` and `chartDisplay` are no longer
+  shown, and the test ids `chart-type`, `options` and `layout` are gone
+  ([#580](https://github.com/eizedev/pivotkit/issues/580),
+  [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L511)).
+- The chart type menu lists the types, then a row per Display topic that opens a level: Value
+  labels, Legend, Title, Axis, Tooltip, Series and Layout ([#106](https://github.com/eizedev/pivotkit/issues/106)). Tests open the
+  level first; a choice is a menu item with `aria-checked`.
+- Bars, lines and areas with more than 20 categories get a zoom slider. Display › Axis › Zoom slider
+  › Off draws every category as before. A click on the legend changes the view, so Undo takes it
+  back ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L471)).
+- Without `export-data`, the default, the drill-down panel has no Export menu: no copy and no
+  download of its rows. Set `drill-down-export` to keep it
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L669)).
+- The row count under the result says "2,190 of 4,386 rows" when a filter leaves rows out. A page
+  whose `labels` set `rowsCount` or add a language sets the new label `rowsFiltered` too
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L679)).
+
+### Added
+
+- "+ Add" in each zone opens "Add to Rows" (or the zone's name): every field with its type and the
+  field list's search. A field placed elsewhere shows its zone and moves. A pick that would change
+  nothing is disabled with its reason. Values takes a field again, and Filters opens the field's
+  filter first. The focus goes to the new chip, and a status region says what happened. Test ids:
+  `add-field-<zone>`, `add-pick-<field>`, `zones-status`. New labels: `addField`, `addFieldTo`,
+  `movedFrom`; the menu adds `addAlready`, `addMoves` and `addSecond`
+  ([#581](https://github.com/eizedev/pivotkit/issues/581)).
+- The `zones` attribute (`"open"` or `"folded"`) sets whether the zones start open or folded. Without it,
+  the report's height decides ([#580](https://github.com/eizedev/pivotkit/issues/580)).
+- Chart settings › Layout folds the groups of Rows in the words of the fields: "Show each Country",
+  "Show Region only". Table settings' Collapse all says what it keeps
+  ([#580](https://github.com/eizedev/pivotkit/issues/580)).
+- Theme tokens for the zones' section (`--pk-section-*`) and the tab shown (`--pk-tab-mark`)
+  ([#580](https://github.com/eizedev/pivotkit/issues/580)).
+- The data's date range before filters ("Data before filters: …"): in the footer next to the row count, and in a date
+  field's "i". The title of a cyclic grouping such as "Month of year" in the table and the chart
+  says which years it combines: "Date by month of year · 2023–2025 combined". With one year left,
+  month and quarter items carry it ("Jan 2025"); weekday, hour and week say "· 2025 only" in the
+  title. Exports keep the plain items and names.
+  Group lists the data's range first and shows hints from the data, under "One item per period"
+  and "Same period, years combined" ([#109](https://github.com/eizedev/pivotkit/issues/109)).
+- The chart's zoom slider, by mouse, touch and keyboard, the legend that hides and shows series in
+  the view, and 100 % stacked bars and areas ([#36](https://github.com/eizedev/pivotkit/issues/36)), ([#575](https://github.com/eizedev/pivotkit/issues/575)).
+- The `colorMap` property: a fixed colour per series or slice name. Export → Copy chart image, the
+  `pivot-export` kind `"copy-chart"`, colours in Display › Series and the share in Display › Tooltip ([#54](https://github.com/eizedev/pivotkit/issues/54)).
+- Reference lines in the chart: Display › **Reference lines** with **Average**, **Trend** and a
+  **Target** ([#48](https://github.com/eizedev/pivotkit/issues/48)). ECharts' markLine component
+  draws them: about 6 KiB gzip more in the chart's chunk.
+- `drill-down-export` (boolean attribute) and the `drillDownExport` property: the drill-down panel's
+  copy and download while `export-data` is off. As pivotkit-react's `drillDownExport`.
+
+### Changed
+
+- The open zones are shelves: each zone's title, "i" and "+ Add" at its left, its chips beside them.
+  Shelves sit side by side while they fit and take a line of their own when they need it. The dashed
+  drop outline shows only while something is dragged. On a phone, "+ Add" sits at the right end of
+  the shelf's title row. A report with no field placed starts with its zones open, whatever its
+  height, unless `zones` says otherwise. The empty report's steps and the empty zones' hints name
+  "+ Add" too. A value that is in the view twice is "Sum of Revenue (2)" on its chip and in the
+  table. New tokens: `--pk-shelf-gap`, `--pk-shelf-pad`,
+  `--pk-shelf-min`, `--pk-chip-gap`, `--pk-chip-h`, `--pk-add-gap`, `--pk-add-hover`
+  ([#581](https://github.com/eizedev/pivotkit/issues/581)).
+- The chart's tooltip names the element under the pointer, with a stack's total. Display →
+  **Tooltip**, **All series** lists every series at the category
+  ([#376](https://github.com/eizedev/pivotkit/issues/376), [#106](https://github.com/eizedev/pivotkit/issues/106)).
+
+- The drill-down panel's copy and download follow `export-data`. Without it, the panel shows the
+  rows but offers no copy and no download ([#263](https://github.com/eizedev/pivotkit/issues/263)).
+- The first load is about 1.7 KiB smaller: pivotkit-core's ECharts option loads with the chart
+  ([#546](https://github.com/eizedev/pivotkit/issues/546)).
+- The first load grows by about 0.5 KiB gzip: the table measures whether its row labels fit before
+  the first paint ([#584](https://github.com/eizedev/pivotkit/issues/584)). With the other changes of this release, the first-load budget is 181 KiB ([#546](https://github.com/eizedev/pivotkit/issues/546)).
+- `npm run size` names the zlib it measures with. It says when the sizes can differ from CI's, as
+  with a Node that uses the system's zlib ([#546](https://github.com/eizedev/pivotkit/issues/546)).
+- The row count under the result says how many of the data's rows the filters keep, as
+  pivotkit-react's ([#108](https://github.com/eizedev/pivotkit/issues/108)).
+
+### Fixed
+
+- On a touch screen, a menu's rows and its Back row are at least 44 px high. The chart's tooltip
+  names the element under the pointer after a redraw too. Both as in pivotkit-react
+  ([#582](https://github.com/eizedev/pivotkit/issues/582), [#576](https://github.com/eizedev/pivotkit/issues/576)).
+- The chart on a touch screen, a heatmap's colours in a form such as `oklch()` and the tooltip of a
+  pie or heatmap with a field on Columns, as pivotkit-react's ([#538](https://github.com/eizedev/pivotkit/issues/538),
+  [#386](https://github.com/eizedev/pivotkit/issues/386), [#537](https://github.com/eizedev/pivotkit/issues/537)).
+- A view's locale or a `locale` attribute that the browser has no data for, such as `xx-XX`, no
+  longer takes the machine's locale, as in pivotkit-react ([#552](https://github.com/eizedev/pivotkit/issues/552)).
+- Export → Source data is off while the data have no rows, and a relative date filter names no day
+  from today on as having no data while the data have no date after today, as in pivotkit-react ([#585](https://github.com/eizedev/pivotkit/issues/585), [#586](https://github.com/eizedev/pivotkit/issues/586)).
+- The element bundles pivotkit-core's chart labels at small sizes: slanted category names leave the
+  plot its height, a donut's outside labels stay whole, the value at the end of a horizontal bar is
+  not cut, and a heatmap names every row that has room ([#228](https://github.com/eizedev/pivotkit/issues/228), [#229](https://github.com/eizedev/pivotkit/issues/229),
+  [#230](https://github.com/eizedev/pivotkit/issues/230), [#231](https://github.com/eizedev/pivotkit/issues/231)).
+- The zones fold when they no longer fit the element's box, also when the box keeps its size, as
+  pivotkit-react's ([#93](https://github.com/eizedev/pivotkit/issues/93)).
+
+## [0.7.0] - 2026-11-16
+
+### Upgrading from 0.6
+
+What a page checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L803) has the details.
+
+- Export → HTML report carries the dark colours set on the element. On a dark screen a colour
+  scale's middle colour (`--pk-scale-mid`) is the one the dark theme sets, not the light one
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1280)).
+- A field's Filter level shows its rules in a single column as wide as the menu, in every browser.
+  Tests or screenshots of that form take the new layout.
+
+### Changed
+
+- Bundles pivotkit-core 0.7.0, pivotkit-react 0.7.0 and pivotkit-report 0.3.0.
+
+### Fixed
+
+- The element bundles pivotkit-react's fix of a field's Filter level: its rules show in the WebKit
+  of Playwright 1.65 (build 2388), in a single column as wide as the menu, in every browser
+  ([#474](https://github.com/eizedev/pivotkit/issues/474)).
+- The element bundles pivotkit-react's Export → HTML report with the dark colours set on the element
+  (`pivot-report[data-pk-theme="dark"]`), for a reader on a dark screen
+  ([#385](https://github.com/eizedev/pivotkit/issues/385)).
+- The element bundles pivotkit-react's fix of Print or save as PDF: the print dialog opens in the
+  click itself, also on a hidden page ([#210](https://github.com/eizedev/pivotkit/issues/210)).
+- The element bundles pivotkit-react's fix of a menu's button in Safari and other WebKit browsers: a
+  second click on it closes the menu ([#393](https://github.com/eizedev/pivotkit/issues/393)).
+
 ## [0.6.1] - 2026-11-14
 
 ### Added
@@ -41,7 +373,7 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ### Upgrading from 0.5
 
-What a page checks; the [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-5) has the details.
+What a page checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1490) has the details.
 
 - Export → **CSV file (.csv)** is called **Table as CSV (.csv)**; the `pivot-export` kind `"csv"`
   stays. Tests or screenshots that look for the old text take the new one.
@@ -72,7 +404,7 @@ What a page checks; the [upgrade page](https://pivotkit.eize.dev/getting-started
 
 ### Upgrading from 0.4
 
-What a host checks; the [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-4) has the details.
+What a host checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1554) has the details.
 
 - **Breaking:** views, view files and links are written in format version 2; pivotkit 0.4 refuses
   them as newer. Version 1 loads with the same result.
@@ -379,7 +711,15 @@ First release.
   thousands separators, CSV percentages and calculations as the table shows them, heatmaps without
   grey empty cells.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.6.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.12.0...HEAD
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.11.0...pivotkit-element@0.12.0
+[0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.10.0...pivotkit-element@0.11.0
+[0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.9.0...pivotkit-element@0.10.0
+[0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.8.2...pivotkit-element@0.9.0
+[0.8.2]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.8.1...pivotkit-element@0.8.2
+[0.8.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.8.0...pivotkit-element@0.8.1
+[0.8.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.7.0...pivotkit-element@0.8.0
+[0.7.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.6.1...pivotkit-element@0.7.0
 [0.6.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.6.0...pivotkit-element@0.6.1
 [0.6.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.5.0...pivotkit-element@0.6.0
 [0.5.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.4.0...pivotkit-element@0.5.0

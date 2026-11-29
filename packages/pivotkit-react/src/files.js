@@ -6,8 +6,11 @@
 /** Characters no file system takes, path separators and control characters. */
 // eslint-disable-next-line no-control-regex
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001F\u007F]+/g;
-/** Names Windows reserves for devices, with or without an extension. */
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
+/**
+ * Names Windows reserves for devices, also before an extension ("NUL.tar.gz" is NUL), with the
+ * superscript digits it counts as digits (COM¹): Microsoft's "Naming Files, Paths, and Namespaces".
+ */
+const RESERVED = /^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(\.|$)/i;
 
 /**
  * A file name without extension from the host's `fileName`: no path, no characters a file system
@@ -106,4 +109,25 @@ export async function copyText(text, container) {
     field.remove();
     before?.focus?.({ preventScroll: true });
     return ok;
+}
+
+/**
+ * Puts an image on the clipboard (the chart's PNG). The write starts in the click: Safari allows it
+ * only there. false where the page has no clipboard for images, or the browser refuses.
+ * @param {Blob} blob  image/png
+ * @param {{ clipboard?: { write: (items: any[]) => Promise<void> }, ClipboardItem?: any }} [env]  the
+ *   browser's, by default
+ * @returns {Promise<boolean>}
+ */
+export async function copyImage(blob, env = { clipboard: typeof navigator !== "undefined" ? navigator.clipboard : undefined, ClipboardItem: typeof ClipboardItem !== "undefined" ? ClipboardItem : undefined }) {
+    const { clipboard, ClipboardItem: Item } = env;
+    if (!clipboard || typeof clipboard.write !== "function" || typeof Item !== "function") {
+        return false;
+    }
+    try {
+        await clipboard.write([new Item({ [blob.type || "image/png"]: blob })]);
+        return true;
+    } catch {
+        return false;
+    }
 }

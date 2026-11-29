@@ -1,0 +1,215 @@
+# Releasing
+
+Only maintainers release. This page is their checklist.
+
+The release workflow (`.github/workflows/release.yml`) stages each package on npm.
+A maintainer approves the staged version with two-factor authentication. Then it goes live.
+
+## Publish order
+
+Release packages in this order. It follows their run-time dependencies.
+
+1. `pivotkit-core` - no dependency of its own
+2. `pivotkit-xlsx` - core
+3. `pivotkit-report` - core
+4. `pivotkit-react` - core, report
+5. `pivotkit-element` - bundles core, react and report as devDependencies
+6. `pivotkit-node` - core, report, xlsx
+7. `pivotkit-cli` - core, node, report, xlsx
+8. `pivotkit-server` - core, node, report, xlsx, element as an optional peer (the viewer page),
+   and cli by name
+9. `pivotkit-mcp` - report, server
+
+- pivotkit-cli and pivotkit-server import `pivotkit-node/files` and `pivotkit-node/rest`.
+  Release pivotkit-node before them when it changed.
+  Before you release either, give its first version the [one-time setup](#one-time-setup).
+- When pivotkit-node's minor moves, release pivotkit-cli and pivotkit-server in the same round.
+- pivotkit-server imports `pivotkit-report/operations`. Release it before when it changed.
+- Release pivotkit-mcp after pivotkit-server whenever pivotkit-server changed.
+- pivotkit-server loads pivotkit-cli for its `cli` command, and pivotkit-mcp, by name.
+  It depends on neither, so there is no cycle. Its tests use both as devDependencies.
+- When pivotkit-core's minor moves, release every package that depends on it.
+  Do this even without changes of their own.
+  In 0.x a caret range admits one minor only, so a host would otherwise get two copies.
+- `tests/ci.test.js` requires every range to be the version in this repository.
+
+## Each release
+
+### 1. Walk through the docs
+
+- `npm pack` every package.
+- Install the tarballs in fresh projects.
+- Follow each getting-started page and the CLI's "Try it" exactly as written.
+- Fix what does not run.
+- Have someone who did not write it review the whole documentation against the release: READMEs, package READMEs, the docs site and the changelogs.
+
+### 2. Prepare one pull request
+
+- Move the `[Unreleased]` entries of `packages/<package>/CHANGELOG.md` under the new version and date.
+- On the upgrading page, rename "In the next release" to "From 0.x to 0.y" and remove the section of
+  the release before; its breaks stay in the changelogs.
+- Set `version` in `packages/<package>/package.json`.
+  Pick it by [docs/versioning.md](docs/versioning.md). From 1.0.0, only a major removes a deprecated thing.
+- Update the caret range or devDependency of every package that uses it.
+- Update `examples/reader-plugin/package.json` too. It takes pivotkit-core from npm.
+- Update the statements that name the current version. `tests/ci.test.js` checks them:
+  - the pivotkit row of `docs/compare.md`, version and date
+  - the example's `generator` in `docs/reference/view-file.md`
+  - the pivotkit-core minor pivotkit-xlsx needs, in `docs/reference/plugins.md`
+  - pivotkit-server's full version in `docs/getting-started/server-in-5-minutes.md`:
+    every image tag, the release tag `pivotkit-server@<version>` and `PIVOTKIT_VERSION`
+  - the release tag `pivotkit-server@<version>` in `docs/getting-started/kubernetes.md`
+  - the image tag of the docker line in `README.md`
+  - the example version in `docker/compose*.example.yml` and `docker/kubernetes.example.yaml`
+- Two more files carry a version. Their package's tests check them:
+  - `docs/openapi.json`. Run `node scripts/openapi.js`.
+  - `packages/pivotkit-mcp/.claude-plugin/plugin.json`
+- Write the release summary for the maintainer: every user-visible change, with a screenshot where
+  it shows. The maintainer reads it before the tag.
+- Merge the pull request.
+
+### 3. Tag
+
+- Wait for CI on main. The `build` job needs a green CI run of the push to main for the tagged commit.
+  A CI run that is still going or that someone cancelled fails it: re-run the job once CI is green.
+- Tag the merge commit `<package>@<version>`.
+- Push one tag at a time, in publish order. Push the next only after the previous one is live.
+- Push the pivotkit-server tag right after the release pull request is merged. The docs site deploys
+  on every push to main, and `docs/getting-started/server-in-5-minutes.md` and
+  `docs/getting-started/kubernetes.md` link files at the tag `pivotkit-server@<version>`. Until the
+  tag exists, those links fail.
+- The `build` job runs `scripts/check-release.js --published`. It fails when:
+  - a dependency of this repository still has `[Unreleased]` entries, or
+  - that dependency is not on npm at this commit's version.
+- After such a failure, publish the dependency and re-run the job.
+
+### 4. Approve on npm
+
+- The `build` job checks tag, version, main and CI.
+- It packs the tarball right after the install. Then it runs lint, types and tests.
+- Before the pack, only the compilers and bundlers run: tsc and the package's prepack (esbuild).
+  The pack needs them.
+- Lint, the tests and their dependencies run after the pack. They cannot change the tarball.
+- It records the tarball's integrity right after the pack. `publish` refuses a tarball with another one.
+- The `publish` job waits for an environment reviewer.
+- Before approving, read `.github/workflows/release.yml` at the tag. That version runs.
+- `publish` stages the tarball with provenance (`npm stage publish`).
+- Provenance comes from the workflow's `--provenance`, not from `publishConfig`.
+- Staging needs npm 11.15.0 or later. Trusted publishing needs Node 22.14.0 or later.
+- `publish` runs the npm version that `NPM_VERSION` pins in `.github/workflows/release.yml`.
+  It installs npm only from a tarball whose integrity matches `NPM_INTEGRITY` there.
+- To raise npm, change both values in one commit. `npm view npm@<version> dist.integrity` prints the integrity.
+  Take it on a machine you trust, not in a CI run: CI compares against it and cannot check it.
+- The run's summary names the tarball and its integrity.
+- To check the staged tarball itself, fetch it with `npm stage download <stage-id>`.
+  `echo "sha512-$(openssl dgst -sha512 -binary <file> | openssl base64 -A)"` must print the summary's integrity.
+- Check name, version and publisher. Then approve with two-factor authentication:
+
+```bash
+npm stage list <package>
+npm stage approve <stage-id>   # or: npm stage reject <stage-id>
+```
+
+- You can also approve on npmjs.com, account settings, tab Staged Packages.
+- No workflow token can approve. An unapproved version never goes live.
+- After approval, `npm view <package>@<version> dist.integrity` shows the integrity from the summary.
+- If nobody approves it, the next tag's `check-release.js --published` fails. The GitHub release waits too.
+- Approve pivotkit-server promptly. Then push, and approve, pivotkit-mcp right away. The image is
+  public as soon as you push the pivotkit-server tag ([below](#the-container-image)).
+
+### 5. GitHub release
+
+- Publish a GitHub release for each tag. Its text: a short summary, a link to the CHANGELOG, and a
+  section `## Contributors`.
+- `## Contributors` thanks everyone whose pull request is in the release and who is neither a
+  maintainer (`.github/CODEOWNERS`) nor a bot, also for tests, CI and docs that the CHANGELOG leaves
+  out. One line per person: `@login: #n, #m. Thank you!`, or
+  `@login made their first contribution: #n, #m. Thank you!` when they had no merged pull request
+  here before (`gh pr list --author <login> --state merged`).
+- Find them with `gh pr list --state merged --search "merged:>=<date of the round's previous tag>" --json number,author,files`.
+  A package's release names the pull requests that touch it. Pull requests that touch no package
+  (docs, CI, root tests) go into the round's last release, and the round's discussion names everyone.
+- Announce the round in one discussion of its own, not on a package's release: a discussion made with
+  `gh release create --discussion-category` takes that package's title. After the round's last
+  release, create it in Announcements with the title `pivotkit <version of pivotkit-core>`, such as
+  `pivotkit x.y.z`. Its text sums up the round, links the release of every package in it
+  and ends with `## Contributors` for everyone in the round. `gh` has no command for it; use the
+  GraphQL API:
+
+  ```sh
+  gh api graphql -f query='{repository(owner:"eizedev",name:"pivotkit"){id discussionCategories(first:20){nodes{id name}}}}'
+  gh api graphql -f query='mutation($r:ID!,$c:ID!,$t:String!,$b:String!){createDiscussion(input:{repositoryId:$r,categoryId:$c,title:$t,body:$b}){discussion{url}}}' \
+    -f r=<repository id> -f c=<id of Announcements> -f t="pivotkit x.y.z" -F b=@round.md
+  ```
+
+- A release also publishes the documentation site (`.github/workflows/docs.yml`).
+- The site build uses the newest release tag on main, whichever release started it.
+- To publish the site by hand: Actions, Docs site, Run workflow, input `tag`.
+- The input `tag` may be any release tag, or `main` for a preview.
+
+## The container image
+
+`.github/workflows/image.yml` builds `ghcr.io/eizedev/pivotkit` on each `pivotkit-server@<version>` tag.
+
+- It pushes the image to ghcr as soon as you push the tag: `<version>`, `<major>.<minor>` and
+  `latest`, for example `0.2.0`, `0.2` and `latest`. It does not wait for the npm approval.
+- Until a maintainer approves pivotkit-server and pivotkit-mcp on npm, the image holds versions
+  npm does not offer yet.
+- It builds for linux/amd64 and linux/arm64.
+- It attaches provenance and an SBOM and signs with cosign, keyless.
+- Pull requests build and smoke-test it without pushing.
+- The docs name the image by pivotkit-server's version.
+- A new base image: update both digests in `docker/Dockerfile`.
+
+```bash
+docker buildx imagetools inspect <image>:<tag>   # shows the index digest
+```
+
+## One-time setup
+
+Done once. A new package needs steps 1 and 2 at its first release.
+`npm view <package>` answers E404 when a package is not on npm yet.
+All nine packages publish through staging: their trusted publishers have "Allow npm publish" unchecked.
+
+1. Create the package on npm by hand with a placeholder version `0.0.0-stage`. It must not be the
+   version in this repository: the release tag stages that one, and npm refuses a version twice.
+   The placeholder is a folder of its own with a `package.json` (`name`, `"version": "0.0.0-stage"`,
+   `"description": "Temporary package placeholder for staged publishing"`, `license`, `repository`
+   with the package's `directory`) and a short README. In that folder:
+
+   ```bash
+   npm pack --pack-destination ..
+   npm publish ../<package>-0.0.0-stage.tgz --access public --tag stage
+   ```
+
+   npm requires `--tag` for a prerelease version. On a first publish npm still points `latest` at the
+   placeholder; the first approved release moves `latest` to the real version.
+
+   Use an npm account with two-factor authentication.
+2. On npm, add a trusted publisher to each package:
+   - owner `eizedev`, repository `pivotkit`, workflow `release.yml`, environment `npm`
+   - "Allow npm publish" unchecked and no dist-tag action. The workflow can then only stage.
+   - A new trusted publisher expires unless it publishes within two days.
+     Create it when the next release is ready.
+   - Then set publishing access to "Require two-factor authentication and disallow tokens" on each package.
+3. Create the environment `npm` with required reviewers. Deploy from tags `*@*` only.
+4. Add a tag ruleset for `*@*`: only maintainers create, move or delete release tags.
+5. Set the repository variable `NPM_RELEASE_ENABLED` to `true`.
+
+For the container image:
+
+1. The first publishing run creates the package on GHCR.
+2. Make it public. Check that this repository has write access in the "Manage Actions access" section.
+3. Set the repository variable `IMAGE_RELEASE_ENABLED` to `true`.
+
+## Why the setup looks like this
+
+- No npm token is stored in GitHub.
+- The `build` job has no publishing right. Only `publish` holds the OIDC token.
+- Provenance attests the workflow and the commit. It does not prove `dist/` is unaltered.
+- `build` packs before lint, types and tests run. Only tsc and the package's own build run before the pack.
+- `publish` checks the tarball's integrity, and that its name and version match the tag.
+- `publish` installs npm only from a tarball whose sha512 is committed in `release.yml`. Node comes from `setup-node`.
+- No check compares a package's imports with the lowest core version its range admits.
+  Exact ranges and `check-release.js` cover that instead.
+- `npm run pack:check` shows what would be published. It fails while a package is `"private": true`.

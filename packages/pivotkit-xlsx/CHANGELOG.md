@@ -6,6 +6,74 @@ All notable changes to `pivotkit-xlsx` are documented in this file. The format i
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-29
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.12.0` (was `^0.11.0`): a host updates both together, or it gets
+  two copies of pivotkit-core.
+- Depends on read-excel-file 9.3.20 (was 9.3.17). The reader loads 33.5 KiB gzip.
+- The README says that people drop a workbook onto the report, pick its sheet in the preview and
+  check each column's type, with a link to loading your own data.
+
+## [0.8.0] - 2026-11-26
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.11.0` (was `^0.10.0`): a host updates both together, or it gets
+  two copies of pivotkit-core.
+- The README says that a minor release of 0.x can break things, with links to Versioning and Upgrading.
+
+## [0.7.0] - 2026-11-24
+
+### Fixed
+
+- The column check before parsing counts a row as wide as the parser builds it. A row whose cells
+  all name one column, such as `A1`, `A2` and `A3`, is as wide as its number of cells. Such a row
+  over `limits.columns` or `limits.importCells` is refused before the sheet is parsed.
+- A sheet name with a raw `>` in its quoted value, such as `name="A>B"`, names the sheet. That is
+  legal XML, though Excel writes `&gt;`. pivotkit-xlsx refused such a workbook as having no worksheet.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.10.0` (was `^0.9.0`): a host updates both together, or it gets
+  two copies of pivotkit-core.
+- A text cell's number that both notations read reads in the notation of the `locale`, as in a
+  comma-separated file, with the note `DECIMAL_MARK`. Before, such a cell read as German when it
+  had a comma and as English when it had a point, in every locale:
+  - `"1,234"` reads as 1.234 in a German locale, as before, and as 1234 in an English one.
+  - `"1.500"` reads as 1500 in a German locale, where it read as 1.5, and as 1.5 in an English one.
+
+  A column whose other values fit only one notation reads in that one, as `"2,5"` makes a column
+  German. Needs the pivotkit-core of the same release.
+- The XML checks of a workbook are split into smaller files: the declaration check, the guard, the
+  sheet filter, the entry count, and how the parser reads tags and attributes. A workbook reads the
+  same, and the messages stay the same.
+
+## [0.6.0] - 2026-11-22
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.9.0` (was `^0.8.0`): a host updates both together, or it gets
+  two copies of pivotkit-core.
+- **Breaking:** needs Node 24 or later. Node 22 is no longer supported
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+- Depends on read-excel-file 9.3.17 (was 9.3.14). The reader loads 32.5 KiB gzip.
+
+## [0.5.0] - 2026-11-18
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.8.0` (was `^0.7.0`): a host updates both together, or it gets
+  two copies of pivotkit-core.
+
+## [0.4.0] - 2026-11-16
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.7.0` (was `^0.6.1`): a host updates both together, or it gets
+  two copies of pivotkit-core.
+
 ## [0.3.1] - 2026-11-14
 
 ### Fixed
@@ -85,7 +153,13 @@ First release.
   worker is started and a strict Content-Security-Policy works. `dist/` holds a bundle for pages
   without a bundler, with `THIRD_PARTY_LICENSES.txt`.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.3.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.9.0...HEAD
+[0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.8.0...pivotkit-xlsx@0.9.0
+[0.8.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.7.0...pivotkit-xlsx@0.8.0
+[0.7.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.6.0...pivotkit-xlsx@0.7.0
+[0.6.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.5.0...pivotkit-xlsx@0.6.0
+[0.5.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.4.0...pivotkit-xlsx@0.5.0
+[0.4.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.3.1...pivotkit-xlsx@0.4.0
 [0.3.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.3.0...pivotkit-xlsx@0.3.1
 [0.3.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.2.0...pivotkit-xlsx@0.3.0
 [0.2.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-xlsx@0.1.0...pivotkit-xlsx@0.2.0

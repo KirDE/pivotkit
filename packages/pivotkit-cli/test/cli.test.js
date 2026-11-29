@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { encodeViewLink } from "pivotkit-core/link";
 import { BY_REGION, SALES_CSV, run, tempDir } from "./helpers.js";
@@ -21,6 +21,7 @@ test("help: pivotkit, a command's help and help <command>; an unknown command is
     assert.equal(top.code, 0);
     for (const c of ["render", "validate", "describe", "completion", "help"]) assert.ok(top.stdout.includes(`  ${c} `), c);
     assert.match(top.stdout, /Exit codes: 0 done, 1 findings/);
+    assert.match(top.stdout, /3 the sign-in has ended/);
     const render = await run(["render", "--help"]);
     assert.equal(render.code, 0);
     assert.match(render.stdout, /-o, --output <file>/);
@@ -29,10 +30,32 @@ test("help: pivotkit, a command's help and help <command>; an unknown command is
     const wrong = await run(["rendr"]);
     assert.equal(wrong.code, 2);
     assert.equal(wrong.stdout, "");
-    assert.match(wrong.stderr, /unknown command "rendr"; did you mean render\?/);
+    assert.equal(wrong.stderr, 'pivotkit: unknown command "rendr"; did you mean render? run "pivotkit --help"\n');
     const flag = await run(["render", "--formt", "csv"]);
     assert.equal(flag.code, 2);
-    assert.match(flag.stderr, /unknown option --formt for "render"; did you mean --format\?/);
+    assert.equal(flag.stderr, 'pivotkit: unknown option "--formt"; did you mean --format? run "pivotkit render --help"\n');
+    // an option before the command: where it goes; the JSON names the command, not the option
+    const early = await run(["--json", "sources"]);
+    assert.equal(early.code, 2);
+    const envelope = JSON.parse(early.stdout);
+    assert.equal(envelope.command, "sources");
+    assert.equal(envelope.error.message, '"--json" comes after the command: pivotkit sources --json; run "pivotkit --help"');
+    assert.equal((await run(["--bogus"])).stderr, 'pivotkit: unknown option "--bogus"; run "pivotkit --help"\n');
+    // Node's own parse error ends with a full stop: it goes before the "; run"
+    const parseError = JSON.parse((await run(["render", "x.csv", "--title", "--json"])).stdout).error.message;
+    assert.match(parseError, /--title/);
+    assert.match(parseError, /[^.]; run "pivotkit render --help"$/);
+    // a message of pivotkit's own that ends in "..." keeps it
+    const suggestOnly = await run(["describe", "sales.csv", "--rows", "Region"], { cwd: fixtureDir() });
+    assert.equal(suggestOnly.code, 2);
+    assert.equal(suggestOnly.stderr, 'pivotkit: --rows acts with --suggest only: pivotkit describe <data> --suggest --rows ...; run "pivotkit describe --help"\n');
+    // run as "pivotkit-server cli", the pointers name that
+    const { main } = await import("../src/cli.js");
+    const err = [];
+    const io = { stdin: process.stdin, stdout: { write() {} }, stderr: { write: (t) => err.push(t) }, env: {}, cwd: process.cwd(), program: "pivotkit-server cli" };
+    assert.equal(await main(["render", "--bogus"], io), 2);
+    assert.equal(await main(["bogus"], io), 2);
+    assert.deepEqual(err, ['pivotkit: unknown option "--bogus"; run "pivotkit-server cli render --help"\n', 'pivotkit: unknown command "bogus"; run "pivotkit-server cli --help"\n']);
 });
 
 test("--version names the CLI, pivotkit-report and pivotkit-core", async () => {
@@ -97,6 +120,10 @@ test("--locale, --time-zone and --now are checked by every command, and name the
         assert.equal(flag.code, 2, command[0]);
         assert.match(flag.stderr, /--locale "not_a_locale" is not a locale tag/);
         assert.ok(!flag.stderr.includes("options.locale") && !flag.stderr.includes("from PIVOTKIT"));
+        // well-formed, but no locale this runtime knows: Intl would take the machine's (#552)
+        const unknown = await run([...command, "--locale", "xx-XX"], { cwd: dir });
+        assert.equal(unknown.code, 2, command[0]);
+        assert.match(unknown.stderr, /--locale "xx-XX" is not a locale tag/);
         const zone = await run([...command, "--time-zone", "Mars/Olympus"], { cwd: dir });
         assert.equal(zone.code, 2, command[0]);
         assert.match(zone.stderr, /--time-zone "Mars\/Olympus" is not a time zone/);
@@ -131,7 +158,7 @@ test("-o: the format from the extension, a file replaced whole, --json with the 
     const html = readFileSync(join(dir, "out.html"), "utf8");
     assert.ok(html.startsWith("<!doctype html>") && html.includes("<h1>By region</h1>") && !html.includes("old content"));
     // no temporary file is left next to it
-    assert.deepEqual(execFileSync("ls", ["-A", dir], { encoding: "utf8" }).trim().split("\n").sort(), ["out.html", "sales.csv", "view.json"]);
+    assert.deepEqual(readdirSync(dir).sort(), ["out.html", "sales.csv", "view.json"]);
     const noFile = await run(["render", "view.json", "--data", "sales.csv", "--json"], { cwd: dir });
     assert.equal(noFile.code, 2);
     assert.equal(JSON.parse(noFile.stdout).error.code, "JSON_NEEDS_OUTPUT");
@@ -159,6 +186,23 @@ test("exit 1: an error in the view writes nothing; --lenient writes it and still
     assert.equal(JSON.parse(loose.stdout).findings.find((f) => f.severity === "warning").code, "unknownKey");
     const strict = await run(["validate", warn, "--data", "sales.csv", "--strict"], { cwd: dir });
     assert.equal(strict.code, 1);
+    // render with --strict and a warning only: the note names --strict, not errors the view does not have
+    const strictRender = await run(["render", warn, "--data", "sales.csv", "-o", "out2.csv", "--strict"], { cwd: dir });
+    assert.equal(strictRender.code, 1);
+    assert.match(strictRender.stderr, /nothing written: --strict counts the view's warnings as errors\./);
+    assert.doesNotMatch(strictRender.stderr, /the view has errors/);
+});
+
+test("exit 2 for two inputs where one would be left out: a view next to --link, data next to --data in describe", async () => {
+    const dir = fixtureDir();
+    const link = `https://example.test/report#pivot=${encodeViewLink(BY_REGION)}`;
+    const both = await run(["render", "view.json", "--link", link, "--data", "sales.csv", "-o", "x.csv", "--json"], { cwd: dir });
+    assert.equal(both.code, 2);
+    assert.equal(JSON.parse(both.stdout).error.code, "VIEW_AND_LINK");
+    writeFileSync(join(dir, "other.csv"), "Region,Units\nNorth,1\n");
+    const twice = await run(["describe", "sales.csv", "--data", "other.csv", "--json"], { cwd: dir });
+    assert.equal(twice.code, 2);
+    assert.equal(JSON.parse(twice.stdout).error.code, "DATA_TWICE");
 });
 
 test("exit 2 with the kind in --json: usage, a missing file, a limit, a bad template", async () => {
@@ -187,7 +231,7 @@ test("a file over fileBytes is refused before it is read (a sparse file of 101 M
     const r = await run(["describe", "huge.csv"], { cwd: dir });
     assert.equal(r.code, 2);
     assert.match(r.stderr, /huge\.csv: 105,906,176 bytes exceed the limit of 104,857,600 \(limits\.fileBytes\)/);
-    assert.ok(Date.now() - started < 10_000);
+    assert.ok(Date.now() - started < 10_000); // wall time: event latency (a child process)
 });
 
 test("--allow-dir is a hard limit: a link out of it, .. and an output outside are refused; inside works", async () => {
@@ -325,17 +369,6 @@ test("XLSX data: a workbook is read with pivotkit-xlsx; unpacking more than the 
     assert.equal(JSON.parse(bomb.stdout).error.code, "LIMIT_EXCEEDED");
 });
 
-test("a reader's limit error is a limit: LIMIT_EXCEEDED, and INVALID_FILE with reason LIMIT of pivotkit-xlsx 0.1.0", async () => {
-    const { PivotkitError } = await import("pivotkit-core");
-    const { asCliError } = await import("../src/errors.js");
-    const now = asCliError(new PivotkitError("LIMIT_EXCEEDED", '"book.xlsx" has more than 5 parts in its ZIP directory (limits.archiveEntries)', { limit: "archiveEntries", value: 9, max: 5, file: "book.xlsx" }), "book.xlsx");
-    assert.deepEqual([now.kind, now.code], ["limit", "LIMIT_EXCEEDED"]);
-    const before = asCliError(new PivotkitError("INVALID_FILE", '"book.xlsx": the workbook has 9 parts, more than 5 (limits.archiveEntries).', { reason: "LIMIT", file: "book.xlsx", limit: "archiveEntries", value: 9, max: 5 }), "book.xlsx");
-    assert.deepEqual([before.kind, before.code], ["limit", "LIMIT"]);
-    const damaged = asCliError(new PivotkitError("INVALID_FILE", '"book.xlsx": damaged', { reason: "DAMAGED", file: "book.xlsx" }), "book.xlsx");
-    assert.deepEqual([damaged.kind, damaged.code], ["io", "DAMAGED"]);
-});
-
 test("a view file's field types decide how a CSV column is read: text that looks like a number stays text", async () => {
     const dir = tempDir();
     // product codes of text, as a host's data had them; a CSV cannot say so, the view file can
@@ -372,4 +405,51 @@ test("a view file's type that the data's values do not fit is not applied: a war
     // the values stay: never blanked by a type that does not fit
     assert.match(readFileSync(join(dir, "out.csv"), "utf8"), /many,1/);
     assert.equal((await run(["render", "view.pivotkit.json", "--data", "data.csv", "-f", "csv", "--strict"], { cwd: dir })).code, 1);
+});
+
+test("render: a chart view as xlsx warns that the workbook holds the table; --strict exits 1 for it (#360)", async () => {
+    const dir = fixtureDir();
+    writeFileSync(join(dir, "chart.json"), JSON.stringify({ ...BY_REGION, view: { ...BY_REGION.view, display: "chart", chart: { type: "line" } } }));
+    const r = await run(["render", "chart.json", "--data", "sales.csv", "-o", "chart.xlsx"], { cwd: dir });
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /warning chartNotInXlsx: The workbook holds the table\. The chart is in html or svg\./);
+    assert.ok(existsSync(join(dir, "chart.xlsx")));
+    const strict = await run(["render", "chart.json", "--data", "sales.csv", "-o", "strict.xlsx", "--strict"], { cwd: dir });
+    assert.equal(strict.code, 1, strict.stderr);
+    assert.match(strict.stderr, /chartNotInXlsx/);
+    // the table view: no warning
+    const table = await run(["render", "view.json", "--data", "sales.csv", "-o", "table.xlsx"], { cwd: dir });
+    assert.equal(table.code, 0);
+    assert.doesNotMatch(table.stderr, /chartNotInXlsx/);
+});
+
+test("render --numbers shown|full and --flat-header: csv and json as a server writes them (#553)", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "t.csv"), "Region,Channel,Sales\nNorth,Web,0.1\nNorth,Web,0.2\nNorth,Shop,1.23456\nSouth,Web,2.5\n");
+    const layout = ["render", "t.csv", "--rows", "Region", "--cols", "Channel", "--values", "sum:Sales"];
+    // without the flags: full precision and a header row per column field
+    const full = await run([...layout, "-f", "csv"], { cwd: dir });
+    assert.equal(full.code, 0, full.stderr);
+    const lines = (text) => text.replace(/\r\n/g, "\n");
+    assert.equal(lines(full.stdout), "Channel,Shop,Web,Grand Total\nRegion,Sum of Sales,,\nNorth,1.23456,0.3,1.53456\nSouth,,2.5,2.5\nGrand Total,1.23456,2.8,4.03456\n");
+    assert.equal((await run([...layout, "-f", "csv", "--numbers", "full"], { cwd: dir })).stdout, full.stdout);
+    // the decimals the view shows, and one header row
+    const shown = await run([...layout, "-f", "csv", "--numbers", "shown", "--flat-header"], { cwd: dir });
+    assert.equal(shown.code, 0, shown.stderr);
+    assert.equal(lines(shown.stdout), "Region,Shop,Web,Grand Total\nNorth,1.23,0.3,1.53\nSouth,,2.5,2.5\nGrand Total,1.23,2.8,4.03\n");
+    // json rounds too; it has one shape, so --flat-header does nothing there and says so
+    const json = await run([...layout, "-f", "json", "--numbers", "shown", "--flat-header"], { cwd: dir });
+    assert.equal(json.code, 0, json.stderr);
+    assert.deepEqual(JSON.parse(json.stdout).rows[0].values, [1.23, 0.3, 1.53]);
+    assert.match(json.stderr, /--flat-header does nothing in json \(only in csv\)/);
+    const html = await run([...layout, "-f", "html", "--numbers", "shown"], { cwd: dir });
+    assert.match(html.stderr, /--numbers does nothing in html \(only in csv, json\)/);
+    // a value that is none of the choices is a usage error
+    const bad = await run([...layout, "-f", "csv", "--numbers", "rounded"], { cwd: dir });
+    assert.equal(bad.code, 2);
+    assert.match(bad.stderr, /--numbers/);
+    // the help names both
+    const help = await run(["render", "--help"]);
+    assert.match(help.stdout, /--numbers <how>/);
+    assert.match(help.stdout, /--flat-header/);
 });

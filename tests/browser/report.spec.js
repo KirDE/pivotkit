@@ -1,6 +1,11 @@
+// The report end to end in the playground: building it by drag and by menu, filters, the table and
+// the chart, exports and templates, theme and language, the layout at wide and narrow widths, the
+// virtual table of 100,000 rows and a result taller than its area.
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
-import { chipMenu, chips, drag, expect, openLevel, openSaveAs, tableRows, test, toolbar } from "./fixtures.js";
+import { DARK_TOKENS, LIGHT_TOKENS } from "pivotkit-report";
+import { chipMenu, chips, drag, expect, expectChartType, openLevel, openSaveAs, tableRows, test, toolbar } from "./fixtures.js";
+import { rgb } from "./report-contrast.js";
 
 test.describe("building a report", () => {
     test("the empty state explains the first steps; fields are added by drag and by menu", async ({ page }) => {
@@ -142,7 +147,8 @@ test.describe("filter, table and chart", () => {
         expect(count).toBeGreaterThan(0);
         // applied at once
         await west.locator("input").uncheck();
-        await expect(page.getByTestId("row-count")).toHaveText(`${(4000 - count).toLocaleString("en-US")} rows`);
+        // the rows the filter keeps of the data's (#108)
+        await expect(page.getByTestId("row-count")).toHaveText(`${(4000 - count).toLocaleString("en-US")} of 4,000 rows`);
         expect((await tableRows(page)).some((r) => r[0] === "West")).toBe(false);
         await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-chip-badge').first()).toBeVisible();
     });
@@ -154,7 +160,7 @@ test.describe("filter, table and chart", () => {
         await expect.poll(async () => (await tableRows(page)).length).toBe(before - 3);
         await page.getByRole("button", { name: "Expand Central" }).click();
         await expect.poll(async () => (await tableRows(page)).length).toBe(before);
-        await toolbar(page, "options");
+        await toolbar(page, "table-settings");
         await page.getByText("Row subtotals").click();
         await expect.poll(async () => (await tableRows(page)).some((r) => r[0].endsWith(" Total") && r[0] !== "Grand Total")).toBe(false);
     });
@@ -177,19 +183,17 @@ test.describe("filter, table and chart", () => {
     });
 
     test("table and chart, chart types, and the PNG export", async ({ page }) => {
-        // a window wide enough for the chart type's button (narrower, or with the Data button, it is in
-        // "More", after Views): the report without the Data button (import=off)
+        // the report without the Data button (import=off)
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto("?data=tickets&import=off");
         await page.getByTestId("show-chart").click();
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
-        // no type chosen yet: the data decides (bars for teams); the button says so, its name says what it is
-        await expect(page.getByTestId("chart-type")).toHaveText("Automatic");
-        await expect(page.getByTestId("chart-type")).toHaveAccessibleName("Chart type: Automatic");
-        await page.getByTestId("chart-type").click();
+        // no type chosen yet: the data decides (bars for teams); Chart settings names its group of types so
+        await expectChartType(page, "Automatic", "auto");
+        await page.getByTestId("view-settings").click();
         await page.getByTestId("chart-pie").click();
-        await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-pressed", "true");
-        await expect(page.getByTestId("chart-type")).toHaveAccessibleName("Chart type: Pie");
+        await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-selected", "true");
+        await expectChartType(page, "Pie", "pie");
         // the canvas has a text alternative
         await expect(page.getByTestId("chart-summary")).toContainText("Pie: Count of Ticket by Team.");
         await page.getByTestId("export").click();
@@ -233,7 +237,7 @@ test.describe("filter, table and chart", () => {
         // a preset of the host has no delete button
         await expect(page.getByRole("menuitem", { name: "Delete Open work per team (chart)" })).toHaveCount(0);
         await page.getByTestId("saved-view-Open work per team (chart)").click();
-        await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-selected", "true");
         await toolbar(page, "views");
         await page.getByTestId("saved-view-Teams only").click();
         await expect.poll(() => chips(page, "cols")).toEqual([]);
@@ -274,10 +278,10 @@ test.describe("theme, language and layout", () => {
         await expect(root).toHaveAttribute("data-pk-theme", "dark");
         await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
         await expect(root).toHaveAttribute("data-pk-theme", "light");
-        expect(await root.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
+        expect(await root.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb(LIGHT_TOKENS["--pk-surface"]));
         await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
         await expect(root).toHaveAttribute("data-pk-theme", "dark");
-        expect(await root.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(22, 24, 29)");
+        expect(await root.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb(DARK_TOKENS["--pk-surface"]));
     });
 
     test("German labels and number format, and the report's language", async ({ page }) => {
@@ -377,6 +381,7 @@ test("virtual table: a cut row label is shown whole in the status line, for a fo
     await cut.click();
     await expect(page.getByTestId("row-label")).toBeVisible();
     await wrap.evaluate((el) => { el.scrollTop += 2; });
+    // the label stays, also a moment after the scroll
     await page.waitForTimeout(100);
     await expect(page.getByTestId("row-label")).toBeVisible();
     await wrap.evaluate((el) => { el.scrollTop += 2000; });
@@ -430,6 +435,7 @@ test.describe("a result taller than its area scrolls inside it", () => {
             });
         for (let i = 0; i < 40 && !(await inside()); i++) {
             await page.mouse.wheel(0, 200);
+            // a hand's pace between turns; the loop reads where the target is after each
             await page.waitForTimeout(50);
         }
         return inside();
@@ -441,6 +447,12 @@ test.describe("a result taller than its area scrolls inside it", () => {
             await page.goto(`?empty&height=${height}`);
             const empty = page.getByTestId("empty-state");
             await expect(empty).toBeVisible();
+            // an empty report shows its zones whatever its height; folded by hand, the start help
+            // has the room this test scrolls through
+            const fold = page.getByTestId("layout-summary");
+            if ((await fold.getAttribute("aria-expanded")) === "true" && height < 600) {
+                await fold.click();
+            }
             const last = empty.locator(".pk-empty-actions .pk-btn").last();
             await expect(last).toHaveText(/^Start with /);
             expect(await wheelTo(page, last)).toBe(true);

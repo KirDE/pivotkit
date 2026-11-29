@@ -1,34 +1,43 @@
 /*
- * The panels of the toolbar's menus: the chart type with how the chart is drawn, Options (totals,
- * expand and collapse, help), Views (the saved views, sharing, loading a view) and Export (the files,
- * and the table on the clipboard). They load with
- * the chip menus on demand (menus.js), so the first load of a page stays small.
+ * The panels of the toolbar's menus and of the settings beside the tabs: Chart settings (the chart
+ * type with how the chart is drawn), Table settings (totals, expand and collapse), More (Help, and the
+ * toolbar's buttons that do not fit), Views (the saved views, sharing, loading a view) and Export (the
+ * files, and the table on the clipboard). They load with the chip menus on demand (menus.js), so the
+ * first load of a page stays small.
  */
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { VIEW_FILE_LIMITS } from "pivotkit-core";
-import { CHART_TYPES, CHART_TYPE_NAMES, SLICE_TYPES, chartTypeOf } from "./chart-types.js";
+import { VIEW_FILE_LIMITS, referenceLineRules, swapAxes } from "pivotkit-core";
+import { CHART_TYPES, CHART_TYPE_NAMES, ITEM_TYPES, chartTypeOf } from "./chart-types.js";
 import { ClearInput } from "./clear-input.jsx";
 import { useFormName } from "./dom.js";
+import { parseTarget } from "./menu-ops.js";
+import { numberText } from "./numbers.js";
 import { dataExportFor } from "./export-scope.js";
 import { Icon } from "./icons.jsx";
 import { fill, hostFailure } from "./labels.js";
 import { Option } from "./popover.jsx";
 import { Section, SettingInfo } from "./section.jsx";
+import { paramsText } from "./share.js";
 import { shareActions } from "./share-actions.js";
-import { SHORTCUTS } from "./tips.js";
+import { SHORTCUTS } from "./tip-state.js";
 import { LevelMenu } from "./levels.jsx";
-import { afterDelete, entryIds, optionTopics } from "./menu-topics.js";
+import { afterDelete, chartTopics, entryIds, moreTopics, tableTopics } from "./menu-topics.js";
 import { canSaveAs, isLoadedEntry, saveAsTarget, saveTarget } from "./view-save.js";
+import { hexColor } from "./export-run.js";
 import { storeViews } from "./view-store.js";
 
 function ChartTypeOptions({ view, plan, labels, onChart, close }) {
     const current = chartTypeOf(view.chart);
+    // a type that needs more values than the view has (bars and lines: two) is greyed out, with why
+    const short = (/** @type {string} */ p) => (CHART_TYPES[p].values ?? 0) > view.values.length && current !== p;
     return CHART_TYPE_NAMES.map((p) => (
         <Option
             key={p}
             icon={CHART_TYPES[p].icon}
-            checked={view.display === "chart" && current === p}
+            checked={view.display !== "table" && current === p}
+            disabled={short(p) || undefined}
+            reason={short(p) ? labels.chartNeedsValues : undefined}
             // what "Automatic" draws for this view now
             hint={p === "auto" && plan ? fill(labels.chartAutoNow, { type: labels.chartTypes[plan.name] }) : undefined}
             onSelect={() => {
@@ -42,12 +51,18 @@ function ChartTypeOptions({ view, plan, labels, onChart, close }) {
     ));
 }
 
-/** The value labels a chart type offers: a share in percent is a pie's and a donut's. */
-const VALUE_LABELS = { slices: ["auto", "off", "value", "percent", "both"], other: ["auto", "off", "value"] };
-const LABEL_POSITIONS = ["outside", "inside"];
-const LEGENDS = ["auto", "bottom", "right", "off"];
-const AXIS_LABELS = ["auto", "all", "nth"];
-const GROUP_LABELS = ["auto", "on", "off"];
+/**
+ * The legend's entries of the chart drawn: a pie's and a donut's slices, the series of bars, lines
+ * and areas; a heatmap has none.
+ * @param {string} drawn  the picker entry drawn
+ * @param {{ categories: string[], series: Array<{ name: string }> } | null | undefined} series  toSeries'
+ */
+function legendNames(drawn, series) {
+    if (!series || drawn === "heatmap") {
+        return [];
+    }
+    return [...new Set(ITEM_TYPES.includes(drawn) ? series.categories : series.series.map((s) => s.name))];
+}
 
 /** The chart's title: applied with Enter or Apply; the × removes it at once. */
 function ChartTitle({ title, labels, onDisplay }) {
@@ -85,117 +100,153 @@ function ChartTitle({ title, labels, onDisplay }) {
 }
 
 /**
- * One group of the chart's Display (Value labels, Legend, ...): its title, with an "i" where it needs
- * explaining, and its choices; a dashed rule between the groups (styles.css: .pk-subsection).
- * @param {{ title?: string, info?: string, children: React.ReactNode }} props
+ * The colour each series, slice or treemap tile is drawn with, by name, from the chart's ECharts
+ * option: its own colour where it has one (a fixed one, chart.colors or the host's colorMap; a tile's
+ * as pivotkit-core darkened it for its text), else the palette's of its place, as ECharts gives it.
+ * @param {any} instance  the chart's ECharts instance
+ * @returns {Map<string, string>}
  */
-function Sub({ title, info, children }) {
-    const titleId = useId();
+function colorsDrawn(instance) {
+    const out = new Map();
+    const option = instance.getOption?.();
+    const palette = Array.isArray(option?.color) ? option.color : [];
+    const of = (/** @type {any} */ item, /** @type {number} */ i) => item?.itemStyle?.color ?? palette[i % Math.max(1, palette.length)];
+    for (const [i, s] of (option?.series ?? []).entries()) {
+        if (s.type === "pie" || s.type === "treemap") {
+            (s.data ?? []).forEach((/** @type {any} */ d, /** @type {number} */ j) => out.set(String(d.name), of(d, j)));
+        } else {
+            out.set(String(s.name), of(s, i));
+        }
+    }
+    return out;
+}
+
+/**
+ * The target line's value (Display › Reference lines › Target): applied with Enter or Apply; the ×
+ * and "Remove the target" remove it at once. For a value shown in percent, "25%" is a share
+ * (parseTarget), a hint says how to type it, and a bare number above 1 gets a soft warning:
+ * "25 is 2,500 %".
+ */
+function TargetField({ target, labels, locale, format, onTarget }) {
+    const [text, setText] = useState(numberText(target, locale));
+    // a target changed elsewhere (Undo, a link) shows here; the field keeps its element and the focus
+    const [last, setLast] = useState(target);
+    if (target !== last) {
+        setLast(target);
+        setText(numberText(target, locale));
+    }
+    const value = parseTarget(text, locale, format);
+    const bad = text.trim() !== "" && value === null;
+    const hintId = useId();
+    const warnId = useId();
+    // percent: a share (0.25 is 25 %); percent100: the percent itself (25 is 25 %)
+    const share = /^percent(?!100)/.test(format ?? "");
+    const hint = share ? labels.targetPercent : /^percent100/.test(format ?? "") ? labels.targetPercent100 : null;
+    const typed = text.trim();
+    const high = share && value !== null && value > 1 && !typed.endsWith("%");
+    const shown = (n) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(n);
+    const describedBy = [hint ? hintId : "", high ? warnId : ""].filter(Boolean).join(" ") || undefined;
     return (
-        <div className="pk-subsection" role={title ? "group" : undefined} aria-labelledby={title ? titleId : undefined}>
-            {title ? (
-                <div className={`pk-subtitle${info ? " pk-setting-row" : ""}`}>
-                    <span id={titleId}>{title}</span>
-                    {info ? <SettingInfo id={info} name={title} /> : null}
-                </div>
+        <>
+            <form
+                className="pk-inline-form"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!bad) {
+                        onTarget(value);
+                    }
+                }}
+            >
+                <ClearInput
+                    type="text"
+                    inputMode="decimal"
+                    value={text}
+                    onChange={setText}
+                    onClear={() => (target !== null ? onTarget(null) : undefined)}
+                    clearLabel={labels.clearText}
+                    placeholder={labels.targetNone}
+                    aria-label={labels.core.referenceLines.target}
+                    aria-invalid={bad || undefined}
+                    aria-describedby={describedBy}
+                    data-testid="chart-target"
+                />
+                <button type="submit" className="pk-btn pk-primary" disabled={bad || value === target}>
+                    {labels.apply}
+                </button>
+            </form>
+            {hint ? (
+                <p id={hintId} className="pk-hint pk-subtitle" data-testid="target-hint">
+                    {hint}
+                </p>
             ) : null}
-            {children}
-        </div>
+            {high ? (
+                <p id={warnId} className="pk-hint pk-subtitle" role="status" data-testid="target-warning">
+                    {fill(labels.targetPercentHigh, { typed, shown: shown(/** @type {number} */ (value)), share: shown(/** @type {number} */ (value) / 100) })}
+                </p>
+            ) : null}
+            {target !== null ? (
+                <button type="button" className="pk-btn" onClick={() => onTarget(null)} data-testid="target-remove">
+                    {labels.targetRemove}
+                </button>
+            ) : null}
+        </>
     );
 }
 
 /**
- * How the chart is drawn: value labels, legend, title, smooth lines (line and area). Each choice
- * applies at once and the panel stays open, so the chart behind it shows the change.
+ * Chart settings: the types (a pick closes it), then how the chart is drawn, in levels as the other
+ * menus (levels.jsx, menu-topics.js chartTopics): a row per topic with what is set, each opening its
+ * level (Value labels, Legend, Title, Axis, Tooltip, Reference lines with its Target, Entries, Layout
+ * with the groups of Rows folded or not). Each choice applies at once and the menu stays open, so the
+ * chart behind it shows the change; folding the groups closes it.
  */
-function ChartDisplay({ view, plan, labels, onDisplay }) {
-    const chart = view.chart;
-    // the type drawn: an automatic chart's is the one the data chose
-    const drawn = plan ? plan.name : chartTypeOf(chart);
-    const pie = SLICE_TYPES.includes(drawn);
-    // bars, lines and areas have a category axis
-    const axis = CHART_TYPES[drawn].axis;
-    const choices = pie ? VALUE_LABELS.slices : VALUE_LABELS.other;
-    // a pie's "percent" on another type draws the value: it shows as "Value" there
-    const valueLabels = !pie && (chart.valueLabels === "percent" || chart.valueLabels === "both") ? "value" : chart.valueLabels;
-    return (
-        <Section title={labels.chartDisplay}>
-            <Sub title={labels.valueLabels}>
-                <div className="pk-choice-grid">
-                    {choices.map((v) => (
-                        <Option key={v} checked={valueLabels === v} onSelect={() => onDisplay({ valueLabels: v })} testId={`labels-${v}`}>
-                            {labels.valueLabelNames[v]}
-                        </Option>
-                    ))}
-                </div>
-            </Sub>
-            {pie ? (
-                <Sub title={labels.labelPosition} info="labelPosition">
-                    <div className="pk-choice-grid">
-                        {LABEL_POSITIONS.map((v) => (
-                            <Option key={v} checked={(chart.labelPosition ?? "outside") === v} disabled={chart.valueLabels === "off"} onSelect={() => onDisplay({ labelPosition: v })} testId={`label-position-${v}`}>
-                                {labels.labelPositionNames[v]}
-                            </Option>
-                        ))}
-                    </div>
-                </Sub>
-            ) : null}
-            <Sub title={labels.legend}>
-                <div className="pk-choice-grid">
-                    {LEGENDS.map((v) => (
-                        <Option key={v} checked={chart.legend === v} onSelect={() => onDisplay({ legend: v })} testId={`legend-${v}`}>
-                            {labels.legendNames[v]}
-                        </Option>
-                    ))}
-                </div>
-            </Sub>
-            <Sub title={labels.chartTitle}>
-                <ChartTitle title={chart.title} labels={labels} onDisplay={onDisplay} />
-            </Sub>
-            {axis ? (
-                <Sub title={labels.axisLabels}>
-                    <div className="pk-choice-grid">
-                        {AXIS_LABELS.map((v) => (
-                            <Option key={v} checked={chart.axisLabels === v} onSelect={() => onDisplay({ axisLabels: v })} testId={`axis-${v}`}>
-                                {labels.axisLabelNames[v]}
-                            </Option>
-                        ))}
-                    </div>
-                </Sub>
-            ) : null}
-            {axis && view.rows.length >= 2 ? (
-                <Sub title={labels.groupLabels} info="groupLabels">
-                    <div className="pk-choice-grid">
-                        {GROUP_LABELS.map((v) => (
-                            <Option key={v} checked={chart.groupLabels === v} onSelect={() => onDisplay({ groupLabels: v })} testId={`groups-${v}`}>
-                                {labels.groupLabelNames[v]}
-                            </Option>
-                        ))}
-                    </div>
-                </Sub>
-            ) : null}
-            {drawn === "line" || drawn === "area" ? (
-                <Sub>
-                    <Switch checked={chart.smooth} onChange={(on) => onDisplay({ smooth: on })} testId="chart-smooth">
-                        {labels.smoothLines}
-                    </Switch>
-                </Sub>
-            ) : null}
+export function ChartSettingsPanel({ view, plan, encoded, lineChecks, labels, locale, onChart, onDisplay, close, series, colors, folding, onExpand, onCollapse }) {
+    const drawn = plan ? plan.name : chartTypeOf(view.chart);
+    const names = legendNames(drawn, series);
+    // which reference lines the chart can draw: the drawn chart's checks with its numbers, else the
+    // view's rules (rows and columns swapped where the chart swaps them) and a note that the chart is not drawn yet
+    const lines = view.chart.referenceLines;
+    const plain = plan?.chart && encoded ? referenceLineRules(plan.swap ? swapAxes(view) : view, { ...view.chart, ...plan.chart }, encoded) : { average: true, trend: true, target: true, extremes: true };
+    const rules = lineChecks ?? { ...plain, notes: ["table"] };
+    // the colour each series, slice or tile is drawn with, as #rrggbb, read again after each draw of the
+    // chart; a name the draw leaves out (a treemap's hidden tile) keeps the colour it was drawn with last
+    const [drawnColors, setDrawnColors] = useState(/** @type {Map<string, string>} */ (new Map()));
+    useEffect(() => {
+        const instance = colors?.chart?.current;
+        if (!instance) {
+            return undefined;
+        }
+        const ctx = instance.getDom?.()?.ownerDocument?.createElement("canvas").getContext("2d") ?? null;
+        const read = () => setDrawnColors((before) => new Map([...before, ...[...colorsDrawn(instance)].map(([name, c]) => /** @type {[string, string]} */ ([name, hexColor(String(c), ctx) ?? ""]))]));
+        read();
+        instance.on("finished", read);
+        return () => instance.off("finished", read);
+    }, [colors?.chart]);
+    const topics = chartTopics({ view, drawn, labels, names, act: { display: onDisplay, expand: () => onExpand(labels), collapse: () => onCollapse(labels) }, lines: { rules, targetText: numberText(lines?.target, locale) }, drawnColors, folding });
+    const head = (
+        <Section title={labels.chartType}>
+            {/* named with the type chosen ("Chart type: Automatic"), as the tab's icon shows the one drawn */}
+            <div className="pk-choice-grid" role="group" aria-label={fill(labels.chartTypeIs, { type: labels.chartTypes[plan?.auto ? "auto" : drawn] })} data-testid="chart-types">
+                <ChartTypeOptions view={view} plan={plan} labels={labels} onChart={onChart} close={close} />
+            </div>
         </Section>
     );
-}
-
-/** The chart type menu: the types (a pick closes it) and how the chart is drawn. */
-export function ChartTypePanel({ view, plan, labels, onChart, onDisplay, close }) {
     return (
-        <>
-            <Section title={labels.chartType}>
-                <div className="pk-choice-grid">
-                    <ChartTypeOptions view={view} plan={plan} labels={labels} onChart={onChart} close={close} />
-                </div>
-            </Section>
-            <ChartDisplay view={view} plan={plan} labels={labels} onDisplay={onDisplay} />
-        </>
+        <LevelMenu
+            name={labels.chartSettings}
+            labels={labels}
+            topics={topics}
+            close={close}
+            onPick={runChoice(close)}
+            head={head}
+            panel={(id) =>
+                id === "title" ? (
+                    <ChartTitle title={view.chart.title} labels={labels} onDisplay={onDisplay} />
+                ) : id === "linesTarget" ? (
+                    <TargetField target={lines?.target ?? null} labels={labels} locale={locale} format={lineChecks?.format} onTarget={(target) => onDisplay({ referenceLines: { ...lines, target } })} />
+                ) : null
+            }
+        />
     );
 }
 
@@ -222,42 +273,28 @@ function Shortcuts({ labels, mod }) {
 }
 
 /**
- * A switch: a checkbox drawn as a track, on one line (the chart's smooth lines).
- * @param {{ checked: boolean, onChange: (on: boolean) => void, testId?: string, children: React.ReactNode }} props
+ * Table settings (topics in menu-topics.js): the totals, then Expand all and Collapse all. A switch
+ * applies at once and the menu stays open (the table behind it shows the change); Expand all and
+ * Collapse all close it.
  */
-function Switch({ checked, onChange, testId, children }) {
-    const name = useFormName();
-    return (
-        <label className="pk-switch">
-            <input type="checkbox" name={name} checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
-            <span className="pk-switch-track" aria-hidden="true" />
-            <span className="pk-switch-text">{children}</span>
-        </label>
-    );
+export function TableSettingsPanel({ view, labels, onTotal, onExpand, onCollapse, close, folding }) {
+    const topics = tableTopics({ view, labels, folding, act: { total: onTotal, expand: () => onExpand(labels), collapse: () => onCollapse(labels) } });
+    return <LevelMenu name={labels.tableSettings} labels={labels} topics={topics} close={close} onPick={runChoice(close)} panel={() => null} />;
 }
 
 /**
- * The Options menu (topics in menu-topics.js): the totals, Expand all and Collapse all, help with the
- * keyboard shortcuts as a level. A switch or an action applies at once and the menu stays open (the
- * report behind it shows the change); Expand all and Collapse all close it.
+ * More (topics in menu-topics.js): Help first, a level with the tips' switches and the keyboard
+ * shortcuts, then the toolbar's buttons that do not fit (`foot`, drawn by the toolbar in the groups of
+ * MORE_GROUPS). A switch keeps Help open.
  */
-export function OptionsPanel({ view, labels, onTotal, onExpand, onCollapse, close, tips, mod, folding, help }) {
-    const topics = optionTopics({
-        view,
+export function MorePanel({ labels, tips, mod, help, close, foot }) {
+    const topics = moreTopics({
         labels,
-        folding,
         tips,
         explanations: help?.explanations ?? null,
-        act: {
-            total: onTotal,
-            expand: () => onExpand(labels),
-            collapse: () => onCollapse(labels),
-            tipsOn: (on) => tips.onOn(on),
-            resetTips: () => tips.onReset(),
-            explain: (on) => help?.explanations?.set(on)
-        }
+        act: { tipsOn: (on) => tips.onOn(on), resetTips: () => tips.onReset(), explain: (on) => help?.explanations?.set(on) }
     });
-    return <LevelMenu name={labels.options} labels={labels} topics={topics} close={close} onPick={runChoice(close)} panel={(id) => (id === "shortcuts" ? <Shortcuts labels={labels} mod={mod} /> : null)} />;
+    return <LevelMenu name={labels.more} labels={labels} topics={topics} close={close} onPick={runChoice(close)} foot={foot?.(close)} panel={(id) => (id === "shortcuts" ? <Shortcuts labels={labels} mod={mod} /> : null)} />;
 }
 
 /** What a choice of a toolbar menu in levels does: closes the menu first when it says so, then runs. */
@@ -507,7 +544,7 @@ function LoadView({ labels, onLoadText, close }) {
 }
 
 /**
- * What the Views menu's buttons do, from what the report passes (PivotReport: templateActions): save
+ * What the Views menu's buttons do, from what the report passes (use-saved-views.js: actions): save
  * the view under a new name (the host's onSaveTemplate wins over the browser store), save the loaded
  * view where it is kept (view-save.js), delete an entry (a host's goes to
  * its onDeleteTemplate, a stored one to the store) and publish a user's view (onPublishTemplate, when
@@ -587,6 +624,17 @@ const entrySource = (t, shown) => {
 const storedSheet = (target, ctx) => (target.storeSource && target.storeSource === ctx.sourceId ? (ctx.sheet ?? null) : (target.storeSheet ?? null));
 
 /**
+ * The note under Share: what leaves the report with a view (filter values can be values of the data).
+ * With a server, a link keeps parameters in its address: it says which, before whose rights apply.
+ * @param {{ canLink?: boolean, keepQuery?: Array<[string, string]>, keepTitles?: unknown }} share
+ * @param {any} labels
+ */
+function shareNote(share, labels) {
+    const params = share.canLink ? paramsText(share.keepQuery ?? [], share.keepTitles) : "";
+    return params ? `${fill(labels.shareKeeps, { params })} ${labels.sharePrivacy}` : labels.sharePrivacy;
+}
+
+/**
  * The Views menu in levels: what persists, as one list to scan in groups - "This view" (Save the
  * loaded view under its name, or why not; Save as…), "Shared views" (the host's, for everyone) and
  * "My views" (the user's own: the host's or the browser store's), each shown only when it has entries
@@ -639,7 +687,7 @@ export function ViewsPanel({ templates, labels, onLoad, actions, close, share })
             run: () => onLoad(t),
             info: t.scope === "shared" && sharedChange && !(onDelete && t.deletable) ? "sharedView" : undefined,
             actions: [
-                ...(onPublish && t.scope === "user" ? [{ id: `publish:${id}`, testId: `publish-view-${t.name}`, text: t.name, label: fill(labels.publishView, { name: t.name }), icon: "upload", open: "confirm", backTo: `item:${id}`, run: ask("publish", `item:${id}`) }] : []),
+                ...(onPublish && t.scope === "user" ? [{ id: `publish:${id}`, testId: `publish-view-${t.name}`, text: t.name, label: fill(labels.publishView, { name: t.name }), icon: "share", open: "confirm", backTo: `item:${id}`, run: ask("publish", `item:${id}`) }] : []),
                 ...(onDelete && t.deletable ? [{ id: `delete:${id}`, testId: `delete-view-${t.name}`, text: t.name, label: fill(labels.deleteView, { name: t.name }), icon: "trash", open: "confirm", backTo: `item:${id}`, run: ask("delete", next === undefined ? undefined : `item:${ids[next]}`) }] : [])
             ]
         };
@@ -705,7 +753,7 @@ export function ViewsPanel({ templates, labels, onLoad, actions, close, share })
                           }
                       ],
                       // what leaves the report with a view: filter values can be values of the data
-                      note: labels.sharePrivacy,
+                      note: shareNote(share, labels),
                       noteId: "share-privacy"
                   }
               ]
@@ -757,16 +805,18 @@ export function ViewsPanel({ templates, labels, onLoad, actions, close, share })
 
 /**
  * One entry of an export menu: the option and, when it needs explaining, its "i".
- * @param {{ icon: string, text: string, info?: string, onSelect: () => void, testId: string, disabled?: boolean, reason?: string }} props
+ * @param {{ icon: string, text: string, info?: string, onSelect: () => void, testId: string, disabled?: boolean, reason?: string, onIntent?: () => void }} props
+ *   `onIntent`: when the pointer comes to the entry, presses on it or the focus does (an entry with
+ *   its "i")
  */
-export function ExportOption({ icon, text, info, onSelect, testId, disabled, reason }) {
+export function ExportOption({ icon, text, info, onSelect, testId, disabled, reason, onIntent }) {
     const option = (
         <Option icon={icon} onSelect={onSelect} disabled={disabled} reason={reason} testId={testId}>
             {text}
         </Option>
     );
     return info ? (
-        <div className="pk-setting-row">
+        <div className="pk-setting-row" onPointerEnter={onIntent} onPointerDown={onIntent} onFocus={onIntent}>
             {option}
             <SettingInfo id={/** @type {any} */ (info)} name={text} />
         </div>
@@ -780,43 +830,45 @@ export function ExportOption({ icon, text, info, onSelect, testId, disabled, rea
  * printing (or saving as PDF from the print dialog), the table on the clipboard (as shown, or its data
  * as JSON), and last, when the host turns it on (exportData), the source data: every row as it is,
  * CSV or JSON, apart from the table's exports so the two are not taken for each other. The export module loads when the menu opens, so a copy happens right in
- * the click. An empty report (no field placed) has no table to export: those entries are off, and say
- * so; the source data is there all the same. The chart's images are off while the table is shown.
+ * the click; so does a print (the print frame is made ready when the menu opens, the report's modules
+ * load when Print is pointed at or focused: use-export.js). An empty report (no field placed) has no table to export: those entries are off, and say
+ * so; the source data is there all the same, while the data have rows (#585). The chart's images are off while the table is shown.
  * `dataExport`: the host's exportData with the data shown, read by export-scope.js (#259).
  * @param {{ labels: import("./labels.js").UiLabels, onExport: (kind: string) => void, chartReady: boolean, display: string, empty?: boolean,
- *   dataExport?: { exportData: unknown, encoded: import("pivotkit-core").Encoded | null }, prepare: () => void, close: () => void }} props
+ *   dataExport?: { exportData: unknown, encoded: import("pivotkit-core").Encoded | null }, prepare: (what: "menu" | "print") => (() => void) | undefined, close: () => void }} props
  */
 export function ExportPanel({ labels, onExport, chartReady, display, empty = false, dataExport, prepare, close }) {
     const source = dataExport ? dataExportFor(dataExport.exportData, dataExport.encoded).source : false;
-    useEffect(() => {
-        prepare();
-    }, [prepare]);
+    useEffect(() => prepare("menu"), [prepare]);
     const run = (kind) => () => {
         close();
         onExport(kind);
     };
     // nothing to export yet: off, with the reason
     const off = empty ? { disabled: true, reason: labels.exportNeedsField } : {};
+    // no rows: the source data are off too; a field placed would not turn them on (#585)
+    const noRows = (dataExport?.encoded?.length ?? 0) === 0 ? { disabled: true, reason: labels.exportNeedsRows } : {};
     return (
         <>
             <Section title={labels.exportDownload}>
                 <ExportOption icon="file" text={labels.exportXlsx} info="exportXlsx" onSelect={run("xlsx")} {...off} testId="export-xlsx" />
                 <ExportOption icon="file" text={labels.exportCsv} info="exportCsv" onSelect={run("csv")} {...off} testId="export-csv" />
                 <ExportOption icon="file" text={labels.exportHtml} info="exportHtml" onSelect={run("html")} {...off} testId="export-html" />
-                <ExportOption icon="image" text={labels.exportPng} disabled={empty || !chartReady} reason={empty ? off.reason : display !== "chart" ? labels.exportPngNeedsChart : undefined} onSelect={run("png")} testId="export-png" />
-                <ExportOption icon="image" text={labels.exportSvg} disabled={empty || display !== "chart"} reason={empty ? off.reason : display !== "chart" ? labels.exportPngNeedsChart : undefined} onSelect={run("svg")} testId="export-svg" />
+                <ExportOption icon="image" text={labels.exportPng} disabled={empty || !chartReady} reason={empty ? off.reason : display === "table" ? labels.exportPngNeedsChart : undefined} onSelect={run("png")} testId="export-png" />
+                <ExportOption icon="image" text={labels.exportSvg} disabled={empty || display === "table"} reason={empty ? off.reason : display === "table" ? labels.exportPngNeedsChart : undefined} onSelect={run("svg")} testId="export-svg" />
             </Section>
             <Section title={labels.exportPrintGroup}>
-                <ExportOption icon="print" text={labels.exportPrint} info="exportPrint" onSelect={run("print")} {...off} testId="export-print" />
+                <ExportOption icon="print" text={labels.exportPrint} info="exportPrint" onSelect={run("print")} {...off} testId="export-print" onIntent={() => prepare("print")} />
             </Section>
             <Section title={labels.exportCopy}>
                 <ExportOption icon="copy" text={labels.copyTable} info="copyTable" onSelect={run("copy-table")} {...off} testId="export-copy-table" />
                 <ExportOption icon="copy" text={labels.copyDataJson} info="copyDataJson" onSelect={run("copy-json")} {...off} testId="export-copy-json" />
+                <ExportOption icon="image" text={labels.copyChart} disabled={empty || !chartReady} reason={empty ? off.reason : display === "table" ? labels.exportPngNeedsChart : undefined} onSelect={run("copy-chart")} testId="export-copy-chart" />
             </Section>
             {source ? (
                 <Section title={labels.exportDataGroup}>
-                    <ExportOption icon="file" text={labels.exportDataCsv} info="exportDataCsv" onSelect={run("data-csv")} testId="export-data-csv" />
-                    <ExportOption icon="file" text={labels.exportDataJson} info="exportDataJson" onSelect={run("data-json")} testId="export-data-json" />
+                    <ExportOption icon="file" text={labels.exportDataCsv} info="exportDataCsv" onSelect={run("data-csv")} {...noRows} testId="export-data-csv" />
+                    <ExportOption icon="file" text={labels.exportDataJson} info="exportDataJson" onSelect={run("data-json")} {...noRows} testId="export-data-json" />
                 </Section>
             ) : null}
         </>

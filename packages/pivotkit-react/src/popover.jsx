@@ -6,7 +6,7 @@
  * and the theme apply, also inside a shadow root, and from there into the browser's top layer
  * (popover="manual" with showPopover(), where the Popover API is there): above the host page's own
  * layout whatever its z-indexes and stacking contexts (a fixed navigation drawer), never clipped,
- * placed against the window. "manual" leaves closing to this module, as before: no light dismiss,
+ * placed against the window. "manual" leaves closing to this module: no light dismiss,
  * Escape through dom.js. Without the API the layer is stacked by --pk-layer-z (styles.css). A
  * popover keeps the mouse wheel to itself: what it cannot scroll further never scrolls the table or
  * the page behind it (wheelStays).
@@ -18,6 +18,13 @@ import { FOCUSABLE, activeIn, eventWithin, tabWithin, trapTab, useEscapeLayer } 
 import { useIsoLayoutEffect } from "./iso.js";
 import { Icon } from "./icons.jsx";
 import { fromOrigin, keepPlace, placePopover, viewportOf } from "./place.js";
+
+/**
+ * How long after a press on a popover's button (its pointerdown, or its release) the focus moving to
+ * the report around it is taken for that press, in ms: a press that never ends in a click (the
+ * window left while the button is held) does not keep the popover open for longer.
+ */
+const PRESS_MS = 1000;
 
 /** The layer element and the size class of the report ("wide", "medium", "narrow"). */
 export const LayerContext = createContext({ layer: /** @type {HTMLElement | null} */ (null), size: "wide" });
@@ -116,6 +123,7 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
     const [pos, setPos] = useState(/** @type {null | { top: number, left: number, maxHeight: number, side: string }} */ (null));
     const sheet = size === "narrow" && !passive;
     const scrim = useRef(/** @type {HTMLDivElement | null} */ (null));
+    const scrimPressed = useRef(false);
     // whether this popover goes into the top layer: read when it mounts, the same in every render of
     // it. A description shown on hover (passive) stays in the report's layer: in CI's WebKit (Linux)
     // the pointer moving from its "i" onto it in the top layer closed it, so its link could not be
@@ -196,6 +204,15 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
     }, [open, anchor, align, sheet, layer, fill]);
 
     useEscapeLayer(open, onClose);
+    // when its button was last pressed or released (0: no press now), until the click: WebKit does
+    // not focus a button that is clicked, so the press moves the focus out of the popover to the
+    // report around the button. The focus leaving that way must not close it: the click toggles it,
+    // and would open it again (#393). Trusted only for PRESS_MS and only for a move to an element
+    // around the button (pressedAway), so a focus moved by assistive technology or a script after a
+    // press that got no click still closes it.
+    const pressedAt = useRef(0);
+    /** @param {Node} to  where the focus went */
+    const pressedAway = (to) => pressedAt.current > 0 && performance.now() - pressedAt.current < PRESS_MS && Boolean(anchor.current && to.contains(anchor.current));
     // the latest onClose without re-running the open effect: a caller's inline arrow is new on
     // every render, and a re-run would move the focus back to the first control
     const closeRef = useRef(onClose);
@@ -223,12 +240,27 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
         });
         // a press inside a popover opened from this one (a rule's item picker) is inside
         const onDown = (e) => {
+            pressedAt.current = eventWithin(e, [anchor.current]) ? performance.now() : 0;
             if (!eventWithin(e, [el, anchor.current]) && !e.composedPath().some((n) => n instanceof Element && n !== el && n.getAttribute("data-pk-parent") === elId)) {
                 closeRef.current();
             }
         };
+        // on a touch screen the focus moves at the mouse events that follow the pointer's release,
+        // also after a long press: the window counts from the release too
+        const onUp = () => {
+            if (pressedAt.current) pressedAt.current = performance.now();
+        };
+        // after the click, a press that ends without one, or the window losing the focus while held
+        const onPressEnd = () => {
+            pressedAt.current = 0;
+        };
         const doc = el?.ownerDocument ?? document;
+        const win = doc.defaultView;
         doc.addEventListener("pointerdown", onDown, true);
+        doc.addEventListener("pointerup", onUp, true);
+        doc.addEventListener("click", onPressEnd, true);
+        doc.addEventListener("pointercancel", onPressEnd, true);
+        win?.addEventListener("blur", onPressEnd);
         // the wheel stays in the popover (not passive: React's onWheel cannot prevent the scroll)
         const onWheel = (/** @type {WheelEvent} */ e) => {
             if (el && !e.ctrlKey && !wheelScrollsInside(e.composedPath(), el, e.deltaX, e.deltaY)) {
@@ -240,6 +272,11 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
         return () => {
             cancelAnimationFrame(t);
             doc.removeEventListener("pointerdown", onDown, true);
+            doc.removeEventListener("pointerup", onUp, true);
+            doc.removeEventListener("click", onPressEnd, true);
+            doc.removeEventListener("pointercancel", onPressEnd, true);
+            win?.removeEventListener("blur", onPressEnd);
+            pressedAt.current = 0;
             el?.removeEventListener("wheel", onWheel);
             // focus goes back to the button unless the user moved it somewhere else
             const now = activeIn(button);
@@ -295,18 +332,21 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
             options[next].focus();
         }
     };
-    // Tab out of a popover closes it; a click on its button toggles it instead
+    // Tab out of a popover closes it; a click on its button toggles it instead (in WebKit too, where
+    // the press on the button moves the focus to the report: pressedAway)
     const onBlur = (e) => {
         const to = /** @type {Node | null} */ (e.relatedTarget);
         // the focus moving into a popover opened from this one (a rule's item picker) keeps it open
-        if (to && !ref.current?.contains(to) && !anchor.current?.contains(to) && !(to instanceof Element && [...to.ownerDocument.querySelectorAll(".pk-popover")].some((p) => p.contains(to) && within(p)))) {
+        if (to && !pressedAway(to) && !ref.current?.contains(to) && !anchor.current?.contains(to) && !(to instanceof Element && [...to.ownerDocument.querySelectorAll(".pk-popover")].some((p) => p.contains(to) && within(p)))) {
             onClose();
         }
     };
     const style = sheet ? undefined : pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight } : { top: 0, left: 0, visibility: /** @type {const} */ ("hidden") };
     return createPortal(
         <>
-            {sheet ? <div ref={scrim} className="pk-scrim" {...inTopLayer} onClick={onClose} aria-hidden="true" /> : null}
+            {/* a click on the scrim closes the sheet only when its press started there: the click a phone
+                sends after the tap that opened the sheet (a chart's point, #53) lands on it too */}
+            {sheet ? <div ref={scrim} className="pk-scrim" {...inTopLayer} onPointerDown={(e) => (scrimPressed.current = e.target === e.currentTarget)} onClick={() => scrimPressed.current && onClose()} aria-hidden="true" /> : null}
             <div
                 ref={ref}
                 {...inTopLayer}
@@ -440,6 +480,13 @@ export function Group({ title, label, menu = false, head, after, children, testI
 }
 
 /**
+ * The role of a menu's item: a plain item, a toggle of its own (`checkbox`) or one of a set of choices.
+ * @param {boolean | undefined} checked  undefined for an item that is not checked or unchecked
+ * @param {boolean} [checkbox]
+ */
+export const menuItemRole = (checked, checkbox) => (checked === undefined ? "menuitem" : checkbox ? "menuitemcheckbox" : "menuitemradio");
+
+/**
  * One option of a menu or of a chip's settings: one line. `hint` is a short second line that belongs
  * to the option (a date unit's example); `reason` says why a disabled option does nothing and shows
  * only while it is disabled (it is state, not an explanation: those go into an "i").
@@ -451,7 +498,7 @@ export function Group({ title, label, menu = false, head, after, children, testI
  */
 export function Option({ onSelect, icon, checked, checkbox = false, children, hint, reason, inMenu = false, disabled, danger, tone, testId, current }) {
     const second = disabled && reason ? reason : hint;
-    const role = inMenu ? (checked === undefined ? "menuitem" : checkbox ? "menuitemcheckbox" : "menuitemradio") : undefined;
+    const role = inMenu ? menuItemRole(checked, checkbox) : undefined;
     // an item of a menu that does nothing now stays in the arrow keys' way (aria-disabled), so its
     // reason is heard (WAI-ARIA Authoring Practices: disabled menu items are focusable)
     const off = inMenu && disabled;

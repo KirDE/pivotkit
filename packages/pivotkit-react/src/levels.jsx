@@ -8,7 +8,7 @@
  * the focus goes back to its button, Tab closes it and moves on. A level with form controls (a
  * filter, a name) is a panel: a group with its heading, Tab through its controls, Escape back. Every
  * choice applies at once. A search above the first level finds any choice of any level (topics in
- * chip-topics.js). Loaded with the menus (menus.js).
+ * menu-topics.js). Loaded with the menus (menus.js).
  */
 
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -17,9 +17,52 @@ import { Icon } from "./icons.jsx";
 import { fill } from "./labels.js";
 import { ClearInput } from "./clear-input.jsx";
 import { HelpContext } from "./help.js";
-import { Group } from "./popover.jsx";
+import { Group, menuItemRole } from "./popover.jsx";
 import { SettingInfo } from "./section.jsx";
-import { rowName, searchEntries, searchHits, stepIndex, typeAheadIndex } from "./menu-topics.js";
+import { rowName, searchEntries, searchHits, SEARCH_HITS, stepIndex, typeAheadIndex } from "./menu-topics.js";
+
+/**
+ * A scrolling part of a menu (the first level's list, a topic's level), marked while more of it lies
+ * below its edge (useMoreBelow).
+ * @param {{ className: string, testId?: string, children: React.ReactNode }} props
+ */
+function Scroller({ className, testId, children }) {
+    const moreBelow = useMoreBelow();
+    return (
+        <div ref={moreBelow} className={className} data-testid={testId}>
+            {children}
+        </div>
+    );
+}
+
+/**
+ * A callback ref for a scrolling part of a menu: marks it with `data-pk-more` while more of it lies
+ * below its edge, so a fade at its bottom says the list goes on (styles.css); a low window cuts a
+ * long menu, and a person would not know it scrolls. Checked on scroll and when it or its content
+ * changes size.
+ * @returns {(node: HTMLElement | null) => void}
+ */
+function useMoreBelow() {
+    const [node, setNode] = useState(/** @type {HTMLElement | null} */ (null));
+    useEffect(() => {
+        if (!node) {
+            return undefined;
+        }
+        const check = () => node.toggleAttribute("data-pk-more", node.scrollTop + node.clientHeight < node.scrollHeight - 1);
+        check();
+        node.addEventListener("scroll", check, { passive: true });
+        const ro = typeof ResizeObserver === "function" ? new ResizeObserver(check) : null;
+        ro?.observe(node);
+        for (const child of node.children) {
+            ro?.observe(child);
+        }
+        return () => {
+            node.removeEventListener("scroll", check);
+            ro?.disconnect();
+        };
+    }, [node]);
+    return setNode;
+}
 
 /** The items of a menu: its own, not those of a menu inside it. */
 const ITEM = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';
@@ -61,10 +104,11 @@ export function tabLeaves(e, close) {
 /**
  * An ARIA menu: one Tab stop (the item focused last, else the one marked `data-pk-start`, else the
  * first), the arrow keys, Home and End, type-ahead; left and right move inside a group of choices
- * side by side (`data-pk-seg`). `onKey` runs first and may take a key (return true).
- * @param {{ label?: string, labelledBy?: string, className?: string, close: () => void, children: React.ReactNode, testId?: string }} props
+ * side by side (`data-pk-seg`).
+ * Type-ahead compares in `lang`, the language of the menu's texts.
+ * @param {{ label?: string, labelledBy?: string, describedBy?: string, className?: string, close: () => void, children: React.ReactNode, testId?: string, lang?: string }} props
  */
-export function MenuList({ label, labelledBy, className, close, children, testId }) {
+export function MenuList({ label, labelledBy, describedBy, className, close, children, testId, lang }) {
     const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
     const last = useRef(/** @type {string | null} */ (null));
     const typed = useRef({ text: "", at: 0 });
@@ -104,6 +148,9 @@ export function MenuList({ label, labelledBy, className, close, children, testId
                 e.preventDefault();
                 e.stopPropagation();
                 items[i].focus();
+                // whole in the menu's scrolling list: a focus scrolls only as far as each engine
+                // decides (Firefox on Linux left the last row cut at the list's edge)
+                items[i].scrollIntoView?.({ block: "nearest" });
             }
         };
         const seg = /** @type {HTMLElement} */ (e.target).closest("[data-pk-seg]");
@@ -137,11 +184,11 @@ export function MenuList({ label, labelledBy, className, close, children, testId
         if (e.key.length === 1 && e.key !== " ") {
             const now = Date.now();
             typed.current = { text: now - typed.current.at < 600 ? typed.current.text + e.key : e.key, at: now };
-            go(typeAheadIndex(items.map((el) => el.dataset.pkText ?? el.textContent ?? ""), at, typed.current.text));
+            go(typeAheadIndex(items.map((el) => el.dataset.pkText ?? el.textContent ?? ""), at, typed.current.text, lang));
         }
     };
     return (
-        <div ref={ref} role="menu" aria-label={label} aria-labelledby={labelledBy} className={`pk-level-menu${className ? ` ${className}` : ""}`} onKeyDown={onKeyDown} onFocus={onFocus} data-testid={testId}>
+        <div ref={ref} role="menu" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy} className={`pk-level-menu${className ? ` ${className}` : ""}`} onKeyDown={onKeyDown} onFocus={onFocus} data-testid={testId}>
             {children}
         </div>
     );
@@ -153,15 +200,19 @@ export function MenuList({ label, labelledBy, className, close, children, testId
  * @param {{ id: string, text: React.ReactNode, onSelect: () => void, checked?: boolean, checkbox?: boolean,
  *   hint?: string, icon?: string, danger?: boolean, testId?: string, start?: boolean, plain?: string,
  *   label?: string, className?: string, disabled?: boolean, reason?: string, haspopup?: "menu" | "dialog", level?: string,
- *   description?: string | null, current?: boolean, children?: React.ReactNode }} props
+ *   description?: string | null, current?: boolean, note?: string, children?: React.ReactNode }} props
  *   `plain`: the text type-ahead matches; `start`: takes Tab first; `level`: the topic it opens;
+ *   `note`: a line under the text of an entry that can be chosen (what a pick does); it and `reason` are
+ *   read as the entry's description, not as part of its name;
  *   `description`: an explanation a screen reader reads with it (the "i" next to it shows it);
  *   `current`: the entry shown now (the view loaded), with a check and aria-current
  */
-export function MenuItem({ id, text, onSelect, checked, checkbox, hint, icon, danger, testId, start, plain, label, className, disabled, reason, haspopup, level, description, current, children }) {
-    const role = checked === undefined ? "menuitem" : checkbox ? "menuitemcheckbox" : "menuitemradio";
+export function MenuItem({ id, text, onSelect, checked, checkbox, hint, icon, danger, testId, start, plain, label, className, disabled, reason, haspopup, level, description, current, note, children }) {
+    const role = menuItemRole(checked, checkbox);
     const reasonId = useId();
-    const describedBy = [disabled && reason ? reasonId : null, description ? `${reasonId}-d` : null].filter(Boolean).join(" ") || undefined;
+    // the line under the text: why it is off, or what choosing it does
+    const sub = disabled ? reason : note;
+    const describedBy = [sub ? reasonId : null, description ? `${reasonId}-d` : null].filter(Boolean).join(" ") || undefined;
     return (
         <button
             type="button"
@@ -185,9 +236,10 @@ export function MenuItem({ id, text, onSelect, checked, checkbox, hint, icon, da
             <span className="pk-option-icon">{checked || current ? <Icon name="check" /> : icon ? <Icon name={/** @type {any} */ (icon)} /> : null}</span>
             <span className="pk-option-text">
                 {text}
-                {disabled && reason ? (
-                    <span id={reasonId} className="pk-option-hint" data-testid={`${testId ?? id}-reason`}>
-                        {reason}
+                {sub ? (
+                    // out of the name (aria-hidden): a screen reader reads it once, as the description (aria-describedby)
+                    <span id={reasonId} className="pk-option-hint" aria-hidden="true" data-testid={`${testId ?? id}-${disabled ? "reason" : "note"}`}>
+                        {sub}
                     </span>
                 ) : null}
             </span>
@@ -211,17 +263,26 @@ export function MenuItem({ id, text, onSelect, checked, checkbox, hint, icon, da
 function ChoiceItem({ choice: c, onPick, start }) {
     const { explain, labels } = useContext(HelpContext);
     const text = c.info && explain && labels?.settingInfo && Object.hasOwn(labels.settingInfo, c.info) ? labels.settingInfo[c.info] : null;
+    const className = [c.open ? "pk-topic-row" : null, c.className].filter(Boolean).join(" ") || undefined;
     const item = (
-        <MenuItem id={c.id} testId={c.testId} text={c.text} hint={c.hint} icon={c.icon} checked={c.checked} checkbox={c.checkbox} current={c.current} disabled={c.disabled} reason={c.reason} description={text} start={start} haspopup={c.open ? "dialog" : undefined} className={c.open ? "pk-topic-row" : undefined} onSelect={() => onPick(c)}>
+        <MenuItem id={c.id} testId={c.testId} text={c.text} label={c.label} hint={c.hint} icon={c.icon} checked={c.checked} checkbox={c.checkbox} current={c.current} disabled={c.disabled} reason={c.reason} description={text} note={c.note} start={start} haspopup={c.open ? "dialog" : undefined} className={className} onSelect={() => onPick(c)}>
+            {(c.tags ?? []).map((t) => (
+                <span key={t.text} className="pk-tag" aria-hidden="true">
+                    <Icon name={/** @type {any} */ (t.icon)} size={12} />
+                    {t.text}
+                </span>
+            ))}
+            {c.scale ? <span className="pk-scale-swatch" aria-hidden="true" style={/** @type {any} */ ({ "--pk-swatch": `linear-gradient(to right, ${c.scale.join(", ")})` })} /> : null}
             {c.open ? <Icon name="chevronRight" size={16} className="pk-topic-chevron" /> : null}
         </MenuItem>
     );
-    if (!text && !c.actions?.length) {
+    if (!text && !c.actions?.length && !c.color) {
         return item;
     }
     return (
         <div role="none" className="pk-setting-row">
             {item}
+            {c.color ? <ColorPick {...c.color} /> : null}
             {/* an entry's own actions (delete, publish): items of the menu, next to it */}
             {(c.actions ?? []).map((a) => (
                 <button key={a.id} type="button" role="menuitem" tabIndex={-1} className="pk-icon-btn" aria-label={a.label} title={a.label} aria-haspopup={a.open ? "dialog" : undefined} data-pk-item={a.id} data-pk-text={a.label} data-testid={a.testId ?? a.id} onClick={() => onPick(a)}>
@@ -238,6 +299,48 @@ function ChoiceItem({ choice: c, onPick, start }) {
 }
 
 /**
+ * A colour beside a choice (a series' colour): a menu item, named with its colour, that opens the
+ * browser's colour picker, a hidden colour field. The colour applies once it is picked (the field's
+ * "change" event), not on every step while the picker is open: one step to undo per colour. The focus
+ * comes back to the item. A new colour from outside (the chart drawn again, Undo) is set on the field.
+ * The dot shows `shown`, the colour drawn, where it differs from the field's (a treemap's pale tile).
+ * @param {{ id: string, value: string, shown?: string, label: string, pick: (color: string) => void }} props
+ */
+function ColorPick({ id, value, shown, label, pick }) {
+    const field = useRef(/** @type {HTMLInputElement | null} */ (null));
+    const button = useRef(/** @type {HTMLButtonElement | null} */ (null));
+    const latest = useRef(pick);
+    useEffect(() => {
+        latest.current = pick;
+    });
+    useEffect(() => {
+        const el = field.current;
+        const picked = () => {
+            if (el) {
+                latest.current(el.value);
+                button.current?.focus({ preventScroll: true });
+            }
+        };
+        el?.addEventListener("change", picked);
+        return () => el?.removeEventListener("change", picked);
+    }, []);
+    useEffect(() => {
+        if (field.current && value && field.current.value !== value) {
+            field.current.value = value;
+        }
+    }, [value]);
+    return (
+        <>
+            <button ref={button} type="button" role="menuitem" tabIndex={-1} className="pk-icon-btn pk-color-pick" aria-label={value ? `${label}, ${value}` : label} aria-haspopup="dialog" title={label} data-pk-item={id} data-pk-text={label} data-testid={id} onClick={() => field.current?.click()}>
+                {/* a dot in the colour (as the legend's and the tooltip's markers), set through the CSSOM, which a strict Content-Security-Policy allows */}
+                <span className="pk-dot" aria-hidden="true" ref={(el) => el?.style.setProperty("background-color", shown || value || "transparent")} />
+            </button>
+            <input ref={field} type="color" className="pk-sr" tabIndex={-1} aria-hidden="true" defaultValue={value || undefined} data-testid={`${id}-field`} />
+        </>
+    );
+}
+
+/**
  * A topic's row on the first level: its title, what is set on its right (a dot before it when it is
  * not the default), and a chevron: it opens the topic's level.
  * @param {{ topic: import("./menu-topics.js").Topic, labels: any, onOpen: () => void }} props
@@ -246,6 +349,7 @@ function TopicRow({ topic, labels, onOpen }) {
     return (
         <MenuItem
             id={`topic-${topic.id}`}
+            testId={topic.testId}
             level={topic.id}
             text={topic.title}
             plain={topic.title}
@@ -355,9 +459,9 @@ function TopicFirst({ topic, labels, onPick, onOpen }) {
 
 /**
  * The search of a menu: every choice of every level, by its text and its path. Enter runs only a hit
- * the arrow keys moved to; nothing found says so.
+ * the arrow keys moved to; nothing found says so, and so do more hits than show (`hasMore`).
  */
-function SearchHits({ hits, labels, onPick, onOpen, close }) {
+function SearchHits({ hits, hasMore, labels, onPick, onOpen, close }) {
     if (!hits.length) {
         return (
             <p className="pk-hint pk-level-nothing" role="status" data-testid="menu-search-nothing">
@@ -366,11 +470,18 @@ function SearchHits({ hits, labels, onPick, onOpen, close }) {
         );
     }
     return (
-        <MenuList label={labels.searchResults} close={close} testId="menu-search-hits">
-            {hits.map((h) => (
-                <MenuItem key={h.id} id={`hit-${h.id}`} text={h.choice ? h.text : `${h.text}…`} plain={h.text} checked={h.choice?.checked} icon={h.choice ? h.topic.icon : "chevronRight"} hint={h.path || undefined} haspopup={h.choice ? undefined : "dialog"} onSelect={() => (h.choice ? onPick(h.choice) : onOpen(h.topic.id, undefined, h.focus))} />
-            ))}
-        </MenuList>
+        <>
+            <MenuList label={labels.searchResults} close={close} testId="menu-search-hits" lang={labels.lang}>
+                {hits.map((h) => (
+                    <MenuItem key={h.id} id={`hit-${h.id}`} text={h.choice ? h.text : `${h.text}…`} plain={h.text} checked={h.choice?.checked} icon={h.choice ? h.topic.icon : "chevronRight"} hint={h.path || undefined} haspopup={h.choice ? undefined : "dialog"} disabled={h.choice?.disabled} reason={h.choice?.reason} note={h.choice?.note} onSelect={() => (h.choice ? onPick(h.choice) : onOpen(h.topic.id, undefined, h.focus))} />
+                ))}
+            </MenuList>
+            {hasMore ? (
+                <p className="pk-hint" role="status" data-testid="menu-search-more">
+                    {fill(labels.searchMore, { count: SEARCH_HITS })}
+                </p>
+            ) : null}
+        </>
     );
 }
 
@@ -378,13 +489,17 @@ function SearchHits({ hits, labels, onPick, onOpen, close }) {
  * A menu in levels.
  * @param {{ name: string, labels: any, topics: import("./menu-topics.js").Topic[], close: () => void,
  *   onPick: (choice: import("./menu-topics.js").Choice) => void, panel: (id: string, back: (focus?: string) => void, hint?: string) => React.ReactNode,
- *   head?: React.ReactNode, foot?: React.ReactNode, search?: boolean, locale?: string, focusAgain?: unknown }} props
+ *   head?: React.ReactNode, foot?: React.ReactNode, search?: boolean, focusAgain?: unknown,
+ *   filter?: (query: string) => import("./menu-topics.js").Topic[], searchText?: string }} props
  *   `onPick`: applies a choice (the menu then goes back to its first level, unless the choice closes
  *   it); `panel`: the form of a "panel" topic, with `back` (one level back, the focus where the level
  *   was opened from, or `focus`); `foot`: items after the topics (Remove field); `focusAgain`: when it
- *   changes, the focus goes once more where the last step sent it (that element may come later)
+ *   changes, the focus goes once more where the last step sent it (that element may come later);
+ *   `filter`: the search shows the first level with the topics this gives for what is typed, instead
+ *   of the hits of every level (a menu of fields searched as the field list is); `searchText`: the
+ *   search's name and placeholder instead of "Search in the menu of …"
  */
-export function LevelMenu({ name, labels, topics, close, onPick, panel, head, foot, search = false, locale, focusAgain }) {
+export function LevelMenu({ name, labels, topics, close, onPick, panel, head, foot, search = false, focusAgain, filter, searchText }) {
     // the levels open (a topic's id with the focus that goes back to where it was opened from; none:
     // the first level) and where the focus goes once it shows: "level" the level's first control,
     // "search" the search, "row:<topic>" a topic's row, "item:<choice>" a choice
@@ -430,6 +545,13 @@ export function LevelMenu({ name, labels, topics, close, onPick, panel, head, fo
             open(choice.open, choice.backTo ?? `item:${choice.id}`);
             return;
         }
+        if (choice.checkbox && nav.stack.length) {
+            // a switch in a level: people flip several in a row (the series shown, Layout), so its level stays and
+            // the focus stays on it
+            onPick(choice);
+            setNav({ stack: nav.stack, focus: `item:${choice.id}` });
+            return;
+        }
         if (!choice.closes) {
             // the summary shows the new state, the focus on the row of the topic (or the search)
             setNav({ stack: [], focus: query ? "search" : nav.stack.length ? nav.stack[0].from : `item:${choice.id}` });
@@ -460,22 +582,27 @@ export function LevelMenu({ name, labels, topics, close, onPick, panel, head, fo
         }
     };
     const first = () => {
-        const hits = search && query.trim() ? searchHits(searchEntries(topics, query), query, locale) : null;
+        const typed = search && query.trim() ? query : "";
+        const shown = typed && filter ? filter(typed) : topics;
+        const found = typed && !filter ? searchHits(searchEntries(topics, query), query, labels.lang) : null;
+        const none = typed && filter && !shown.some((t) => !t.hidden && (t.groups ?? []).some((g) => g.choices.length));
         return (
             <>
                 {head}
                 {search ? (
                     <label className="pk-search pk-level-search">
                         <Icon name="search" />
-                        <span className="pk-sr">{fill(labels.searchMenu, { name })}</span>
+                        <span className="pk-sr">{searchText ?? fill(labels.searchMenu, { name })}</span>
                         <ClearInput
                             type="search"
                             value={query}
-                            placeholder={labels.searchMenuShort}
+                            placeholder={searchText ?? labels.searchMenuShort}
                             onChange={setQuery}
                             clearLabel={labels.clearText}
-                            aria-label={fill(labels.searchMenu, { name })}
+                            aria-label={searchText ?? fill(labels.searchMenu, { name })}
                             autoComplete="off"
+                            // a list to search (filter): the focus starts here, as in the field list
+                            data-autofocus={filter ? "" : undefined}
                             data-testid="menu-search"
                             onKeyDown={(e) => {
                                 if (e.key === "ArrowDown") {
@@ -489,12 +616,12 @@ export function LevelMenu({ name, labels, topics, close, onPick, panel, head, fo
                         />
                     </label>
                 ) : null}
-                <div className="pk-level-first">
-                    {hits ? (
-                        <SearchHits hits={hits} labels={labels} onPick={pick} onOpen={open} close={close} />
+                <Scroller className="pk-level-first">
+                    {found || none ? (
+                        <SearchHits hits={found?.hits ?? []} hasMore={found?.hasMore} labels={labels} onPick={pick} onOpen={open} close={close} />
                     ) : (
-                        <MenuList label={name} close={close} testId="level-first">
-                            {topics.map((t) => (
+                        <MenuList label={name} close={close} testId="level-first" lang={labels.lang}>
+                            {shown.map((t) => (
                                 <TopicFirst key={t.id} topic={t} labels={labels} onPick={pick} onOpen={() => open(t.id)} />
                             ))}
                             {foot ? (
@@ -505,7 +632,7 @@ export function LevelMenu({ name, labels, topics, close, onPick, panel, head, fo
                             ) : null}
                         </MenuList>
                     )}
-                </div>
+                </Scroller>
             </>
         );
     };
@@ -523,17 +650,20 @@ export function LevelMenu({ name, labels, topics, close, onPick, panel, head, fo
                         </h3>
                         {topic.info ? <SettingInfo id={topic.info} name={topic.title} /> : null}
                     </div>
-                    <div className="pk-level-body" data-testid={`level-${topic.id}`}>
+                    <Scroller className="pk-level-body" testId={`level-${topic.id}`}>
                         {topic.kind === "menu" ? (
-                            <MenuList labelledBy={titleId} close={close}>
-                                <Groups topic={topic} onPick={pick} />
-                            </MenuList>
+                            <>
+                                {topic.intro ? <p id={`${titleId}-intro`} className="pk-hint pk-menu-hint">{topic.intro}</p> : null}
+                                <MenuList labelledBy={titleId} describedBy={topic.intro ? `${titleId}-intro` : undefined} close={close} lang={labels.lang}>
+                                    <Groups topic={topic} onPick={pick} />
+                                </MenuList>
+                            </>
                         ) : (
                             <div role="group" aria-labelledby={titleId} className="pk-level-panel">
                                 {panel(topic.id, back, nav.stack[nav.stack.length - 1]?.hint)}
                             </div>
                         )}
-                    </div>
+                    </Scroller>
                 </>
             ) : (
                 first()

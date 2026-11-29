@@ -66,7 +66,9 @@ test("values are typed numbers and dates; totals are bold; a reader gets them ba
     assert.equal(grand[0], "Grand Total");
     assert.equal(typeof grand[2], "number");
     // bold font on the total row
-    const boldXfs = [].concat(styles.cellXfs.xf).map((x, i) => (x.fontId === "1" ? i : -1)).filter((i) => i >= 0);
+    const fonts = [].concat(styles.fonts.font);
+    const boldXfs = [].concat(styles.cellXfs.xf).map((x, i) => (fonts[Number(x.fontId)]?.b !== undefined ? i : -1)).filter((i) => i >= 0);
+    assert.ok(boldXfs.length > 0, "a bold style exists");
     const lastRow = [].concat(parser.parse(xml("xl/worksheets/sheet1.xml")).worksheet.sheetData.row).at(-1);
     assert.ok([].concat(lastRow.c).every((c) => boldXfs.includes(Number(c.s))));
 });
@@ -155,6 +157,20 @@ test("CSV formula guard looks past invisible characters to the first visible one
     assert.equal(neutralizeFormula("\u200b-5"), "\u200b-5");
 });
 
+test("CSV formula guard reads full-width and small formula characters as their ASCII forms", () => {
+    // \uff1d \uff20 \uff0b \uff0d and the small forms \ufe66 \ufe6b \ufe62 \ufe63, alone and after invisible characters
+    for (const s of ["\uff1d1+1", "\uff20SUM(A1)", "\uff0b1+1", "\uff0d2+3", "\ufe661+1", "\ufe6bx", "\ufe621+1", "\ufe632+3", "\u200b\uff1d1", " \uff1dcmd|' /C calc'!A0"]) {
+        assert.equal(neutralizeFormula(s), `'${s}`, JSON.stringify(s));
+    }
+    // a number in full-width digits and signs stays data, as its ASCII form does
+    for (const s of ["\uff0d\uff15", "\uff0b\uff11\uff10%", "a\uff1d1", "\uff21\uff11"]) {
+        assert.equal(neutralizeFormula(s), s, JSON.stringify(s));
+    }
+    const d = encode([{ k: "\uff1dcmd|' /C calc'!A0", v: 1 }]);
+    const csv = toCsv(toGrid(computePivot(d, { rows: ["k"], values: [{ field: "v", agg: "sum" }] }), { locale: "en-US" }));
+    assert.ok(csv.includes("'\uff1dcmd|' /C calc'!A0,1"), csv);
+});
+
 test("CSV bytes start with a byte order mark unless switched off", () => {
     const g = toGrid(computePivot(data, { values: [{ agg: "count" }] }));
     const b = toCsvBytes(g);
@@ -229,13 +245,12 @@ test("XLSX: dates before 1900-03-01 get Excel's serials, earlier than 1900 is te
 });
 
 test("XLSX: text is cut at Excel's 32,767 characters, a number label stays a number", () => {
-    const { sheetXml, cells } = sheetOf(toXlsx(gridOf([{ k: "x".repeat(40_000), v: 1 }, { k: "y", v: 2 }], { rows: ["k"], values: [{ field: "v", agg: "sum" }] })));
+    const { sheetXml } = sheetOf(toXlsx(gridOf([{ k: "x".repeat(40_000), v: 1 }, { k: "y", v: 2 }], { rows: ["k"], values: [{ field: "v", agg: "sum" }] })));
     const longest = Math.max(...[...sheetXml.matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1].length));
     assert.equal(longest, 32_767);
     const years = sheetOf(toXlsx(gridOf([{ d: "2026-01-01", v: 1 }], { derived: [{ name: "Year", field: "d", by: "year" }], rows: ["Year"], values: [{ field: "v", agg: "sum" }] }))).cells;
     assert.equal(years.get("A2").v, 2026);
     assert.equal(years.get("A2").t, undefined);
-    assert.ok(cells.get("A2"));
 });
 
 test("XLSX sheet names: control characters go, History is reserved", () => {

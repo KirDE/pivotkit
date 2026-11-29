@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
-import { PivotkitError, encode } from "pivotkit-core";
+import { DESCRIBE_LABELS, PivotkitError, encode } from "pivotkit-core";
 import { readFile } from "pivotkit-core/import";
 import xlsxReader from "pivotkit-xlsx";
 import { REPORT_LIMITS, render } from "pivotkit-report";
@@ -101,6 +101,17 @@ test("conditional colours: a colour scale per cell and data bars, as rules witho
     const bars = [...r.text.matchAll(/\.(pk-c\d+)\{--pk-bar:([\d.]+)%;--pk-bar-color:#123456\}/g)];
     assert.equal(bars.length, 4);
     assert.ok(bars.some((b) => b[2] === "100"));
+    // cells of the same bar share one rule: 40 rows of four bar lengths write four rules, not forty
+    const many = Array.from({ length: 40 }, (_, i) => ({ Id: `r${i}`, Units: (i % 4) + 1 }));
+    const shared = await render({ rows: ["Id"], values: [{ field: "Units", agg: "sum", conditional: { type: "dataBar" } }] }, many, { format: "html", ...FIXED });
+    assert.equal((shared.text.match(/class="[^"]*pk-has-bar/g) ?? []).length, 40);
+    assert.equal((shared.text.match(/\.pk-c\d+\{--pk-bar:/g) ?? []).length, 4);
+    // a colour scale of the theme and one of the view's own colours share their rules the same way
+    for (const conditional of [{ type: "colorScale" }, { type: "colorScale", colors: ["#ff0000", "#00ff00"] }]) {
+        const scaled = await render({ rows: ["Id"], values: [{ field: "Units", agg: "sum", conditional }] }, many, { format: "html", ...FIXED });
+        assert.equal((scaled.text.match(/class="[^"]*pk-has-scale/g) ?? []).length, 40);
+        assert.equal((scaled.text.match(/\.pk-c\d+\{--pk-cell-bg:/g) ?? []).length, 4, JSON.stringify(conditional));
+    }
 });
 
 // #212: a scale or bars without colours of the view's own take the host's tokens, as the report on
@@ -108,8 +119,10 @@ test("conditional colours: a colour scale per cell and data bars, as rules witho
 test("conditional colours without the view's own: the host's tokens in the HTML table and the workbook", async () => {
     const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum", conditional: { type: "colorScale" } }, { field: "Price", agg: "sum", conditional: { type: "dataBar" } }] };
     const ends = (text) => {
-        const scale = [...text.matchAll(/class="pk-td pk-num pk-has-scale (pk-c\d+)">(\d+)</g)].map((m) => [m[2], m[1]]);
-        const ruleOf = (cls) => new RegExp(`\\.${cls}\\{--pk-cell-bg:(#[0-9a-f]{6})\\}`).exec(text)?.[1];
+        // a theme's scale also marks its half (pk-scale-lo, pk-scale-hi) for a dark screen (#370)
+        const scale = [...text.matchAll(/class="pk-td pk-num pk-has-scale (?:pk-scale-(?:lo|hi) )?(pk-c\d+)">(\d+)</g)].map((m) => [m[2], m[1]]);
+        // the light colour; a theme's scale also writes its colour for a dark screen after it (#370)
+        const ruleOf = (cls) => new RegExp(`\\.${cls}\\{--pk-cell-bg:(#[0-9a-f]{6})[;}]`).exec(text)?.[1];
         return [ruleOf(scale.find(([v]) => v === "4")[1]), ruleOf(scale.find(([v]) => v === "12")[1])];
     };
     const workbook = async (options) => {
@@ -150,10 +163,10 @@ test("a view file: its name is the title, its description is shown; a view's own
     assert.match(plain.text, /<h1>Report<\/h1>/);
 });
 
-test("the details: source, rows of the data, the filters in words and the generated time from now", async () => {
+test("the details: source, the rows the filters keep of the data's, the filters in words and the generated time from now", async () => {
     const view = { ...BY_REGION, filters: [{ field: "Region", type: "in", items: ["North", "South"] }] };
     const r = await render(view, SALES, { format: "html", source: "sales.csv", ...FIXED });
-    assert.match(r.text, /<dl class="pk-report-details"><dt>Source<\/dt><dd>sales\.csv<\/dd><dt>Rows<\/dt><dd>8<\/dd><dt>Filters<\/dt><dd>Region is one of &quot;North&quot;, &quot;South&quot; \(blanks dropped\)<\/dd><dt>Generated<\/dt><dd>Nov 13, 2026, 10:00\s?AM<\/dd><\/dl>/);
+    assert.match(r.text, /<dl class="pk-report-details"><dt>Source<\/dt><dd>sales\.csv<\/dd><dt>Rows<\/dt><dd>6 of 8<\/dd><dt>Filters<\/dt><dd>Region is one of &quot;North&quot;, &quot;South&quot; \(blanks dropped\)<\/dd><dt>Generated<\/dt><dd>Nov 13, 2026, 10:00\s?AM<\/dd><\/dl>/);
 });
 
 test("a German report: German words around the table, the locale's numbers and CSV separator", async () => {
@@ -166,10 +179,43 @@ test("a German report: German words around the table, the locale's numbers and C
     assert.match(html.text, /Durchschnitt von Price/);
     assert.match(html.text, /Gesamtergebnis/);
     assert.ok(bodyCells(html.text).some((c) => c[0] === "North" && c[1] === "14,00"));
+    // the filters and the summary in German too, with the locale's numbers and German quotes
+    const filtered = await render({ ...view, filters: [{ field: "Units", type: "compare", op: ">=", value: 1.5 }, { field: "Region", type: "in", items: ["North", "South"] }] }, SALES, { format: "html", ...FIXED, locale: "de-DE" });
+    assert.match(filtered.text, /<dt>Filter<\/dt><dd>Units ist mindestens 1,5, ohne leere Werte; und Region ist einer der Werte „North“; „South“, ohne leere Werte<\/dd>/);
+    // a list's items and two filters apart: "; " between items, "; und " between filters
+    const lists = await render({ ...view, filters: [{ field: "Units", type: "in", items: [1, 2.5] }, { field: "Region", type: "in", items: ["North", "South"] }] }, SALES, { format: "html", ...FIXED, locale: "de-DE" });
+    assert.match(lists.text, /<dd>Units ist einer der Werte 1; 2,5, ohne leere Werte; und Region ist einer der Werte „North“; „South“, ohne leere Werte<\/dd>/);
+    // English as before: "; " between filters
+    const english = await render({ ...view, filters: [{ field: "Units", type: "in", items: [1, 2.5] }, { field: "Region", type: "in", items: ["North", "South"] }] }, SALES, { format: "html", ...FIXED });
+    assert.match(english.text, /<dd>Units is one of 1, 2\.5 \(blanks dropped\); Region is one of &quot;North&quot;, &quot;South&quot; \(blanks dropped\)<\/dd>/);
+    assert.match(filtered.text, /<meta name="description" content="Durchschnitt von Price nach Region; Filter: Units ist mindestens 1,5, ohne leere Werte; und Region ist einer der Werte „North“; „South“, ohne leere Werte">/);
     const csv = await render(view, SALES, { format: "csv", ...FIXED, locale: "de-DE" });
     assert.ok(csv.text.includes("North;14\r\n"));
     const rtl = await render(view, SALES, { format: "html", ...FIXED, locale: "ar-EG" });
     assert.match(rtl.text, /dir="rtl"/);
+});
+
+test("a host's own labels and describeLabels: the table and the filters in the host's words, the numbers in the locale's", async () => {
+    const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }], filters: [{ field: "Units", type: "compare", op: ">", value: 1.5 }] };
+    // a German locale with English words: both follow the host, so the report does not mix languages
+    const english = await render(view, SALES, { format: "html", ...FIXED, locale: "de-DE", labels: { grandTotal: "Total", valueName: "{agg} of {field}", aggregators: { sum: "Sum" } }, describeLabels: DESCRIBE_LABELS.en });
+    assert.match(english.text, /Sum of Units/);
+    assert.match(english.text, /<dt>Filter<\/dt><dd>Units is greater than 1,5 \(blanks dropped\)<\/dd>/);
+    assert.match(english.text, /<meta name="description" content="sum of Units by Region where Units is greater than 1,5 \(blanks dropped\)">/);
+    // without describeLabels the filters follow the locale, as before
+    const german = await render(view, SALES, { format: "html", ...FIXED, locale: "de-DE", labels: { grandTotal: "Total" } });
+    assert.match(german.text, /<dd>Units ist größer als 1,5, ohne leere Werte<\/dd>/);
+    // a part of the words keeps the rest in the locale's language: English for an English report
+    const part = await render(view, SALES, { format: "html", ...FIXED, describeLabels: { compare: { yes: "{field} exceeds {op}" }, ops: { ">": "{value}" } } });
+    assert.match(part.text, /<dd>Units exceeds 1\.5 \(blanks dropped\)<\/dd>/);
+    // and German for a German one: the report does not mix languages
+    const germanPart = await render(view, SALES, { format: "html", ...FIXED, locale: "de-DE", describeLabels: { blanks: { exclude: "ohne Leere" } } });
+    assert.match(germanPart.text, /<dd>Units ist größer als 1,5, ohne Leere<\/dd>/);
+    await assert.rejects(render(view, SALES, { format: "html", ...FIXED, describeLabels: /** @type {any} */ ("de") }), (e) => e instanceof PivotkitError && e.code === "INVALID_OPTION" && e.details.option === "describeLabels");
+    // a word of the wrong kind or a key describeView does not know: refused before any work, not "(undefined)"
+    for (const [words, message] of [[{ blanks: 5 }, /describeLabels\.blanks is a table of words, not a number/], [{ list: 5 }, /describeLabels\.list is a text/], [{ nope: "x" }, /describeLabels\.nope is not a word/], [{ lang: "!!" }, /describeLabels\.lang is a language/]]) {
+        await assert.rejects(render(view, SALES, { format: "html", ...FIXED, describeLabels: /** @type {any} */ (words) }), (e) => e instanceof PivotkitError && e.code === "INVALID_OPTION" && e.details.option === "describeLabels" && message.test(e.message), JSON.stringify(words));
+    }
 });
 
 test("a bad view never throws: its issues come back; strict gives no body, else the normalized view renders", async () => {
@@ -184,6 +230,14 @@ test("a bad view never throws: its issues come back; strict gives no body, else 
     assert.equal(strict.body, null);
     const notView = await render("not json", SALES, { format: "csv", strict: true });
     assert.deepEqual([notView.ok, notView.issues[0].code, notView.issues[0].severity], [false, "viewFile", "error"]);
+});
+
+test("strict renders a view whose dropped settings are only warnings, as it did before they were reported", async () => {
+    const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }], sort: [{ field: "Region", order: "descending" }], totals: { grandTotalRow: "false" }, collapsed: [], chart: "bar" };
+    const strict = await render(view, SALES, { format: "csv", strict: true, ...FIXED });
+    assert.equal(strict.ok, true);
+    assert.deepEqual(strict.issues.map((i) => [i.code, i.severity]), [["unknownSetting", "warning"], ["notSwitch", "warning"], ["notSection", "warning"], ["notSection", "warning"]]);
+    assert.equal(strict.text, (await render({ rows: ["Region"], values: [{ field: "Units", agg: "sum" }] }, SALES, { format: "csv", ...FIXED })).text);
 });
 
 test("a view from outside: outsideLimits apply unless the host says the view is its own (trusted)", async () => {
@@ -215,6 +269,34 @@ test("options are checked: an unknown format, a chart size out of range, SVG wit
     await assert.rejects(render(BY_REGION, SALES, { format: "html", chart: "on" }), option("chart"));
     await assert.rejects(render(BY_REGION, SALES, { format: "html", chartEmbed: "svg" }), option("chartEmbed"));
     await assert.rejects(render(BY_REGION, SALES, { format: "csv", bom: "no" }), option("bom"));
+    // texts are texts and the table's cells a whole number of at least 1: not a TypeError deep inside, not an empty table
+    for (const [key, wrong] of [["title", 5], ["description", {}], ["source", ["a"]], ["labels", "de"], ["texts", 1], ["tableCells", Number.NaN], ["tableCells", 0], ["tableCells", 10.5], ["tableCells", "100"]]) {
+        await assert.rejects(render(BY_REGION, SALES, { format: "html", [key]: wrong, ...FIXED }), option(key), `${key} ${String(wrong)}`);
+    }
+    // null is "not given" and Infinity no limit, as before
+    const given = await render(BY_REGION, SALES, { format: "html", title: null, description: null, source: null, labels: null, texts: null, tableCells: Infinity, ...FIXED });
+    assert.equal(given.ok, true);
+    // a view that holds itself is no view: an issue, never a TypeError
+    const looped = /** @type {any} */ ({ rows: ["Region"] });
+    looped.self = looped;
+    const r = await render(looped, SALES, { format: "html", ...FIXED });
+    assert.deepEqual([r.ok, r.issues[0].code], [false, "viewFile"]);
+});
+
+test("tokens and darkTokens of a wrong type are refused, not ignored", async () => {
+    const option = (o) => (e) => e instanceof PivotkitError && e.code === "INVALID_OPTION" && e.details.option === o;
+    // a CSS text, a list, null or a number: a host's mistake that would give the default colours without a word
+    for (const wrong of ["--pk-accent: #c00", [["--pk-accent", "#c00"]], null, 42]) {
+        await assert.rejects(render(BY_REGION, SALES, { format: "html", tokens: /** @type {any} */ (wrong), ...FIXED }), option("tokens"), JSON.stringify(wrong));
+        await assert.rejects(render(BY_REGION, SALES, { format: "html", darkTokens: /** @type {any} */ (wrong), ...FIXED }), option("darkTokens"), JSON.stringify(wrong));
+    }
+    // xlsx and csv read tokens too (a workbook's colour scale): the same check in every format
+    await assert.rejects(render(BY_REGION, SALES, { format: "xlsx", tokens: /** @type {any} */ ("#c00"), ...FIXED }), option("tokens"));
+    // in an object, a token that cannot be used is left out on its own, as documented
+    const kept = await render(BY_REGION, SALES, { format: "html", tokens: { "--pk-accent": "url(x)", "--pk-chart-1": "#c00000" }, darkTokens: {}, ...FIXED });
+    assert.equal(kept.ok, true);
+    assert.doesNotMatch(kept.text, /url\(x\)/);
+    assert.match(kept.text, /--pk-chart-1:#c00000/);
 });
 
 test("CSV: a byte order mark by default, none with bom: false", async () => {
@@ -249,6 +331,10 @@ test("HTML with the chart: an image of the SVG when the view shows the chart, a 
     assert.ok(svgTexts(svg).includes("North"));
     const inline = await render(view, SALES, { format: "html", echarts, chartEmbed: "inline", ...FIXED });
     assert.match(inline.text, /<figure class="pk-report-chart"><svg /);
+    // the table and the chart side by side (#51): the report has both
+    const both = await render({ ...BY_REGION, display: "both" }, SALES, { format: "html", echarts, chartEmbed: "inline", ...FIXED });
+    assert.match(both.text, /<figure class="pk-report-chart"><svg /);
+    assert.ok(both.text.includes("<table"));
     const table = await render(BY_REGION, SALES, { format: "html", echarts, ...FIXED });
     assert.ok(!table.text.includes("pk-report-chart\""), "a table view has no chart unless asked");
     assert.ok((await render(BY_REGION, SALES, { format: "html", echarts, chart: true, ...FIXED })).text.includes('<figure class="pk-report-chart">'));
@@ -257,6 +343,23 @@ test("HTML with the chart: an image of the SVG when the view shows the chart, a 
     assert.ok(without.text.includes("<table"));
     // asked for by name, a chart without ECharts is a wrong option, not a warning
     await assert.rejects(render(view, SALES, { format: "html", chart: true, ...FIXED }), (e) => e instanceof PivotkitError && e.code === "INVALID_OPTION" && e.details.option === "echarts");
+});
+
+test("an Excel workbook of a view that shows the chart holds the table and says the chart is not in it (#360)", async () => {
+    const view = { ...BY_REGION, display: "chart", chart: { type: "line" } };
+    const r = await render(view, SALES, { format: "xlsx", ...FIXED });
+    assert.deepEqual(r.issues.map((i) => [i.code, i.severity]), [["chartNotInXlsx", "warning"]]);
+    assert.match(r.issues[0].message, /html or svg/);
+    assert.equal(r.ok, true);
+    // the workbook is the table, without a drawing
+    const parts = Object.keys(unzipSync(r.body));
+    assert.ok(parts.includes("xl/worksheets/sheet1.xml"));
+    assert.ok(!parts.some((p) => p.startsWith("xl/charts/") || p.startsWith("xl/drawings/")), parts.join(", "));
+    // a table view, and the other formats of a chart view, have no such warning
+    assert.deepEqual((await render(BY_REGION, SALES, { format: "xlsx", ...FIXED })).issues, []);
+    for (const format of ["csv", "json", "svg", "html"]) {
+        assert.ok(!(await render(view, SALES, { format, echarts, ...FIXED })).issues.some((i) => i.code === "chartNotInXlsx"), format);
+    }
 });
 
 test("a chart over REPORT_LIMITS.categories categories draws the first ones and says so", async () => {

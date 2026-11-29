@@ -36,6 +36,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/react-dom"
         update-types: ["version-update:semver-major"]
+      # Node types match the lowest Node the packages support (engines ">=24"); newer types would
+      # allow APIs Node 24 lacks. Raised together with engines.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "npm"
     # React 19 for the browser tests: its own lock file, outside the workspaces
     directory: "/tests/react19"
@@ -50,3 +54,31 @@ updates:
       # react and react-dom must have the same version
       react:
         patterns: ["react", "react-dom"]
+  - package-ecosystem: "npm"
+    # the Angular example: its own lock file, outside the workspaces
+    directory: "/examples/angular"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      # Angular's packages are released together and require the same version of each other
+      angular:
+        patterns: ["@angular/*"]
+    ignore:
+      # @angular/build requires the TypeScript minor it was built for; Angular updates raise it
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: "docker"
+    # the container image's base images (docker/Dockerfile), pinned by digest
+    directory: "/docker"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "build(deps)"

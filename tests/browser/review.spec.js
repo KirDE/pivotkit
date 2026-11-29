@@ -1,11 +1,11 @@
-// The findings of the UI and UX review before 0.1.0: the chart type the data suggests, one tip at a
+// The findings of a UI and UX review: the chart type the data suggests, one tip at a
 // time, the toolbar by priority, the phone's More sheet and row labels, pies of many slices, the
 // filter by field type, the field list as one stop for the keyboard, the help switches, the names of
 // date groupings, the status notes in view, long field names and touch targets. Every test here fails
 // without its change.
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, chips, expect, openSaveAs, test, toolbar } from "./fixtures.js";
+import { chipMenu, chips, expect, expectChartType, openSaveAs, openZones, test, toolbar } from "./fixtures.js";
 
 /** The playground's address of a view (its link parameter). */
 const withView = (query, view) => `?${query}#pivot-playground=${encodeViewLink(toViewFile(view, {}, { link: true }))}`;
@@ -13,13 +13,12 @@ const BY_MONTH = { name: "Month by month", field: "Month", by: "yearMonth" };
 
 test.describe("the chart type the data suggests", () => {
     test("no type chosen: dates on Columns draw lines with the months along the axis; the table keeps its layout", async ({ page }) => {
-        // a window wide enough for the chart type's button (narrower, or with the Data button, it is in
-        // "More", after Views): the report without the Data button (import=off)
+        // the report without the Data button (import=off)
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(withView("data=sales&import=off", { rows: ["Region"], cols: ["Month by month"], derived: [BY_MONTH], values: [{ field: "Revenue", agg: "sum" }], display: "chart" }));
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
         await expect(page.getByTestId("chart-summary")).toContainText(/^Lines: Sum of Revenue by Month by month\./);
-        await expect(page.getByTestId("chart-type")).toHaveText("Automatic");
+        await expectChartType(page, "Automatic", "auto");
         await expect(page.getByTestId("tips").locator('[data-tip^="chart"]')).toHaveCount(0);
         // the view is not changed: Region stays on Rows
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
@@ -28,8 +27,7 @@ test.describe("the chart type the data suggests", () => {
     });
 
     test("a type the user chose stays, with a one-click suggestion that draws lines over time", async ({ page }) => {
-        // a window wide enough for the chart type's button (narrower, or with the Data button, it is in
-        // "More", after Views): the report without the Data button (import=off)
+        // the report without the Data button (import=off)
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(withView("data=sales&import=off", { rows: ["Region"], cols: ["Month by month"], derived: [BY_MONTH], values: [{ field: "Revenue", agg: "sum" }], display: "chart", chart: { type: "bar" } }));
         await expect(page.getByTestId("chart-summary")).toContainText(/^Bars: /);
@@ -37,7 +35,7 @@ test.describe("the chart type the data suggests", () => {
         await expect(tip).toContainText("Month by month is a date: lines show how the values change over time.");
         await tip.getByRole("button", { name: "Show as lines over time" }).click();
         await expect(page.getByTestId("chart-summary")).toContainText(/^Lines: Sum of Revenue by Month by month\./);
-        await expect(page.getByTestId("chart-type")).toHaveAccessibleName("Chart type: Automatic");
+        await expectChartType(page, "Automatic", "auto");
         await expect(page.getByTestId("tip-chartOverTime")).toHaveCount(0);
         // one step Undo takes back
         await page.getByTestId("undo").click();
@@ -54,6 +52,19 @@ test("a pie of many slices suggests bars; a pie with columns says it adds them u
     await expect(page.getByTestId("chart-summary")).toContainText(/^Bars: /);
     await page.goto(withView("data=sales&import=off", { rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg: "sum" }], display: "chart", chart: { type: "pie" } }));
     await expect(page.getByTestId("tip-pieColumns")).toContainText("adds up the columns (Channel)");
+});
+
+test("stacked bars of an average say the stack is no total and switch to bars; sums stack without the tip", async ({ page }) => {
+    const view = (agg) => ({ rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg }], display: "chart", chart: { type: "bar", stacked: true } });
+    await page.goto(withView("data=sales&import=off", view("average")));
+    const tip = page.getByTestId("tip-stackedTotal");
+    await expect(tip).toContainText("Average of Revenue does not add up, so the top of a stack is no total.");
+    await tip.getByRole("button", { name: "Switch to Bars" }).click();
+    await expect(page.getByTestId("chart-summary")).toContainText(/^Bars: /);
+    await expect(page.getByTestId("tip-stackedTotal")).toHaveCount(0);
+    await page.goto(withView("data=sales&import=off", view("sum")));
+    await expect(page.getByTestId("chart-summary")).toContainText(/^Stacked bars: /);
+    await expect(page.getByTestId("tip-stackedTotal")).toHaveCount(0);
 });
 
 // which buttons each language shows at which width: toolbar-overflow.spec.js (issue #88: measured
@@ -118,9 +129,9 @@ test.describe("phone", () => {
     });
 });
 
-test("the filter of a date has no text condition; text has one, a number one on its label", async ({ page }) => {
+test("the filter of a date has no condition on the names; text has one, a number one on its label", async ({ page }) => {
     await page.goto("?data=sales");
-    for (const [field, legend] of [["Month", null], ["Channel", "Text condition"], ["Units", "Condition on the label"]]) {
+    for (const [field, legend] of [["Month", null], ["Channel", "Only if the name…"], ["Units", "Only if the name…"]]) {
         await page.getByTestId(`field-menu-${field}`).click();
         await page.getByTestId(`field-filter-${field}`).click();
         await expect(page.getByTestId("filter-search")).toBeVisible();
@@ -166,8 +177,11 @@ test.describe("the field list for the keyboard", () => {
         await page.keyboard.press("Shift+F10");
         await expect(page.getByRole("menu", { name: "Options for Region" })).toBeVisible();
         await expect(page.getByRole("menuitem", { name: "Add to Rows" })).toBeVisible();
+        // the menu takes the focus a frame after it opens; an Escape before that leaves it on the name
+        await expect(page.getByRole("menu", { name: "Options for Region" }).locator(":focus")).toHaveCount(1);
         await page.keyboard.press("Escape");
-        // Tab back into the list returns to the field last in focus
+        // the focus goes back to the menu button, and Tab back into the list returns to it
+        await expect(page.getByTestId("field-menu-Region")).toBeFocused();
         await page.getByTestId("field-search").focus();
         await page.keyboard.press("Tab");
         await expect(page.getByTestId("field-menu-Region")).toBeFocused();
@@ -187,7 +201,8 @@ test.describe("the field list for the keyboard", () => {
         await expect(skip).toBeFocused();
         await expect(skip).toBeInViewport();
         await page.keyboard.press("Enter");
-        await expect(page.getByTestId("show-table")).toBeFocused();
+        // the toolbar's first button that takes the focus: Undo and Redo have nothing to do yet
+        await expect(page.getByTestId("start-over")).toBeFocused();
     });
 });
 
@@ -258,9 +273,10 @@ test.describe("touch", () => {
             els.filter((e) => e.getClientRects().length && !e.closest(".pk-field")).map((e) => [e.className, Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]).filter(([, w, h]) => w < 44 || h < 44)
         );
         await expect.poll(small).toEqual([]);
-        // on a phone the tip's x stays in the line of its text
+        // on a phone the tip's x stays in the line of its text (a view without a notice, which would
+        // take the tip's place on a phone)
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto("?data=countries");
+        await page.goto("?data=sales");
         await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", "narrow");
         const tip = page.locator(".pk-tip:not(.pk-notice)").first();
         await expect(tip).toBeVisible();
@@ -271,7 +287,7 @@ test.describe("touch", () => {
         }).toBe(true);
     });
 
-    test("the field list keeps its desktop rows; its grip, i and menu get a 44 px high hit area that stays in their row", async ({ page, browserName }) => {
+    test("the field list keeps its desktop rows; its name, grip, i and menu get a 44 px high hit area that stays in their row", async ({ page, browserName }) => {
         test.skip(browserName === "firefox", "Firefox has no mobile emulation");
         // an iPad in landscape, as PowerShell Universal shows it
         await page.setViewportSize({ width: 1180, height: 820 });
@@ -291,7 +307,7 @@ test.describe("touch", () => {
                 out.heights.push(Math.round(box.height));
                 const title = li.querySelector(".pk-field-title");
                 if (title.getBoundingClientRect().height > parseFloat(getComputedStyle(title).lineHeight) * 1.5) out.twoLines.push(li.dataset.field);
-                for (const control of li.querySelectorAll(":scope > :is(.pk-handle, .pk-info, .pk-field-menu)")) {
+                for (const control of li.querySelectorAll(":scope > :is(.pk-handle, .pk-info, .pk-field-menu, .pk-field-name)")) {
                     const c = control.getBoundingClientRect();
                     const x = c.x + c.width / 2;
                     const mid = c.y + c.height / 2;
@@ -316,5 +332,43 @@ test.describe("touch", () => {
         expect(result.twoLines).toEqual([]);
         expect(result.short).toEqual([]);
         expect(result.stolen).toEqual([]);
+    });
+
+    test("on a phone the rows of a menu's levels and their Back row are at least 44 px high (#582)", async ({ page, browserName }) => {
+        test.skip(browserName === "firefox", "Firefox has no mobile emulation");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto("?data=sales&preset=1");
+        expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+        /** The visible rows and Back buttons of the open levels lower than 44 px: [text, height]. */
+        const short = (menu) => menu.locator(".pk-levels :is(.pk-option, .pk-level-back)").evaluateAll((els) =>
+            els.filter((e) => e.getClientRects().length).map((e) => [e.textContent.trim() || e.getAttribute("aria-label"), Math.round(e.getBoundingClientRect().height)]).filter(([, h]) => h < 44)
+        );
+        // the chart's Display levels, each opened and left with a tap
+        await page.getByTestId("show-chart").tap();
+        await page.getByTestId("view-settings").tap();
+        const menu = page.locator(".pk-chart-menu");
+        const topics = await menu.locator("[data-pk-level]").evaluateAll((els) => els.map((el) => el.dataset.testid.replace(/^topic-/, "")));
+        expect(topics).toContain("legend");
+        expect(await short(menu)).toEqual([]);
+        for (const topic of topics) {
+            await menu.getByTestId(`topic-${topic}`).tap();
+            // the level by its topic: "level-title" is also the test id of a level's heading
+            await expect(menu.locator(`.pk-levels[data-level="${topic}"]`)).toBeVisible();
+            await expect(menu.getByTestId("level-back")).toBeVisible();
+            expect({ topic, short: await short(menu) }).toEqual({ topic, short: [] });
+            await menu.getByTestId("level-back").tap();
+            await expect(menu.getByTestId(`topic-${topic}`)).toBeVisible();
+        }
+        // a field's menu: its first level and a level of choices
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+        await openZones(page);
+        await page.getByTestId("chip-menu-Category").tap();
+        const chip = page.locator(".pk-chip-menu");
+        await expect(chip.locator(".pk-levels")).toBeVisible();
+        expect(await short(chip)).toEqual([]);
+        await chip.getByTestId("topic-top").tap();
+        await expect(chip.getByTestId("level-top")).toBeVisible();
+        expect(await short(chip)).toEqual([]);
     });
 });

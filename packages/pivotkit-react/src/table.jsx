@@ -13,12 +13,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDragSource } from "./dnd.jsx";
 import { useIsoLayoutEffect } from "./iso.js";
-import { Icon } from "./icons.jsx";
+import { Icon, ZONE_ICON } from "./icons.jsx";
+import { cornerLabel, headerField, scopeOf } from "./header-cells.js";
 import { fieldLabel } from "pivotkit-core";
 import { fill } from "./labels.js";
-import { refLabel, sortText } from "./names.js";
-import { headerSortState, headerSortTarget, nextHeaderSort } from "./view-ops.js";
+import { refLabel, sortGlyph, sortText } from "./names.js";
+import { headerSortState, headerSortTarget, nextHeaderSort, sortOf } from "./view-ops.js";
 import { VIRTUAL_FROM, longestLabels, rowLabelOf, sliceRows, windowOf } from "./virtual.js";
+import { commonCap } from "./label-room.js";
 
 const totalClass = (t) => (t === 2 ? " pk-grand" : t === 1 ? " pk-sub" : "");
 
@@ -70,6 +72,63 @@ function labelWidths(grid, table) {
     } finally {
         probe.remove();
     }
+}
+
+/** The width of an element's box, in px. */
+const widthOf = (/** @type {Element} */ el) => el.getBoundingClientRect().width;
+
+/**
+ * How much room the row labels, the field names and the value names take (#584, styles.css). The
+ * first that keeps the table inside its box wins:
+ * - "natural": each at its natural width, on one line;
+ * - "share": the table as wide as its box, every label and name wraps between words as needed;
+ * - no attribute: the caps, with --pk-row-room the widest a row label may be for the table to fit
+ *   beside its value columns.
+ * Each step is measured from the same start, so the outcome never depends on the last one: the
+ * states cannot take turns. Set on the element, not rendered, before the first paint. The box keeps
+ * its scroll bar's gutter (styles.css), so its width does not change with the state.
+ * @param {HTMLTableElement} table
+ * @param {HTMLElement} box the table's scroll box
+ * @param {number} columns the row label columns
+ */
+function fitLabels(table, box, columns) {
+    if (box.clientWidth === 0) {
+        return;
+    }
+    const over = () => box.scrollWidth - box.clientWidth;
+    table.setAttribute("data-pk-labels", "natural");
+    table.style.removeProperty("--pk-row-room");
+    const head = table.tHead ? table.tHead.rows : [];
+    const last = head[head.length - 1];
+    const overflow = over();
+    if (overflow <= 0 || !last) {
+        return;
+    }
+    // each label column's natural width, without the cell's padding, border and drag grip
+    const cells = [...last.cells].slice(0, columns);
+    const extras = cells.map((cell) => {
+        const s = getComputedStyle(cell);
+        const grip = cell.querySelector(":scope > .pk-th-grip");
+        return parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth) + (grip ? widthOf(grip) + parseFloat(getComputedStyle(grip).marginLeft) : 0);
+    });
+    const widths = cells.map((cell, c) => widthOf(cell) - extras[c]);
+    // wrapping can give back at most the width of what may wrap: the value names, and the row labels
+    // unless a virtual table fixes them. Beyond that the layout pass of "share" is spared.
+    const names = [...last.querySelectorAll("th.pk-colHeader .pk-th-content")].reduce((sum, el) => sum + widthOf(el), 0);
+    const pliable = names + (table.classList.contains("pk-virtual") ? 0 : widths.reduce((a, b) => a + b, 0));
+    if (overflow < pliable) {
+        table.setAttribute("data-pk-labels", "share");
+        if (over() <= 0) {
+            return;
+        }
+    }
+    // the caps; the value columns' width with their names capped too: what they leave the labels
+    table.removeAttribute("data-pk-labels");
+    const values = widthOf(table) - cells.reduce((sum, cell) => sum + widthOf(cell), 0);
+    const room = commonCap(widths, box.clientWidth - values - extras.reduce((a, b) => a + b, 0));
+    // Infinity: every label fits beside the capped value names at its natural width. That width, not
+    // rounded, makes the table fit by construction: the labels take at most the room they were given
+    table.style.setProperty("--pk-row-room", `${Number.isFinite(room) ? Math.floor(room) : Math.max(0, ...widths)}px`);
 }
 
 /** What the labels' width depends on besides the grid: the table's font and size. */
@@ -131,6 +190,33 @@ function DraggableHeader({ cell, source, children, className, style, colSpan, ro
     );
 }
 
+/**
+ * The content of a header cell: a field's name with its zone's icon and, but for a value name repeated
+ * over the columns, its zone's fill (`named`, header-cells.js); a group's toggle; the sort button
+ * (`sorting`) or the text.
+ */
+function HeaderContent({ cell, named, sorting, labels, onToggle }) {
+    return (
+        <span className={named ? `pk-th-content pk-th-field pk-th-zone-${named.zone}${named.fill ? " pk-zone-fill" : ""}` : "pk-th-content"}>
+            {named ? <Icon name={/** @type {any} */ (ZONE_ICON[named.zone])} size={14} className="pk-th-zone" /> : null}
+            {cell.toggle ? <Toggle toggle={cell.toggle} text={cell.text} labels={labels} onToggle={onToggle} /> : null}
+            {sorting ? sorting.content : <span className="pk-th-text">{cell.text}</span>}
+        </span>
+    );
+}
+
+/**
+ * An empty corner heads no cell: a plain cell, not a header without a name. `label` names the fields
+ * on each axis for a screen reader (the empty corner is one cell, its parts merged).
+ */
+function BlankCorner({ className, style, colSpan, rowSpan, label }) {
+    return (
+        <td className={`${className} pk-blank`} style={style} colSpan={colSpan} rowSpan={rowSpan}>
+            {label ? <span className="pk-sr">{label}</span> : null}
+        </td>
+    );
+}
+
 /** The key of a toggle, to find it again after the table changed. */
 const toggleKey = (axis, path) => `${axis}:${JSON.stringify(path)}`;
 
@@ -171,8 +257,14 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
     const [labelsWide, setLabelsWide] = useState(/** @type {{ grid: unknown, font: string, fonts: number, widths: number[] } | null} */ (null));
     // web fonts that finished loading (document.fonts): the labels are measured again
     const [fontsLoaded, setFontsLoaded] = useState(0);
+    // the table's font (fontOf), read when it resizes; and what fitLabels last measured for
+    const [font, setFont] = useState("");
+    const fitted = useRef(/** @type {unknown[]} */ ([]));
     const fixedWidths = virtual && labelsWide?.grid === grid ? labelsWide.widths : null;
-    const focusNext = useRef(false);
+    // the cell the arrow keys moved to, until a render with it as the active cell has focused it: the
+    // effect runs after every render, also one that commits before the move's (a scroll), whose
+    // active cell is still the one before
+    const focusNext = useRef(/** @type {{ r: number, c: number } | null} */ (null));
     // what a screen reader hears after a header sorted the rows
     const [sortNote, setSortNote] = useState("");
     const focusToggle = useRef(/** @type {string | null} */ (null));
@@ -201,7 +293,7 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
         }
     });
     useEffect(() => {
-        const fonts = virtual ? table.current?.ownerDocument.fonts : undefined;
+        const fonts = table.current?.ownerDocument.fonts;
         if (!fonts) {
             return undefined;
         }
@@ -216,13 +308,20 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
             live = false;
             fonts.removeEventListener?.("loadingdone", loaded);
         };
-    }, [virtual]);
+    }, []);
 
     // the measured height of a body row and the widths of the row label columns (sticky offsets)
     useIsoLayoutEffect(() => {
         const t = table.current;
         if (!t) {
             return;
+        }
+        // first: the labels' width decides the heights and widths measured below. Once for each
+        // table, grid, box width, font and fixed label widths: a new view alone does not change it
+        const key = [t, grid, width, font, fontsLoaded, fixedWidths];
+        if (wrap.current && !key.every((v, i) => v === fitted.current[i])) {
+            fitted.current = key;
+            fitLabels(t, wrap.current, grid.rowHeaderColumns);
         }
         const row = t.tBodies[0]?.querySelector("tr[data-r]");
         if (row && row.getBoundingClientRect().height > 0) {
@@ -245,8 +344,8 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
             }
             setLefts((old) => (old.length === xs.length && old.every((v, i) => Math.abs(v - xs[i]) < 0.5) ? old : xs));
         }
-        // width: the label columns get narrower or wider with the report (their cap is a share of it)
-    }, [grid, version, width, fixedWidths]);
+        // width and fonts: whether the table fits, and the labels' cap, follow the report and its font
+    }, [grid, version, width, font, fixedWidths, fontsLoaded]);
 
     useEffect(() => {
         const el = wrap.current;
@@ -256,6 +355,10 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
         const update = () => {
             setScroll({ top: el.scrollTop, height: el.clientHeight });
             setWidth(el.clientWidth);
+            // a host's --pk-font-size or a theme resizes the table alone: its labels fit again
+            if (table.current) {
+                setFont(fontOf(table.current));
+            }
         };
         update();
         const ro = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
@@ -336,7 +439,7 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
         if (!valueAt(r, c)) {
             return;
         }
-        focusNext.current = true;
+        focusNext.current = { r, c };
         setActive({ r, c });
         const el = wrap.current;
         if (virtual && el) {
@@ -354,10 +457,14 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
             const button = [...table.current.querySelectorAll("button[data-pk-toggle]")].find((b) => b.getAttribute("data-pk-toggle") === key);
             /** @type {HTMLElement | undefined} */ (button)?.focus({ preventScroll: true });
         }
-        if (focusNext.current && current) {
-            focusNext.current = false;
-            const td = table.current?.querySelector(`td[data-r="${current.r}"][data-c="${current.c}"]`);
-            /** @type {HTMLElement | null} */ (td)?.focus({ preventScroll: false });
+        const next = focusNext.current;
+        if (next && current && current.r === next.r && current.c === next.c) {
+            // a virtual table may not show the row yet: the request waits for a render that does
+            const td = /** @type {HTMLElement | null} */ (table.current?.querySelector(`td[data-r="${current.r}"][data-c="${current.c}"]`));
+            if (td) {
+                focusNext.current = null;
+                td.focus({ preventScroll: false });
+            }
         }
     });
 
@@ -381,25 +488,54 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
         const state = headerSortState(view, target);
         const next = nextHeaderSort(view, target, hostOrdered(target.field));
         const field = fieldLabel(target.field, labels.core);
+        const column = target.column ? columnNames.get(JSON.stringify(target.column)) : undefined;
         // a sort in words; no entry is the field's default order
-        const words = (s) => sortText(view, s ?? { by: hostOrdered(target.field) ? "custom" : "label", order: "asc" }, labels);
-        // the arrow of the order in use, else of the one a click gives (shown on hover and focus)
-        const down = state.chosen ? state.order === "descending" : next?.order === "desc";
+        const words = (s) => sortText(view, s ?? { by: hostOrdered(target.field) ? "custom" : "label", order: "asc" }, labels, s?.column ? columnNames.get(JSON.stringify(s.column)) : undefined);
+        // a header keeps its width: its arrow follows the last word but takes no room, hanging into
+        // the cell's end padding (styles.css .pk-th-arrow), so twelve months do not widen the table
+        // (#70) and a word that fits the header is not broken for the arrow's room ("Categor" over "y")
+        // every sortable header shows a mark, so a reader sees that it sorts (#920): the glyph of the
+        // order in use (a sort chosen here, or a custom order), in the sort colour; else up and down
+        const sorted = state.chosen || state.order === "other";
+        const glyph = sorted ? sortGlyph(sortOf(view, target.field)) : "arrowUpDown";
         const click = () => {
             onSort?.(target.field, next);
             setSortNote(fill(labels.headerSorted, { field, order: words(next) }));
         };
+        // what the next click does: the tooltip, and after the order in use what a screen reader hears
+        const hint = target.ref && next ? fill(next.order === "desc" ? labels.headerSortDesc : labels.headerSortAsc, { value: column ? fill(labels.valueInColumn, { value: refLabel(view, target.ref, labels), column }) : refLabel(view, target.ref, labels) }) : fill(labels.headerSort, { field, order: words(next) });
         return {
             // aria-sort only on the header whose sort was chosen (a custom order too): one at a time (WAI-ARIA APG)
-            sort: state.chosen || state.order === "other" ? state.order : null,
+            sort: sorted ? state.order : null,
             content: (
-                <button type="button" className={`pk-th-sort${state.chosen ? " pk-sorted" : ""}`} title={target.ref && next ? fill(next.order === "desc" ? labels.headerSortDesc : labels.headerSortAsc, { value: refLabel(view, target.ref, labels) }) : fill(labels.headerSort, { field, order: words(next) })} onClick={click}>
+                // the order in use, then the next click's, as the button's description (it replaces the
+                // title's), not its name: the name heads every cell below
+                <button type="button" className={`pk-th-sort${sorted ? " pk-sorted" : ""}`} aria-description={sorted ? `${fill(labels.stateSorted, { order: words(sortOf(view, target.field)) })}. ${hint}` : undefined} title={hint} onClick={click}>
                     <span className="pk-th-text">{cell.text}</span>
-                    <Icon name={down ? "arrowDown" : "arrowUp"} size={14} className="pk-th-arrow" />
+                    <Icon name={glyph} size={14} className="pk-th-arrow" />
                 </button>
             )
         };
     };
+
+    // the columns' names as the header writes them, by path: "2025 › Jul" for a sort by one column
+    const columnNames = (() => {
+        const texts = new Map();
+        for (const row of grid.rows.slice(0, grid.headerRows)) {
+            for (const cell of row) {
+                // a subtotal's header ("2024 Total") has its group's path: the group's own label names it
+                if (cell?.kind === "colHeader" && cell.valueIndex === undefined && !cell.total && cell.colPath?.length) {
+                    texts.set(JSON.stringify(cell.colPath), cell.text);
+                }
+            }
+        }
+        const names = new Map();
+        for (const key of texts.keys()) {
+            const path = JSON.parse(key);
+            names.set(key, path.map((_, i) => texts.get(JSON.stringify(path.slice(0, i + 1))) ?? String(path[i])).join(" › "));
+        }
+        return names;
+    })();
 
     // the first column of a subtotal column's values: an edge before it sets it apart from its group
     const subStart = (col) => {
@@ -411,18 +547,14 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
         const top = { top: tops[r] ?? r * rowHeight };
         const sticky = c < grid.rowHeaderColumns;
         const className = `pk-th pk-${cell.kind}${totalClass(cell.total)}${subStart(c)}${sticky ? " pk-sticky" : ""}`;
-        const target = onSort && r === grid.headerRows - 1 ? headerSortTarget(view, cell, typeOf) : null;
+        const target = onSort ? headerSortTarget(view, cell, typeOf) : null;
         const sorting = target ? sortButton(cell, target) : null;
-        const content = (
-            <span className="pk-th-content">
-                {cell.toggle ? <Toggle toggle={cell.toggle} text={cell.text} labels={labels} onToggle={onToggle} /> : null}
-                {sorting ? sorting.content : <span className="pk-th-text">{cell.text}</span>}
-            </span>
-        );
-        const props = { className, style: stickyStyle(c, top), colSpan: cell.colSpan, rowSpan: cell.rowSpan, scope: cell.kind === "colHeader" ? "col" : undefined };
+        // a field's name: its zone's icon, and its fill (header-cells.js)
+        const named = headerField(view, cell, r === grid.headerRows - 1);
+        const content = <HeaderContent cell={cell} named={named} sorting={sorting} labels={labels} onToggle={onToggle} />;
+        const props = { className, style: stickyStyle(c, top), colSpan: cell.colSpan, rowSpan: cell.rowSpan, scope: scopeOf(cell, named) };
         if (cell.kind === "corner" && !cell.field && !cell.text) {
-            // an empty corner names nothing: a plain cell, not a header without a name
-            return <td key={c} className={`${className} pk-blank`} style={props.style} colSpan={cell.colSpan} rowSpan={cell.rowSpan} />;
+            return <BlankCorner key={c} className={className} style={props.style} colSpan={cell.colSpan} rowSpan={cell.rowSpan} label={cornerLabel(view, labels)} />;
         }
         if (cell.kind === "corner" && cell.field) {
             const zone = view.rows.includes(cell.field) ? "rows" : "cols";
@@ -443,7 +575,7 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
         // a subtotal column's label says what it adds up (the same text as the tip)
         const title = cell.kind === "colHeader" && cell.total === 1 && r < grid.headerRows - 1 ? labels.tips.colSubtotals : undefined;
         return (
-            <th key={c} {...props} title={title}>
+            <th key={c} {...props} title={title} aria-sort={sorting?.sort ?? undefined}>
                 {content}
             </th>
         );
@@ -490,7 +622,7 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
                     {sortNote}
                 </span>
             ) : null}
-            {/* --pk-row-cols: the row label columns share at most 40 % of the width (styles.css) */}
+            {/* --pk-row-cols: the row label columns share the cap (styles.css); fitLabels sets the rest */}
             <table ref={table} className={`pk-table${virtual ? " pk-virtual" : ""}${grid.columnCount === grid.rowHeaderColumns ? " pk-labels-only" : ""}`} style={/** @type {any} */ ({ "--pk-row-cols": grid.rowHeaderColumns })} onKeyDown={onKeyDown} aria-rowcount={grid.rows.length} aria-label={labels.tableName} aria-describedby={hintId}>
                 <thead>
                     {grid.rows.slice(0, grid.headerRows).map((row, r) => (

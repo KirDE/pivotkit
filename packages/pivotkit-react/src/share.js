@@ -8,24 +8,16 @@
 
 import { VIEW_FILE_LIMITS, fromViewFile, linkFragment, normalize, outsideLimits, withLinkFragment } from "pivotkit-core";
 import { fill } from "./labels.js";
+import { lazy } from "./lazy.js";
 
-/** @type {Promise<typeof import("pivotkit-core/link")> | null} */
-let linkModule = null;
-/** The link module once loaded: a click can then encode without waiting (a browser may allow a copy only within the click). */
-/** @type {typeof import("pivotkit-core/link") | null} */
-let linkLoaded = null;
+/** pivotkit-core/link (fflate) with opening a link's view (link-open.js), loaded on first use. */
+const link = lazy(() => import("./link-open.js"));
 
-/** pivotkit-core/link (fflate), loaded once, on first use. */
-export function loadLink() {
-    linkModule ??= import("pivotkit-core/link").then((m) => {
-        linkLoaded = m;
-        return m;
-    });
-    return linkModule;
-}
+/** Loads the link module; a failed import is tried again on the next call (lazy.js). */
+export const loadLink = link.load;
 
-/** The link module when it is loaded already, else null (see loadLink). */
-export const linkNow = () => linkLoaded;
+/** The link module once loaded, else null: a click can then encode without waiting (a browser may allow a copy only within the click). */
+export const linkNow = link.now;
 
 /**
  * The link text of a report's entry in a fragment ("#pivot=1.abc&pivot-sales=1.def"), or null:
@@ -72,17 +64,21 @@ export function shareBase(shareLink, here) {
 export const viewStorageName = (key) => `pivotkit:view:${key ?? ""}`;
 
 /**
- * The stored view of a report (persistView="session") as JSON text, or null (none, no storage, blocked).
+ * The stored view of a report (persistView="session"), read as the text of a view file and normalized
+ * as every view from outside is (viewFromObject: too long a text is not parsed). Null when there is
+ * none, storage is blocked, or the text is no view (changed by hand): the start view stays.
  * @param {string | undefined} key
  * @param {Pick<Storage, "getItem"> | null | undefined} storage
+ * @param {import("pivotkit-core").Encoded} encoded
+ * @param {{ limits?: object }} [options]
+ * @returns {LoadedView["view"]}
  */
-export function readStoredView(key, storage) {
-    if (!storage) {
-        return null;
-    }
+export function readStoredView(key, storage, encoded, options) {
     try {
-        return storage.getItem(viewStorageName(key));
+        const text = storage?.getItem(viewStorageName(key));
+        return text ? viewFromObject(text, encoded, options).view : null;
     } catch {
+        // storage blocked, or a text that cannot be read as a view: the start view stays
         return null;
     }
 }
@@ -192,4 +188,51 @@ export function loadCheck(loaded, labels, sources = []) {
         lines.push(fill(labels.loadCheckChanged, { fields: quoteNames(fit.changed.map((c) => c.name), labels) }));
     }
     return { lines, switchTo: target ? { id: target.id, name: target.name || target.id } : null };
+}
+
+/** The query parameter of a live link's access level (pivotkit-server's link-access.js). */
+export const ACCESS_PARAM = "pk-access";
+
+/**
+ * The parameters as people read them: "Customer number: 4711, year: 2026". A parameter's name is the
+ * server's title for it (paramTitles), a text of one line, else the name itself.
+ * @param {Array<[string, string]>} entries
+ * @param {unknown} [titles]
+ */
+export const paramsText = (entries, titles) =>
+    entries
+        .filter(([name]) => name !== ACCESS_PARAM)
+        .map(([name, value]) => `${titleOf(titles, name)}: ${value}`)
+        .join(", ");
+
+/**
+ * A parameter's title as the page shows it: one line without characters that turn the text's
+ * direction, at most 80 characters (pivotkit-server's TITLE_MAX); else the name.
+ * @param {unknown} titles
+ * @param {string} name
+ */
+function titleOf(titles, name) {
+    const title = titles && typeof titles === "object" && Object.hasOwn(titles, name) ? /** @type {any} */ (titles)[name] : null;
+    const text = typeof title === "string" ? Array.from(title.replace(/[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "").replace(/\s+/g, " ").trim()).slice(0, 80).join("") : "";
+    return text || name;
+}
+
+/**
+ * A URL with these query entries set (each replaces one of its name), the rest of it as it is.
+ * @param {string} url
+ * @param {Array<[string, string]>} entries
+ */
+export function withQuery(url, entries) {
+    if (!entries.length) {
+        return url;
+    }
+    try {
+        const u = new URL(url);
+        for (const [name, value] of entries) {
+            u.searchParams.set(name, value);
+        }
+        return u.toString();
+    } catch {
+        return url;
+    }
 }

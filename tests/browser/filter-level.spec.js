@@ -5,7 +5,7 @@
 // result without its reason, items ticked yet "left out", a native select over the menu.
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, expect, tableRows, test } from "./fixtures.js";
+import { SNAPSHOT_DAY, chipMenu, expect, tableRows, test } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
@@ -14,7 +14,10 @@ const eol = load("endoflife");
 const dates = weather.map((r) => r.Date).sort();
 const [firstDay, lastDay] = [dates[0], dates[dates.length - 1]];
 const lastYear = Number(lastDay.slice(0, 4));
-const thisYear = new Date().getUTCFullYear();
+const thisYear = SNAPSHOT_DAY.getUTCFullYear();
+
+// "today" is the snapshot's day, so This year and Last N months mean the same in any year
+test.beforeEach(({ page }) => page.clock.setFixedTime(SNAPSHOT_DAY));
 const day = (iso) => new Date(`${iso}T00:00Z`).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
 const n = (x) => x.toLocaleString("en-US");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -80,7 +83,7 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         await expect(menu.getByTestId("filter-summary-meta")).toContainText("2025 only");
         await expect(menu.getByTestId("fsection-years")).toContainText("The table shows 2025 only.");
         await expect(badge(page, CYCLIC)).toHaveText("2025");
-        expect(await grand("Jan")).toBeCloseTo(avgByMonth([2025])[0], 1);
+        expect(await grand("Jan 2025")).toBeCloseTo(avgByMonth([2025])[0], 1);
         // Reset filter: all years again
         await menu.getByTestId("filter-reset").click();
         await expect(menu.getByTestId("year-2023")).toHaveAttribute("aria-pressed", "true");
@@ -97,7 +100,7 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         await expect(menu.getByTestId("quick-hidden")).toHaveText(`This year (${thisYear}) is not offered: the data end ${day(lastDay)}.`);
         const yearsN = thisYear - lastYear + 1;
         // the months from December of the data's last year to this one
-        const monthsN = Math.max(2, (thisYear - lastYear) * 12 + new Date().getUTCMonth() - 10);
+        const monthsN = Math.max(2, (thisYear - lastYear) * 12 + SNAPSHOT_DAY.getUTCMonth() - 10);
         // by month: months first (no unit finer than the grouping), the count the smallest that reaches December 2025
         const unit = menu.getByTestId("quick-last-unit");
         await expect(unit.locator("option")).toHaveText(["months", "quarters", "years"]);
@@ -238,7 +241,7 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         }
     });
 
-    test("Reset filter, Clear and Remove are disabled, and look so, exactly while they would change nothing; change it above goes to the choice", async ({ page }) => {
+    test("Reset filter, Pick all again and Remove are disabled, and look so, exactly while they would change nothing; change it above goes to the choice", async ({ page }) => {
         await openView(page, "weather", monthly());
         await chipMenu(page, MONTH, "filter");
         const menu = page.locator(".pk-chip-menu");
@@ -256,7 +259,7 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
             expect(l.cursor).not.toBe("pointer");
             expect(l.underline).toBe("none");
         }
-        // one month only: Clear and Reset can act, Remove not (no rule)
+        // one month only: Pick all again and Reset filter can act, Remove not (no rule)
         const jan = menu.locator(".pk-value", { hasText: "Jan 2023" });
         await jan.hover();
         await jan.locator(".pk-only").click();
@@ -388,7 +391,7 @@ test.describe("the Filter level on data that reach today (endoflife)", () => {
     });
 });
 
-// What the owner's hands-on test and the review found on the rebuilt Filter level (weather, to Dec 31, 2025).
+// What a hands-on test and a review found on the Filter level (weather, to Dec 31, 2025).
 test.describe("the Filter level: findings of the hands-on test (weather)", () => {
     const rule = (op, value, extra = {}) => ({ field: CYCLIC, type: "compare", op, value, ...extra });
     const wholeYear = (y) => rule("between", `${y}-01-01`, { value2: `${y}-12-31` });
@@ -550,17 +553,17 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         await expect(value).toBeFocused();
     });
 
-    test("the focus stays on a control of the level after Clear and after the last rule goes", async ({ page }) => {
+    test("the focus stays on a control of the level after Pick all again and after the last rule goes", async ({ page }) => {
         await openView(page, "weather", monthly());
         await chipMenu(page, MONTH, "filter");
         const menu = menuOf(page);
-        // Clear by mouse
+        // Pick all again by mouse
         await menu.getByTestId("select-none").click();
         await expect(menu.getByTestId("filter-clear-picks")).toBeEnabled();
         await menu.getByTestId("filter-clear-picks").click();
         await expect(menu.getByTestId("filter-clear-picks")).toBeDisabled();
         await expect.poll(() => focusedId(page)).toBe("section-picks");
-        // Clear by keyboard
+        // Pick all again by keyboard
         await menu.getByTestId("select-none").focus();
         await page.keyboard.press("Enter");
         await menu.getByTestId("filter-clear-picks").focus();
@@ -623,8 +626,9 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         await expect(page.getByTestId(`chip-menu-${chip}`)).toHaveAccessibleName(title);
     };
 
-    test("a desktop shows every badge whole; a phone cuts a rule to “…” and keeps the name; the chip's tooltip says it all", async ({ page }) => {
-        await page.setViewportSize({ width: 1440, height: 900 });
+    test("a desktop shows every badge whole where the zones have room; a phone cuts a rule to “…” and keeps the name; the chip's tooltip says it all", async ({ page }) => {
+        // room for the open zones with their heading next to the view's notes
+        await page.setViewportSize({ width: 1440, height: 1000 });
         // the chip of the hands-on test: a field named "Month" by month of the year, 2025 only, two months
         // unticked ("10 of 12", "2025"); a name this short made the badge show "2(" on a desktop
         const SHORT = "Month";
@@ -651,11 +655,14 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
             sort: [{ field: "City", order: "desc" }],
             values: [{ field: "Mean °C", agg: "sum", showAs: "percentOfGrandTotal", format: "percent" }]
         });
+        // in a half of the zones' grid next to the field list (#605): the name whole, the title says it all
         parts = await chipParts(page, SHORT);
-        expect(parts.badges).toEqual([{ text: "2025 +1", whole: true }, { text: "Average of Mean °C > 10", whole: true }]);
         expect(parts.name).toMatchObject({ text: SHORT, whole: true });
         expect(parts.title).toBe(`${SHORT}, 2025, from Jun, Average of Mean °C > 10`);
         await titleIsName(page, SHORT, parts.title);
+        // a wider report gives the halves the room: every badge and name whole
+        await page.setViewportSize({ width: 1920, height: 1000 });
+        await expect.poll(async () => (await chipParts(page, SHORT)).badges).toEqual([{ text: "2025 +1", whole: true }, { text: "Average of Mean °C > 10", whole: true }]);
         parts = await chipParts(page, "City");
         expect(parts.badges).toEqual([{ text: "Top 5", whole: true }]);
         expect(parts.title).toBe("City, Top 5, sorted Z to A");
@@ -665,7 +672,7 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         expect(parts).toMatchObject({ badges: [], name: { text: share, whole: true }, title: share });
         await titleIsName(page, share, share);
         // a quick choice next to the filter count (a time line, the months of its last year, one month
-        // unticked): its words take more than half the zone's width next to the field list, so that folds
+        // unticked): long words, so the field list folds to its rail for the zones' room
         const yearsN = thisYear - lastYear + 1;
         await openView(page, "weather", {
             derived: [{ name: SHORT, field: "Date", by: "yearMonth" }],

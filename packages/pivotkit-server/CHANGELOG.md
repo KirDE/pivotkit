@@ -6,11 +6,1138 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-29
+
+### Added
+
+- The browser path ([records](https://pivotkit.eize.dev/reference/records/#records-browser)):
+  `POST /api/v1/sources/records/token` exchanges a person's token for a short-lived browser token
+  that reads the rows of one source with its parameters. Every other route, `/openapi.json` and MCP
+  refuse it. The log names its ID, never its value. An expired one is 401 `INVALID_TOKEN` with
+  `expired: true`.
+- `rest.browser.origins`: pages that read rows with a browser token, with CORS on the rows route
+  only. `rest.browser.minutes` (default 5, at most 60), `rest.browser.key` and
+  `rest.browser.levels`.
+- `create_link` takes `access` (`me`, `signedIn`, `group`), an advisory level signed for the link's
+  source into its query string as `pk-access`. The exchange route checks it; its refusal carries
+  `linkAccess`: `"refused"` or `"invalid"`. A sign-in too large for a browser token is 413
+  `LIMIT_EXCEEDED` with `limit: "token"`. `check-config` warns when `rest.browser.levels` offers
+  `signedIn` beside `me` or `group`.
+- With a state directory, the server makes `secrets/browser.key` where a profile reads rows.
+  `key new --for browser` makes one.
+- `check-config` has a section "Browser path".
+- The viewer page ([records](https://pivotkit.eize.dev/reference/records/#records-viewer)):
+  `rest.browser.viewer` serves `/live/<source>`, the server's own page for a live link. It signs the
+  person in with the download links' client (one more redirect URI, `/live/_/callback`), reads their
+  rights from the access token of that sign-in, and shows the report with a browser token only. No
+  session follows: when the browser token has ended, the report says "Your sign-in for this report
+  has ended" with **Sign in again**, in English or German, and the view the person had comes back
+  after the sign-in ([#1022](https://github.com/eizedev/pivotkit/issues/1022)). It needs
+  pivotkit-element installed next to the server, in the range of the new optional peer dependency;
+  the container image holds its built files. A sign-in counts against the person's REST rate limit.
+  The log has a `viewer` line per sign-in. `check-config` names the redirect URI and the scopes, and
+  warns when the page is not served, the sign-in lacks `rest.requiredScopes`, pivotkit-element is
+  missing or too old, or a source's `link` points at the page while it is off.
+- The sign-in cookie of the download links drops an entry too large for a browser on its own.
+- The rows route's 413 `LIMIT_EXCEEDED` holds its limit as `maxRows` or `maxCells`.
+- `auth.issuers`: the server accepts the tokens of up to 10 OAuth issuers, for example two Authentik
+  applications with an issuer each ([#587](https://github.com/eizedev/pivotkit/issues/587)). A token
+  is checked with the keys of the issuer its `iss` names only. Each entry can set its own `jwksUri`,
+  `audience` (in place of the endpoint's) and `requiredScopes` (on top of the endpoint's; without
+  them 403 `insufficient_scope`). The first issuer is the one named to clients. `auth.issuer` works
+  as before; both together are refused. Each issuer loads on its own: a token of an issuer not
+  loaded yet gets 503, the others' pass, and `/readyz` names the waiting issuers.
+- `tokenExchange.issuer`: the issuer whose people a token exchange serves, required with more than
+  one issuer. A person of another issuer does not see such a source, and their token never goes to
+  its token endpoint. `check-config` lists each issuer with its audience and scopes.
+- `rest.browser.groupTitles`: titles for groups of the groups claim, such as the object IDs of
+  Microsoft Entra ID ([records](https://pivotkit.eize.dev/reference/records/#records-group-titles)).
+  `create_link` then takes a group link's group by its title, looked up among the maker's own groups
+  only and after the groups themselves, and answers `access` with the title. A title nobody gave and
+  a group the maker is not in get the same refusal; a title that names more than one of the maker's
+  groups is refused. The link's `pk-access` keeps the group's digest. Off unless set. `check-config`
+  counts the titles and warns where no link can use them or several groups share one
+  ([#1038](https://github.com/eizedev/pivotkit/issues/1038)).
+- `sources.<id>.params.<name>.title`: the name a live report shows for a parameter, at most 80
+  characters on one line, without spaces at either end or invisible characters. `list_sources` lists
+  it, and the rows answer gives the titles of the parameters the caller sent as `paramTitles`. An
+  older server refuses a configuration with `title`
+  ([#1019](https://github.com/eizedev/pivotkit/issues/1019)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.12.0`, `pivotkit-node` `^0.3.0`, `pivotkit-report` `^0.8.0` and
+  `pivotkit-xlsx` `^0.9.0`.
+- The README says that a report can read its rows itself with a short-lived browser token, that an
+  optional viewer page opens a live link, and that the server shows your name, icon and
+  documentation links instead of pivotkit's.
+- The README says that the viewer page needs pivotkit-element installed beside pivotkit-server.
+- A token exchange sends a person's token only when their issuer is the exchange's issuer. A host
+  that builds callers with `callerOf("oauth", ...)` passes the issuer exactly as `auth.issuer` writes
+  it ([#587](https://github.com/eizedev/pivotkit/issues/587)).
+- The messages for a missing or malformed `auth.issuer` name `auth.issuers` too, and the issuer is
+  checked before the download sign-in and the HTTP sources that depend on it.
+
+## [0.6.0] - 2026-11-26
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.11.0`, `pivotkit-node` `^0.2.0`, `pivotkit-report` `^0.7.0` and
+  `pivotkit-xlsx` `^0.8.0`.
+- **Breaking:** a key read from a file that starts with a UTF-8 byte order mark is refused. Before,
+  the mark (U+FEFF) became part of the key. This holds for the secrets given as a `{ "file" }`
+  reference: `output.downloads.key`, `audit.key`, a backend's sign-in, the upload store's headers
+  and the download sign-in's client secret. The start, `check-config` and `key new --if-missing` say
+  so and name the file. Save it as UTF-8 without the mark. Download links made with such a key stop
+  working, and audit hashes made with it change. A token file's mark is still trimmed.
+- A rows request (`POST /api/v1/sources/records`) that finds every place taken waits up to
+  `rest.records.waitMs` (default 5 s, 0 to 60 s) for one, first come first served, before 503
+  `BUSY`. A request that is answered within that time no longer turns the next person away. With the
+  defaults, a slow load (up to `compute.timeMs`, 30 s) or a slow reader (up to
+  `rest.records.writeMs`, 10 s) still outlasts the wait, and the others get 503 `BUSY`. Raise
+  `waitMs` or `rest.records.concurrency` for that. `waitMs: 0` keeps the old behavior. Raise a
+  proxy's time limit for this route by `waitMs`.
+- The README says that a minor release of 0.x can break things, with links to Versioning and Upgrading.
+
+### Fixed
+
+- A host that passes `env` to `createContext` or `serve()` gets the `{ env }` secrets of a backend's
+  sign-in and of `output.upload`'s headers from that `env`. They were read from `process.env`, at
+  start and on every load. Static tokens and the download key already used it. A host that passes its
+  own `env` must hold those variables in it.
+- One-time download links and the sign-in of download links work when the output directory's file
+  system has no hard links, such as FAT, exFAT and some SMB mounts. There the server creates the file
+  that marks a link or sign-in used in place. Both failed with 500.
+- `check-config` no longer warns that a later `auth.groupProfiles` entry shows fields an earlier one
+  holds back when the source's policy already shows those fields to both. It compares the levels a
+  person gets in each source, and under `files.policy` where `files.allowDirs` is set.
+- A large REST body (over 2 MiB, for a profile with `data: true`) takes its place per person, as
+  the rate limit counts. Two people who sign in through one OAuth client can each send one at once.
+  Before, they shared one place. A token without a person still counts per token or client.
+
+## [0.5.0] - 2026-11-24
+
+### Added
+
+- At `log.level` `debug`, a REST request whose large body takes one of the places for large bodies
+  writes a line with the number of places held. It shows why another caller gets 503 `BUSY`.
+
+### Fixed
+
+- A request with a view name that does not exist reads fewer view files for its "did you mean"
+  hint: the names are compared first, then only the nearest file is read, and the next nearest only
+  while the caller may not know of it. It read every view file of the source.
+- Reports are written to an output directory on a file system without hard links, such as FAT,
+  exFAT and some SMB mounts. Writing them failed there. One-time links still need hard links there.
+- With two or more `files.allowDirs` and `files.list`, list_sources named the files of the second and
+  later directories by their absolute path, so every caller with the files scope saw the server's
+  directory layout. Every file is listed by its name now; a name an earlier directory has comes once.
+- A source whose policy hides row counts (`rows: false`) gives no `noRowsKept` finding: it told whether
+  the source has rows.
+- The file reader refuses hard links when a source it gets does not set `hardLinks`, as
+  `files.hardLinks` defaults to. Before, it allowed them. Nothing changes for an operator: every
+  source the server builds sets it. A `file:` read follows `files.hardLinks`, and a file source in
+  `sources` still reads a hard link.
+- A static token's file rewritten after the start with a character no bearer token holds (such as a
+  space) counts as unusable and is said on the log, as at the start. Before, only its length and how
+  guessable it was counted.
+- A table sent with a request (`inline:`) counts its columns against `limits.columns`. Before, only
+  rows and cells counted, so an operator's lower `limits.columns` did not hold for it; the input
+  schema's 1,000 columns did.
+- The server refuses a host's table with a value a worker cannot receive, such as a function, with
+  "the input holds a value that cannot be sent to a worker". Before, it said the input was nested
+  too deeply.
+- An answer with more than one `Set-Cookie` header reaches the client with all of them. Before, the
+  server sent only the last one. No route of the server sets two today.
+- The log line of a download sign-in refused for too many callbacks from one address says status 429
+  at `warn`, as the answer does. Before, it said status 500 at `error`.
+- A download sign-in whose token endpoint answers no JSON logs only that at `debug`. Before, the
+  line quoted the start of the answer.
+- The server accepts `http.page` with `url` and `sources: false`. Before, it refused it as if both
+  asked for a page.
+- The rows route matches the names in `fields` as the policy does: case, spaces, and Unicode form.
+  Before, `"Customer  Name"` with two spaces did not find the column the policy calls
+  "Customer Name".
+- `/openapi.json` and the REST resource's metadata answer GET and HEAD, and every other method with
+  405 and `Allow: GET, HEAD`. Before, the metadata answered any method, `/openapi.json` refused
+  HEAD, and its 405 had no `Allow` header. With an `auth.mode` other than `oauth`, the metadata does
+  not exist: every method gets 404.
+- The `path` of a refused line on the log names the REST route family by whole path segments.
+  `/api/v1x` no longer counts as `/api/v1`, and `/openapi.json/` counts as the OpenAPI document.
+- `token list` and the prune of signed tokens leave out a record without its issue time. Before, one
+  such hand-edited record stopped the whole list.
+- A download's file name with a lone surrogate gets a replacement character in `Content-Disposition`.
+  Before, the answer failed.
+- A column named `__proto__` gets its statistics, and a column named like `constructor` never reads an
+  object's built-in member as its statistics.
+- The server reads a pivotkit-mcp's range with `>` or `<=` and a partial version as npm does: `>1.2`
+  means 1.3.0 or later, `<=1.2` means below 1.3.0.
+- A pivotkit-mcp that imports an entry point this pivotkit-server lacks gets the upgrading link of
+  `branding.docsUrl`, or none where it is `null`. Before, it linked pivotkit's site.
+- When the close of a new secret file fails, the server removes the file and reports the first error.
+- `source-from-openapi`:
+  - A property whose name starts with a null character stays a property. Before, it could vanish and
+    set the schema's `items`.
+  - Two path parameters whose names clean to the same name keep a placeholder each. Before,
+    `/x/{a-b}/{a_b}` became `/x/{a_b_2}/{a_b_2}`.
+  - It skips a parameter in a place OpenAPI does not define, with a note.
+  - It leaves out whole scopes beyond 1000 characters, with a note. Before, it cut the last one in
+    the middle.
+
+### Security
+
+- **Breaking:** the server writes new reports with mode 0600, so only its own user reads them. Before,
+  they were 0644. With `output.baseUrl`, a web server must read them, so they stay 0644.
+  - Who is affected: another user who reads the output directory without `output.baseUrl`, such as a
+    backup job or a container mount read by another user ID.
+  - What to do: run that reader as the server's user, or set `output.baseUrl`. No setting brings back
+    0644 without `output.baseUrl`.
+  - Reports written before keep their mode. Run `chmod 600` on them, or let the server prune them.
+- Requests to other servers refuse loopback and private addresses unless the `intranet` setting allows
+  them. This changes no configuration's behaviour: each of the server's requests already passed its
+  `intranet` setting.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.10.0`, `pivotkit-report` `^0.6.0` and `pivotkit-xlsx` `^0.7.0`.
+- **Breaking:** a header value refuses the C1 control characters U+0080 to U+009F, as it refuses the
+  other control characters. This holds for `http.headers`, the upload store's headers, a backend's
+  sign-in header and the headers a presign service asks for. A configured value with such a character
+  stops the start, and a secret's value fails its sign-in with a warning in the log. Both name the
+  header: remove the character.
+- check-config writes every size the same way: `256 KiB` for the issuer's limits, `16 MiB` for the
+  kept loads and the uploads.
+- With `files.list`, list_sources names a directory's files by name order. Before, it took the first
+  100 in the file system's order, which could differ between starts.
+- `http.enable: ["mcp"]` and `pivotkit-server mcp` without pivotkit-mcp name both install commands,
+  for a project and a global install.
+- **Breaking:** pivotkit-cli is no longer a dependency. If you installed pivotkit-server from npm and
+  run `pivotkit-server cli`, install pivotkit-cli beside it from this release on, the way you
+  installed pivotkit-server (`npm install --global pivotkit-cli` for a global install). Without it,
+  the command exits 2 and names both commands: `npm install pivotkit-cli`, and
+  `npm install --global pivotkit-cli` for a global pivotkit-server. The container image has all three
+  packages and needs nothing ([running it](https://pivotkit.eize.dev/reference/rest/#running)).
+- Every error class extends `CodedError` of `pivotkit-core/internal`, which holds `code` and
+  `details`. A problem document has one builder, `problemDocument`, for REST and the download links.
+  The network codes come from `NETWORK_FAILURES` of `pivotkit-node/net`. Errors, answers and log
+  lines stay the same. The internal `NETWORK_CODES` of `sources/run.js` and the export of
+  `typeOf` of `rest/problem.js` are gone; no entry point exported them.
+- REST, MCP, the download links and `serve` run their requests through one route handler
+  (`createRouteHandler`): request id, scope, the refused line and `X-Request-Id`. Every request
+  through `serve`, pivotkit-mcp or REST gets the same answers and log lines as before.
+- Depends on `pivotkit-node` `^0.1.0` for the file handling and the REST contract, which it took from
+  `pivotkit-cli` before.
+- Reads IP addresses, loopback, Retry-After and the code of a failed connection through
+  `pivotkit-node/net`, shared with pivotkit-cli. The answers stay the same.
+- The REST handler is split into smaller files by stage: sign-in, documents, route, input, file
+  answer. Answers and log lines stay the same.
+- The download links are split into smaller files: tokens, markers, files, pages, links and the
+  sign-in. Answers and log lines stay the same.
+
+## [0.4.0] - 2026-11-22
+
+### Added
+
+- `POST /api/v1/sources/records` answers the rows of one source to a person who signed in: an OAuth
+  token with a subject, or an external issuer's token with a subject. A profile grants it per source
+  with `records`. It is off by default. Only fields at `show` leave, in the columnar shape
+  pivotkit-core's `encode` reads, written in pieces. A field below `show` answers 403
+  `NOT_ALLOWED` with `notShown`; a hidden one answers as one that does not exist. A view's filters
+  do not limit the rows ([rows route](https://pivotkit.eize.dev/reference/rest/#records), [#615](https://github.com/eizedev/pivotkit/issues/615)).
+- `rest.records.maxRows` (50,000), `.maxCells` (1,000,000), `.concurrency` (1), `.idleMs` (30 s),
+  `.writeMs` (10 s) and `sources.<id>.records.maxRows` bound the route: 413 `LIMIT_EXCEEDED` before
+  the first byte, 503 `BUSY` beyond the requests at once or for a second request of the same
+  person. A reader idle too long, or one that has not read the answer within `writeMs`, loses its
+  place, so a slow reader keeps others at `BUSY` for seconds, not for `compute.timeMs` ([#636](https://github.com/eizedev/pivotkit/issues/636)).
+- `POST /api/v1/sources/records` takes the name of a source's view as `view`. A view that uses a
+  field at `values` or `summary` answers 403 `NOT_ALLOWED` naming only those fields. One that uses a
+  hidden field answers as a name that does not exist ([#644](https://github.com/eizedev/pivotkit/issues/644)).
+- `GET /api/v1/sources` adds `"records": true` to each source the caller may read the rows of.
+- `GET /api/v1/sources` and MCP `list_sources` give a source's row count (`rows`) and `dataAsOf`
+  once the server has read its data. Only a file source and a shared code source without parameters
+  get them, and `rows` only where the caller's policy shows the row count
+  ([row count and data date](https://pivotkit.eize.dev/reference/rest/#source-list), [#617](https://github.com/eizedev/pivotkit/issues/617)).
+- `check-config` lists per profile the sources and the fields that would leave. It reports an
+  unknown source id, a static or signed token whose profile reads rows, a source without a field at
+  `show`, and a profile whose default is `show`.
+- A `records` log line per answer: source, rows, columns, profile and the person as `audit.subject`
+  says. Never a value.
+- The REST reference lists the headers of every answer in one place
+  ([headers](https://pivotkit.eize.dev/reference/rest/#headers)).
+- `npm run bench:records -w pivotkit-server` measures the route's memory and CPU against a render
+  ([sizing](https://pivotkit.eize.dev/reference/rest/#records-sizing)).
+- `create_link` (`POST /views/link`) writes a source's parameters into the page's query string,
+  such as `?customer=acme`. The view stays in the fragment. A host application's backend reads the
+  query ([link parameters](https://pivotkit.eize.dev/concepts/sharing/#link-params), [#619](https://github.com/eizedev/pivotkit/issues/619)).
+    - `sources.<id>.linkParams` lists the parameters a link may carry. Any other answers
+      `INVALID_INPUT` and names the allowed ones. Without the list, a link carries none, as before.
+    - The server refuses a list with a parameter bound to a claim, an undeclared one, or without a
+      required one.
+    - The values pass the source's parameter rules before the server makes the link.
+    - A query the configured page address holds stays. A name the link sets replaces it there.
+    - `GET /sources` and `list_sources` name the list as `linkParams`. `check-config` prints it under
+      the source's link.
+    - The security page says where query values land and which `Referrer-Policy` the host page
+      sends ([security](https://pivotkit.eize.dev/security/#link-params)).
+- Named views per source. `sources.<id>.views` maps a name to a view file or a view.
+  `sources.<id>.viewsDir` is a folder of view files, such as the ones the browser downloads.
+  `list_sources` and `describe_source` list them. `render_view`, `create_link` and
+  `draft_schedule` take a name as `view`. The files are read on every request. The start and
+  `check-config` check them, and `check-config` lists the fields each view needs
+  ([named views](https://pivotkit.eize.dev/reference/sources/#views), [#616](https://github.com/eizedev/pivotkit/issues/616)).
+- A caller never learns of a view that uses a field hidden from it. A view that holds values of a
+  field the caller sees at `summary` gets no link and no draft.
+- `output.template` is the print template of every html report whose source sets none. Data sent in
+  the request (`inline:`) and, over MCP, `file:` paths take it too. The server reads it on every
+  html render and checks it at start and in `check-config`, as it does `sources.<id>.template`
+  ([print template](https://pivotkit.eize.dev/reference/print-template/), [#614](https://github.com/eizedev/pivotkit/issues/614)).
+- Branding for intranet deployments, all optional
+  ([your own name and links](https://pivotkit.eize.dev/reference/branding/), [#608](https://github.com/eizedev/pivotkit/issues/608), [#612](https://github.com/eizedev/pivotkit/issues/612)):
+    - `branding.name` puts the operator's name on the download pages, the OpenAPI title and the
+      `resource_name` ("<name> REST"), and the realm of a static token's 401.
+    - `branding.docsUrl` is the base of every documentation link: a problem's `type`, the OAuth
+      metadata, the OpenAPI document, `check-config` and the start error.
+      With `null` there is none, and a problem's `type` is `about:blank`.
+    - `branding.icon`, a PNG of at most 64 KiB, is served at `/icon.png` without sign-in. The
+      download pages show it as their favicon.
+    - `http.page.url` sends `/` to the operator's page, also on a REST-only server.
+    - `check-config` reports them in a section `Branding`.
+    - `source-from-openapi --config <file>` links its notes under the file's `branding.docsUrl`.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.9.0`, `pivotkit-report` `^0.5.0`, `pivotkit-cli` `^0.5.0` and
+  `pivotkit-xlsx` `^0.6.0`.
+- `check-config` no longer prints the notes of 0.3.0 under "New in this version": connections per
+  address, open sources hidden by default, the drafts' share of the output directory and the inline
+  csv and json results. This release has no note of its own there.
+- **Breaking:** `http.publicUrl` and `--public-url` take an origin. A path, user name, password,
+  query or fragment stops the start with an error that names the remedy. Download links, the
+  OpenAPI document, the REST resource, the 404 text, `check-config` and the hints of `token new`
+  all use the origin, and none of them shows a user name or password
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#public-url-origin), [#629](https://github.com/eizedev/pivotkit/issues/629)).
+- **Breaking:** `auth.resource` and `rest.resource` with a user name, password, query or fragment
+  stop the start. They appear in metadata and messages ([#629](https://github.com/eizedev/pivotkit/issues/629)).
+- **Breaking:** needs Node 24 or later. Node 22 is no longer supported
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+- The container image runs on a distroless Node 24 base ([#519](https://github.com/eizedev/pivotkit/issues/519)).
+- An HTTP source reads a JSON answer while it arrives. Each row becomes a table row at once, so the
+  server never holds the whole body and its parsed objects together. The peak memory of a first
+  call fell from about 390 to 300 MB for a 20 MiB answer, and from about 910 to 590 MB for
+  500,000 rows, measured on one laptop. A body that repeats a key on the way to the rows after
+  them is refused (`SOURCE_UNAVAILABLE`). CSV answers are read as before
+  ([Memory while a source loads](https://pivotkit.eize.dev/reference/sources/#http-memory), [#620](https://github.com/eizedev/pivotkit/issues/620)).
+- Two texts callers read name the server instead of pivotkit. `SOURCE_UNAVAILABLE` says "the
+  source's backend refused this server's access", and `UNSUPPORTED_FORMAT` says "the server reads
+  csv, tsv, txt, json and xlsx files". The codes stay
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2)).
+- A download sign-in with another issuer than `auth.issuer` points to the docs instead of an issue.
+- **Breaking:** `pivotkit-server` exports only its public names. The names pivotkit-mcp shares with it
+  move to `pivotkit-server/internal`, which is no public interface. `pivotkit-server/policy` exports
+  the policy's public part. A host that imported a moved name reads the
+  [upgrading page](https://pivotkit.eize.dev/getting-started/upgrading/#internal-exports) ([#561](https://github.com/eizedev/pivotkit/issues/561)).
+- A new page lists every export of the services
+  ([JavaScript exports](https://pivotkit.eize.dev/reference/service-exports/)).
+- A pivotkit-mcp that imports an entry point this pivotkit-server lacks is refused with both
+  versions, as one that imports a missing name is.
+- `check-config` and `serve` name the numbers out of their range together, one per line, instead
+  of stopping at the first. A single problem reads as before.
+- `GET /api/v1/sources/records` and `GET /api/v1/sources/describe` answer 405 `METHOD_NOT_ALLOWED`
+  with `Allow: POST`. They answered 404 `SOURCE_NOT_FOUND` for a source of that id. A caller who may
+  use a source with such an id still gets it described.
+- `check-config` and the start warn when `auth.externalIssuers` or `auth.signedTokens` is set while
+  `auth.mode` is not `"token"`. The server then checks none of those tokens.
+
+### Fixed
+
+- `docker/pivotkit.example.json` sets `"policy": { "results": true }`. With Compose, step 3 of
+  "Server in 5 minutes" downloads the rendered file.
+- A missing print template fails only html reports. Other formats, `describe_source` and
+  `validate_view` over the source answer as usual ([#614](https://github.com/eizedev/pivotkit/issues/614)).
+- An html render whose print template cannot be read answers 502 `SOURCE_UNAVAILABLE` with a fixed
+  text and `retryable: false`. It was 404 `FILE_NOT_AVAILABLE`, which read like a missing source and
+  named the template's file. A warning line names the file and the reader's code for the operator
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#653](https://github.com/eizedev/pivotkit/issues/653)).
+- A 503 `BUSY` answer logs at `warn`, not `error`: the server is full, not broken. Every other 5xx
+  stays at `error` ([#638](https://github.com/eizedev/pivotkit/issues/638)).
+- `create_link` over a source with a link and params but no `linkParams` warns with
+  `paramsNotCarried`: the link carries none of the params given, so the page opens without them
+  ([#641](https://github.com/eizedev/pivotkit/issues/641)).
+- `check-config` points to the security notes under a source's link params. It warns about a listed
+  name the page address already holds, and about a text parameter without `pattern`, `enum` or
+  `format`. A linked source with params but no list gets a hint ([#642](https://github.com/eizedev/pivotkit/issues/642)).
+- `check-config` no longer says that the audit names a person only with `auth.mode oauth` when an
+  external issuer is set. It checks the audit key there too, as the start does ([#639](https://github.com/eizedev/pivotkit/issues/639)).
+- A stop no longer waits the whole `http.graceMs` after a request whose body was lost while its
+  sign-in was still checked: a chunked body the parser refused, or a client that left ([#655](https://github.com/eizedev/pivotkit/issues/655)).
+- An answer whose stream fails while the client's socket is full ends the connection at once. It
+  stayed open until the client read again or left ([#637](https://github.com/eizedev/pivotkit/issues/637)).
+- A named view that uses a column the file gives no header ("Column 2") is not listed, and its name
+  answers as one that does not exist. Such a column is hidden from every caller ([#645](https://github.com/eizedev/pivotkit/issues/645)).
+- A file in a source's `viewsDir` whose name is no view name, such as `My view (1).json`, is
+  skipped with a warning. It stopped the start ([#646](https://github.com/eizedev/pivotkit/issues/646)).
+- A view file whose name holds ":" is named whole in a problem ([#646](https://github.com/eizedev/pivotkit/issues/646)).
+- A view name that does not exist suggests the nearest view the caller may know of. A nearer view
+  that uses a hidden field took its place, so a missing hint told that such a view exists.
+- `list_sources` and `GET /sources` give at most 10,000 characters of view descriptions per source.
+  Later views keep their name and title ([#646](https://github.com/eizedev/pivotkit/issues/646)).
+- A streamed JSON answer of an HTTP source stops at the first row over `limits.rows`. The error
+  says "more rows than the limit of 40 (limits.rows)" instead of counting the whole answer
+  first ([#648](https://github.com/eizedev/pivotkit/issues/648)).
+- An HTTP source's JSON answer leaves out the columns the caller's policy hides while its rows
+  arrive, not after the whole answer is in. With one of seven columns hidden, the main thread's peak
+  heap fell by about 9 % for a 20 MB answer (`bench/server`, [#649](https://github.com/eizedev/pivotkit/issues/649)).
+- `create_link` and `draft_schedule` refuse a named view that holds values of a field the caller
+  sees at `summary` in a sort by one column's values (`sort[].column`) or in a relative date
+  filter's own anchor date. Such a view went into the link or draft with those values.
+- The rows route's 413 `LIMIT_EXCEEDED` says to filter with a parameter only for a source that takes
+  one the caller sends.
+- The rows route's 403 `NOT_ALLOWED` names the caller's profile in its `detail`, or says that the
+  caller has none. It named the profile with the placeholder `<name>`, which reached a caller as
+  "policy.profiles..records" ([#693](https://github.com/eizedev/pivotkit/issues/693)).
+- With pivotkit-mcp installed, a path nobody serves answers the server's 404 `NOT_FOUND` problem,
+  which names the REST and OpenAPI addresses when REST is on. pivotkit-mcp's handler answered such a
+  path with a plain "not found"
+  ([#630](https://github.com/eizedev/pivotkit/issues/630)).
+
+## [0.3.2] - 2026-11-19
+
+### Changed
+
+- A 404 and `check-config` name the full address of the REST service and of its OpenAPI document.
+  The document sits at the server's root, `/openapi.json`, not under `/api/v1`. With
+  `http.publicUrl` set they print the whole address, for example
+  `https://reports.example.com/openapi.json`. Without it they say that the document sits at the
+  root. A 404 no longer points to the document when `rest.openapi` is `"off"`
+  ([The OpenAPI document](https://pivotkit.eize.dev/reference/rest/#openapi), [#609](https://github.com/eizedev/pivotkit/issues/609)).
+
+## [0.3.1] - 2026-11-18
+
+### Added
+
+- `check-config` warns about a token exchange without `scope`. Some providers, Authentik among
+  them, then issue a token without scopes
+  ([check-config and check-source](https://pivotkit.eize.dev/reference/sources/#check-source), [#603](https://github.com/eizedev/pivotkit/issues/603)).
+- The docs describe Authentik's token exchange for an HTTP source
+  ([what the provider must allow](https://pivotkit.eize.dev/reference/sources/#http-auth-provider)).
+  The REST sign-in says that a caller with another application's token needs that client ID in
+  `rest.audience`, and that `auth.resource` is needed with OAuth also for REST alone
+  ([REST sign-in](https://pivotkit.eize.dev/reference/rest/#auth)).
+- The Kubernetes page and its example manifest show `NODE_EXTRA_CA_CERTS` for an internal
+  certificate authority, from a ConfigMap
+  ([Kubernetes](https://pivotkit.eize.dev/getting-started/kubernetes/#internal-ca), [#603](https://github.com/eizedev/pivotkit/issues/603)).
+
+## [0.3.0] - 2026-11-18
+
+### Added
+
+- `rest.signIn.clientId` publishes the provider's public client for `pivotkit login` in the REST
+  metadata (`pivotkit_client_id`), so people need only the server's address. It works with OAuth
+  only, and `check-config` shows it. Publish a public client without a secret
+  ([sign in from the command line](https://pivotkit.eize.dev/reference/rest/#sign-in-cli), [#486](https://github.com/eizedev/pivotkit/issues/486)).
+- `auth.externalIssuers` lets REST and MCP accept short-lived tokens another system issues for its
+  signed-in person, such as PowerShell Universal. The server checks them with that system's Ed25519
+  public key, issuer name and type. Each issuer's `scopes` (required) and `profiles` cap what its
+  tokens get. A private key or an unusable key stops the start, and `check-config` lists each issuer
+  ([tokens from another system](https://pivotkit.eize.dev/reference/rest/#external-issuers), [#487](https://github.com/eizedev/pivotkit/issues/487)).
+- The REST reference describes how people sign in from the command line, with curl or with
+  PowerShell at the server's sign-in provider. `resourceMetadataUrlOf` now comes from
+  `pivotkit-cli/rest` and is the same function
+  ([sign in from the command line](https://pivotkit.eize.dev/reference/rest/#sign-in-cli), [#486](https://github.com/eizedev/pivotkit/issues/486)).
+- `render_view` (`POST /views/render`) takes `locale`, `numbers` and `flatHeader`. Every answer
+  that works carries `requestId` in its body, the id of its log line ([#478](https://github.com/eizedev/pivotkit/issues/478), [#481](https://github.com/eizedev/pivotkit/issues/481)).
+- `token issue` issues a signed token that expires (default one hour, at most
+  `auth.signedTokens.maxDays`). REST and MCP accept it without a restart. The log names it by its ID
+  ([signed tokens](https://pivotkit.eize.dev/reference/rest/#signed-tokens), [#485](https://github.com/eizedev/pivotkit/issues/485)).
+- Several signing keys verify at once: `key new --for signing` rotates, `key remove --for signing`
+  takes an old key away.
+- `token revoke <id or name>` refuses a signed token from the next request on.
+- `token list` shows every token with its ID, name, profile, expiry and status, never a value.
+  `token remove <id or name>` takes a static token out of `auth.tokens` with a backup ([#488](https://github.com/eizedev/pivotkit/issues/488)).
+- `auth.tokens[].expires` ends a static token at a date. `token new --expires` writes it, and
+  `check-config` warns a week ahead.
+- `output.draftMaxAgeDays` deletes schedule drafts that still wait for approval after that many
+  days, at start and every hour. It is off by default and works with `output.maxAgeDays: 0`. Like
+  `output.maxAgeDays`, it is refused where the output directory holds the operator's own files.
+  `check-config` counts the drafts the next start deletes
+  ([#513](https://github.com/eizedev/pivotkit/issues/513)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.8.0`, `pivotkit-report` `^0.4.0`, `pivotkit-cli` `^0.4.0` and
+  `pivotkit-xlsx` `^0.5.0`.
+- Breaking for scripts that parse inline csv or json: its numbers are rounded to the decimals the
+  view shows (`numbers: "full"` keeps the old form; saved files and the file route keep full
+  precision), and inline json is on one line. The message says when rounding writes a value as 0
+  that is not 0. Saved report files and schedule drafts are named in lower case without spaces
+  (`sales-by-region.pivotkit-out.xlsx`); the file route still names its download by the title
+  ([#478](https://github.com/eizedev/pivotkit/issues/478), [#481](https://github.com/eizedev/pivotkit/issues/481), [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L705)).
+- Behaviour change: a source is open for plain links only where nothing new can become visible,
+  for every caller alike. A source hidden by default whose named fields are all `show` or `hide`
+  is open now: its reports get plain download links, an `output.baseUrl` address and plain store
+  links. A source with every field shown stays open. "Show everything except" (`"default": "show"`
+  with a field at `hide`), `values`, `summary`, the automatic values rule and a field shown to some
+  callers only stay closed. `check-config` says why each is closed, and how a deny list gets
+  plain links
+  ([#510](https://github.com/eizedev/pivotkit/issues/510),
+  [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L599)).
+- Behaviour change: one address may hold at most 32 connections by default. With
+  `http.trustProxy` there is no bound by default, since every client has the proxy's address.
+  `http.maxConnectionsPerAddress` overrides both, and `0` switches the bound off. `check-config`
+  prints the bound under `HTTP:`. `CONNECTION_LIMITS.perAddress` is 32, and `serveFetch` without
+  `limits.perAddress` takes 32, or none with `trustProxy`
+  ([#511](https://github.com/eizedev/pivotkit/issues/511),
+  [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L637)).
+- Behaviour change: schedule drafts that wait for approval may take at most half of
+  `output.maxMb`, as they take at most half of `output.maxFiles`. A draft over it answers 409
+  `NO_OUTPUT`. Renders keep working. A single draft larger than the whole byte cap gets its own
+  answer, which says the operator must raise `output.maxMb`. `check-config` prints both caps and
+  warns of a directory whose waiting drafts are already over the byte cap
+  ([#513](https://github.com/eizedev/pivotkit/issues/513),
+  [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L619)).
+- Behaviour change: REST answers `params` on a server where no source takes parameters with
+  `INVALID_INPUT` "this server has no source that takes params; leave params out (GET /sources
+  lists the sources)", instead of `input has no key "params"`. JSON and multipart bodies alike
+  ([#516](https://github.com/eizedev/pivotkit/issues/516)).
+- `check-config` closes with this release's changes that apply to the configuration, one per line,
+  each with the link to its section on the upgrading page. The notes of 0.2.0 are gone.
+- Each duplicated helper exists once: one shell quote for printed commands, pivotkit-core's internal
+  limit helper for limits, the body cap's size from `REST_BODY_BYTES`, and `bytesText` in
+  `src/text.js`. The messages stay the same, except that check-config and the sweep log write "1
+  day" in the singular. pivotkit-report and pivotkit-xlsx keep their own limit wording ("the view
+  has N characters; at most M", "the part ... is N bytes"). Those texts say different things, so
+  they are not merged on purpose ([#509](https://github.com/eizedev/pivotkit/issues/509)).
+- The load runner tells this repository's tests what it does through a hook the package does not
+  export. The tests wait for that instead of a fixed time. Nothing changes for callers
+  ([#527](https://github.com/eizedev/pivotkit/issues/527)).
+
+### Fixed
+
+- On a server without sign-in, the file route's 403 `NOT_ALLOWED` names `results: true` in the
+  server's or the source's policy. It no longer speaks of a token the caller never sent
+  ([#512](https://github.com/eizedev/pivotkit/issues/512)).
+- A store address's `{name}` cut at 80 characters no longer ends in `-`.
+- Behaviour change: on a busy host, a parameter pattern's time limit no longer refuses fast, valid
+  values and patterns.
+    - Every match runs under 75 ms instead of 25 ms, in a request as at start, so the start never
+      takes a pattern that requests cannot match.
+    - A request tries a match that ran out of time once more. The start's check tries a value up
+      to three times and counts it as fast if any try ends in time. One pattern's check takes 1
+      second at most, else the pattern counts as slow. Its example, default and enum values share
+      another second.
+    - A value that runs out of time twice answers 503 `BUSY` with `retryable: true` and
+      `Retry-After: 2`, also for a value from a claim, instead of `INVALID_INPUT`.
+    - The pattern checks of one request take 150 ms at most in all. Past that the request answers
+      `BUSY` ([#528](https://github.com/eizedev/pivotkit/issues/528)).
+- The drafts' caps count only drafts that still wait for approval. A draft the host approved or
+  rejected (another `status`) no longer takes a waiting draft's place in the count of half of
+  `output.maxFiles` ([#513](https://github.com/eizedev/pivotkit/issues/513)).
+- On Windows, the start's hint `pivotkit-server token show admin --state-dir <dir>` quotes the
+  directory for PowerShell and says "(PowerShell)". It used POSIX quotes, which broke a path with a
+  drive letter.
+- A host's script that waits on the compute pool and has nothing else to keep its process alive
+  no longer ends early when a worker dies while it starts. A run keeps its worker ref'd until it
+  ends. On Node 22 the process ended with an unsettled await.
+- The compute workers start in a host run with `node --input-type=module -e` or from standard
+  input, also with `--input-type` in `NODE_OPTIONS`. They leave out the host's `--input-type`,
+  which made every worker fail at once, so each report answered `INTERNAL`. The host's other flags
+  reach the workers, such as `--require` and `--conditions`. Only the V8 and process-wide flags
+  that Node refuses in a worker stay out, such as `--max-old-space-size`
+  ([#542](https://github.com/eizedev/pivotkit/issues/542)).
+
+### Security
+
+- The HTML report leaves out the row count where the policy withholds it (`rows: false`). To show
+  the count again, the policy sets `rows: true` ([#547](https://github.com/eizedev/pivotkit/issues/547),
+  [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L773)).
+
+## [0.2.0] - 2026-11-16
+
+### Upgrading from 0.1.1
+
+- The container image starts without a configuration. It makes its token `admin` at the first start
+  in `/var/lib/pivotkit`: mount a volume there (`-v pivotkit:/var/lib/pivotkit`)
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L872)).
+- With `--read-only` and no volume at `/var/lib/pivotkit`, the start is refused, since the token
+  cannot be made. With `$PIVOTKIT_TOKEN` or tokens of your own it starts, and warns at every start
+  that the download key cannot be made.
+- A start off loopback without `auth.mode` was refused. With a state directory it now starts with
+  the token `admin`.
+- A written `auth.mode` `"token"` that resolves no token is still refused. The message says how to
+  fix it.
+- `docker/compose.example.yml` and `docker/pivotkit.example.json` are the minimal setup. The tokens
+  as secret files moved to `compose.secrets.example.yml` and `pivotkit.secrets.example.json`.
+- The image declares no `VOLUME` any more. A `--read-only` run without `-v ...:/out` can no longer
+  write reports to `/out`: the start warns of the read-only file system, and reports fail with
+  `NO_OUTPUT`. Mount a named volume there.
+- Reports of earlier runs stay in the old anonymous volume of `/out` (`docker volume ls`).
+- Copy the reports you want to keep out of `output.dir` before you update: reports older than
+  `output.maxAgeDays` (30 by default) are deleted at the first start; this release's `check-config`
+  counts them. Schedule drafts (`*.pivotkit-out.report.json`) that still wait for approval stay
+  ([upgrading, from 0.6.1 / 0.1.1](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L803)).
+- Breaking: with download links on, an `http://` `http.publicUrl` on a host other than loopback
+  keeps the server from starting; use `https://`, or set `output.downloads.allowInsecureUrl: true`
+  for a network you trust ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1098)).
+- Behaviour change: a column a file gives no header (a blank header cell, a row longer than the
+  header) is `hide` whatever the policy's default; a rule that names it still holds
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1117)).
+- Behaviour change: where a caller sees a field below `show`, a row wider than the named header (a
+  uniform file that ends every line with a separator aside) is left out whole, with a `ROWS_DROPPED` note that counts such rows;
+  `check-config` counts them ([#479](https://github.com/eizedev/pivotkit/issues/479),
+  [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1126)).
+- Behaviour change: where a caller sees a field below `show`, a CSV, TSV or TXT file with a quoted
+  value that spans lines is refused with `INVALID_FILE`. An unclosed quote pulled the rows after it,
+  hidden values too, into one shown cell. A line break inside a quoted value is refused too, since
+  it cannot be told from an unclosed quote. `check-config` warns of such a file.
+- Breaking: a trivial static token (`auth.tokens`, `$PIVOTKIT_TOKEN`) keeps the server from
+  starting: one with fewer than 8 different characters, or one that repeats one piece
+  (`abcabc...`), "is too easy to guess". The rule stops trivial tokens; it does not measure
+  strength. `check-config` names it, `token new --if-missing` does not keep such a file, and a token
+  file rotated to one after the start is refused like a short one. Make a new token with
+  `pivotkit-server token new`. Random tokens pass, hex tokens of 32 characters too.
+- Behaviour change: the request limits (`rest.*`, `mcp.*` `rateLimit` and `concurrency`) count per
+  person, no longer per OAuth client; one client's people together get eight times the rate and run
+  at most eight times `concurrency` at once; `auth.subjectClaim` must name a claim users cannot change
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1199)).
+
+- The log ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1227)): on a terminal it
+  is text unless `log.format` is `json` (stderr that is no terminal, and the container image, stay
+  JSON). JSON lines gain fields. The client's address is logged by default as `address` (with
+  `http.trustProxy` the forwarded client, as before, or `invalid` for one that is no IP address),
+  with `peerAddress` beside it where the connection's own address differs; `log.address: "off"`
+  keeps both out. More refusals get a line, and an error at the start of `serve` is a JSON line
+  where stderr is no terminal.
+
+- Behaviour change: `output.maxAgeDays` is 30 by default, so reports older than 30 days are deleted
+  from `output.dir` at start and every hour. A schedule draft waits for approval while its `status`
+  is `"draft"` and is never deleted by age. A draft the host gave another status (approved,
+  rejected) goes by age like a report. `output.maxAgeDays: 0` keeps them with no age limit, as before. The default does not apply where `output.dir` holds the
+  configuration or a source, template or token file ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1064)).
+
+Every field keeps its level and the automatic rule is off; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L803) has the details.
+
+- html reports print "Data as of" in their details; xlsx files carry the document property
+  `DataAsOf`.
+
+- A client reads the optional `field` of a finding, the code `itemUnknown`, `withheld`, `hint`,
+  `complete` and `auto` in `describe_source`, and treats a `level` it does not know as `summary`.
+- A filter item that is none of a `show` field's values gets `itemUnknown` where its list is
+  complete; `itemCase` comes for a `show` field also in a view that uses other fields.
+- A withheld render's `message` reads "results over fields that are not fully shown (...) stay in
+  the file".
+- `check-config` prints more lines (each field's level and why, each profile's levels) in a new
+  layout: a script that reads its text uses the exit code or the first line instead
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L945)).
+- Behaviour change: a source's print template (`sources.<id>.template`) is read and checked at
+  start; one the parser refuses (an unknown placeholder), over 1 MiB or not a regular file keeps
+  the server from starting, where before every html report of that source failed with
+  `INVALID_TEMPLATE` (a parse error) or `LIMIT_EXCEEDED`. `check-config` lists the template per
+  source and reports that message as a PROBLEM line; a template file that is not there is NOT
+  FOUND, and the start only warns, as for a missing source file ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L965)).
+- Log lines written inside a request (`call`, `request`, `download`, `refused`, `error`) carry
+  `requestId`; every REST problem document carries it too. A body over the cap gets a `refused` line.
+- `check-config` warns of a static token's file that other users of the machine can read.
+- Library hosts with code sources (`load`): `load(params, { caller, signal })` also without declared
+  params (`{}`), aborted after 30 s (`timeMs`); data kept per caller unless `cacheShared: true`; last
+  good data up to an hour old after a transient failure, with `stale` (`maxStale: 0` turns it off);
+  an error thrown by `load` answers `SOURCE_UNAVAILABLE` (502) instead of `INTERNAL` (500); the data
+  has a file's limits; the report over it is computed in a worker under `compute.timeMs`,
+  `compute.memoryMb` and `compute.queueMs` ([code sources](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1321)).
+- `checkConfig(options)` checks the options as `createContext` does first and throws the same
+  `ConfigError`; its second argument is optional.
+- MCP clients may send a small table of their own (`inline:`, below); `"mcp": { "data": false }`
+  switches it off. `check-config` prints a "Data in the request" line.
+- A code source's `signal` is also aborted when every request waiting for its load went away (a REST
+  client that closed its connection, an MCP call over HTTP whose connection closed).
+- Over HTTP with `output.dir` and without `output.baseUrl`, the server serves reports itself under
+  `/downloads/` ([download links](https://pivotkit.eize.dev/reference/delivery/)): route that path to
+  it, set `output.downloads.key`, or set `output.downloads.enabled: false` to keep the old behaviour.
+  Reports that get a link are stored with 22 random characters before their name (`output.name`;
+  `output.filename` is the plain name).
+- With `output.baseUrl`, a report over a source with a field that is not `show` carries no `url` any
+  more (REST and MCP); the file is still written.
+- With OAuth, the issuer's metadata, its keys and the download sign-in's token endpoint are requested
+  through the server's guarded requests: an issuer on a loopback or private address needs
+  `auth.intranet: true`, the environment's proxy is not used, and a key set over 256 KiB is refused
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1382)).
+
+### Added
+
+- New exports: `stopOnSignals` (one stop on SIGINT and SIGTERM for a server: exit 0, or 1 when
+  closing fails), `hostProblem` (a refused Host as problem+json with its `refused` line),
+  `hostRefusedLine` (that line) and `HOST_HINT` (the words that say how to allow a Host).
+- A state directory (`--state-dir`, `$PIVOTKIT_STATE_DIR`; the image: `/var/lib/pivotkit`): over
+  HTTP the server makes there what is missing, the token `admin` when auth needs a token off loopback
+  and none is given, the download links' key, and the audit key for `audit.subject` `"hash"`, so
+  links and hashes stay the same after a restart. `auth.tokens[]`, `output.downloads.key` and
+  `audit.key` take `"create": true` for a file pivotkit makes where it is missing. A token that cannot
+  be made stops the start; a key is a warning. The start logs the command that prints the token,
+  never the value; `check-config` says under `Credentials` what is there or will be made, and
+  `token show admin` prints it without a configuration
+  ([server in 5 minutes](https://pivotkit.eize.dev/getting-started/server-in-5-minutes/),
+  [made at the first start](https://pivotkit.eize.dev/reference/rest/#first-start)).
+- The container image: a built-in example configuration when `/config` is empty (the example data
+  only; a mounted `/data` needs `files.allowDirs`), the state
+  directory `/var/lib/pivotkit` (0700, user 10001), and `pivotkit-server` on its `PATH` for
+  `docker exec` and `kubectl exec`.
+- `pivotkit-server token new`, `token show` and `key new --for downloads|audit`: a token (32 random
+  bytes) or key (48) on stdout, or into a file with mode 0600 that is never written through a
+  symbolic link and never replaced without `--force` (`--if-missing` keeps it, also with several runs
+  at once); `token new --config <file> --add` puts the token into `auth.tokens`, `key new --config
+  <file> --add` names the key, each with a backup; `--json` as pivotkit-cli's. The messages and docs
+  that named `openssl` or `node -e` name these commands
+  ([tokens and keys](https://pivotkit.eize.dev/reference/rest/#credentials)).
+- A token or key file in UTF-16 (PowerShell 5.1's `>`) is named as such by the start and
+  `check-config`; one that is not a regular file or is longer than 4096 bytes is refused, never
+  waited for.
+- `output.downloads.allowInsecureUrl`: download links under an `http://` `http.publicUrl` off
+  loopback, refused without it; with it the start and `check-config` warn.
+- `check-config` warns of `"default": "show"` with hidden fields (a deny list), of
+  `output.downloads.expiresMinutes` under 5 ([#468](https://github.com/eizedev/pivotkit/issues/468)),
+  of an `output.dir` that holds the configuration or a source, template or token file (as the start
+  does), and counts the reports and drafts no longer waiting that the next start's age sweep deletes; one line under
+  `Sources` names the sources without a `description`, which a model chooses sources by
+  ([#471](https://github.com/eizedev/pivotkit/issues/471)).
+- A refusal by the client's share of the request limits logs `limit: clientRate` or `limit: clientShare`.
+- Download sign-in callbacks are limited to 20 a minute per address (each writes a marker); over that
+  the page asks to wait (429 `RATE_LIMITED`). Behind a proxy, set `http.trustProxy`, or all people
+  share the proxy's address.
+- An `info` line for each `output.maxAgeDays` sweep that deleted something, with the counts of
+  `reports` and `drafts` (drafts no longer waiting).
+- A `warning` when a static token's file is missing, empty or shorter than 32 characters while the
+  server runs, naming the token and the cause (never its value or path), at most once a minute.
+- `limitKeyOf(caller)`: whom a caller's request limits count for (pivotkit-mcp uses it).
+- `render_view` (MCP and `POST /views/render`) takes `save: false`: the csv or json result comes back
+  inline only, with no file in `output.dir`, no upload and no link; csv when no format is given.
+  Where it cannot come back inline (xlsx, html or svg, inline results off, a field that is not `show`, a result over the `inline`
+  limits) it answers `INVALID_INPUT`, `NOT_ALLOWED` or `LIMIT_EXCEEDED` instead of saving a file. The
+  `call` and `request` lines have `saved: false`; `saveLogFields` gives that field
+  ([inline only](https://pivotkit.eize.dev/reference/mcp/#inline-only), [#472](https://github.com/eizedev/pivotkit/issues/472)).
+- Operations log ([operations](https://pivotkit.eize.dev/reference/operations/)): `log.level`
+  (`debug`, `info`, `warn`, `error`, `off`), `log.format` (`auto`, `text`, `json`) and `log.address`
+  (`on`, `off`), each a key, a flag (`--log`, `--log-format`, `--log-address`) and a variable
+  (`PIVOTKIT_LOG_LEVEL`, `PIVOTKIT_LOG_FORMAT`, `PIVOTKIT_LOG_ADDRESS`); `"log": "debug"` stays the
+  short form. Every line has `level`, `severity` (RFC 5424), `msg`, `service` and `version`; a
+  request's lines its `traceId` (from a valid W3C `traceparent`, else new), `upstreamRequestId` (a
+  checked incoming `X-Request-Id`) and the client's address; `call`, `request`, `download` and
+  `refused` lines `outcome` and `status`, at `info`, `warn` (4xx) or `error` (5xx); `refused` lines a
+  `reason` (with `limit` and `size` for a body over the cap), also for the per-caller 429s,
+  `/openapi.json` and requests the HTTP parser refuses (with `parserError`), and at `debug` for a GET
+  of the MCP endpoint and a path nobody serves; `peerAddress`, the socket's peer where it differs from
+  `address`; warnings of HTTP sources, backend sign-ins and uploads `cause`, `backend`,
+  `upstreamStatus` and `upstreamMs`; text values without C0, C1 or bidi controls in JSON too; `started`
+  the source ids, the log's settings and the static tokens' names; a `stopped` line ends the log.
+  The text format is logfmt, one line per event whatever a value holds, coloured only on a terminal
+  without `NO_COLOR`. `source` is at most 64 characters on every line.
+- Every answer carries `X-Request-Id`, the request's id (exposed to browsers by CORS).
+- A configuration error at the start of `serve` is a JSON line when `--log-format json` or
+  `PIVOTKIT_LOG_FORMAT=json` is set.
+- The container image sets `PIVOTKIT_LOG_FORMAT=json`; `docker/compose.example.yml` bounds the log
+  with the `local` driver and shows the `gelf` and `syslog` drivers.
+- For hosts: `requestScopeFor`, `withRequestScope`, `requestScope`, `withRequestIdHeader`,
+  `traceIdOf`, `upstreamRequestIdOf`, `refusalReason`, `startFields`, `startErrorLine`,
+  `startFormatOf`, `flushed`, `logSettingsOf` and the log's constants; `serveFetch` takes
+  `trustProxy`; a context's runtime takes `service` and `env`.
+
+- `sourceCache.maxMb` (default 256): the loaded data of code and HTTP sources the process keeps.
+  The largest table that can be kept is a quarter of it (64 MiB by default); a larger table loads
+  on every call. With several contexts in one process the largest setting applies. `check-config`
+  prints both limits
+  ([#414](https://github.com/eizedev/pivotkit/issues/414)).
+- Backend sign-in for HTTP sources ([#329](https://github.com/eizedev/pivotkit/issues/329)):
+  `sources.<id>.http.auth` or `httpSources.backends.<name>.auth` is a header from a secret reference,
+  OAuth client credentials (a client secret, or a JWT client assertion such as a Kubernetes service
+  account token, read on every token request), or an RFC 8693 token exchange for the signed-in
+  person, whose own token goes only to the token endpoint as `subject_token`. Tokens are kept in
+  memory: client credentials per setting, exchanged tokens per person, client and scopes, never past
+  the person's own token or `maxAgeSeconds`; one request per key at a time; a backend's 401 asks once
+  more with a new token. A refused or failed token request answers `SOURCE_UNAVAILABLE` (not retryable, no last good
+  data); only the token endpoint's RFC 6749 error code is logged. `check-config` prints how each
+  sign-in is made and checks its secrets (never a value); `check-source` prints the token endpoint's
+  status, error code, granted scope and `expires_in`. `http.headers` refuses `authorization` and
+  `cookie` with a pointer to `http.auth`.
+- Parameters bound to a claim (`params.<name>.claim`, HTTP and code sources, `auth.mode: "oauth"`):
+  filled from the verified token, checked like a caller's value (a text needs a `pattern` or an
+  `enum`), an email only when verified; never offered, never set by a caller, never said back. Only the claims
+  a parameter names are read from a token (`Caller.claims`). A source with a token exchange or a
+  claim is listed only for a caller with a subject and is not schedulable (`NOT_SCHEDULABLE`).
+- Operator controls ([#331](https://github.com/eizedev/pivotkit/issues/331)):
+  `auth.groupProfiles` maps an OAuth token's groups (`auth.groupsClaim`, a list; a text with
+  `auth.groupsSeparator`) to policy profiles, the first match winning after a client's profile; a
+  cut, missing or overage group list gets `auth.defaultProfile` or 403 `NOT_ALLOWED`, never a wider
+  profile. `auth.defaultProfile` is the profile of every signed-in caller nothing else names.
+  `auth.offerSourceScopes: true` (off by default) lists the sources' scopes in the OAuth metadata;
+  the 401 challenge names the required scopes only. An empty `list_sources` says what to do instead
+  of naming describe_source, and the `refused` line of a 403 for groups names the client.
+  `audit.subject` (`hash` with `audit.key` of at least 16 characters, or `plain`) puts the person on `call`, `request` and
+  `download` log lines. An empty `list_sources` for a sign-in without the sources' scopes has a
+  `hint` naming the scopes the server offers. `check-config` prints how a person gets a profile, the
+  scopes offered, sources no scope reaches, a later `groupProfiles` entry wider than an earlier one, groupProfiles without a default profile, and the
+  audit setting. `groupsOf`, `groupRefusal` and `GROUPS_REFUSED` are exported.
+- HTTP sources ([#328](https://github.com/eizedev/pivotkit/issues/328)): `sources.<id>.http` asks an
+  operator's backend at an address written once in the configuration (`backend` and `path` of
+  `httpSources.backends`, or a whole `url`), with `{name}` for a declared parameter in the path and
+  `query`; a caller passes only the values, checked against their type, pattern or list and encoded
+  as RFC 6570 simple expansion, and never an address. The rows at a JSON Pointer (or a CSV body),
+  `asOf` from the body, paging by a `next` pointer, the `Link` header, page numbers or offsets on the
+  same host and path, `maxPages` and `maxBytes`; kept per caller and values for `ttl` (default 60 s),
+  coalesced, last good data after a transient failure. Requests go through the guarded fetch with
+  loopback and private addresses refused unless the backend is marked `intranet`; a backend's body
+  never reaches a caller or the log, and its 401, 403 and 404 on a source with parameters give one
+  answer (`DATA_NOT_AVAILABLE`). An HTTP source whose policy shows fields by default is refused at
+  start. `httpSources.enabled: false` leaves them all out; `check-config` lists each source, the
+  intranet backends and warnings ([data sources](https://pivotkit.eize.dev/reference/sources/#http)).
+- `pivotkit-server check-source <id> [--param name=value ...]`: one load of an HTTP source as the
+  server would make it, with each page's status, the rows, the fields and their types (no cell
+  value; literal query values as `...`), what a caller would get when it fails, and the operator's
+  hint for a private address (`intranet`) or a certificate (`NODE_EXTRA_CA_CERTS`, and when it is
+  set, that its file does not cover the certificate). The id and the options in any order; exit 2
+  for an id that names no HTTP source; `OK with customer=acme` on success; the `--param` to re-run
+  with for a missing value; on a backend's 401 or 403 the secret behind `http.auth` (its variable or
+  file) or where to set one ([#424](https://github.com/eizedev/pivotkit/issues/424)).
+- `pivotkit-server --help` names `--version` and lists it before `--help`, as pivotkit-mcp's help
+  does. Unknown options and commands read `unknown option "--bogus"; run "pivotkit-server --help"`
+  (pivotkit-mcp's alike); `--auth` with another value says `--auth must be none, token or oauth`.
+- `pivotkit-server source-from-openapi <file or https URL> --operation <operationId or "GET /path">`: proposes an
+  HTTP source block from one GET operation of an OpenAPI 3.0 or 3.1 document in JSON (path and query
+  parameters with their types, where the rows are, the fields' descriptions, a skeleton of the
+  backend's sign-in). The document is read as untrusted input: local references only, size and
+  node budgets, no `pattern` copied, descriptions cleaned and listed for review, and no address
+  copied as a value. What the operator must decide says `TODO`, and the server refuses a value under
+  `httpSources` or a source's `http` that still does
+  ([data sources](https://pivotkit.eize.dev/reference/sources/#openapi)).
+- Parameters: a refused value's `INVALID_INPUT` names the parameter's description, example and short
+  pattern in one parenthesis ("params.customer is not in the expected form (The customer's short
+  name, for example acme; pattern ...)"); a missing one ends with "re-run with
+  params.customer=acme"; `GET /sources/{id}` of a source that needs params says to use `POST
+  /sources/describe`; render without `results: true` says to ask the operator for such a token; a value must have the parameter's type (a number for a `string` parameter is refused) and
+  a text must be well-formed Unicode; `list_sources` adds each parameter's `pattern`, `format`,
+  `minLength`, `maxLength`, `minimum` and `maximum`. The descriptions of `list_sources`,
+  `describe_source`, `render_view` and the `params` input say that required params go into every
+  call.
+- `SourceError`'s `reason` (`"refused"`, `"setup"`) picks which of pivotkit's fixed texts a
+  `SOURCE_UNAVAILABLE` says ("the source's backend refused pivotkit's access; ask the operator ...",
+  "the source is not set up correctly; ask the operator ..."), on REST and MCP alike; `serverTextOf`
+  takes the reason as its second argument.
+
+- Data in the request ([#326](https://github.com/eizedev/pivotkit/issues/326)): `source` `inline:`
+  with `data` (`columns`, `rows`, `rowCount`, optional `name` and `asOf`) on every operation that
+  takes a source. MCP: on by default under a built-in cap of 500 rows, 5,000 cells and 256 KiB that
+  `mcp.data` can lower or switch off, never raise. REST: only for callers whose policy says
+  `data: true` (`policy.data`, `policy.profiles.<name>.data`), as JSON or a csv, tsv, json or xlsx
+  file in a `multipart/form-data` body with an optional `sha256`, in a body of up to
+  `rest.data.maxBytes` (default 10 MiB, 2 to 64 MiB) once the token is checked. `rowCount` and
+  `sha256` must match (`DATA_MISMATCH`); no exposure policy applies; the data is computed in a worker,
+  never cached, and cannot be linked or scheduled; the file route takes it with `data: true` alone.
+  Results carry the caller's time as `suppliedAsOf`; `list_sources` adds `data` with the cap; the
+  log counts rows and columns. `bodyBytesOf` gives the larger cap, only on the routes that take a
+  source; at most two bodies over 2 MiB are read at once, one per caller (else 503 `BUSY`, retryable). A JSON body
+  nested deeper than 64 levels is refused before it is parsed, a multipart body with more than two
+  parts before its parts are read; a 413 names the cap that applied; a file sent that cannot be read
+  says why in words. Exported: `INLINE_ID`, `MCP_DATA_CAP`, `REST_DATA_BYTES`, `inlineLogFields`.
+- Download links ([#327](https://github.com/eizedev/pivotkit/issues/327)): over HTTP a report is
+  served under `http.publicUrl` + `/downloads/<token>` until the link expires (`output.downloads`,
+  60 minutes by default). The token is HMAC-signed with 128 random bits and names no file. Reports
+  over sources whose fields are all `show` get a plain link; reports over other sources only a link
+  bound to the person's sign-in (OpenID Connect code flow with PKCE against `output.downloads.signIn`,
+  the issuer and subject compared with the caller's token's) or, where the operator chooses `bind: "once"`, a one-time
+  link (GET shows a page with the file's name, kind, size and expiry and a Download button, one POST
+  sends the file; the same browser may repeat it for two minutes, and for any other browser the GET
+  already answers 409 `LINK_USED`). REST callers get links to such reports only with
+  `results: true`. Results carry `output.filename`, `url`, `expiresAt`, `bound` and `note`;
+  `present()` returns the file's MCP `resource_link`. `check-config` prints a `Delivery:` section.
+  Each answer of the route has a page with its own title and heading (a sign-in that was cancelled,
+  one whose page is out of date and one that failed say so apart, each with the link to open again)
+  and a problem document with `requestId`, the id of the request's log line. The pages meet 4.5:1
+  contrast in both colour schemes and show a focus ring.
+  `createDownloadHandler`, `linksOf` and the route's constants are exported.
+- Upload to the operator's store ([#332](https://github.com/eizedev/pivotkit/issues/332)):
+  `output.upload` sends a written report to a store the operator names, either through a presign
+  service (`presign`: a POST with the operator's credentials, which names the address to upload to,
+  its headers, the link and its expiry) or an address template (`url` with `{id}`, `{name}`,
+  `{format}`), and the result shows the store's link (`url`, `expiresAt`, `bound`, `note`, and the
+  MCP `resource_link`). Reports over closed sources go there only where `bind` is `once` or
+  `signIn`; schedule drafts never. Requests go through guardedFetch (private addresses only with
+  `intranet`), the upload address must be on `presign.allowOrigins` and the link on `linkOrigins`;
+  at most two uploads at once within one `timeMs` (30 s). A failure answers `UPLOAD_FAILED` (502)
+  with a fixed text, the request id and `retryable`; the report stays in `output.dir`.
+  `check-config` prints an `Upload:` section.
+
+- A request id on every REST request and MCP tool call: on every log line written inside it, inside
+  its work (a source's code, an error's details), in every REST problem document and at the end of
+  every MCP tool error. A problem of a source or a store that failed adds `retryable` and
+  `Retry-After` where known; a details' `requestId` not of pivotkit's form is replaced by the
+  request's. The 5xx texts of `SOURCE_UNAVAILABLE` and `UPLOAD_FAILED` are fixed (`serverTextOf`).
+- The options table is composed from per-feature fragments (`src/options/`); a key declared twice is
+  an error when it is composed. `check-config` runs one section per feature and closes with "New in
+  this version" where a change applies to the configuration.
+- `readSecret` and the secret reference `{ "env": "NAME" }` or `{ "file": "path" }`: read on every
+  use, one trailing newline trimmed, a line break or NUL inside refused, never logged.
+- `serveFetch`'s `bodyBytes` may be a function of the request and the precheck's `info`, decided
+  after the sign-in (`bodyBytesOf`, `peekSignIn`, `bodyCapOf`): at most `BODY_BYTES` for a caller
+  who is not signed in, at most `MAX_BODY_BYTES` (64 MiB) for one who is. `offeredScopes`,
+  `callerFields` (the caller's fields a log line may hold: the client only), `secretFileWarning`.
+- Code sources are hardened ([#330](https://github.com/eizedev/pivotkit/issues/330)):
+  `load(params, { caller, signal })` with a time limit (`sources.<id>.timeMs`, default 30000 ms, at
+  most ten minutes) that aborts the signal; parallel calls for the same data share one load; at most
+  4 loads per source and 2 per person at once; data kept per caller, values and policy levels while
+  `version` is the same or for `ttl` seconds, one copy for all with `cacheShared: true` (`caller`
+  null); last good data with `stale` after a transient failure only, for up to `maxStale` seconds
+  (default 3600), dropped by any other failure; a file's run limits (`limits.rows`, `columns`,
+  `importCells`, `textLength`). `SourceError` (exported, with `SOURCE_ERROR_CODES`) answers
+  `NOT_ALLOWED`, `INVALID_INPUT` or `DATA_NOT_AVAILABLE` with its `publicMessage`, or
+  `SOURCE_UNAVAILABLE`; anything else a load throws is `SOURCE_UNAVAILABLE` with the fixed text.
+  `CODE_DEFAULTS`; `check-config` lists each code source. `ttl`, `maxStale` and `timeMs` are refused
+  on file sources. A shared load is aborted only when every caller waiting for it went away; a
+  person's kept data is at most 8 loads and a quarter of the cache's bytes; `SourceError` takes
+  `retryAfter`; a load still running after twice its `timeMs` is logged. Types: `SourceCaller`,
+  `SourceLoad`, `SharedSourceLoad`, `SourceVersion`, `LoadResult`, `SourceParams`; `load`'s caller is
+  typed non-null unless `cacheShared: true`.
+- The level `values` between `show` and `summary`: a field's distinct values as a complete, sorted
+  list (`items`, `complete: true`), never a result over them. A number or date field, more values
+  than `policy.valuesMax` (default 50), a value over 80 characters, `counts: false` or `rows: false`
+  make it `summary` ([#362](https://github.com/eizedev/pivotkit/issues/362)).
+- `policy.autoValues` (default `false`, server and source): text fields that look like categories
+  get `values` where no `default` is written, never for a caller bound to a profile or a `file:`
+  path; thresholds and an English and German deny list, extended by the operator. The data's
+  statistics (counts, never values) are counted when the data is read and kept with it; without
+  them a field is `summary`. A change after a reload is logged, the start log counts the fields.
+- `check-config` prints each field's level and why, and the fields the automatic rule would list.
+- `describe_source`: `withheld` and `hint` say what is kept back; a `show` field has `complete`.
+- Findings are decided per field: `itemCase` for `show` and `values` fields, `itemUnknown` (the
+  closest listed value) where a field's list is complete; `noRowsKept`, `filterEmpty`, `tableCut`
+  and `chartCut` only for views whose fields are all `show`.
+- `pivotkit-server/policy`: `withStats`, `levelInfo`, `autoLevel`, `AUTO_VALUES`,
+  `AUTO_VALUES_DEFAULT`.
+- `dataAsOf` in every result over a source's data (describe, suggest, validate, describe view, render,
+  link, schedule draft): when the data is from, in UTC to the second (a file's modification time, a
+  code source's `asOf` or when `load()` gave the data), parsed and written again by the server;
+  render_view's message says it in words.
+- Code sources can declare `params` (`sources.<id>.params`): values a caller passes with the source,
+  checked, typed and written again before `load(params, { caller })` sees them, with a frozen copy of
+  the caller and the data kept per caller and values. `list_sources` lists them; the tools and routes
+  take `params` only when a source declares any. A source without `params` is called as before.
+- `sources.<id>.fields.<name>.description`: the operator's words about a field, shown by
+  describe_source.
+- `auth.subjectClaim` (default `sub`): the claim that names the person behind an OAuth token, the
+  identity data is kept for. A token without a usable subject gets nothing kept.
+
+### Changed
+
+- The 401 for a request without a token says `send Authorization: Bearer YOUR_TOKEN` (it said
+  `<token>`, which PowerShell's error details leave out)
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1221)).
+- The privacy page says what the server's memory holds of a hidden column of a code or HTTP source:
+  nothing it keeps (the loads per person, the workers' data sets), measured by `test/memory.test.js`
+  for texts and numbers, with and without a caller's identity, in the kept data and in heap snapshots
+  of the main thread and the worker; the data it reads to drop the column is freed, and freed memory
+  can hold its values until it is reused ([#456](https://github.com/eizedev/pivotkit/issues/456)).
+- The docs: check-config in a container runs with `serve`'s flags; behind a published Docker port
+  `address` can be the Docker network's gateway, which `http.trustProxy` cannot fix; Synology Log
+  Center as measured (facility `daemon`, severity `err`, `rfc3164` the safe format).
+- check-config's "New in this version" also names, where they apply: the client's IP address on the
+  log's request lines (`log.address: "off"`), a start error as a JSON line over HTTP
+  (`log.format: "text"`), and the `/downloads/` route, answered without a token since the link is
+  the credential, wherever download links are on, also before a report gets one
+  (`output.downloads.enabled: false`) ([#452](https://github.com/eizedev/pivotkit/issues/452)).
+- `check-config` says first whether the server starts and how many problems and warnings it found,
+  then every `PROBLEM` with what it does (`-> the server does not start`, or what fails while the
+  server runs), then every `WARNING` named by its section, then the sections: one fact per line
+  wrapped at 78 columns (a path alone on its line), three markers (PROBLEM, WARNING, plain), the
+  limits that matter with their values, ASCII `->`. The Auth section names the MCP and the REST
+  audience where they differ. "Would not start" is said only for what `serve` refuses: a missing source file,
+  backend secret, download key or upload secret starts the server and is a PROBLEM it starts with.
+  How a person gets a profile stands under `Auth:`; over stdio a `Transport:` section says there are
+  no links and no signed-in person. It checks the download links' client secret, warns of an issuer
+  whose metadata cannot be loaded (3 s, from the commands only, under the issuer's request rules) and of a backend's `auth` no source
+  uses, says when there are no sources, names a secret file with its full path, and closes with "New
+  in this version" in one line and the upgrading link. `checkConfig()` returns `warnings` and
+  `stops` too ([#424](https://github.com/eizedev/pivotkit/issues/424)).
+- `output.downloads.signIn.issuer` other than `auth.issuer` is compared after normalising (trailing
+  slash, case of the scheme and host, a default port): a spelling difference says to leave the key
+  out, another issuer points to the planned sign-in with an issuer of its own
+  ([#434](https://github.com/eizedev/pivotkit/issues/434)).
+- The requests to the OAuth issuer (metadata, keys, the download sign-in's token endpoint) go through
+  guardedFetch, with its rules: no redirects, the address checked where the connection goes,
+  link-local and cloud metadata addresses never, loopback and private addresses only with the new
+  `auth.intranet`, an IP address as host only where the operator wrote it, the key set capped at
+  256 KiB. The download sign-in reads the keys where the access tokens' are read (`auth.jwksUri`, or
+  a `jwks_uri` on the issuer's origin). A refused request is a warning that names the setting;
+  `check-config` prints the rules and a PROBLEM for an issuer on such an address
+  ([#420](https://github.com/eizedev/pivotkit/issues/420)). The exported `discover(issuer)` follows
+  the same rules and refuses a loopback or private issuer unless its second argument allows it
+  (`{ intranet: true, insecure: false, origins: [] }`). After a failed read of the key set (also a
+  non-200 answer or one without a `keys` list), tokens are refused for 5 seconds without asking the
+  issuer again, and the warning comes at most once a minute. The download sign-in's token endpoint
+  from the metadata must be on the issuer's origin; `output.downloads.signIn.tokenUrl` names another.
+  `/readyz` answers 503 with `reason` in fixed words.
+- A code source's operation is computed in a worker as a table job, as an HTTP source's: `load` and
+  the reading of its rows stay in the host's thread, the encoding and the report are bounded by
+  `compute.timeMs` and `compute.memoryMb` ([#414](https://github.com/eizedev/pivotkit/issues/414)).
+  Its rows are kept packed (texts dictionary-coded, numbers, dates and true/false values in shared
+  typed arrays) and measured exactly; a kept load (tables up to 64 MiB per person by default) goes to a
+  worker once, later calls send its key only. Each worker keeps at most a quarter of `compute.memoryMb` of data sets. A source whose
+  every field is hidden keeps its row count.
+- Privacy ([#422](https://github.com/eizedev/pivotkit/issues/422)):
+  - Data that belongs to one person counts as closed for download links and `output.baseUrl`: data
+    sent in the request (`inline:`), a source with a parameter bound to a claim or a token exchange,
+    and a code source with the new `sources.<id>.perPerson: true`. Their reports get a sign-in link
+    for a caller with a subject, or no link. `isClosedForDelivery(options, ref)` (`src/registry.js`)
+    is the one rule.
+  - With `auth.groupProfiles` and no `auth.defaultProfile`, a person in none of the groups whom no
+    client or scope profile names is refused with 403 ("your sign-in gives you no access to this
+    server's data; ask the operator", `NOT_IN_GROUP`) instead of getting the sources' own policy.
+  - A sign-in link's subject digest holds the link's nonce: two links of one person cannot be tied
+    together.
+  - Cache keys hold a caller's values, groups and claims only as a keyed digest; an HTTP source's
+    answer is kept without the columns the caller's policy hides. A CSV answer is read once in a
+    worker into a packed table without them, as a code source's rows are, and that table is kept
+    ([#433](https://github.com/eizedev/pivotkit/issues/433)): reading it counts against
+    `compute.timeMs` and `compute.memoryMb`, not the source's `timeMs`. A CSV answer whose every
+    column is hidden reports its real row count (it said 0). If the reading fails (`BUSY`,
+    `TIMEOUT`, a limit), the answer is dropped and the next call asks the backend again. For a
+    caller without an identity nothing is kept, and the answer goes to the operation's worker as
+    before.
+  - Packed tables (code sources and CSV answers) keep a text column's dictionary as one UTF-8
+    buffer in shared memory, its codes and whole-number columns in one, two or four bytes: a
+    million rows of eight small whole numbers take 8 MB instead of 64 MB, and sending a table to
+    a worker copies no text. A table over a quarter of `sourceCache.maxMb`, which is loaded on every
+    call, gets one warning an hour per source in the log.
+  - With `audit.subject` on, a sign-in link's `download` line names the person who signed in.
+  - The markers of used one-time links are swept every ten minutes, not only on the next one-time
+    download.
+  - A REST and MCP log line names a source by a configured id, `inline:` or `file:`, else
+    `unknown`, never the caller's text.
+  - `check-config` warns under `Retention:` when `output.maxAgeDays` is 0 while closed sources or
+    data sent in requests are on, lists the per-person sources under `Delivery:`, and says of a code
+    source open by its fields that `perPerson: true` is for data that differs per caller.
+  - The limiter drops an address within two minutes of its last refused token and a caller once its
+    bucket is full again, on a timer, instead of keeping them until the 10,000-key cap.
+- `ConfigError` is defined in `src/options/shared.js`; `pivotkit-server` exports it as before.
+- A pattern of a source's parameter that runs out of time on a test value is tried once more before
+  it is refused at start, so a busy host does not refuse a fast pattern.
+- The message of a withheld render names the fields that are not fully shown.
+- `REST_BASE`, `SOURCE_ID`, `TOKEN_SYNTAX`, `TOKEN_SYNTAX_TEXT`, `REST_ERRORS`, `PROBLEM_CODES` and
+  `isLoopback` come from `pivotkit-cli/rest`, which the command line's remote mode checks against
+  ([#306](https://github.com/eizedev/pivotkit/issues/306)); the exports keep their names.
+  pivotkit-server needs pivotkit-cli 0.3.0, which has `pivotkit-cli/rest`.
+- The sources sit behind one dispatch by kind (`src/sources/`); file sources read as before. The
+  output directory's code moved to `src/output.js`.
+- Depends on `pivotkit-core` `^0.7.0`, `pivotkit-report` `^0.3.0`, `pivotkit-cli` `^0.3.0` and
+  `pivotkit-xlsx` `^0.4.0`.
+
+### Fixed
+
+- `token new --if-missing` refused a token file with spaces around the token, which the server
+  takes. A kept file is now read as the server reads it: a token without the whitespace around it, a
+  key without one line ending.
+- `serve` exited 0 on SIGTERM or SIGINT even when closing the server failed. It now logs the error
+  and exits 1.
+- A request with a Host the server does not answer to got 403 "Invalid Host: <name>" without a way
+  out. The answer and its `refused` line now add "add the name with http.allowHosts or --allow-host,
+  or set http.publicUrl"; the line carries it as `hint`. On a server with MCP, the routes other than
+  `/mcp` answer this with problem+json instead of JSON-RPC.
+- `serve` (and pivotkit-mcp over HTTP) on loopback with `$PIVOTKIT_TOKEN` (`$PIVOTKIT_MCP_TOKEN`) set
+  and no `auth.mode` started with auth none and said nothing. The start and `check-config` now warn:
+  "PIVOTKIT_TOKEN is set but auth is none; use --auth token (or auth.mode token)". The mode is not
+  switched.
+- `healthcheck` asked `$PIVOTKIT_PORT` before the configuration's `http.port`. The image sets the
+  variable, so it probed 3333 while the server listened on the configured port. It now takes the
+  port in the order `serve` does: `--port`, `http.port`, `$PIVOTKIT_PORT`, 3333
+  ([#439](https://github.com/eizedev/pivotkit/issues/439)). It also takes `--port` and `--help`;
+  an unknown option, or a url together with `--port`, is a usage error (exit 1).
+- `serve` and `mcp` started with a pivotkit-mcp of another release whose imports all resolved, and
+  served MCP with its old code. A pivotkit-mcp whose declared `pivotkit-server` range does not hold
+  this version is now refused with both versions and the update guide
+  ([#382](https://github.com/eizedev/pivotkit/issues/382)). A range in a form the check cannot read
+  (a path, a tag, a URL) is not refused.
+- An unclosed quote in a shown cell of a CSV file pulled the rows after it, values of hidden columns
+  too, into that cell, so `describe_source` and reports showed them. Such a file is now refused
+  where a field is below `show`.
+- A row with more cells than the header put a hidden column's value into a shown `Column N` under
+  `"default": "show"`; such columns are now hidden. The cells after the stray separator also moved a
+  hidden value into the next named column; such rows are now left out where a field is below `show`
+  ([#479](https://github.com/eizedev/pivotkit/issues/479)).
+- The download key (`output.downloads.key`) was read on every request to `/downloads/`, forged links
+  included; a read is now shared for a second.
+- A download sign-in's `state` was used once only because the browser drops its cookie; a callback
+  replayed with the cookie from before it is now refused (a marker in `.pivotkit-downloads/`).
+- A body over `rest.data.maxBytes` from a caller that may send data reset the connection after about
+  8 MB instead of answering 413 to clients that read only after sending (.NET, PowerShell)
+  ([#473](https://github.com/eizedev/pivotkit/issues/473)).
+- REST logs a token in the address (`?access_token=`) as `token_in_address`, as MCP does, not as
+  `no_token`.
+
+- Every error answer (4xx and 5xx) has one log line under its `X-Request-Id`, a 404 or 405 only at
+  `log.level` `debug`: its own line, or a `refused` line whose reason is the answer's problem code or
+  its status's (`method_not_allowed` and `not_found` at `debug`, other 4xx at `warn`, a 5xx at
+  `error`), plus an `internal` line at `error` when a request fails unexpectedly after it logged a
+  line below 500. A link under `/downloads` that nobody has is `not_found` at `info`. A refused
+  download has one line, not two ([#456](https://github.com/eizedev/pivotkit/issues/456)).
+- What you will notice in the log: new `warn` `refused` lines for a body that is not JSON or an
+  unsupported `mcp-protocol-version`, an `info` line for a download link nobody has, a `warn` line
+  when `/readyz` finds the server not ready and an `info` line when it is ready again (no line per
+  probe), and an `error` `refused` line for a 5xx that had no line of its own.
+- A body found larger than the cap while it streams (no `Content-Length`, as a proxy forwards an
+  HTTP/2 body) is answered 413 with its `X-Request-Id` at once; the connection is cut after four
+  times the cap, at least 64 KiB, so a download's small cap still lets the client read the answer.
+  A streamed body over a download's cap gets its `refused` line.
+- A client that stops sending its body after a 413 leaves one `refused` line, not a second one of
+  the HTTP parser.
+- A handler that throws is answered 500 without detail and logged as one `refused` line at `error`
+  with reason `internal`; a place it held for a large body is given back. A request whose method or
+  headers cannot be read as a request (such as `TRACE`) is the client's: 400, `bad_request`. A 500
+  has an `error` line also where the request logged a line below 500 first. A `CONNECT` is answered
+  400 with an `X-Request-Id` and a `bad_request` line, and its connection is closed after the answer.
+- check-config prints a source's policy rules in that source's own spelling, never another
+  source's.
+- An `http://` `auth.issuer` with download sign-in and no `output.downloads.signIn.issuer` is
+  reported as `auth.issuer: must be an https:// address`.
+- A compute worker's kept data set of a CSV (an HTTP source's answer or a file) no longer keeps the
+  whole text it was read from in memory, the columns the policy hides included: its texts were
+  slices of that text, which V8 keeps alive whole. The data set's texts are copies of their own, and
+  a read ends by replacing the subject V8 keeps of the last regular expression run, which on Node 22
+  and 24 kept the whole text too ([#456](https://github.com/eizedev/pivotkit/issues/456)).
+- REST: `inline:` from a caller without `data: true` is 403 `NOT_ALLOWED` on every route that takes
+  a source, on a server that offers data to no profile in MCP's words ("this server takes no data
+  sent in the request ..."), instead of 400 `INVALID_INPUT` "input has no key \"data\""
+  ([#453](https://github.com/eizedev/pivotkit/issues/453)).
+- Findings of a live review ([#448](https://github.com/eizedev/pivotkit/issues/448)): a presign
+  answer that is a JSON array (or any other non-object) is `PRESIGN_ANSWER`, as documented, not
+  `UPLOAD_URL_MISSING`; HEAD on a sign-in download link answers 200 with a short page and starts no
+  sign-in (no redirect, no cookie), so a link preview does not; `source-from-openapi` notes that a
+  backend on a private address needs `intranet: true` and sets `http.asOf` to the answer's one
+  timestamp field (`date-time`, or a name such as `generatedAt`); report file names keep
+  parentheses (pivotkit-cli).
+- `PIVOTKIT_PORT` set to `tcp://<address>:<port>`, as Kubernetes' service links do for a Service
+  named pivotkit: `serve`, `check-config` and `healthcheck` say so and name `enableServiceLinks:
+  false`, instead of "http.port: must be a whole number of 0 or more" (`healthcheck`: a failed
+  request; it still exits 1). An empty `PIVOTKIT_PORT` counts as not set for `healthcheck`, as it
+  does for `serve`.
+- A client that leaves while a streamed answer waits (an MCP call over a slow source) frees its
+  caller's slot at once, also when it left before the answer started: the stream was only given up
+  when the socket was written to, so the slot stayed taken until the call ended.
+- `output.dir` with a name longer than the file system allows, or a symbolic link loop in its path:
+  `check-config` reports it as a directory that cannot be created, with the reason, as the start
+  refuses it (it said "will be created at start"); with `output.create: false` both say it cannot
+  be examined. Start errors name these reasons in words, keep any other file system code in a
+  neutral sentence, and a link changed while the directory is made is refused with its reason
+  instead of a raw error.
+- `isLoopback` takes only literal loopback addresses: a host name that starts with `127.`
+  (`127.example.com`) is no longer loopback, and `[::1]` as a URL writes it is. A listen host
+  written short, `127.1` or `127.0.1`, no longer counts as loopback either: on it the server needs
+  `auth` (or `--allow-unauthenticated`); write `127.0.0.1`.
+- A pivotkit-mcp of another release beside pivotkit-server: `serve` and `mcp` stop with "pivotkit-mcp
+  <x> does not fit pivotkit-server <y> (it needs pivotkit-server <range>; ...)" and a link to the
+  update guide, instead of "could not start: The requested module ... does not provide an export
+  named ...". `pivotkit-server mcp` no longer says "needs the package pivotkit-mcp" when
+  pivotkit-mcp is installed but cannot be loaded; it names the error.
+
 ## [0.1.1] - 2026-11-14
 
 ### Upgrading from 0.1.0
 
-What an operator checks; the [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-6-0) has the details.
+What an operator checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1398) has the details.
 
 - Reports and drafts are named `<name>.pivotkit-out.<format>`; reports written by 0.1.0 are neither
   counted nor deleted: remove them from the output directory by hand once.
@@ -135,6 +1262,14 @@ First release.
 - The container image `ghcr.io/eizedev/pivotkit` (distroless Node 22, non-root, read-only), built
   and signed on each release of this package.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.1.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.7.0...HEAD
+[0.7.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.6.0...pivotkit-server@0.7.0
+[0.6.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.5.0...pivotkit-server@0.6.0
+[0.5.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.4.0...pivotkit-server@0.5.0
+[0.4.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.3.2...pivotkit-server@0.4.0
+[0.3.2]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.3.1...pivotkit-server@0.3.2
+[0.3.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.3.0...pivotkit-server@0.3.1
+[0.3.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.2.0...pivotkit-server@0.3.0
+[0.2.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.1.1...pivotkit-server@0.2.0
 [0.1.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.1.0...pivotkit-server@0.1.1
 [0.1.0]: https://github.com/eizedev/pivotkit/releases/tag/pivotkit-server@0.1.0

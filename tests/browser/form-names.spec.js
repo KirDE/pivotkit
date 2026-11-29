@@ -2,8 +2,8 @@
 // level of the chip menus, Options, Views and Export, and the filter from the field list; two reports
 // on one page share no name (pivotkit-react in one React root, and two web components, each a root
 // of its own).
-import { expect, test } from "./fixtures.js";
-import { NAV_PAGES, everyTopic, formFields, openZonesIn, toolbarIn } from "./host-nav.js";
+import { expect, openZones, test, toolbar } from "./fixtures.js";
+import { NAV_PAGES, everyTopic, formFields } from "./host-nav.js";
 
 test.describe("form fields have names of their own per report (#115)", () => {
     for (const [name, url] of NAV_PAGES) {
@@ -15,15 +15,15 @@ test.describe("form fields have names of their own per report (#115)", () => {
                 const report = page.locator(`#${id}`);
                 const seen = [];
                 await expect(report.locator(".pk-field")).toHaveCount(10);
-                await openZonesIn(report);
+                await openZones(report);
                 // a second value: a top N and a rule on the total then choose the value they go by (a select)
                 await report.locator('.pk-field[data-field="Memory GB"] .pk-field-name').click();
                 await expect(report.getByTestId("chip-menu-Sum of Memory GB")).toBeVisible();
                 seen.push(...(await formFields(report)));
                 await everyTopic(page, report, () => report.getByTestId("chip-menu-Environment").click(), seen);
                 await everyTopic(page, report, () => report.getByTestId("chip-menu-Sum of Cost").click(), seen);
-                for (const menu of ["options", "views", "export"]) {
-                    await everyTopic(page, report, () => toolbarIn(report, menu), seen);
+                for (const menu of ["view-settings", "more", "views", "export"]) {
+                    await everyTopic(page, report, () => toolbar(report, menu), seen);
                 }
                 // the filter of a field not in the report, from the field list
                 await report.getByTestId("field-menu-Manufacturer").click();

@@ -25,6 +25,24 @@ const onTop = (locator) =>
         return r.bottom <= window.innerHeight && (hit === el || el.contains(hit));
     });
 
+/**
+ * Moves the pointer to `at` and says whether the hover tip is still shown once the pointer has rested
+ * there `ms`, counted on the page's clock from the move's own event. A wait in the test would add the
+ * round trips to the browser to the rest: on a slow runner (CI's WebKit on Linux) they took it past
+ * the time a tip waits for a pointer on its way (WAY_TIME in info.jsx), and the tip closed as it should.
+ */
+async function restAt(page, at, ms) {
+    await page.evaluate(() => {
+        window.__pkMovedAt = null;
+        document.addEventListener("pointermove", () => { window.__pkMovedAt = performance.now(); }, { capture: true, once: true });
+    });
+    await page.mouse.move(at.x, at.y);
+    return page.evaluate((rest) => new Promise((done) => {
+        const since = window.__pkMovedAt ?? performance.now();
+        setTimeout(() => done(Boolean(document.querySelector(".pk-info-pop")?.checkVisibility())), Math.max(0, since + rest - performance.now()));
+    }), ms);
+}
+
 test.describe("popovers outside the report's clip", () => {
     test("the filter of a field low in the list, in a report lower than the window: Apply is shown", async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 900 });
@@ -92,7 +110,7 @@ const wholeOnTop = (locator) =>
 test.describe("an i inside a menu: its explanation above the menu, in the window", () => {
     for (const [menu, info] of [
         ["export", "setting-info-copyTable"],
-        ["options", "setting-info-rowSubtotals"]
+        ["table-settings", "setting-info-rowSubtotals"]
     ]) {
         test(`${menu}: hovering ${info} at the report's right edge`, async ({ page }) => {
             await page.goto("?data=tickets");
@@ -107,6 +125,7 @@ test.describe("an i inside a menu: its explanation above the menu, in the window
             // the pointer moving onto the tip keeps it open (its link must be reachable)
             const box = await tip.boundingBox();
             await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+            // it does not close a moment later either
             await page.waitForTimeout(400);
             await expect(tip).toBeVisible();
             // and the pointer leaving both closes it, the menu stays
@@ -121,7 +140,7 @@ test.describe("an i inside a menu: its explanation above the menu, in the window
     // 280 ms each in CI's WebKit on Linux) closed the tip before the pointer reached it
     for (const [menu, info] of [
         ["export", "setting-info-copyTable"],
-        ["options", "setting-info-rowSubtotals"]
+        ["table-settings", "setting-info-rowSubtotals"]
     ]) {
         test(`${menu}: the pointer resting between ${info} and its tip keeps the tip`, async ({ page }) => {
             await page.goto("?data=tickets");
@@ -136,11 +155,11 @@ test.describe("an i inside a menu: its explanation above the menu, in the window
             const gap = below ? [b.y + b.height, t.y] : [t.y + t.height, b.y];
             expect(gap[1] - gap[0], "a gap between the i and its tip").toBeGreaterThan(1);
             // in the gap, at the i's centre line: neither on the i nor on the tip
-            await page.mouse.move(b.x + b.width / 2, (gap[0] + gap[1]) / 2);
-            await page.waitForTimeout(800);
+            expect(await restAt(page, { x: b.x + b.width / 2, y: (gap[0] + gap[1]) / 2 }, 800), "the tip after 800 ms in the gap").toBe(true);
             await expect(tip).toBeVisible();
             // on from there onto the tip: it stays
             await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 3 });
+            // it does not close a moment later either
             await page.waitForTimeout(400);
             await expect(tip).toBeVisible();
             // the gap is no place that keeps the tip for good: leaving through it closes it
@@ -161,7 +180,7 @@ test.describe("an i inside a menu: its explanation above the menu, in the window
     // of the menu on the right
     for (const [width, menu, info] of [1280, 1600].flatMap((w) => [
         [w, "export", "setting-info-copyTable"],
-        [w, "options", "setting-info-rowSubtotals"]
+        [w, "table-settings", "setting-info-rowSubtotals"]
     ])) {
         test(`${menu} at ${width} px: the pointer moving slowly from ${info} onto its tip keeps the tip`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
@@ -179,6 +198,7 @@ test.describe("an i inside a menu: its explanation above the menu, in the window
             const to = { x: t.x + t.width / 2, y: t.y + t.height / 2 };
             for (let i = 1; i <= 5; i++) {
                 await page.mouse.move(from.x + ((to.x - from.x) * i) / 5, from.y + ((to.y - from.y) * i) / 5);
+                // a slow pointer's pace, as above
                 await page.waitForTimeout(300);
                 await expect(tip, `after step ${i} of 5`).toBeVisible();
             }
@@ -190,7 +210,7 @@ test.describe("an i inside a menu: its explanation above the menu, in the window
 
     test("options: a pointer that came to rest beside the i, on the way to its tip, closes the tip after a while", async ({ page }) => {
         await page.goto("?data=tickets");
-        await toolbar(page, "options");
+        await toolbar(page, "table-settings");
         const button = page.getByTestId("setting-info-rowSubtotals");
         await button.hover();
         const tip = page.locator(".pk-info-pop");
@@ -204,8 +224,7 @@ test.describe("an i inside a menu: its explanation above the menu, in the window
             return hit?.closest(".pk-info-pop") ? "tip" : hit?.closest(".pk-info") ? "i" : "neither";
         }, at);
         expect(where).toBe("neither");
-        await page.mouse.move(at.x, at.y);
-        await page.waitForTimeout(800);
+        expect(await restAt(page, at, 800), "the tip after 800 ms beside the i").toBe(true);
         await expect(tip).toBeVisible();
         // resting there is no way anywhere: it closes within about two seconds, the menu stays
         await expect(tip).toHaveCount(0, { timeout: 3000 });

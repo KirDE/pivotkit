@@ -611,7 +611,8 @@
     "display": {
       "enum": [
         "table",
-        "chart"
+        "chart",
+        "both"
       ]
     },
     "chart": {
@@ -626,7 +627,9 @@
             "area",
             "pie",
             "donut",
-            "heatmap"
+            "heatmap",
+            "combo",
+            "treemap"
           ]
         },
         "stacked": {
@@ -685,6 +688,80 @@
             "outside",
             "inside"
           ]
+        },
+        "tooltip": {
+          "enum": [
+            "auto",
+            "axis"
+          ]
+        },
+        "zoom": {
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ]
+        },
+        "stackPercent": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "string",
+            "maxLength": 10000
+          }
+        },
+        "referenceLines": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "average": {
+              "type": "boolean"
+            },
+            "trend": {
+              "type": "boolean"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "extremes": {
+              "type": "boolean"
+            }
+          }
+        },
+        "colors": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "color"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 10000
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+              }
+            }
+          }
+        },
+        "tooltipShare": {
+          "type": "boolean"
         }
       }
     },
@@ -717,6 +794,20 @@
           "minimum": 1,
           "maximum": 7
         }
+      }
+    },
+    "fieldLabels": {
+      "description": "Names of the report's own for fields, by the field's name: shown instead of the field's name in the headers, the chart and the exports. Optional.",
+      "type": "object",
+      "maxProperties": 1000,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "\\S"
       }
     }
   },
@@ -840,7 +931,8 @@
           "anyOf": [
             {
               "type": "string",
-              "maxLength": 256
+              "maxLength": 256,
+              "pattern": "\\S"
             },
             {
               "type": "null"
@@ -1069,6 +1161,14 @@
         },
         "value": {
           "$ref": "#/$defs/valueRef"
+        },
+        "column": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "minItems": 1
         }
       },
       "if": {

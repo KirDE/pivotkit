@@ -6,11 +6,394 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve signed expanded-year days and minutes in descriptions, relative anchors and ranges.
+
+## [0.12.0] - 2026-11-29
+
+### Changed
+
+- A treemap writes its labels as ECharts does: the name in bold and the value below it, at each
+  tile's top left, in `--pk-chart-tile-text` (white) on every tile. A tile too light for the text is
+  mixed with black just far enough for `--pk-chart-tile-contrast` (4.6:1) with `tileFill`; a host's
+  own colours too. The labels no longer stand on a plate in `--pk-surface`. New tokens set the
+  text's size, weight and padding (`--pk-chart-tile-size`, `--pk-chart-tile-weight`,
+  `--pk-chart-tile-padding`); `--pk-chart-tile-contrast: 0` keeps every tile's colour.
+  `decorateOption` takes `parseColor` (ECharts' `color.parse`), so a tile in a colour name or
+  `hsl()` is darkened too ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+- The README's table of docs links is shorter: one row per topic, plus the live demo and the FAQ
+  ([#1030](https://github.com/eizedev/pivotkit/pull/1030), thanks @ItsHardikSoni).
+
+### Fixed
+
+- **Breaking:** `describeSource` takes a fields array, a schema `{ fields }` or `{ schema: { fields } }`
+  only when every entry has a string `name` and a `type` of `string`, `number`, `date`, `boolean` or
+  `null`. Anything else throws `INVALID_ARGUMENT`, naming the first wrong entry and the allowed
+  types; only raw rows are told to `encode()` them first. Before, rows with a `name` column were read
+  as fields ("1 field: Alice (string)"), and an entry without a `type` became a `string` field.
+  Affected: a host that passes such a list itself; give each entry its type, or pass the encoded
+  data ([#900](https://github.com/eizedev/pivotkit/issues/900),
+  [#990](https://github.com/eizedev/pivotkit/pull/990),
+  [#994](https://github.com/eizedev/pivotkit/issues/994),
+  [#1006](https://github.com/eizedev/pivotkit/pull/1006), thanks @harshita-jangra).
+- `describeSource` writes field names in its `text`s and error messages without control, invisible
+  and direction characters, as other messages do. Each field's `name` stays as the data has it
+  ([#1029](https://github.com/eizedev/pivotkit/issues/1029)).
+- `labelColorOn` measures a translucent ink as it is drawn, mixed with the fill under it: a theme's
+  `rgba(0, 0, 0, 0.87)` counted as black before. It reads colours with alpha as `#rgba`,
+  `#rrggbbaa` and `rgb(r g b / a)` too
+  ([#1000](https://github.com/eizedev/pivotkit/issues/1000)).
+
+## [0.11.0] - 2026-11-26
+
+### Added
+
+- `retype(table, types, { decimal })` picks the decimal mark of number columns, `"."` or `","`, by
+  name or position. Their text reads in that mark alone; a value that does not fit it is blank, with
+  a note. The note `DECIMAL_MARK` stays with the mark picked, and its new params `point` and
+  `comma` give the example's number with each mark
+  ([#787](https://github.com/eizedev/pivotkit/issues/787)).
+- `describeView(view, schema, { labels, locale })` writes its texts in German too: `DESCRIBE_LABELS.de`,
+  or `describeLabels(locale)` for a locale's language. German quotes text values („North“) and names
+  one whole unit of a relative range as the engine keeps it ("heute", "gestern", "im Vorjahr"; from
+  an anchor "am Tag davor"). It separates the items of a list with "; ", so a decimal comma stays in
+  its number ("1; 2,5; 3"), joins filters with "; und ", and writes true and false as "Ja" and "Nein".
+  `labels` given in part keep English for the rest, at any depth. `labels` that are not an object,
+  or with a key it does not know or a word of the wrong kind, throw `INVALID_OPTION`. `locale` writes
+  the numbers of filter values as the locale does, without grouping (`1,5`). English stays the
+  default, word for word ([#798](https://github.com/eizedev/pivotkit/issues/798)).
+- `describeLabels(locale, own)` puts a host's own words over the locale's, at any depth. Words that
+  name their language (`lang`) go over that language's. Words `describeView` would refuse throw
+  `INVALID_ARGUMENT`. A table of forms by count takes every plural category of its `lang` ("few"
+  for Polish), and the result is a frozen copy.
+- `decorateOption` takes `tileOf(index, name)`, a treemap's tiles after a first draw, and
+  `drawnTiles(chart)` reads them from an ECharts instance. A treemap's labels then stand in their
+  tiles' middle, cut to fit.
+
+### Changed
+
+- The Excel number format codes (`excelNumberFormat`) are in a file of their own, `excel-format.js`.
+  A bundle that splits by file keeps them out of a page's first load until an export needs them
+  ([#772](https://github.com/eizedev/pivotkit/issues/772)). The public API is unchanged.
+- The README says that a minor release of 0.x can break things, with links to Versioning and Upgrading.
+- `labelColorOn(fill, candidates)` can return `#000000` or `#ffffff`, not one of the candidates, where
+  none reaches 4.5:1 on the fill ([#914](https://github.com/eizedev/pivotkit/issues/914)).
+
+### Fixed
+
+- Text on coloured fills reads at 4.5:1 or more in both themes
+  ([#914](https://github.com/eizedev/pivotkit/issues/914)):
+  - A treemap writes its labels in `--pk-text` on a plate in `--pk-surface`, the same on every tile.
+    With `tileOf`, a name wider than its tile ends in "…" and a value that does not fit is left out;
+    a cut name keeps at least 4 characters. A tile with less room, or lower than a line, has no label,
+    so no plate stands without words.
+    Without a `--pk-surface` the chart can draw, no label has a plate.
+  - A heatmap's numbers take `--pk-text` or `--pk-surface`, else black or white, whichever reaches
+    4.5:1 on the cell. `labelColorOn` gives black or white where neither candidate reaches it.
+- High and low points ([#913](https://github.com/eizedev/pivotkit/issues/913)):
+  - The ▲ and ▼ take the muted text colour (`--pk-muted`), as the value does. A light series colour made them hard to read.
+  - In grouped bars a label no longer crosses another bar of its group. It moves beside its dot or
+    above the group's highest bar. In dense grouped bars the chart's highest and lowest are placed
+    first and some other labels are left out; the tooltip has the value.
+- Reference lines ([#913](https://github.com/eizedev/pivotkit/issues/913)):
+  - On a chart narrower than 480 px, the labels keep the lines' names where all fit in 30 % of the
+    width. Else each writes the value instead of the name; a trend keeps its name.
+  - The sample before an average's label takes the series' colour from `colorMap` and
+    `chart.colors`, as the line does.
+- `describeView` no longer says "current excluded" of a rolling relative range (`calendar: false`).
+  The engine counts a rolling range back from the moment itself and ignores `includeCurrent` there,
+  so the text said something the filter does not do.
+
+## [0.10.0] - 2026-11-24
+
+### Fixed
+
+- The formula guard of the CSV export and the clipboard copies also reads the full-width and small
+  forms of `=`, `@`, `+` and `-` (such as `＝` U+FF1D). Text that starts with one gets a leading `'`,
+  as text that starts with the ASCII character does.
+- "Show values as" rank and running total take time in proportion to the cells. Each walked all the
+  cell's siblings, so a view with 20,000 row items took about 15 seconds, and more items took
+  minutes: a view from outside could hold a server's CPU that long. Each group's running sums and
+  sorted values are now made once.
+- Reading a file no longer changes numbers without a note:
+  - A number column with values the two notations read as different numbers, such as `1,234` or
+    `1.500`, gets the note `DECIMAL_MARK` with the mark used. Before, a comma-separated file turned
+    `"1,234"` into the German 1.234 without a word.
+  - A semicolon file read `0.500` as 500. A first group of digits never starts with 0 now.
+  - A number too large to hold, such as JSON's `1e999`, became empty without a word. It still does,
+    and the note `NUMBERS_TOO_LARGE` names the column.
+  - A whole number over 2^53 may lose digits. The note `NUMBERS_ROUNDED` counts them per column.
+  - A grouped whole number of more than 15 digits stays text, as an ungrouped one does.
+  - A column a person makes a number with `retype` reads in the notation its values fit. The notes
+    `DECIMAL_MARK` and `DATE_ORDER` belong to a column's type and go when the type changes.
+- `normalize()` reports the settings it dropped without an issue. Each is a warning, so `validate()`
+  still calls such a view valid and pivotkit-report's strict render still renders it. The CLI's
+  `--strict` counts warnings as errors, so it now refuses such a view (see pivotkit-cli's changelog).
+  `normalize()` uses the default, as before:
+  - A switch that is not `true` or `false` gives the new code `notSwitch`.
+  - A `chart`, `formatting`, `collapsed` or `chart.referenceLines` that is not an object gives the
+    new code `notSection`.
+  - A sort's `by` or `order` and a "show values as" `axis` of an unknown kind give `unknownSetting`.
+
+  `null` counts as not given, for all of them. The value an issue quotes loses controls and
+  invisible characters, direction characters included.
+- `renameFields` swaps the fields' own names too when it swaps two fields, as `{ A: "B", B: "A" }`
+  does. It lost one name.
+- The name, description and source of a view file lose invisible characters, direction characters
+  included. Template names and imported files lose the same ones: one list serves all three. The
+  joiners U+200C and U+200D stay. A field's name keeps its inner spaces, so it still matches the
+  data's, and the reader cuts a source's id at 256 characters, without "…".
+- A time with more than three decimals of a second counts whole milliseconds, as `Date.parse` does.
+  `"2026-01-30T23:59:59.9996"` rounded up into the next day and made its whole column text.
+- The format `percent100` writes a blank or a text as it is, as `number` does. It wrote "NaN".
+- `createHistory`: `push`, `undo`, `redo` and `reset` work when taken off the object.
+- **Breaking:** `createHistory` with a `limit` that is no number throws `INVALID_OPTION`. Before,
+  `NaN` kept every step without a word. `Infinity` keeps every step, as before. Affected: a host that
+  computes `limit` from a value that can be missing; pass a number or leave `limit` out.
+- `toXlsx` names "an Excel sheet" for a grid larger than a sheet, not a setting
+  `limits.xlsxRows` that does not exist. `details.limit` stays `xlsxRows` or `xlsxColumns`.
+- A row field sorted by a value in one column takes time in proportion to the rows. Each row
+  searched the column again: 40,000 rows and columns took about 14 seconds.
+- `fieldItems` makes the labels of the listed values only, not of every value before the cut.
+- The zoom slider lays out the window's labels for its widest names as the layout measures them:
+  four CJK characters are wider than six Latin letters.
+- `normalize()` refuses a chart colour given as a list, such as `["#fff"]`, like any other value
+  that is no colour.
+- `describeView` writes a comparison with `=` as "Year is 5". It wrote the word "is" twice.
+- `groupingName` keeps `{size}` and `{unit}` in a field's name as they are.
+- `fieldDefaultsFromSchema` stops after merging 100,000 properties of `allOf` parts
+  (`SCHEMA_CAPS.merged`), with an issue: a small document could ask for millions of copies. A
+  `$ref` of an anchor (`#name`) names nothing, where it named the whole document, and a path is
+  percent-decoded (`#/$defs/a%20b`). A path with a broken percent-encoding, such as `#/$defs/a%zz`,
+  names nothing too, with the issue that the reference is not in the document. Before, every path
+  was read as written: a key with a `%` of its own is reached as `%25` now.
+- **Breaking:** the view schema refuses a blank value label or field name, as `normalize()` does (`badLabel`): a
+  value's `label` and a name in `fieldLabels` need a character that is no space
+  (`pattern: "\\S"`). Affected: a host that validates stored view files against the published
+  schemas `view-2.json` or `view-file-2.json`. A stored view with a blank label no longer passes
+  there; `normalize()` reported it before as now, and dropped the label. What to do: give the label a
+  character or remove it ([upgrading](https://github.com/eizedev/pivotkit/blob/a1ff8bd8b3e91317d6fae46b074b87d019ebfcb9/docs/getting-started/upgrading.md?plain=1#L114)).
+- `encodeViewLink` counts the view in bytes, as `decodeViewLink` does: a view of many non-ASCII
+  characters gave a link that `decodeViewLink` refused. The messages say "bytes".
+- **Breaking:** `viewFromLayout` throws `INVALID_ARGUMENT` for a filter with a cycle or a BigInt, not a
+  `TypeError`. Affected: a host that catches that `TypeError`; catch `PivotkitError` instead
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/a1ff8bd8b3e91317d6fae46b074b87d019ebfcb9/docs/getting-started/upgrading.md?plain=1#L114)).
+- Reading a file:
+  - The readers read UTF-16 big endian without a byte order mark, as they read little endian.
+  - Zero characters at the end of a file are padding and go. Several of them refused the file.
+  - The reader ignores a `separator` that is a quote or a line break and finds one itself.
+  - A `Blob` has no name to pick a reader by: the message says to read a `File` or pass `reader`.
+  - **Breaking:** `plugins` that is no list throws `INVALID_OPTION`, not a `TypeError`. Affected: a
+    host that catches that `TypeError`; catch `PivotkitError` instead.
+  - `readFile` calls a plugin's `load()` on the plugin, so a plugin that is an instance of a class
+    works.
+
+### Changed
+
+- English groups of three digits are numbers: a file's `1,234.5` reads as 1234.5. Existing
+  comma-separated files with `"1,234"` read as 1234 where they read as 1.234, with the note
+  `DECIMAL_MARK`. A German locale or a semicolon file still reads 1.234.
+- **Breaking:** `toViewFile` throws `PivotkitError` `INVALID_ARGUMENT` for a view that is no
+  object, as every function does for a programmer's error
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/a1ff8bd8b3e91317d6fae46b074b87d019ebfcb9/docs/getting-started/upgrading.md?plain=1#L114)). It threw a `TypeError`.
+  Affected: a host that catches `TypeError` from `toViewFile`. What to do: catch `PivotkitError`
+  (code `INVALID_ARGUMENT`) instead.
+- `PivotkitError` extends `CodedError` of `pivotkit-core/internal`, the base of every error class
+  of pivotkit's packages. Its members stay the same.
+
+## [0.9.0] - 2026-11-22
+
+### Added
+
+- `view.fieldLabels`: names of the report's own for fields, by the field's name. `normalize` checks
+  them, `toGrid()` and `toSeries()` show them, and `withFieldLabels(labels, fieldLabels)` puts them
+  over a host's display names. Only a view with a name has the key; pivotkit 0.8 reads such a view
+  with an `unknownKey` error ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#158](https://github.com/eizedev/pivotkit/issues/158)).
+- `display: "both"`: the table and the chart side by side. `describeView` says "as a table and a
+  chart". pivotkit 0.8 reads such a view with an `unknownSetting` error and shows the table
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#51](https://github.com/eizedev/pivotkit/issues/51)).
+- `computePivot`'s option `strict`: a view with an error issue throws `INVALID_VIEW`, with the issues
+  in `error.details.issues`, instead of giving numbers
+  ([check the issues](https://pivotkit.eize.dev/getting-started/engine/#check-issues), [#563](https://github.com/eizedev/pivotkit/issues/563)).
+- `stacksToPercent(chart)`: whether a view's chart is drawn stacked to 100 %, for pivotkit-react's
+  tip on stacks of values that do not add up ([#536](https://github.com/eizedev/pivotkit/issues/536)).
+- `COLOR_SCALES`: the colour scales the value menu offers, blue to orange, blue to red and red to
+  green, as `conditional.colors` ([#95](https://github.com/eizedev/pivotkit/issues/95)).
+- A row field's sort by a value can name one column (`column`, the column's items): the rows follow
+  that column's values. Anything else is the warning `sortColumn`, and the whole row decides
+  ([#70](https://github.com/eizedev/pivotkit/issues/70)).
+- Two chart types. `"combo"` draws the first value as bars on the left axis and every other value as a
+  line on an axis of its own. `"treemap"` draws a tile per category. `labelColorOn` in
+  `pivotkit-core/chart` picks a tile's label colour from the theme's tokens
+  ([chart types](https://pivotkit.eize.dev/use/charts/#chart-types), [#518](https://github.com/eizedev/pivotkit/issues/518)).
+- A pie or donut without a legend whose labels outside have no room puts its smallest slices into one
+  slice "Other (n)" (`decorateOption`). Its data item lists them in `members`. The word is the new
+  label `otherSlices`, "Other ({count})" and "Andere ({count})"
+  ([many slices](https://pivotkit.eize.dev/use/charts/#many-slices), [#544](https://github.com/eizedev/pivotkit/issues/544)).
+- High and low points on bars, lines and areas: `chart.referenceLines.extremes` marks each series'
+  highest and lowest value, or a stack's total's. `extremePoints` in `pivotkit-core/chart` gives
+  them, `toEChartsOption` draws them as a `markPoint`, and `decorateOption` keeps their labels
+  inside the plot and apart. A view file leaves the key out while it is off
+  ([high and low points](https://pivotkit.eize.dev/use/charts/#high-and-low-points), [#574](https://github.com/eizedev/pivotkit/issues/574)).
+- `chartThemeFrom` reads the axis line's colour from `--pk-chart-axis`, else `--pk-border` as before.
+  A print template or a host can draw the axis apart from the table's lines
+  ([theming](https://pivotkit.eize.dev/reference/theming/), [#614](https://github.com/eizedev/pivotkit/issues/614)).
+- `normalize` warns about `fieldLabels` in two cases. `labelTwice`: a field is named twice in
+  another case, and the last name is used. `labelTaken`: a name that another field of the report
+  also goes by, its own name or the view's name for it, so two headers read alike. Both names stay
+  ([#699](https://github.com/eizedev/pivotkit/issues/699)).
+- `monthName(month, locale)`: the short name of a month as the month grouping labels it, Gregorian,
+  in the locale's language. pivotkit-react names months with it
+  ([#662](https://github.com/eizedev/pivotkit/issues/662)).
+
+### Changed
+
+- **Breaking:** needs Node 24 or later. Node 22 is no longer supported
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+
+### Fixed
+
+- A `month` grouping (month of the year) names the data's Gregorian month in a locale with another
+  calendar, such as `en-US-u-ca-islamic-civil`. January was "Ram." in exports and in the CLI's
+  output ([#596](https://github.com/eizedev/pivotkit/issues/596)).
+- `toEChartsOption` draws the reference lines and the high and low points of its `chart` option's
+  `referenceLines`, over the view's, as the other chart keys. It drew the view's only. A key the
+  option's `referenceLines` leaves out is off.
+- `describeView` writes a date item in a sort's `column` as its day, for example
+  "in the column 2026-01-05". It wrote the raw milliseconds
+  ([#696](https://github.com/eizedev/pivotkit/issues/696)).
+
+## [0.8.0] - 2026-11-18
+
+### Added
+
+- `numberRepeats(names)` numbers a name that comes again: "Sum of Units (2)"
+  ([#581](https://github.com/eizedev/pivotkit/issues/581)).
+- Three chart settings in the view, with their schema and `CATALOG.chartZooms` ([#36](https://github.com/eizedev/pivotkit/issues/36)):
+  - `chart.zoom` (`"auto"`, `"on"`, `"off"`): `decorateOption` takes it as `zoom` and adds a zoom
+    slider (ECharts `dataZoom`) under the category axis, with the labels laid out for its window.
+  - `chart.stackPercent`: stacked bars and areas as shares of their stack. Each part is
+    `{ value: share, raw: value }`, and `tooltip.shareFormatter` writes a share.
+  - `chart.hidden`: the legend entries hidden, by name, as `legend.selected`. They count against
+    `limits.items`.
+- Fixed colours per name: `chart.colors` in the view (`{ name, color }`, `#rgb` or `#rrggbb`) and
+  the `colorMap` option of `toEChartsOption`, which the view's colours win over. Names match series
+  and slices without regard to case. `chart.tooltipShare` in the view, and `tooltip.shareFormatter` in
+  the option ([#54](https://github.com/eizedev/pivotkit/issues/54)).
+- `chart.referenceLines` in the view: an average and a linear trend, switched on or off, and a
+  target as a number, drawn on bars, lines and areas as silent ECharts `markLine`s
+  ([#48](https://github.com/eizedev/pivotkit/issues/48)):
+    - The value axis reaches every line.
+    - A trend fits the categories' real time: a gap of 8 months counts as 8.
+    - A label writes the value as the value axis does. `decorateOption` puts the labels right of
+      the plot, a line apart, and writes the names alone below 480 px.
+    - `referenceLineRules(view, chart, data)` says which chart draws which line: none on a pie, a
+      donut or a heatmap, a stack's total only when every value adds up, a trend only along a time
+      line.
+    - `pivotkit-core/chart` exports `referenceLines(result)`, the numbers, and
+      `referenceLineChecks`, the rules with the numbers and their reasons (a stack below zero,
+      values in different units). The main entry exports `valueAddsUp(value)`, the rule of what
+      adds up, which the tooltip's total and a stack's lines share.
+    - A stack to 100 % (`chart.stackPercent`) draws no lines, and a series hidden in the legend
+      (`chart.hidden`) has none and is no part of a stack's total.
+    - `Labels.referenceLines` names the lines, and `chartThemeFrom` reads `referenceColor` from
+      `--pk-chart-reference`.
+- `decorateOption` takes `readColor`: a heatmap's colours as ECharts can mix them. An end it returns
+  `null` for takes `DEFAULT_THEME.colorScale`'s colour, so a form such as `oklch()` no longer turns
+  the cells black ([#386](https://github.com/eizedev/pivotkit/issues/386)).
+- `chart.tooltip` in the view: what the tooltip of bars, lines and areas covers. `"auto"`, the
+  default, is the element under the pointer. `"axis"` is every series at the pointer's category.
+  `CATALOG.chartTooltips` lists both ([#106](https://github.com/eizedev/pivotkit/issues/106)).
+- `CATALOG.additiveAggregators`: the aggregators whose values add up (`count`, `sum`), so a UI
+  knows when the parts of a stack have a total. `CATALOG.additiveShowAs` (from the new `addsUp` of
+  `SHOW_AS`): the "show values as" types whose results still add up, a share of the grand or the
+  row total, a difference and a running total.
+- `toCsv` and `toJson` take `numbers: "shown"`: each number rounded to the decimals its format
+  shows, without float noise such as `9.59999999999999`. The default `"full"` keeps 15 significant
+  digits; a format without plain decimals keeps 12. `toCsv` takes `flatHeader: true` for one header
+  row ([#478](https://github.com/eizedev/pivotkit/issues/478)).
+- `AGGREGATOR_ALIASES`: other tools' names of aggregators (`avg`) and the ones they mean
+  (`average`), for "did you mean". A view never accepts them (#508).
+- `rowLabelInterval` and `heatmapCellLabels` of `pivotkit-core/chart` take the heatmap's frame as an
+  optional last argument; `categoryLabelLayout` takes `reserved` in its box.
+- `toEChartsOption` is also exported from `pivotkit-core/chart`. A bundle that imports it from there
+  loads it with the chart, not first (#546).
+- `ROW_COUNT_TEXTS`: the row count in words, English and German ("8 rows", "6 of 8 rows").
+  pivotkit-react and pivotkit-report share it ([#547](https://github.com/eizedev/pivotkit/issues/547)).
+- `pluralForm(forms, count, lang)` picks the form of a count's words, and `PLURAL_CATEGORIES` lists
+  the categories. pivotkit-react and pivotkit-report share them
+  ([#547](https://github.com/eizedev/pivotkit/issues/547)).
+
+### Changed
+
+- A value that is in the view twice is told apart: the second is "Sum of Units (2)" in the grid's
+  `valueNames`, its header, the exports and the chart's series
+  ([#581](https://github.com/eizedev/pivotkit/issues/581)).
+- A bar lights up alone under the pointer: `decorateOption` sets `emphasis.focus: "self"` on bars,
+  and `toEChartsOption` sets `axisPointer.triggerEmphasis: false` for them. The category under the
+  pointer no longer lights up every bar. Lines keep `focus: "series"`
+  ([#376](https://github.com/eizedev/pivotkit/issues/376)).
+
+- `unknownFilterType` lists the filter types for an unknown type too (#508).
+- `filterCompareValue` names the operators and shows a comparison written out (#508).
+- `itemCase`'s message no longer names the item meant: it is in `suggestion`, as for every other
+  finding, so a front end that shows both says it once. A client that shows only `message` should
+  show `suggestion` too (#508).
+- `rowLabelInterval` and `heatmapCellLabels` give other results for the same arguments: the frame
+  comes from the grid and the column names (102 px for straight names at 14 px, was 120 px), and a
+  row name needs a px more than the text (was 4/3 of it). Every layout function weighs CJK and
+  fullwidth characters a whole em and capitals 0.7 em. The
+  [upgrading page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L471) has the details.
+- `checkLimit`, the view link, pivotkit-cli and pivotkit-server word a limit through one internal
+  helper (`pivotkit-core/internal`, no public API). The text stays the same
+  ([#509](https://github.com/eizedev/pivotkit/issues/509)).
+
+### Fixed
+
+- With a field on Columns, a pie's, a donut's and a heatmap's series is named by the value, such
+  as "Sum of Revenue", not by the first column. The tooltip shows it as its title
+  ([#537](https://github.com/eizedev/pivotkit/issues/537)).
+- A view's locale that the runtime has no data for, such as `xx-XX`, gets the issue
+  `unknownLocale`, and the report takes the `locale` option or `"en-US"`. Such a `locale` option
+  takes `"en-US"`, and `computePivot` reports the warning `unknownLocale` at the path `locale`.
+  Before, `Intl` took the machine's locale for both, so the same view formatted differently on
+  different machines ([#552](https://github.com/eizedev/pivotkit/issues/552)).
+- A CSV in a locale with digits of its own, such as `ar-EG`, writes the decimal mark the locale uses
+  with Latin digits (`.`), not `٫` beside Latin digits, which parsers misread ([#478](https://github.com/eizedev/pivotkit/issues/478)).
+- Slanted category names take at most 40 % of the height left for the plot and them. In a low chart,
+  such as on a phone, they are cut shorter, so the plot keeps its room and its top value tick
+  ([#228](https://github.com/eizedev/pivotkit/issues/228)).
+- A pie's or a donut's labels outside stay whole and inside the chart. On a narrow chart the pie
+  gets smaller, down to 40 % of its radius, and a long label goes on lines; where a word still has
+  no room, the labels go on the slices. With a legend, each side writes as many labels as its
+  height holds, those of the larger slices first; without one, every label stays
+  ([#229](https://github.com/eizedev/pivotkit/issues/229)).
+- The value at the end of a horizontal bar is no longer cut at the right edge: the plot keeps the
+  room of the longest one, on a desktop too, so the plot of such a chart is a little narrower on
+  screen and in the SVG. A narrow value axis writes fewer, even ticks from 0
+  ([#230](https://github.com/eizedev/pivotkit/issues/230)).
+- A heatmap names every row while each row is a pixel higher than the text. The room that is not
+  cells comes from the grid and the column names as drawn, not a fixed 120 px ([#231](https://github.com/eizedev/pivotkit/issues/231)).
+
+## [0.7.0] - 2026-11-16
+
+### Added
+
+- The import table's `unnamed`: the columns the file gives no name (a blank header cell, a row
+  with more values than the header) as they are named (`Column 7`), so a host can treat them apart;
+  pivotkit-server hides them. `longRows`: the rows with more cells than the named header, whose
+  values may be shifted (none in a uniform file that ends every line with a separator).
+
+- `toXlsx(grid, { dataAsOf })`: when the data is from (`"2026-11-15T08:00:00Z"`) as the workbook's
+  custom document property `DataAsOf`, a date ([#331](https://github.com/eizedev/pivotkit/issues/331));
+  `isDataAsOf(value)`, the one check of that form (a time that exists), which pivotkit-report shares.
+
 ## [0.6.1] - 2026-11-14
 
 ### Upgrading from 0.6.0
 
-The [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#bce-0-6-1) has the details.
+The [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1462) has the details.
 
 - Date labels of years before 1 AD carry the era ("Q1 2 BC", was "Q1 -1"); `toCsv` and `toJson`
   write dates before year 0 or after 9999 in signed ISO form.
@@ -463,7 +846,13 @@ First release.
   a cell, so a UI can leave a blank cell without rows unclickable.
 - `grid.showAs`: per value its "show values as" type, or null.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.6.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.12.0...HEAD
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.11.0...pivotkit-core@0.12.0
+[0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.10.0...pivotkit-core@0.11.0
+[0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.9.0...pivotkit-core@0.10.0
+[0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.8.0...pivotkit-core@0.9.0
+[0.8.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.7.0...pivotkit-core@0.8.0
+[0.7.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.6.1...pivotkit-core@0.7.0
 [0.6.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.6.0...pivotkit-core@0.6.1
 [0.6.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.5.0...pivotkit-core@0.6.0
 [0.5.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.4.0...pivotkit-core@0.5.0

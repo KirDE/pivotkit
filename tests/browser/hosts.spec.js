@@ -78,12 +78,12 @@ test.describe("inside a shadow root", () => {
         await page.keyboard.press("Escape");
         await expect(page.locator(".pk-popover")).toHaveCount(0);
         await expect(page.getByTestId("export")).toBeFocused();
-        await toolbar(page, "options");
+        await toolbar(page, "table-settings");
         await expect(page.locator(".pk-popover")).toHaveCount(1);
         await page.locator('[data-testid="pivot-table"] tbody').click({ position: { x: 5, y: 5 } });
         await expect(page.locator(".pk-popover")).toHaveCount(0);
         // a click inside the popover keeps it open (composed path, not the shadow host)
-        await toolbar(page, "options");
+        await toolbar(page, "table-settings");
         await page.getByText("Row subtotals").click();
         await expect(page.locator(".pk-popover")).toHaveCount(1);
         await page.keyboard.press("Escape");
@@ -115,7 +115,9 @@ test.describe("server rendering", () => {
 // Explicit host acknowledgements test the pending window without relying on machine speed.
 for (const intermediate of [false, true]) {
     test(`delayed controlled history keeps two steps (intermediate echo: ${intermediate}) #141`, async ({ page }) => {
-        await page.goto("pages/host.html?manualecho");
+        // the zones open throughout: the shelves' height follows their chips, and in this 702 px box
+        // a change of chips can fold them where fonts are wider (CI's Linux), hiding the chips read here
+        await page.goto("pages/host.html?manualecho&zonesopen");
         await openZones(page);
         await page.getByRole("button", { name: "Remove Country" }).click();
         await expect.poll(() => page.evaluate(() => window.__order.length)).toBe(1);

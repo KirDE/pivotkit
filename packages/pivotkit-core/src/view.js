@@ -9,12 +9,12 @@
  * per section. Each section reports what it drops as an issue { path, message }.
  */
 
-import { AGGREGATOR_NAMES, aggregatorFits, aggregatorOf } from "./aggregators.js";
+import { AGGREGATOR_ALIASES, AGGREGATOR_NAMES, aggregatorFits, aggregatorOf } from "./aggregators.js";
 import { DERIVED, MIN_BIN_SIZE } from "./derive.js";
 import { FILTERS, FILTER_TYPES_V1, WEEK_START, fieldKinds, fieldTypeHint, itemFor, readItem } from "./filters.js";
 import { closest } from "./hints.js";
 import { isFormat } from "./format.js";
-import { ISSUE_CAP, resolveLimits } from "./limits.js";
+import { ISSUE_CAP, ITEM_LENGTH, resolveLimits } from "./limits.js";
 import { migrate1 } from "./migrate-1.js";
 import { SHOW_AS } from "./show-as.js";
 import { foldText } from "./text-match.js";
@@ -30,7 +30,10 @@ export const VIEW_VERSION = 2;
  * - `severity`: "error", the part is left out or replaced by its default; "warning", the view is used
  *   as it is but may not do what was meant (an item that matches no item of the data only by case,
  *   a key inside a section that this version does not know). An issue carries its code's severity;
- *   `unknownKey` is an error at the top of a view and a warning inside a section.
+ *   `unknownKey` is an error at the top of a view and a warning inside a section. `notSwitch`,
+ *   `notSection`, and `unknownSetting` for a sort's `by` and `order` and a "show as" `axis` are
+ *   warnings: the default is used, as earlier versions used it without a word, so a strict check
+ *   still takes such a view.
  * - `schema`: whether the view's JSON Schema (schema/view-2.json) refuses the case of the code too;
  *   false for what only the data can tell (a field's name or type) and what JSON Schema cannot say.
  * computePivot adds "timeZoneMismatch" (the view's time zone is not the data's). `params` holds what
@@ -54,9 +57,10 @@ export const VIEW_ISSUES = /* @__PURE__ */ issueTable({
     filterNotNumber: "error", filterCount: "error schema", filterTies: "error schema", filterPrecision: "error", filterValue: "error schema", filterValue2: "error schema",
     filterCompareValue: "error",
     filterRelativeDirection: "error schema", filterRelativeUnit: "error schema", filterRelativeCount: "error schema", filterRelativeAnchor: "error schema",
-    sortNoItems: "error schema", sortedTwice: "error",
-    badTotals: "error schema", collapsedPath: "error", unknownSetting: "error schema", badTitle: "error schema",
-    unknownLocale: "error", unknownTimeZone: "error", timeZoneMismatch: "error", tooManyIssues: "warning"
+    sortNoItems: "error schema", sortedTwice: "error", sortColumn: "warning",
+    badTotals: "error schema", collapsedPath: "error", unknownSetting: "error schema", notSwitch: "warning schema", notSection: "warning schema", badTitle: "error schema",
+    unknownLocale: "error", unknownTimeZone: "error", timeZoneMismatch: "error", tooManyIssues: "warning",
+    labelTwice: "warning", labelTaken: "warning"
 });
 
 /** Every code of VIEW_ISSUES. */
@@ -92,12 +96,14 @@ export function issueOf(path, message, code, params, severity = VIEW_ISSUES[code
 /**
  * The chart types. "auto" (the default, also when a view has no `chart.type`) leaves the choice to
  * the data: lines when a date is on Rows, else bars (autoChartType in chart.js); any other type is
- * one the user chose.
+ * one the user chose. "combo" draws the first value as bars and every other value as a line on an
+ * axis of its own; "treemap" draws one tile per category, its area its total.
  */
-export const CHART_TYPES = Object.freeze(["auto", "bar", "line", "area", "pie", "donut", "heatmap"]);
+export const CHART_TYPES = Object.freeze(["auto", "bar", "line", "area", "pie", "donut", "heatmap", "combo", "treemap"]);
 /** The chart types drawn as slices of a circle: a pie, and a donut (a ring). */
 export const SLICE_CHART_TYPES = Object.freeze(["pie", "donut"]);
-export const DISPLAY_MODES = Object.freeze(["table", "chart"]);
+// "both": the table and the chart side by side (#51); a report too narrow for both shows the table
+export const DISPLAY_MODES = Object.freeze(["table", "chart", "both"]);
 export const CONDITIONAL_TYPES = Object.freeze(["colorScale", "dataBar"]);
 /**
  * What a chart writes next to its marks: "auto" as its type draws them (a pie its names, a heatmap
@@ -121,9 +127,29 @@ export const CHART_AXIS_LABELS = Object.freeze(["auto", "all", "nth"]);
  * the chart has room for them (the UI measures it; the core draws them), "on" always, "off" never.
  */
 export const CHART_GROUP_LABELS = Object.freeze(["auto", "on", "off"]);
+/**
+ * What the tooltip of bars, lines and areas covers: "auto" the element under the pointer (a bar, a
+ * stacked segment with its stack's total, a line point), every series between elements (between
+ * stacked bars the total only); "axis" every series at the pointer's category, wherever it is. Pie,
+ * donut and heatmap always show the slice or cell under the pointer.
+ */
+export const CHART_TOOLTIPS = Object.freeze(["auto", "axis"]);
+/**
+ * The zoom slider under the category axis of bars, lines and areas: "auto" while the axis cannot write
+ * every label (the UI measures it), "on" always, "off" never. A file (SVG, HTML report) draws every category.
+ */
+export const CHART_ZOOMS = Object.freeze(["auto", "on", "off"]);
 
 /** A colour of a conditional format: #rgb or #rrggbb. */
 export const COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+/** The colours a colour scale names at most: low, middle and high. */
+export const COLOR_SCALE_MAX = 3;
+/** The axes a "show values as" and the collapsed groups name. */
+export const AXES = Object.freeze(["rows", "cols"]);
+/** The orders of a sort. */
+export const SORT_ORDERS = Object.freeze(["asc", "desc"]);
+/** A colour a view may hold: a string of COLOR's form; RegExp.test would read ["#fff"] as "#fff". */
+const isColor = (c) => typeof c === "string" && COLOR.test(c);
 
 /**
  * @typedef {{ field?: string, value?: string | number, agg?: string, type?: string, max?: number, zone?: string, suggestion?: string, allowed?: string }} IssueParams
@@ -146,14 +172,24 @@ export const COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
  *   bottom; `value` by, op, value, value2. Item filters have `not` (inverts the items with a value)
  *   and `blanks` (what happens to the blank items), a value condition has `not`
  * @typedef {{ name: string, field: string, by: string, size?: number, origin?: number }} DerivedSpec
- * @typedef {{ field: string, by: "label" | "value" | "custom", order: "asc" | "desc", value?: ValueRef, items?: any[] }} SortSpec
+ * @typedef {{ field: string, by: "label" | "value" | "custom", order: "asc" | "desc", value?: ValueRef, items?: any[], column?: any[] }} SortSpec
  * @typedef {{ type: string, stacked: boolean, horizontal: boolean, valueLabels: string, legend: string,
- *   title: string | null, smooth: boolean, axisLabels: string, groupLabels: string, labelPosition: string }} ChartSpec  the chart
+ *   title: string | null, smooth: boolean, axisLabels: string, groupLabels: string, labelPosition: string, tooltip: string,
+ *   zoom: string, stackPercent: boolean, hidden: string[],
+ *   referenceLines: { average: boolean, trend: boolean, target: number | null, extremes: boolean },
+ *   colors: Array<{ name: string, color: string }>, tooltipShare: boolean }} ChartSpec  the chart
  *   type and how it is drawn: value labels (CHART_VALUE_LABELS) and, on a pie or donut, where they go
  *   (CHART_LABEL_POSITIONS), legend (CHART_LEGENDS), a title over the
  *   chart, smooth lines (line, area), the category axis labels (CHART_AXIS_LABELS), and with two or more
- *   row fields the first one's items as group labels under the axis (CHART_GROUP_LABELS)
- *   custom: `items` first in their order (reversed for "desc"), the rest after them by label
+ *   row fields the first one's items as group labels under the axis (CHART_GROUP_LABELS), what the
+ *   tooltip covers (CHART_TOOLTIPS), the zoom slider (CHART_ZOOMS), bars and areas stacked to 100 %
+ *   (stackPercent), the legend entries hidden (series, or slices of a pie), by name, the reference
+ *   lines and the high and low points (`extremes`) of bars, lines and areas (referenceLineRules), a
+ *   fixed colour per series or slice by name
+ *   (`colors`, #rgb or #rrggbb) and the share of the total in the tooltip (`tooltipShare`)
+ *   custom: `items` first in their order (reversed for "desc"), the rest after them by label;
+ *   value: a field on Rows by `value`, over the whole row, or with `column` (the column's items,
+ *   outermost first) by that column's values
  *
  * @typedef {object} View
  * @property {number} version
@@ -167,11 +203,14 @@ export const COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
  *   by default except the column subtotals; without values toGrid() draws none (a total carries no
  *   number then), and a group with one child has no subtotal
  * @property {{ rows: any[][], cols: any[][] }} collapsed
- * @property {"table" | "chart"} display
+ * @property {"table" | "chart" | "both"} display  "both": the table and the chart side by side (a narrow report shows the table)
  * @property {ChartSpec} chart
  * @property {{ locale: string | null, timeZone: string | null, weekStart: number }} formatting  timeZone: the zone the
  *   report was made for; the host passes it to encode(), computePivot() reports a mismatch; weekStart:
  *   the first day of a week for relative ranges in weeks, 1 (Monday, the default) to 7 (Sunday)
+ * @property {Record<string, string>} [fieldLabels]  names of the report's own for fields, by the field's
+ *   name: shown instead of the field's name (or a host's display name) in the headers, the chart and
+ *   the exports. Only in a view that has one, so a reader that predates the key reads the others as before
  */
 
 /**
@@ -190,7 +229,7 @@ export function emptyView() {
         totals: { grandTotalRow: true, grandTotalColumn: true, rowSubtotals: true, colSubtotals: false },
         collapsed: { rows: [], cols: [] },
         display: "table",
-        chart: { type: "auto", stacked: false, horizontal: false, valueLabels: "auto", legend: "auto", title: null, smooth: false, axisLabels: "auto", groupLabels: "auto", labelPosition: "outside" },
+        chart: { type: "auto", stacked: false, horizontal: false, valueLabels: "auto", legend: "auto", title: null, smooth: false, axisLabels: "auto", groupLabels: "auto", labelPosition: "outside", tooltip: "auto", zoom: "auto", stackPercent: false, hidden: [], referenceLines: { average: false, trend: false, target: null, extremes: false }, colors: [], tooltipShare: false },
         formatting: { locale: null, timeZone: null, weekStart: WEEK_START }
     };
 }
@@ -256,8 +295,38 @@ function oneOf(value, allowed, fallback) {
     return typeof value === "string" && allowed.includes(value) ? value : fallback;
 }
 
-function bool(value, fallback) {
-    return typeof value === "boolean" ? value : fallback;
+/**
+ * oneOf, and a value given but not allowed is reported: an error (null too), or with `warn` a warning,
+ * for a setting older readers dropped without a word (a sort's by and order, an axis), where null
+ * counts as not given, as for a switch.
+ */
+function choice(value, allowed, fallback, ctx, path, warn) {
+    const out = oneOf(value, allowed, fallback);
+    if (value !== undefined && out !== value && !(warn && value === null)) {
+        (warn ? ctx.warn : ctx.issue)(path, `unknown ${path.split(".").pop()} ${JSON.stringify(value)}`, "unknownSetting", { value: shown(value) });
+    }
+    return out;
+}
+
+/** A switch: true or false; anything else given is a warning and the fallback used (null counts as not given). */
+function bool(value, fallback, ctx, path) {
+    if (typeof value === "boolean") {
+        return value;
+    }
+    if (value !== undefined && value !== null) {
+        ctx.issue(path, "not true or false", "notSwitch", { value: shown(value) });
+    }
+    return fallback;
+}
+
+/**
+ * A warning for a section given at `path` that is no object (null counts as not given). The section
+ * reads as empty then: get() and ctx.keys() read only an object.
+ */
+function checkSection(value, path, ctx) {
+    if (value !== undefined && value !== null && !isPlainObject(value)) {
+        ctx.issue(path, "not an object", "notSection", { value: shown(value) });
+    }
 }
 
 /** Accepts an encoded data set, a schema { fields } or an array of fields. */
@@ -289,21 +358,27 @@ function listOf(raw, key, max, ctx, each) {
 
 // ---- sections ----
 
+/** Top-level keys a normalized view has only when they are set (fieldLabels, #158). */
+const OPTIONAL_KEYS = Object.freeze(["fieldLabels"]);
+
 /**
  * The keys each part of a view knows; normalize() reports any other key inside a part as a warning
  * (`unknownKey`), the keys of a filter come from its type's entry in FILTERS.
  */
 export const VIEW_KEYS = Object.freeze({
-    view: Object.freeze(Object.keys(emptyView())),
+    // fieldLabels: optional, not in emptyView, so a view without names reads as before in a reader that predates the key
+    view: Object.freeze([...Object.keys(emptyView()), ...OPTIONAL_KEYS]),
     derived: Object.freeze(["name", "field", "by", "size", "origin"]),
     value: Object.freeze(["field", "agg", "format", "label", "showAs", "conditional"]),
     valueRef: Object.freeze(["field", "agg"]),
+    color: Object.freeze(["name", "color"]),
     showAs: Object.freeze(["type", "axis"]),
     conditional: Object.freeze({ colorScale: Object.freeze(["type", "colors"]), dataBar: Object.freeze(["type", "color"]) }),
-    sort: Object.freeze(["field", "by", "order", "items", "value"]),
+    sort: Object.freeze(["field", "by", "order", "items", "value", "column"]),
     totals: Object.freeze(Object.keys(emptyView().totals)),
-    collapsed: Object.freeze(["rows", "cols"]),
+    collapsed: AXES,
     chart: Object.freeze(Object.keys(emptyView().chart)),
+    referenceLines: Object.freeze(Object.keys(emptyView().chart.referenceLines)),
     formatting: Object.freeze(Object.keys(emptyView().formatting))
 });
 
@@ -347,7 +422,7 @@ function derivedSection(raw, view, ctx) {
 /** Rows and columns: each field once, in one axis only. */
 function axesSection(raw, view, ctx) {
     const placed = new Set();
-    for (const axis of ["rows", "cols"]) {
+    for (const axis of AXES) {
         listOf(raw, axis, ctx.limits.axisFields, ctx, (name, path) => {
             const f = ctx.resolve(name);
             if (!f) {
@@ -369,7 +444,7 @@ function conditionalOf(cond, path, ctx) {
     }
     if (type === "colorScale") {
         const colors = get(cond, "colors");
-        const list = Array.isArray(colors) ? colors.filter((c) => typeof c === "string" && COLOR.test(c)).slice(0, 3) : [];
+        const list = Array.isArray(colors) ? colors.filter(isColor).slice(0, COLOR_SCALE_MAX) : [];
         // an empty list is the theme's scale, as no list is: normalize writes it so, and a normalized
         // view must pass normalize again unchanged
         if (Array.isArray(colors) && colors.length > 0 && (list.length !== colors.length || list.length < 2)) {
@@ -379,7 +454,7 @@ function conditionalOf(cond, path, ctx) {
     }
     if (type === "dataBar") {
         const color = get(cond, "color");
-        const ok = typeof color === "string" && COLOR.test(color);
+        const ok = isColor(color);
         if (color !== undefined && color !== null && !ok) {
             ctx.issue(`${path}.color`, "a colour as #rgb or #rrggbb", "dataBarColor");
         }
@@ -403,7 +478,7 @@ function showAsOf(showAs, ref, path, ctx) {
         ctx.issue(path, `${type} needs an aggregator that adds up (sum or count), not ${ref.agg}`, "showAsNotAdditive", { value: type, agg: ref.agg });
         return null;
     }
-    return { type, axis: oneOf(get(s, "axis"), ["rows", "cols"], "rows") };
+    return { type, axis: choice(get(s, "axis"), AXES, "rows", ctx, `${path}.axis`, true) };
 }
 
 function valuesSection(raw, view, ctx) {
@@ -460,7 +535,7 @@ function filtersSection(raw, view, ctx) {
         }
         if (!def) {
             const renamed = typeof type === "string" && Object.hasOwn(FILTER_TYPES_V1, type) ? { suggestion: FILTER_TYPES_V1[type] } : suggest(type, Object.keys(FILTERS));
-            return ctx.issue(path, type === undefined ? `a filter needs a type: one of ${Object.keys(FILTERS).join(", ")}` : `unknown filter type ${JSON.stringify(type)}`, "unknownFilterType", { value: shown(type), ...renamed });
+            return ctx.issue(path, type === undefined ? `a filter needs a type: one of ${Object.keys(FILTERS).join(", ")}` : `unknown filter type ${JSON.stringify(type)}; the types: ${Object.keys(FILTERS).join(", ")}`, "unknownFilterType", { value: shown(type), ...renamed });
         }
         ctx.keys(flt, def.keys, path);
         if (!fieldKinds(f, view).some((kind) => def.fields.includes(kind))) {
@@ -497,6 +572,29 @@ function customItems(items, f, path, ctx) {
     return out;
 }
 
+/**
+ * The column a row field's sort by a value goes by (#70): its items, one per column field from the
+ * outermost, each read as that field's type. Only for a field on Rows sorted by a value; anything
+ * else is said and left out, and the sort goes by the whole row.
+ * @returns {unknown[] | null}
+ */
+function sortColumn(column, spec, f, view, path, ctx) {
+    const why = spec.by !== "value" ? "a column only for a sort by a value" : !view.rows.includes(f.name) ? "a column only for a field on Rows" : view.cols.length === 0 ? "a column only with a field on Columns" : !Array.isArray(column) || column.length === 0 || column.length > view.cols.length ? `a list of one to ${view.cols.length} column items` : null;
+    if (why) {
+        ctx.issue(path, `${why}; the sort goes by the whole row`, "sortColumn");
+        return null;
+    }
+    const items = [];
+    for (let i = 0; i < column.length; i++) {
+        const item = readItem(/** @type {any} */ (ctx.resolve(view.cols[i])), column[i], `${path}[${i}]`, ctx);
+        if (item === undefined) {
+            return null;
+        }
+        items.push(item);
+    }
+    return items;
+}
+
 /** Sort, one entry per field. */
 function sortSection(raw, view, ctx) {
     const seen = new Set();
@@ -506,8 +604,8 @@ function sortSection(raw, view, ctx) {
         if (!f || seen.has(f.name)) {
             return f ? ctx.issue(path, `"${f.name}" is sorted twice`, "sortedTwice", { field: f.name }) : ctx.unknownField(path, get(s, "field"));
         }
-        const by = oneOf(get(s, "by"), SORT_BY, "label");
-        const spec = { field: f.name, by, order: oneOf(get(s, "order"), ["asc", "desc"], "asc") };
+        const by = choice(get(s, "by"), SORT_BY, "label", ctx, `${path}.by`, true);
+        const spec = { field: f.name, by, order: choice(get(s, "order"), SORT_ORDERS, "asc", ctx, `${path}.order`, true) };
         if (by === "custom") {
             const items = customItems(get(s, "items"), f, `${path}.items`, ctx);
             if (!items) {
@@ -521,6 +619,13 @@ function sortSection(raw, view, ctx) {
                 return;
             }
             spec.value = ref;
+        }
+        const column = get(s, "column");
+        if (column !== undefined) {
+            const items = sortColumn(column, spec, f, view, `${path}.column`, ctx);
+            if (items) {
+                spec.column = items;
+            }
         }
         seen.add(f.name);
         view.sort.push(spec);
@@ -537,14 +642,16 @@ function totalsSection(raw, view, ctx) {
     }
     ctx.keys(totals, VIEW_KEYS.totals, "totals");
     for (const key of Object.keys(view.totals)) {
-        view.totals[key] = bool(get(totals, key), view.totals[key]);
+        view.totals[key] = bool(get(totals, key), view.totals[key], ctx, `totals.${key}`);
     }
 }
 
 /** Collapsed groups: key paths of fields on the axis. */
 function collapsedSection(raw, view, ctx) {
-    ctx.keys(get(raw, "collapsed"), VIEW_KEYS.collapsed, "collapsed");
-    for (const axis of ["rows", "cols"]) {
+    const collapsed = get(raw, "collapsed");
+    checkSection(collapsed, "collapsed", ctx);
+    ctx.keys(collapsed, VIEW_KEYS.collapsed, "collapsed");
+    for (const axis of AXES) {
         const types = view[axis].map((name) => ctx.fields.get(name.toLowerCase()).type);
         const seen = new Set();
         listOf(raw, `collapsed.${axis}`, ctx.limits.collapsed, ctx, (p) => {
@@ -565,44 +672,90 @@ function collapsedSection(raw, view, ctx) {
     }
 }
 
+/**
+ * A list at `key` of entries `read` takes (null: left out and reported), each once by its `id`
+ * (without regard to case for colours), at most `limits.items`: the chart's hidden legend entries
+ * (texts up to ITEM_LENGTH characters) and its colours (`{ name, color }`, the colour #rgb or #rrggbb).
+ * @param {(entry: unknown, path: string) => { id: string, value: unknown } | null} read
+ */
+function listOnce(raw, key, ctx, read) {
+    const out = new Map();
+    listOf(raw, key, ctx.limits.items, ctx, (entry, path) => {
+        const got = read(entry, path);
+        if (!got) {
+            return ctx.issue(path, "not a name, or no colour #rgb or #rrggbb", "unknownSetting", { value: shown(entry) });
+        }
+        if (!out.has(got.id)) {
+            out.set(got.id, got.value);
+        }
+    });
+    return [...out.values()];
+}
+
+const nameOf = (/** @type {unknown} */ name) => (typeof name === "string" && name.length <= ITEM_LENGTH ? name : null);
+
 function displaySection(raw, view, ctx) {
     const display = get(raw, "display");
-    view.display = oneOf(display, DISPLAY_MODES, view.display);
-    if (display !== undefined && view.display !== display) {
-        ctx.issue("display", `unknown display ${JSON.stringify(display)}`, "unknownSetting", { value: shown(display) });
-    }
+    view.display = choice(display, DISPLAY_MODES, view.display, ctx, "display");
     const chart = get(raw, "chart");
+    checkSection(chart, "chart", ctx);
     ctx.keys(chart, VIEW_KEYS.chart, "chart");
-    if (chart !== undefined) {
-        const own = (key, allowed, fallback) => {
-            const value = get(chart, key);
-            const out = oneOf(value, allowed, fallback);
-            if (value !== undefined && out !== value) {
-                ctx.issue(`chart.${key}`, `unknown ${key} ${JSON.stringify(value)}`, "unknownSetting", { value: shown(value) });
+    const flag = (key) => bool(get(chart, key), false, ctx, `chart.${key}`);
+    const own = (key, allowed, fallback) => choice(get(chart, key), allowed, fallback, ctx, `chart.${key}`);
+    const title = get(chart, "title");
+    view.chart = {
+        type: own("type", CHART_TYPES, view.chart.type),
+        stacked: flag("stacked"),
+        horizontal: flag("horizontal"),
+        valueLabels: own("valueLabels", CHART_VALUE_LABELS, "auto"),
+        legend: own("legend", CHART_LEGENDS, "auto"),
+        title: title === undefined || title === null ? null : ctx.text(title),
+        smooth: flag("smooth"),
+        axisLabels: own("axisLabels", CHART_AXIS_LABELS, "auto"),
+        groupLabels: own("groupLabels", CHART_GROUP_LABELS, "auto"),
+        labelPosition: own("labelPosition", CHART_LABEL_POSITIONS, "outside"),
+        tooltip: own("tooltip", CHART_TOOLTIPS, "auto"),
+        zoom: own("zoom", CHART_ZOOMS, "auto"),
+        stackPercent: flag("stackPercent"),
+        hidden: listOnce(raw, "chart.hidden", ctx, (n) => (nameOf(n) === null ? null : { id: /** @type {string} */ (n), value: n })),
+        referenceLines: referenceLinesOf(get(chart, "referenceLines"), ctx),
+        colors: listOnce(raw, "chart.colors", ctx, (c, path) => {
+            const name = nameOf(get(c, "name"));
+            const color = get(c, "color");
+            if (name === null || !isColor(color)) {
+                return null;
             }
-            return out;
-        };
-        const title = get(chart, "title");
-        view.chart = {
-            type: own("type", CHART_TYPES, view.chart.type),
-            stacked: bool(get(chart, "stacked"), false),
-            horizontal: bool(get(chart, "horizontal"), false),
-            valueLabels: own("valueLabels", CHART_VALUE_LABELS, "auto"),
-            legend: own("legend", CHART_LEGENDS, "auto"),
-            title: title === undefined || title === null ? null : ctx.text(title),
-            smooth: bool(get(chart, "smooth"), false),
-            axisLabels: own("axisLabels", CHART_AXIS_LABELS, "auto"),
-            groupLabels: own("groupLabels", CHART_GROUP_LABELS, "auto"),
-            labelPosition: own("labelPosition", CHART_LABEL_POSITIONS, "outside")
-        };
-        if (title !== undefined && title !== null && view.chart.title === null && !(typeof title === "string" && title.trim() === "")) {
-            ctx.issue("chart.title", `not a text up to ${ctx.limits.name} characters`, "badTitle", { max: ctx.limits.name });
-        }
+            // a key an entry does not have is said (unknownKey), the entry still used
+            ctx.keys(c, VIEW_KEYS.color, path);
+            return { id: name.toLowerCase(), value: { name, color } };
+        }),
+        tooltipShare: flag("tooltipShare")
+    };
+    if (title !== undefined && title !== null && view.chart.title === null && !(typeof title === "string" && title.trim() === "")) {
+        ctx.issue("chart.title", `not a text up to ${ctx.limits.name} characters`, "badTitle", { max: ctx.limits.name });
     }
+}
+
+/**
+ * chart.referenceLines: an average, a trend and the high and low points (extremes) switched on or off,
+ * a target as a finite number or null.
+ */
+function referenceLinesOf(lines, ctx) {
+    const path = "chart.referenceLines";
+    checkSection(lines, path, ctx);
+    ctx.keys(lines, VIEW_KEYS.referenceLines, path);
+    const target = get(lines, "target");
+    const flag = (key) => bool(get(lines, key), false, ctx, `${path}.${key}`);
+    const out = { average: flag("average"), trend: flag("trend"), target: finite(target), extremes: flag("extremes") };
+    if (target !== undefined && target !== null && out.target === null) {
+        ctx.issue(`${path}.target`, `not a number ${JSON.stringify(shown(target))}`, "unknownSetting", { value: shown(target) });
+    }
+    return out;
 }
 
 function formattingSection(raw, view, ctx) {
     const formatting = get(raw, "formatting");
+    checkSection(formatting, "formatting", ctx);
     ctx.keys(formatting, VIEW_KEYS.formatting, "formatting");
     const locale = get(formatting, "locale");
     if (locale !== undefined && locale !== null) {
@@ -628,8 +781,73 @@ function formattingSection(raw, view, ctx) {
     }
 }
 
+/**
+ * Names of the report's own for fields (#158): each key a field of the data or a grouping, each name a
+ * text up to the name limit, trimmed. Kept under the field's own spelling; none set, no key. A field
+ * named twice (in another case) keeps the last name, with a warning; so does a name that another
+ * field of the report also goes by (its own name or the view's for it, in any case or spacing),
+ * since their headers read alike (#699).
+ */
+function fieldLabelsSection(raw, view, ctx) {
+    const map = get(raw, "fieldLabels");
+    if (map === undefined || map === null) {
+        return;
+    }
+    if (!isPlainObject(map)) {
+        return ctx.issue("fieldLabels", "not an object of field names and their names", "badLabel", { max: ctx.limits.name });
+    }
+    const keys = Object.keys(map);
+    if (keys.length > ctx.limits.columns) {
+        ctx.issue("fieldLabels", `more than ${ctx.limits.columns} names; the rest left out`, "tooMany", { max: ctx.limits.columns });
+    }
+    /** @type {Record<string, string>} */
+    const out = {};
+    /** the path of each field's name in the view, for its warnings */
+    const pathOf = new Map();
+    for (const key of keys.slice(0, ctx.limits.columns)) {
+        const path = `fieldLabels.${key.slice(0, 100)}`;
+        const f = ctx.resolve(key);
+        if (!f) {
+            ctx.unknownField(path, key);
+            continue;
+        }
+        const text = ctx.text(map[key]);
+        if (text === null) {
+            ctx.issue(path, `not a text up to ${ctx.limits.name} characters`, "badLabel", { max: ctx.limits.name });
+            continue;
+        }
+        if (Object.hasOwn(out, f.name)) {
+            ctx.warn(path, `"${f.name}" is named twice; the last name is used`, "labelTwice", { field: f.name, value: shown(key) });
+        }
+        Object.defineProperty(out, f.name, { value: text, enumerable: true, writable: true, configurable: true });
+        pathOf.set(f.name, path);
+    }
+    if (!Object.keys(out).length) {
+        return;
+    }
+    view.fieldLabels = out;
+    // the name each field of the report goes by (the view's for it, else its own), alike in case and
+    // spacing: a name of two such fields is said at each name of the view's among them
+    const alike = (text) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+    const placed = new Set([...view.rows, ...view.cols, ...view.values.map((v) => v.field), ...view.filters.map((f) => f.field)].filter((name) => typeof name === "string"));
+    /** @type {Map<string, string[]>} */
+    const byName = new Map();
+    for (const name of placed) {
+        const key = alike(Object.hasOwn(out, name) ? out[name] : name);
+        byName.set(key, [...(byName.get(key) ?? []), name]);
+    }
+    for (const [name, text] of Object.entries(out)) {
+        const other = placed.has(name) ? byName.get(alike(text))?.find((n) => n !== name) : undefined;
+        if (other !== undefined) {
+            // the other field's own name reads as the name itself: said once
+            const said = Object.hasOwn(out, other) ? `"${text}" is also the view's name for "${other}"` : `another field of the report is called "${text}" too`;
+            ctx.warn(/** @type {string} */ (pathOf.get(name)), `${said}; the two headers read alike`, "labelTaken", { field: name, value: shown(text) });
+        }
+    }
+}
+
 /** In order: derived fields first, values before filters and sort (their default measure). */
-const SECTIONS = [derivedSection, axesSection, valuesSection, filtersSection, sortSection, totalsSection, collapsedSection, displaySection, formattingSection];
+const SECTIONS = [derivedSection, axesSection, valuesSection, filtersSection, sortSection, totalsSection, collapsedSection, displaySection, formattingSection, fieldLabelsSection];
 
 /**
  * Top-level keys other pivot tools use for a key of a view, too far from it in spelling for closest()
@@ -642,9 +860,6 @@ function suggest(name, candidates) {
     const suggestion = closest(name, candidates);
     return suggestion === null ? {} : { suggestion };
 }
-
-/** Names of aggregators in other tools, hinted as ours ("avg": did you mean "average"?); never accepted. */
-const AGGREGATOR_ALIASES = Object.freeze({ avg: "average", mean: "average", cnt: "count", total: "sum", distinct: "countUnique", stddev: "stdev" });
 
 /** The hint for an unknown aggregator: its alias, else the closest name. */
 function suggestAggregator(agg) {
@@ -713,7 +928,8 @@ function context(schema, limits, add, strict) {
             const items = itemsOf(field.name);
             const match = items && !items.exact.has(item) ? items.byFold.get(foldText(item)) : undefined;
             if (match !== undefined) {
-                ctx.warn(path, `item ${JSON.stringify(item)} is no item of "${field.name}"; did you mean ${JSON.stringify(match)}?`, "itemCase", { field: field.name, value: shown(item), suggestion: match });
+                // the item meant is the suggestion, which front ends show as their "did you mean"
+                ctx.warn(path, `item ${JSON.stringify(item)} is no item of "${field.name}": the data spells it otherwise`, "itemCase", { field: field.name, value: shown(item), suggestion: match });
             }
         },
         text: (value) => {
@@ -800,7 +1016,7 @@ function check(input, schema, options, strict) {
     }
     const raw = migrated.view;
     for (const key of Object.keys(raw)) {
-        if (!Object.hasOwn(view, key)) {
+        if (!Object.hasOwn(view, key) && !OPTIONAL_KEYS.includes(key)) {
             issues.add(issueOf(key.slice(0, 100), "unknown key", "unknownKey", { value: shown(key), ...(Object.hasOwn(KEY_SYNONYMS, key.toLowerCase()) ? { suggestion: KEY_SYNONYMS[key.toLowerCase()] } : suggest(key, VIEW_KEYS.view)) }));
         }
     }

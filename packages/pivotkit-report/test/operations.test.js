@@ -140,6 +140,44 @@ test("draft_schedule: a draft document and its file, never an address as recipie
     await assert.rejects(OPERATIONS.draft_schedule.run(input, { ...env, data: async () => ({ data: encoded, name: "x", schedulable: false }) }), (e) => e.code === "NOT_SCHEDULABLE");
 });
 
+test("create_link and draft_schedule take a layout instead of a view: exactly one of them, as render_view does", async () => {
+    // a layout with groups cannot be passed as a view (groups is no view key): the link carries the view it makes
+    const layout = { rows: ["Region"], cols: ["Date"], values: [{ field: "Sales" }], groups: [{ field: "Date", by: "year" }] };
+    for (const name of ["create_link", "draft_schedule"]) {
+        const schema = /** @type {any} */ (OPERATIONS[name].input);
+        assert.ok(schema.properties.layout?.properties?.groups, `${name}: the layout of the schema is the operations' LAYOUT`);
+        assert.ok(!schema.required.includes("view"), `${name}: view is optional (a layout stands in for it)`);
+    }
+    const { result } = await OPERATIONS.create_link.run({ source: "sales", layout }, env);
+    conforms("create_link", result);
+    assert.equal(result.ok, true);
+    const { readViewLink } = await import("pivotkit-core/link");
+    const back = readViewLink(new URL(result.url).hash, null);
+    assert.deepEqual(back.view.rows, ["Region"]);
+    assert.deepEqual(back.view.values, [{ field: "Sales", agg: "sum" }]);
+    assert.equal(back.view.derived?.[0]?.field, "Date");
+    assert.equal(back.view.derived?.[0]?.by, "year");
+    // the link's name: the one asked for, else the layout's
+    assert.equal(back.name.length > 0, true);
+    assert.equal(readViewLink(new URL((await OPERATIONS.create_link.run({ source: "sales", layout, name: "Sales by year" }, env)).result.url).hash, null).name, "Sales by year");
+
+    const draftInput = { source: "sales", layout, name: "Weekly sales", formats: ["xlsx"], every: { unit: "day", at: "07:00" }, recipients: ["Sales team"] };
+    const draft = await OPERATIONS.draft_schedule.run(draftInput, env);
+    conforms("draft_schedule", draft.result);
+    assert.equal(draft.result.ok, true);
+    assert.deepEqual(draft.result.draft.view.view.rows, ["Region"]);
+    assert.equal(draft.result.draft.view.view.derived[0].by, "year");
+
+    for (const [name, input] of [["create_link", { source: "sales" }], ["draft_schedule", { ...draftInput, layout: undefined }]]) {
+        await assert.rejects(OPERATIONS[name].run(input, env), (e) => e.code === "INVALID_INPUT" && e.message === "input needs a view or a layout", name);
+        await assert.rejects(OPERATIONS[name].run({ ...input, view: VIEW_GUIDE.examples[0].view, layout }, env), (e) => e.code === "INVALID_INPUT" && e.message === "input takes a view or a layout, not both", name);
+    }
+    // no page to link to: NO_LINK before the data is read, a layout or not
+    let read = 0;
+    await assert.rejects(OPERATIONS.create_link.run({ source: "sales", layout }, { ...env, link: async () => null, data: async (id) => (read++, env.data(id)) }), (e) => e.code === "NO_LINK");
+    assert.equal(read, 0);
+});
+
 test("findings carry no control or direction characters and are capped; every error code has an HTTP status", () => {
     for (const text of HOSTILE) {
         const f = findingOf({ severity: "warning", code: "x", path: text, message: `${text}\u202e${"y".repeat(500)}`, params: { suggestion: text } });
@@ -174,6 +212,19 @@ test("every run checks its input against its schema first: a front end without a
     }
     assert.ok(Object.isFrozen(OPERATIONS.render_view));
     assert.doesNotThrow(() => checkInput(OPERATIONS.render_view.input, { source: "s", view: "{}", format: "csv" }));
+});
+
+test("every input schema uses only keywords checkInput enforces, so REST and the CLI check what MCP's validator checks", () => {
+    // what checkInput reads, and the annotations no validator enforces
+    const ENFORCED = new Set(["type", "enum", "required", "properties", "additionalProperties", "items", "minLength", "maxLength", "pattern", "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "maxProperties"]);
+    const ANNOTATIONS = new Set(["description", "default", "title", "examples"]);
+    const walk = (schema, path) => {
+        for (const key of Object.keys(schema)) assert.ok(ENFORCED.has(key) || ANNOTATIONS.has(key), `${path} uses ${key}, which checkInput does not check`);
+        for (const [name, sub] of Object.entries(schema.properties ?? {})) walk(sub, `${path}.${name}`);
+        if (schema.items) walk(schema.items, `${path}[]`);
+        if (schema.additionalProperties && typeof schema.additionalProperties === "object") walk(schema.additionalProperties, `${path}[*]`);
+    };
+    for (const [name, op] of Object.entries(OPERATIONS)) walk(op.input, name);
 });
 
 test("suggest_view: a draft view file from the source's fields, valid against it; a layout replaces the parts it gives", async () => {
@@ -232,4 +283,62 @@ test("render_view and validate_view take a layout instead of a view: the view it
     assert.equal(await code({ source: "sales", layout: { map: { Region: 3 } } }), "INVALID_INPUT");
     assert.equal(await code({ source: "sales", layout: { rows: Array.from({ length: 100 }, (_, i) => `F${i}`) } }), "INVALID_INPUT");
     assert.equal(await code({ source: "sales", layout: { map: { Region: "Area", Product: "area" } } }), "INVALID_INPUT");
+});
+
+test("env.unknownItems: an item of an in filter that is none of a text field's values is itemUnknown with the closest value; another case stays itemCase; off by default", async () => {
+    const view = { rows: ["Region"], filters: [{ field: "region", type: "in", items: ["North", "north", "Nort", "Zzzzzz"], blanks: "exclude" }, { field: "Units", type: "in", items: [999] }] };
+    const codes = (r) => r.result.findings.filter((f) => f.code === "itemCase" || f.code === "itemUnknown").map((f) => [f.code, f.field, f.path, f.suggestion]);
+    const on = await OPERATIONS.validate_view.run({ source: "sales", view }, { ...env, unknownItems: true });
+    assert.deepEqual(codes(on), [
+        ["itemCase", "Region", "filters[0].items", "North"],
+        ["itemUnknown", "Region", "filters[0].items", "North"],
+        ["itemUnknown", "Region", "filters[0].items", undefined]
+    ]);
+    assert.match(on.result.findings.find((f) => f.code === "itemUnknown").message, /item "Nort" is not one of the listed values of "Region"/);
+    const off = await OPERATIONS.validate_view.run({ source: "sales", view }, env);
+    assert.deepEqual(codes(off), [["itemCase", "Region", "filters[0].items", "North"]]);
+    const rendered = await OPERATIONS.render_view.run({ source: "sales", view, format: "csv" }, { ...env, unknownItems: true });
+    assert.equal(rendered.result.findings.filter((f) => f.code === "itemUnknown").length, 2);
+});
+
+test("checkInput: a text over its length says the limit, its own length and to shorten it", () => {
+    assert.throws(() => checkInput(OPERATIONS.render_view.input, { source: "s", view: "{}", format: "csv", name: "n".repeat(81) }), (e) => e.code === "INVALID_INPUT" && e.message === "input.name must have at most 80 characters, not 81; shorten it");
+});
+
+test("render_view for a reader: numbers as the view shows them, one header row, the caller's locale for a layout", async () => {
+    // 64 amounts of 0.1 and 0.2: their sum is 9.599999999999994 in floating point
+    const rows = Array.from({ length: 64 }, (_, i) => ({ Region: ["East", "North"][(i >> 1) % 2], Product: ["A", "B"][(i >> 2) % 2], Amount: [0.1, 0.2][i % 2] }));
+    const amounts = { data: async () => ({ data: encode(rows), name: "amounts.csv", notes: [] }) };
+    const layout = { rows: ["Product"], cols: ["Region"], values: [{ field: "Amount", agg: "sum" }] };
+    const full = await OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv" }, amounts);
+    assert.match(new TextDecoder().decode(full.file.bytes), /Grand Total,4\.8,4\.8,9\.59999999999999\r\n$/, "full precision unless asked");
+    const shown = await OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv", numbers: "shown", flatHeader: true, locale: "de-DE" }, amounts);
+    conforms("render_view", shown.result);
+    assert.equal(new TextDecoder().decode(shown.file.bytes), "Product;East;North;Gesamtergebnis\r\nA;2,4;2,4;4,8\r\nB;2,4;2,4;4,8\r\nGesamtergebnis;4,8;4,8;9,6\r\n");
+    // a view's own locale comes first; the caller's is for a view that names none
+    const english = await OPERATIONS.render_view.run({ source: "amounts", view: { version: 2, ...layout, formatting: { locale: "en-US" } }, format: "json", numbers: "shown", locale: "de-DE" }, amounts);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(english.file.bytes)).rows.at(-1), { labels: ["Grand Total"], total: 2, collapsed: false, values: [4.8, 4.8, 9.6] });
+    await assert.rejects(OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv", locale: "not a locale!" }, amounts), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && /locale/.test(e.message));
+    // a well-formed tag no Intl service knows would fall back to the machine's locale: refused
+    await assert.rejects(OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv", locale: "xx-XX" }, amounts), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && /locale/.test(e.message));
+    assert.throws(() => checkInput(OPERATIONS.render_view.input, { source: "amounts", numbers: "rounded" }), /numbers/);
+});
+
+test("render_view with inline: the file as asked (full by default) and beside it the text for a reader, with the values shown as 0", async () => {
+    const rows = [...Array.from({ length: 64 }, (_, i) => ({ Product: ["A", "B"][(i >> 2) % 2], Amount: [0.1, 0.2][i % 2] })), { Product: "C", Amount: 1e-9 }];
+    const amounts = { data: async () => ({ data: encode(rows), name: "amounts.csv", notes: [] }) };
+    const layout = { rows: ["Product"], values: [{ field: "Amount", agg: "sum" }] };
+    const out = await OPERATIONS.render_view.run({ source: "amounts", layout, format: "json", inline: { numbers: "shown", maxCells: 100 } }, amounts);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(out.file.bytes)).rows.at(-1).values, [9.60000000099999], "the file keeps full precision");
+    assert.ok(!out.inline.text.includes("\n"), "one line");
+    assert.deepEqual(JSON.parse(out.inline.text).rows.map((r) => r.values[0]), [4.8, 4.8, 0, 9.6]);
+    assert.equal(out.inline.zeros, 1);
+    // numbers given: the file and the text alike
+    const shown = await OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv", numbers: "shown", inline: { numbers: "shown", maxCells: 100 } }, amounts);
+    assert.equal(new TextDecoder().decode(shown.file.bytes), shown.inline.text);
+    // over maxCells: no text
+    const over = await OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv", inline: { numbers: "shown", maxCells: 2 } }, amounts);
+    assert.equal(over.inline, undefined);
+    // a locale with a numbering system of its own is refused: csv and json write Latin digits
+    await assert.rejects(OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv", locale: "ar-EG-u-nu-arab" }, amounts), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && /numbering/.test(e.message));
 });

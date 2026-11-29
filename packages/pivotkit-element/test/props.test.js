@@ -59,6 +59,15 @@ test("drill-down is on unless it says false; save-templates is a boolean attribu
     // said once per text
     assert.deepEqual(warnings, ['pivotkit: export-data="{broken" is neither true, false nor a JSON object; it stays off', 'pivotkit: export-data="Region" is neither true, false nor a JSON object; it stays off']);
     assert.equal(toAttribute(def("export-data"), { columns: ["Region"] }), '{"columns":["Region"]}');
+    // the drill-down's copy and download while export-data is off (#263): a boolean attribute
+    assert.equal(fromAttribute(def("drill-down-export"), null), false);
+    assert.equal(fromAttribute(def("drill-down-export"), ""), true);
+    // it lets rows out: "false" is off, as export-data="false"
+    assert.equal(fromAttribute(def("drill-down-export"), "false"), false);
+    assert.equal(fromAttribute(def("drill-down-export"), " FALSE "), false);
+    assert.equal(fromAttribute(def("drill-down-export"), "true"), true);
+    assert.equal(toAttribute(def("drill-down-export"), true), "");
+    assert.equal(toAttribute(def("drill-down-export"), false), null);
     assert.equal(fromAttribute(def("save-templates"), ""), true);
     assert.equal(fromAttribute(def("save-templates"), null), false);
     assert.equal(toAttribute(def("save-templates"), true), "");
@@ -153,4 +162,22 @@ test("allow-import is a boolean attribute; the plugins are a property", () => {
     assert.ok(OBJECT_PROPS.includes("importWorkerUrl"), "the worker's URL: a property only, set by the app's code (#194)");
     assert.ok(OBJECT_PROPS.includes("importLimits"), "the limits of a loaded file are an object: a property only, as limits");
     assert.ok(OBJECT_PROPS.includes("limits"));
+});
+
+test('every boolean attribute reads "false" as off, in any case and with spaces (#548)', () => {
+    // a boolean attribute: present without a value is on. Found from the table: a new one fails the
+    // list below until it is added, and is then checked like the others
+    const booleans = ATTRIBUTES.filter((d) => d.kind !== "json" && fromAttribute(d, "") === true);
+    assert.deepEqual(booleans.map((d) => d.attr).sort(), ["allow-import", "can-publish", "drill-down", "drill-down-export", "export-data", "loading", "save-templates", "share-link"]);
+    for (const d of booleans) {
+        for (const off of ["false", "FALSE", " False ", "\tfalse\n"]) {
+            assert.ok(!fromAttribute(d, off), `${d.attr}=${JSON.stringify(off)} must be off`);
+        }
+        assert.equal(fromAttribute(d, "true"), true, `${d.attr}="true"`);
+        // any other value stays on, as HTML reads a boolean attribute (share-link takes it as a URL,
+        // export-data as JSON: their own tests above)
+        if (!["flag-or-url", "flag-or-json"].includes(d.kind)) assert.equal(fromAttribute(d, d.attr), true, `${d.attr}="${d.attr}"`);
+        // the property false removes the attribute, or writes "false" where on is the default
+        assert.equal(toAttribute(d, false), d.kind === "on-unless-false" ? "false" : null, d.attr);
+    }
 });

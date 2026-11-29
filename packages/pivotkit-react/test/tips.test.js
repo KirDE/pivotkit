@@ -7,12 +7,16 @@ import { computePivot, encode, toSeries } from "pivotkit-core";
 import { MANY_SERIES, MAX_CATEGORIES, chartPlan } from "../src/chart-types.js";
 import { displayNames, fieldDefaultsFor, fieldInfoOf, fieldMatches, isIdentifier, isIdentifierName, typesOf } from "../src/field-info.js";
 import { LABELS, resolveLabels } from "../src/labels.js";
+// the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
+import "../src/deferred.js";
 import { LABELS as ALL_LABELS } from "../src/all-labels.js";
 import { valueLabel } from "../src/names.js";
 import { swapAxes } from "../src/view-ops.js";
+import { NOTICES, activeEntries } from "../src/notices.js";
+import { TIPS, TIP_LIMIT, TIP_THRESHOLDS, activeTips, tipActionText, tipContext, tipText } from "../src/tips.js";
 import {
-    ALL_TIPS, FIELDS_COLLAPSED, fieldsCollapsed, NO_EXPLANATIONS, SWITCHES, helpSwitch, keptOnReset, NOTICE_IDS, parseStored, SHORTCUTS, TIPS, TIP_IDS, TIP_LIMIT, TIP_THRESHOLDS, activeTips, allowedTips, cleanDismissed, readDismissed, storageName, subscribeStored, tipActionText, tipContext, tipText, withoutFilters, writeDismissed
-} from "../src/tips.js";
+    ALL_TIPS, FIELDS_COLLAPSED, fieldsCollapsed, NO_EXPLANATIONS, SWITCHES, helpSwitch, keptOnReset, NOTICE_IDS, parseStored, SHORTCUTS, TIP_IDS, allowedTips, cleanDismissed, readDismissed, storageName, subscribeStored, withoutFilters, writeDismissed
+} from "../src/tip-state.js";
 
 const en = LABELS.en;
 
@@ -46,7 +50,7 @@ const SALES = [
 test("tips: every entry has a text and, with an action, a button text, in English and German", () => {
     for (const labels of [LABELS.en, LABELS.de]) {
         for (const entry of TIPS) {
-            const params = entry.id === "showAs" ? { type: "percentOfRowTotal" } : entry.id === "dateUngrouped" ? { field: "Day", unit: "yearMonth" } : { field: "F", count: 3, shown: 1, total: 2 };
+            const params = entry.id === "showAs" ? { type: "percentOfRowTotal" } : entry.id === "dateUngrouped" ? { field: "Day", unit: "yearMonth" } : entry.id === "stackedTotal" ? { spec: { field: "F", agg: "average" } } : { field: "F", count: 3, shown: 1, total: 2 };
             assert.ok(tipText(entry.id, params, labels, "en-US").length > 10, `${labels.lang} ${entry.id}`);
             if (entry.action) {
                 assert.ok(tipActionText(entry, params, labels).length > 3, `${labels.lang} ${entry.id} action`);
@@ -58,6 +62,11 @@ test("tips: every entry has a text and, with an action, a button text, in Englis
         assert.deepEqual(Object.keys(labels.shortcuts).sort(), SHORTCUTS.map((s) => s.text).sort());
     }
     assert.equal(new Set(TIP_IDS).size, TIP_IDS.length, "ids are unique");
+    // tip-state.js names the table's ids in its order, for the first load (the table may load later)
+    assert.deepEqual(TIP_IDS, TIPS.filter((t) => t.kind !== "notice").map((t) => t.id));
+    assert.deepEqual(NOTICE_IDS, TIPS.filter((t) => t.kind === "notice").map((t) => t.id));
+    // the notices are the first load's (notices.js): the table starts with them
+    assert.deepEqual(TIPS.slice(0, NOTICES.length), [...NOTICES]);
     assert.equal(tipText("top", { field: "Rep", count: 1200, bottom: false }, en, "en-US"), "Rep shows the top 1,200 only: totals and percentages cover these items, not all of them.");
     assert.equal(tipActionText(TIPS.find((t) => t.id === "dateUngrouped"), { unit: "yearMonth" }, en), "Group by Month");
 });
@@ -188,6 +197,15 @@ test("tips: an automatic chart draws lines over dates (swapped for the chart alo
     // lines chosen, or a heatmap (dates in its grid): no suggestion
     assert.ok(!holding(view({ type: "line" }, { rows: ["D by month"], cols: ["R"] })).includes("chartOverTime"));
     assert.ok(!holding(view({ type: "heatmap" }, { rows: ["R"], cols: ["D by month"] })).includes("chartOverTime"));
+    // bars and lines draw lines already: no suggestion (#518)
+    assert.ok(!holding(contextOf(rows, { rows: ["D by month"], derived: month, values: [{ field: "V", agg: "sum" }, { field: "V", agg: "count" }], display: "chart", chart: { type: "combo" } })).includes("chartOverTime"));
+});
+
+test("tips: a treemap gets no pie tip; it holds many parts well (#518)", () => {
+    const many = contextOf(Array.from({ length: 20 }, (_, i) => ({ K: `k${i}`, V: i + 1 })), { rows: ["K"], values: [{ field: "V", agg: "sum" }], display: "chart", chart: { type: "treemap" } });
+    assert.equal(many.chartPlan.name, "treemap");
+    assert.ok(!holding(many).includes("pieSlices"));
+    assert.ok(!holding(many).includes("chartSeries"));
 });
 
 test("tips: a pie of more than about 7 slices suggests bars", () => {
@@ -221,11 +239,16 @@ test("tips: at most TIP_LIMIT, the most important first; allowed, dismissed and 
     assert.equal(TIP_LIMIT, 1);
     // "top" is a notice: it counts against no limit
     assert.deepEqual(activeTips(ctx, { allowed: "on", dismissed: [] }).map((t) => t.id), ["top", "showAs"]);
+    // before the tips' table is here (pivotkit-element), the notices alone show the same notice
+    assert.deepEqual(activeEntries(NOTICES, ctx, { allowed: "on", dismissed: [] }).map((t) => t.id), ["top"]);
     assert.deepEqual(activeTips(ctx, { allowed: "on", dismissed: [], limit: 2 }).map((t) => t.id), ["top", "showAs", "textValue"]);
     assert.deepEqual(activeTips(ctx, { allowed: "on", dismissed: ["showAs"] }).map((t) => t.id), ["top", "textValue"]);
     assert.deepEqual(activeTips(ctx, { allowed: "on", dismissed: ["showAs", "textValue"] }).map((t) => t.id), ["top", "cells"]);
     assert.deepEqual(activeTips(ctx, { allowed: ["cells", "textValue"], dismissed: [] }).map((t) => t.id), ["top", "textValue"]);
     assert.deepEqual(activeTips({ ...ctx, failed: true }, { allowed: "on", dismissed: [] }), [], "an error shows nothing");
+    // a narrow report (a phone) shows one note: the notice takes the tip's place
+    assert.deepEqual(activeTips(ctx, { allowed: "on", dismissed: [], narrow: true }).map((t) => t.id), ["top"]);
+    assert.deepEqual(activeTips(ctx, { allowed: "on", dismissed: [], limit: 2, narrow: true }).map((t) => t.id), ["top", "showAs"]);
 });
 
 test("notices (the result is cut or empty) stay: with tips off, all dismissed, at the narrow limit", () => {
@@ -399,4 +422,29 @@ test("identifier fields: a number field of whole numbers named ID, …Id, …_id
     // any other field: the host's settings as they are
     assert.equal(fieldDefaultsFor(undefined, "Cost", col("Cost")), undefined);
     assert.deepEqual(fieldDefaultsFor({ cost: { agg: "average" } }, "Cost", col("Cost")), { agg: "average" });
+});
+
+test("tips: a stack of values that do not add up (averages) says so and offers bars; sums and counts stack without it", () => {
+    const rows = [];
+    for (const city of ["Berlin", "Cairo", "Oslo"]) for (const month of ["Jan", "Feb"]) rows.push({ City: city, Month: month, Mean: city.length + month.length });
+    const stacked = (agg, chart = { type: "bar", stacked: true }) => contextOf(rows, { rows: ["Month"], cols: ["City"], values: [{ field: "Mean", agg }], display: "chart", chart });
+    const average = stacked("average");
+    assert.deepEqual(holding(average), ["stackedTotal"]);
+    const tip = activeTips(average, { allowed: "on", dismissed: [] })[0];
+    assert.equal(tip.entry.action, "bars");
+    assert.equal(tipText(tip.id, tip.params, en, "en-US"), "Average of Mean does not add up, so the top of a stack is no total. Bars show the parts side by side.");
+    assert.equal(tipText(tip.id, tip.params, LABELS.de, "de-DE"), "Durchschnitt von Mean lässt sich nicht addieren, die Höhe eines Stapels ist also keine Summe. Balken zeigen die Teile nebeneinander.");
+    // horizontal stacked bars too; a minimum as well
+    assert.deepEqual(holding(stacked("min", { type: "bar", stacked: true, horizontal: true })), ["stackedTotal"]);
+    // sums and counts add up; bars side by side do not stack
+    assert.deepEqual(holding(stacked("sum")), []);
+    assert.deepEqual(holding(stacked("count")), []);
+    assert.deepEqual(holding(stacked("average", { type: "bar" })), []);
+    // an area stacked to 100 % adds its parts too; of two values, the one that does not add up is named
+    assert.ok(holding(stacked("average", { type: "area", stackPercent: true })).includes("stackedTotal"));
+    const mixed = contextOf(rows, { rows: ["Month"], cols: ["City"], values: [{ field: "Mean", agg: "sum" }, { field: "Mean", agg: "max" }], display: "chart", chart: { type: "bar", stacked: true } });
+    const named = activeTips(mixed, { allowed: "on", dismissed: [] }).find((x) => x.id === "stackedTotal");
+    assert.equal(tipText(named.id, named.params, en, "en-US"), "Maximum of Mean does not add up, so the top of a stack is no total. Bars show the parts side by side.");
+    // one series is no stack
+    assert.deepEqual(holding(contextOf(rows, { rows: ["Month"], values: [{ field: "Mean", agg: "average" }], display: "chart", chart: { type: "bar", stacked: true } })), []);
 });

@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { test as plain } from "@playwright/test";
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chips, expect, test, toolbar } from "./fixtures.js";
+import { captureClipboard, chips, expect, openZones, test, toolbar, watchConsole } from "./fixtures.js";
 
 /** A switch of a menu (its checkbox is drawn as a track): by keyboard, as a person reaches it. */
 async function flip(locator) {
@@ -12,43 +12,49 @@ async function flip(locator) {
     await locator.press("Space");
 }
 
-/** navigator.clipboard.writeText that keeps what it was given in window.__copied (every browser, no permission). */
-async function captureClipboard(page) {
-    await page.addInitScript(() => {
-        Object.defineProperty(navigator, "clipboard", {
-            configurable: true,
-            value: { writeText: async (text) => void (/** @type {any} */ (window).__copied = text) }
-        });
-    });
-}
-
 test.describe("chart display", () => {
     test("value labels, legend, title and smooth lines are set in the chart type menu and stay with the view", async ({ page }) => {
         await page.goto("?data=sales");
-        await toolbar(page, "chart-type");
+        await toolbar(page, "chart-settings");
         await page.getByTestId("chart-bar").click();
         await expect(page.getByTestId("pivot-chart")).toBeVisible();
-        await toolbar(page, "chart-type");
-        // the display settings are shown under the chart types
-        await page.getByTestId("labels-value").click();
-        await page.getByTestId("legend-right").click();
-        // a choice applies at once and the menu stays open
-        await expect(page.getByTestId("legend-right")).toHaveAttribute("aria-pressed", "true");
+        await toolbar(page, "chart-settings");
+        // the display settings are rows under the chart types, each opening its level (#106)
+        await page.getByTestId("topic-valueLabels").click();
         // pie-only labels are not offered for bars
         await expect(page.getByTestId("labels-percent")).toHaveCount(0);
+        await page.getByTestId("labels-value").click();
+        // a choice applies at once, the menu stays open and its row says what is set
+        await expect(page.getByTestId("topic-state-valueLabels")).toContainText("Value");
+        await page.getByTestId("topic-legend").click();
+        await page.getByTestId("legend-right").click();
+        await expect(page.getByTestId("topic-state-legend")).toContainText("Right");
+        await page.getByTestId("topic-title").click();
         await page.getByTestId("chart-title").fill("Revenue by region");
         await page.getByTestId("chart-title").press("Enter");
         await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", "Chart: Revenue by region");
+        await page.getByTestId("level-back").click();
         // the settings stay when the type changes; a line offers smooth lines, a pie its shares
         await page.getByTestId("chart-line").click();
-        await toolbar(page, "chart-type");
-        await expect(page.getByTestId("labels-value")).toHaveAttribute("aria-pressed", "true");
+        await toolbar(page, "chart-settings");
+        await page.getByTestId("topic-valueLabels").click();
+        await expect(page.getByTestId("labels-value")).toHaveAttribute("aria-checked", "true");
+        await page.getByTestId("level-back").click();
+        await page.getByTestId("topic-layout").click();
         await flip(page.getByTestId("chart-smooth"));
+        // the switch stays in its level; back to the chart types
+        await expect(page.getByTestId("chart-smooth")).toHaveAttribute("aria-checked", "true");
+        await page.getByTestId("level-back").click();
         await page.getByTestId("chart-pie").click();
-        await toolbar(page, "chart-type");
+        await toolbar(page, "chart-settings");
+        await page.getByTestId("topic-valueLabels").click();
         await expect(page.getByTestId("labels-percent")).toBeVisible();
+        await page.getByTestId("level-back").click();
+        await page.getByTestId("topic-layout").click();
         await expect(page.getByTestId("chart-smooth")).toHaveCount(0);
+        await page.getByTestId("level-back").click();
         // the × removes the title at once, as one step Undo takes back
+        await page.getByTestId("topic-title").click();
         await page.locator(".pk-chart-menu .pk-clear-x").click();
         await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", "Chart");
         await expect(page.getByTestId("chart-title")).toBeFocused();
@@ -78,12 +84,14 @@ test.describe("sharing a view", () => {
         // data, start and rows of the playground; the page's own query (theme, language) stays out
         expect(link).toMatch(/\?data=sales&start=revenue-by-region-and-category&rows=4000#pivot-playground=1\.[A-Za-z0-9_-]+$/);
         const other = await context.newPage();
+        const problems = watchConsole(other);
         await other.goto(link);
         await expect.poll(() => chips(other, "rows")).toEqual(["Region"]);
         await expect(other.locator(".pk-toasts")).toContainText("Opened the view from the link");
         // the link's view is where the report starts; Reset still goes to the start template
         await toolbar(other, "reset");
         await expect.poll(() => chips(other, "rows")).toEqual(["Region", "Country"]);
+        expect(problems).toEqual([]);
     });
 
     test("the playground keeps the view in its address: a reload shows it again", async ({ page }) => {
@@ -127,7 +135,7 @@ test.describe("sharing a view", () => {
 
     test("a damaged link and one with fields the data lacks say so in plain words", async ({ page }) => {
         await page.goto("?data=sales#pivot-playground=1.broken");
-        await expect(page.locator(".pk-toasts")).toContainText("This link is damaged or not a pivotkit link.");
+        await expect(page.locator(".pk-toasts")).toContainText("This link is damaged or not a link to a report.");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
     });
 
@@ -163,7 +171,7 @@ test.describe("sharing a view", () => {
         await expect(page.getByTestId("load-view-text")).toBeFocused();
         await page.getByTestId("load-view-text").fill("{ nope");
         await page.getByTestId("load-view-apply").click();
-        await expect(page.getByTestId("load-view-problem")).toHaveText("This is neither a view in JSON nor a pivotkit link.");
+        await expect(page.getByTestId("load-view-problem")).toHaveText("This is neither a view in JSON nor a link to a report.");
         await page.getByTestId("load-view-text").fill(JSON.stringify({ rows: ["Product", "Planet"], values: [{ field: "Units", agg: "sum" }] }));
         await page.getByTestId("load-view-apply").click();
         // a bare view: no source to compare, but a field the data lacks: asked first
@@ -226,13 +234,13 @@ test.describe("sharing a view", () => {
         await expect.poll(() => chips(page, "values")).toEqual(["Average of Sunshine h"]);
     });
 
-    test("a view file of a newer format is refused with the advice to update pivotkit", async ({ page }) => {
+    test("a view file of a newer format is refused with the advice to update the application", async ({ page }) => {
         await page.goto("?data=sales");
         await toolbar(page, "views");
         await page.getByTestId("load-view").click();
         await page.getByTestId("load-view-text").fill(JSON.stringify({ format: "pivotkit-view", formatVersion: 3, view: { rows: ["Region"] } }));
         await page.getByTestId("load-view-apply").click();
-        await expect(page.getByTestId("load-view-problem")).toContainText("Update pivotkit to open it.");
+        await expect(page.getByTestId("load-view-problem")).toContainText("Update the application to open it.");
     });
 
     test("a host's page: the view is kept for the tab (persistView), chartOptions and loading change nothing else", async ({ page }) => {
@@ -290,9 +298,9 @@ test.describe("help switches", () => {
         await rows.focus();
         await expect(page.locator(".pk-info-pop")).toContainText("Example: Region in Rows");
         await page.keyboard.press("Escape");
-        await toolbar(page, "options");
-        // two switches only besides the four totals: tips and explanations
-        await expect(page.locator('.pk-popover [role="menuitemcheckbox"]')).toHaveCount(6);
+        await toolbar(page, "help");
+        // two switches only in Help: tips and explanations
+        await expect(page.locator('.pk-popover [role="menuitemcheckbox"]')).toHaveCount(2);
         await expect(page.getByTestId("show-zone-info")).toHaveCount(0);
         await expect(page.getByTestId("show-field-info")).toHaveCount(0);
         await flip(page.getByTestId("show-explanations"));
@@ -302,7 +310,7 @@ test.describe("help switches", () => {
         await page.reload();
         await expect(page.getByTestId("pivot-table")).toBeVisible();
         await expect(page.locator(".pk-zone-info")).toHaveCount(0);
-        await toolbar(page, "options");
+        await toolbar(page, "help");
         await flip(page.getByTestId("show-explanations"));
         await expect(page.locator(".pk-zone-info")).toHaveCount(4);
         await expect(page.locator('.pk-field[data-field="Population"] .pk-info')).toHaveCount(1);
@@ -339,6 +347,7 @@ test.describe("chartOptions", () => {
         const box = await canvas.boundingBox();
         for (const x of [0.15, 0.3, 0.45]) {
             await page.mouse.move(box.x + box.width * x, box.y + box.height * 0.7);
+            // the pointer rests long enough for a tooltip; nothing of the markup may run meanwhile
             await page.waitForTimeout(150);
         }
         expect(await page.evaluate(() => /** @type {any} */ (window).__xss)).toBeUndefined();
@@ -379,6 +388,8 @@ test.describe("a link for other data and a load check by keyboard", () => {
         await page.goto(`?data=sales#pivot-playground=${link}`);
         const check = page.getByTestId("link-check");
         await expect(check).toContainText("It was made for “Weather of 14 cities, 2023-2025”.");
+        // the check above the result leaves the open zones no room: they fold (#93); open them to read the chips
+        await openZones(page);
         // not opened yet: the start view stays
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         await check.getByTestId("load-cancel").click();
@@ -418,13 +429,13 @@ plain("a menu whose code cannot be loaded says so and loads on Try again", async
     let blocked = true;
     await page.route(/\/chunks\/menus-[^/]+\.js$/, (route) => (blocked ? route.abort() : route.continue()));
     await page.goto("?data=sales");
-    await toolbar(page, "options");
+    await toolbar(page, "table-settings");
     const failed = page.getByTestId("menu-failed");
     await expect(failed).toContainText("This menu could not be loaded.");
     await expect(page.getByTestId("menu-retry")).toBeFocused();
     blocked = false;
     await page.getByTestId("menu-retry").click();
-    await expect(page.getByTestId("show-tips")).toBeVisible();
+    await expect(page.getByTestId("total-grandTotalRow")).toBeVisible();
     // loaded once, every menu has it
     await page.keyboard.press("Escape");
     await page.getByTestId("chip-menu-Region").click();

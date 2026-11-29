@@ -8,7 +8,11 @@
 
 import { OPERATIONS } from "pivotkit-report/operations";
 
-export { REST_BASE } from "../config.js";
+/** The rows route's path (records.js). */
+export const RECORDS_PATH = "/sources/records";
+
+/** The exchange route's path: a person's token for a browser token (browser.js). */
+export const BROWSER_TOKEN_PATH = "/sources/records/token";
 
 const VIEW = { rows: ["Region"], values: [{ field: "Sales", agg: "sum" }] };
 const FINDING = { severity: "error", code: "unknownField", path: "rows[0]", message: 'unknown field "Regoin"', suggestion: "Region" };
@@ -17,7 +21,7 @@ const FINDING = { severity: "error", code: "unknownField", path: "rows[0]", mess
 const WORDS = {
     list_sources: {
         summary: "List the data sources",
-        description: "The data sources this caller may use: id, title, whether a link or a schedule works for them.",
+        description: "The data sources this caller may use: id, title, whether a link or a schedule works for them, and the params a link may carry (linkParams).",
         example: { input: {}, output: { sources: [{ id: "sales", title: "Sales", kind: "source", link: true, schedulable: true }] } }
     },
     describe_source: {
@@ -70,12 +74,12 @@ const WORDS = {
     },
     render_view: {
         summary: "Render a view into the output directory",
-        description: "Runs a view (or a layout: a view by field names) over a source and saves the report (xlsx by default; html, csv, json, svg) in the server's output directory. A view with errors answers 200 with ok: false and its findings. csv and json come back inline only where the operator allows it (rest.inline).",
-        example: { input: { source: "sales", view: VIEW, format: "xlsx" }, output: { ok: true, findings: [], uses: ["Region", "Sales"], format: "xlsx", mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", withheld: ["rows", "columns", "bytes", "content"], output: { name: "Sum of Sales by Region.pivotkit-out.xlsx", format: "xlsx", mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, message: "The report is saved as Sum of Sales by Region.pivotkit-out.xlsx in the output directory." } }
+        description: "Runs a view (or a layout: a view by field names) over a source and saves the report (xlsx by default; html, csv, json, svg) in the server's output directory. A view with errors answers 200 with ok: false and its findings. csv and json come back inline only where the operator allows it (rest.inline); with save: false they come back inline only and nothing is saved, or the call fails saying why.",
+        example: { input: { source: "sales", view: VIEW, format: "xlsx" }, output: { ok: true, findings: [], uses: ["Region", "Sales"], format: "xlsx", mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", withheld: ["rows", "columns", "bytes", "content"], output: { name: "sum-of-sales-by-region.pivotkit-out.xlsx", filename: "sum-of-sales-by-region.xlsx", format: "xlsx", mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, message: "The report is saved as sum-of-sales-by-region.pivotkit-out.xlsx in the output directory.", requestId: "Ab3_xY9-k2Q" } }
     },
     create_link: {
         summary: "Create a link to a view",
-        description: "A link that opens the view in the source's report page, where a person sees the data with their own rights. Only for sources with link: true; a view with errors gets no link.",
+        description: "A link that opens the view in the source's report page, where a person sees the data with their own rights. Only for sources with link: true; a view with errors gets no link. Where GET /sources names linkParams for the source, params takes only those names, and their values go into the page's query string.",
         example: { input: { source: "sales", view: VIEW, name: "Sales by region" }, output: { ok: true, url: "https://reports.example.com/sales#pk=...", findings: [], uses: ["Region", "Sales"] } }
     },
     draft_schedule: {
@@ -83,7 +87,7 @@ const WORDS = {
         description: "Writes a draft for a report that runs on a schedule. It runs nothing and sends nothing: a person approves the draft in the host. Recipients are names the host knows, never addresses.",
         example: {
             input: { source: "sales", view: VIEW, name: "Weekly sales", formats: ["xlsx"], every: { unit: "week", at: "07:00", weekday: "mon", timeZone: "Europe/Berlin" }, recipients: ["Sales team"] },
-            output: { ok: true, findings: [], uses: ["Region", "Sales"], draft: { format: "pivotkit-report-draft", status: "draft", name: "Weekly sales" }, output: { name: "Weekly sales.pivotkit-out.report.json", format: "json", mediaType: "application/json" }, message: 'The draft "Weekly sales" is ready for approval, saved as Weekly sales.pivotkit-out.report.json in the output directory. Nothing runs until a person approves it in the host.' }
+            output: { ok: true, findings: [], uses: ["Region", "Sales"], draft: { format: "pivotkit-report-draft", status: "draft", name: "Weekly sales" }, output: { name: "weekly-sales.pivotkit-out.report.json", filename: "weekly-sales.report.json", format: "json", mediaType: "application/json" }, message: 'The draft "Weekly sales" is ready for approval, saved as weekly-sales.pivotkit-out.report.json in the output directory. Nothing runs until a person approves it in the host.', requestId: "Ab3_xY9-k2Q" }
         }
     }
 };
@@ -96,7 +100,8 @@ const WORDS = {
  * @property {string} path  under REST_BASE; "{id}" is a path parameter
  * @property {string} summary
  * @property {string} description
- * @property {"json" | "file"} answer
+ * @property {"json" | "file" | "records" | "browserToken"} answer  records: the rows route (records.js); browserToken: the exchange route (browser.js); neither `operation` is one of the table
+ * @property {boolean} takesSource  the operation's input has a source: data may be sent with it (inline:)
  * @property {{ input: Record<string, unknown>, output: Record<string, unknown> }} example
  */
 
@@ -110,11 +115,31 @@ export const REST_ROUTES = Object.freeze([
         method: /** @type {const} */ ("POST"),
         path: "/views/render/file",
         summary: "Render a view and download the file",
-        description: "Runs a view over a source and answers with the file itself (Content-Disposition: attachment). Allowed only for callers whose policy profile has results: true; a view with errors answers 422 with its findings.",
+        description: 'Runs a view over a source and answers with the file itself (Content-Disposition: attachment). Allowed only for callers whose policy profile has results: true, or, over data the caller sends with source "inline:", data: true; a view with errors answers 422 with its findings.',
         answer: /** @type {const} */ ("file"),
         example: { input: { source: "sales", view: VIEW, format: "csv" }, output: {} }
+    },
+    {
+        id: "readRecords",
+        operation: "records",
+        method: /** @type {const} */ ("POST"),
+        path: RECORDS_PATH,
+        summary: "Read the rows of a source",
+        description: "The rows of one source for a person who signed in (an OAuth token with a subject, or a host application's token for its person), where the caller's profile names the source in records. Only fields at show leave; a field at values or summary is NOT_ALLOWED with notShown, a hidden one answers as an unknown one. A view's filters are not applied. The answer is columnar ({ columns, types, data }) and comes in pieces. Off by default.",
+        answer: /** @type {const} */ ("records"),
+        example: { input: { source: "sales", fields: ["Region", "Sales"] }, output: { columns: ["Region", "Sales"], types: ["string", "number"], rowCount: 2, dataAsOf: "2026-11-18T08:00:00Z", withheld: ["Customer"], requestId: "Ab3_xY9-k2Q", data: [["North", "South"], [10, 20]] } }
+    },
+    {
+        id: "issueBrowserToken",
+        operation: "browser_token",
+        method: /** @type {const} */ ("POST"),
+        path: BROWSER_TOKEN_PATH,
+        summary: "Get a browser token for the rows of a source",
+        description: "Exchanges a person's token for a short-lived browser token that reads the rows of this source with these params only (POST /sources/records), and nothing else. For a person who may read the source's rows. Call it from the page's backend or the server's viewer page; the page passes the token to the report through getToken().",
+        answer: /** @type {const} */ ("browserToken"),
+        example: { input: { source: "sales", params: { region: "North" } }, output: { token: "eyJhbGciOiJkaXIi...", tokenType: "Bearer", expiresIn: 300, expiresAt: "2026-11-28T08:05:00Z", source: "sales" } }
     }
-].map((route) => Object.freeze(route)));
+].map((route) => Object.freeze({ ...route, takesSource: (route.answer === "json" || route.answer === "file") && Boolean(/** @type {any} */ (OPERATIONS[route.operation].input)?.properties?.source) })));
 
 /** "describe_source" as "describeSource". */
 function camel(name) {

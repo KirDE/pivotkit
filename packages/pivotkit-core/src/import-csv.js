@@ -12,6 +12,7 @@
 
 import { ROW_STEP, bytesOf, createTable, fileError, fileName, limitError, pause, readOptions } from "./import-table.js";
 import { decodeText } from "./import-text.js";
+import { localeDecimal } from "./locale-decimal.js";
 
 const CANDIDATES = [",", ";", "\t", "|"];
 const SEPARATOR_NAMES = { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "vertical bars" };
@@ -152,21 +153,11 @@ export function detectSeparator(text, start, preferred) {
     return best.sep;
 }
 
-/** The decimal mark of a locale ("," for de-DE), "." when it has none or is invalid. */
-function localeDecimal(locale) {
-    if (!locale) return ".";
-    try {
-        const part = new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === "decimal");
-        return part?.value === "," ? "," : ".";
-    } catch {
-        return ".";
-    }
-}
-
 /**
  * Reads delimited text (CSV, TSV, TXT) into a table.
  * @param {Blob | ArrayBuffer | Uint8Array} file
- * @param {import("./import-table.js").ReadOptions & { separator?: string }} [options]  `separator` skips the detection
+ * @param {import("./import-table.js").ReadOptions & { separator?: string }} [options]  `separator` skips the
+ *   detection; one that is not a single character, a quote or a line break is not used
  * @returns {Promise<import("./import-table.js").ImportTable>}
  */
 export async function read(file, options) {
@@ -179,11 +170,13 @@ export async function read(file, options) {
     o.signal?.throwIfAborted();
 
     let start = 0;
-    let sep = typeof o.separator === "string" && o.separator.length === 1 ? o.separator : null;
+    // one character that is no quote and no line break: those would read every line as one value
+    const usable = (c) => (typeof c === "string" && c.length === 1 && !/["\r\n]/.test(c) ? c : null);
+    let sep = usable(o.separator);
     const hint = /^sep=(.)\r?\n/i.exec(text.slice(0, 8));
     if (hint) {
         start = hint[0].length;
-        sep ??= hint[1];
+        sep ??= usable(hint[1]);
     }
     sep ??= detectSeparator(text, start, /\.tsv$/i.test(name) ? "\t" : undefined);
 

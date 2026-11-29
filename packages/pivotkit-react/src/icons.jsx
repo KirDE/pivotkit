@@ -17,6 +17,8 @@ const PATHS = {
     chevronRight: "m9 6 6 6-6 6",
     arrowUp: "M12 19V5M6 11l6-6 6 6",
     arrowDown: "M12 5v14M6 13l6 6 6-6",
+    // a header that sorts but is not sorted (#920): up and down, as tall as an arrow, as heavy as one
+    arrowUpDown: "M7 9l5-5 5 5M7 15l5 5 5-5",
     undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
     redo: "m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
     reset: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
@@ -29,6 +31,8 @@ const PATHS = {
     pie: "M12 3a9 9 0 1 0 9 9h-9Z M15 3.5A9 9 0 0 1 20.5 9H15Z",
     donut: "M12 3a9 9 0 1 0 9 9h-4a5 5 0 1 1-5-5Z M14.5 3.4A9 9 0 0 1 20.6 9.5h-4.1a5 5 0 0 0-2-2Z",
     heatmap: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    combo: "M4 20h16M7 17v-5M12 17v-8M17 17v-6M4 9l5-3 5 2 6-4",
+    treemap: "M4 4h9v10H4zM15 4h5v6h-5zM15 12h5v8h-5zM4 16h9v4H4z",
     download: "M12 4v11M7 10l5 5 5-5M5 20h14",
     bookmark: "M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z",
     sliders: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",
@@ -38,6 +42,9 @@ const PATHS = {
     check: "m5 12 5 5 9-10",
     sortAsc: "M7 4v16M3 8l4-4 4 4M14 6h7M14 12h5M14 18h3",
     sortDesc: "M7 4v16M3 16l4 4 4-4M14 6h3M14 12h5M14 18h7",
+    // a custom order as listed and reversed: the arrow of its direction beside a list of equal lines
+    customAsc: "M7 20V4M3 8l4-4 4 4M14 6h7M14 12h7M14 18h7",
+    customDesc: "M7 4v16M3 16l4 4 4-4M14 6h7M14 12h7M14 18h7",
     panel: "M4 5h16v14H4zM9 5v14",
     layout: "M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
     trash: "M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
@@ -57,18 +64,20 @@ const PATHS = {
     link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
     copy: "M8 8h11v12H8zM5 16V4h11",
     upload: "M12 16V5M7 10l5-5 5 5M5 20h14",
+    share: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
     drag: "M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
     enlarge: "M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7",
     fullScreen: "M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5"
 };
 
 /**
- * @param {{ name: keyof typeof PATHS, size?: number, className?: string }} props
+ * @param {{ name?: keyof typeof PATHS, d?: string, size?: number, className?: string }} props
+ *   d: a path of the code that draws it, for an icon loaded on demand (server-ui.jsx)
  */
-export function Icon({ name, size = 16, className }) {
+export function Icon({ name, d, size = 16, className }) {
     return (
         <svg className={className ? `pk-icon ${className}` : "pk-icon"} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-            <path d={PATHS[name] ?? PATHS.info} />
+            <path d={d ?? (name && PATHS[name]) ?? PATHS.info} />
         </svg>
     );
 }

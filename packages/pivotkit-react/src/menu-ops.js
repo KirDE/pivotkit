@@ -5,10 +5,12 @@
  * what the first render and its clicks need (placing, moving, sorting by a header, the tips' actions).
  */
 
-import { CATALOG, MATCH_DEFAULTS, MAX_DATE_MS, computePivot, isFormat } from "pivotkit-core";
+import { CATALOG, MATCH_DEFAULTS, MAX_DATE_MS, computePivot, fieldLabel, isFormat } from "pivotkit-core";
+import { belowLimits, itemsOf } from "./limits-context.js";
 import { fill } from "./labels.js";
+import { parseNumber } from "./numbers.js";
 import { dayMs, isoDay, isoYear, itemRuleText, valueConditionText, wholeYears, yearOf, yearText } from "./names.js";
-import { axisOf, clone, emptyPick, filterZoneFields, filtersOf, groupingOf, numericResult, opOf, pickFilter, same, sameRef, sourceOf } from "./view-ops.js";
+import { axisOf, clone, emptyPick, filterZoneFields, filtersOf, groupingOf, numericResult, opOf, pickFilter, same, sameRef, selectedItems, sourceOf } from "./view-ops.js";
 
 /** Aggregators whose result counts rows or items instead of being a value of the field (its unit). */
 const COUNTING = new Set(["count", "countUnique", "listUnique"]);
@@ -149,7 +151,8 @@ export function setItemFilter(view, field, selected, all) {
  * @param {{ op: string, value: string, on: "value" | "label" } | null} condition
  */
 export function setLabelFilter(view, field, condition) {
-    return replaceFilters(view, field, ["text"], condition && condition.value !== "" ? [textRule(field, condition)] : []);
+    // a text of spaces only matches as an empty one: no condition, as in the Filter level's rule
+    return replaceFilters(view, field, ["text"], condition && condition.value.trim() !== "" ? [textRule(field, condition)] : []);
 }
 
 /**
@@ -478,11 +481,16 @@ export const resetFilter = (view, field) => replaceFilters(view, field, ["in", "
  * @param {string} field
  * @param {{ field: string | null, agg: string }} by
  * @param {any[]} filters
- * @returns {{ totals: Map<string, number | null>, rows: number }}  totals by the item's key (JSON), and the rows left
+ * @param {Partial<import("pivotkit-core").Limits>} [limits]  the host's, as the report computes with
+ * @returns {{ totals: Map<string, number | null>, rows: number }}  totals by the item's key (JSON), and the rows left; none over a limit
  */
-export function itemTotals(encoded, view, field, by, filters) {
-    const result = computePivot(encoded, { ...view, rows: [field], cols: [], values: [{ ...(by.field ? { field: by.field } : {}), agg: by.agg }], filters, sort: [] });
+export function itemTotals(encoded, view, field, by, filters, limits) {
     const totals = new Map();
+    // over a limit: no totals to compare, the report says what is over it
+    const result = belowLimits(() => computePivot(encoded, { ...view, rows: [field], cols: [], values: [{ ...(by.field ? { field: by.field } : {}), agg: by.agg }], filters, sort: [] }, { limits }), null);
+    if (!result) {
+        return { totals, rows: 0 };
+    }
     // a measure the data cannot give (a view's issue) leaves no value to read
     if (!result.values.length) {
         return { totals, rows: result.rows.length };
@@ -586,14 +594,14 @@ export function conditionKind(encoded, view, field) {
  * @param {string} locale
  */
 export function filterState(view, field, state, labels, locale) {
-    const same = (f) => typeof f.field === "string" && f.field.toLowerCase() === field.toLowerCase();
+    const ofField = (f) => typeof f.field === "string" && f.field.toLowerCase() === field.toLowerCase();
     const parts = [];
     if (state && state.summary) {
         parts.push(fill(labels.filterSummary, { shown: state.summary.shown.toLocaleString(locale), total: state.summary.total.toLocaleString(locale) }));
     }
     // the chip's rules on the items (with a text rule), else the text rules said here
     parts.push(...(state?.rules ?? []));
-    for (const f of view.filters.filter(same)) {
+    for (const f of view.filters.filter(ofField)) {
         if (f.type === "value" || (f.type === "text" && !state?.rules)) {
             parts.push(ruleText(view, f, { labels, locale, timeZone: "UTC", date: false }));
         }
@@ -602,7 +610,7 @@ export function filterState(view, field, state, labels, locale) {
 }
 
 /** A bound of relativeDateRange() as wall-clock ms: a day ("2026-03-01") or a minute ("2026-03-01T14:00"). */
-const boundMs = (text) => Date.parse(text.length > 10 ? `${text}Z` : `${text}T00:00Z`);
+const boundMs = (text) => Date.parse(text.includes("T") ? `${text}Z` : `${text}T00:00Z`);
 
 /**
  * The rows of a date column in the dates of a relative range (pivotkit-core's relativeDateRange:
@@ -614,7 +622,7 @@ const boundMs = (text) => Date.parse(text.length > 10 ? `${text}Z` : `${text}T00
 export function rowsInRange(range, dict, counts) {
     const from = range.from === null ? -Infinity : boundMs(range.from);
     // the end's whole day, or its whole minute
-    const to = boundMs(range.to) + (range.to.length > 10 ? 60_000 : 86_400_000);
+    const to = boundMs(range.to) + (range.to.includes("T") ? 60_000 : 86_400_000);
     let rows = 0;
     for (let code = 0; code < dict.length; code++) {
         const v = dict[code];
@@ -656,16 +664,79 @@ export const dateInputValue = (iso) => {
 };
 
 /**
- * What an `<input type="date">` holds as an ISO day ("+010000-01-01" of "10000-01-01"), or null while
- * it is no whole day of a year from 1 that a Date holds.
+ * Read an HTML date field as a canonical ISO day, or null while incomplete or invalid.
+ * Comparison rules also accept year zero and signed years; other date controls stay positive-only.
  * @param {string} text
  */
-export function dateFromInput(text) {
-    const m = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(text);
-    if (!m || Number(m[1]) < 1) {
-        return null;
+export function dateFromInput(text, { signed = false } = {}) {
+    const m = /^(\d{4,}|[+-]\d{6})(-\d{2}-\d{2})$/.exec(text);
+    if (!m || m[1] === "-000000" || (!signed && (!/^\d/.test(text) || Number(m[1]) < 1))) return null;
+    const iso = `${isoYear(Number(m[1]))}${m[2]}`;
+    const ms = dayMs(iso);
+    // Round-tripping rejects impossible days and dates outside Date's range.
+    return Number.isNaN(ms) || isoDay(ms) !== iso ? null : iso;
+}
+
+/**
+ * A target line's value as typed (Display -> Reference lines): a number as a filter's value reads it
+ * (numbers.js), or for a value shown in percent a percentage, "25%": a share, 0.25, or 25 where the
+ * value counts in percent itself (format percent100). null when it is no number.
+ * @param {string} text
+ * @param {string} locale
+ * @param {string | undefined} format  the value's format (toSeries)
+ * @returns {number | null}
+ */
+export function parseTarget(text, locale, format) {
+    const percent = /^(.*?)[\s\u00a0\u202f]*%$/.exec(String(text ?? "").trim());
+    if (!percent) {
+        return parseNumber(text, locale);
     }
-    const iso = `${isoYear(Number(m[1]))}-${m[2]}-${m[3]}`;
-    // a day the month does not have (30 February) reads as another day
-    return Number.isNaN(dayMs(iso)) || isoDay(dayMs(iso)) !== iso ? null : iso;
+    // "%" only for a value shown in percent: elsewhere a share would be a guess
+    const n = /^percent/.test(format ?? "") ? parseNumber(percent[1], locale) : null;
+    return n === null ? null : /^percent100/.test(format ?? "") ? n : n / 100;
+}
+
+/**
+ * What the small menu at a clicked bar, point or slice offers (#53): "Show the rows", then for the
+ * category's item and for the series' item
+ * "Only …" and "Without …". Each is the field's pick (setItemFilter): Only keeps that item, Without
+ * leaves it out of what is picked now. An entry that would change nothing, or leave nothing, is left
+ * out. "Show the rows" is left out for a slice, which adds up every column, and when the rows go
+ * nowhere (`options.showRows`).
+ * @param {any} view
+ * @param {{ rowPath: any[], colPath: any[], valueIndex: number, value: unknown, slice?: boolean }} point
+ * @param {import("pivotkit-core").Encoded} encoded
+ * @param {any} labels
+ * @param {string} locale
+ * @param {{ showRows?: boolean, limits?: Partial<import("pivotkit-core").Limits> }} [options]  `limits`: the host's (LimitsContext); `showRows`: whether a value's rows go anywhere, the
+ *   drill-down panel or the host's onCellClick (default true)
+ * @returns {Array<{ id: string, text: string, field?: string, change?: () => { view: any, note: any } }>}
+ */
+export function pointActions(view, point, encoded, labels, locale, { showRows = true, limits } = {}) {
+    /** @type {Array<{ id: string, text: string, field?: string, change?: () => { view: any, note: any } }>} */
+    const out = point.slice || !showRows ? [] : [{ id: "rows", text: labels.pointRows }];
+    const add = (axis, field, key) => {
+        const info = itemsOf(encoded, field, { view, locale, labels: labels.core, limits });
+        if (!info) {
+            return;
+        }
+        const all = info.items.map((i) => i.value);
+        const item = info.items.find((i) => i.value === key)?.label ?? String(key);
+        const shown = selectedItems(view, field, all);
+        const name = fieldLabel(field, labels.core);
+        const note = { step: "filter", field: name };
+        if (shown.length > 1) {
+            // the field's name goes with each entry: with two fields on an axis, "Only Software" is
+            // Software of Category in every region, not only in the bar's
+            out.push({ id: `only-${axis}`, text: fill(labels.pointOnly, { item }), field: name, change: () => ({ view: setItemFilter(view, field, [key], all), note }) });
+            out.push({ id: `without-${axis}`, text: fill(labels.pointWithout, { item }), field: name, change: () => ({ view: setItemFilter(view, field, shown.filter((v) => v !== key), all), note }) });
+        }
+    };
+    if (point.rowPath.length && view.rows.length >= point.rowPath.length) {
+        add("row", view.rows[point.rowPath.length - 1], point.rowPath[point.rowPath.length - 1]);
+    }
+    if (point.colPath.length && view.cols.length >= point.colPath.length) {
+        add("col", view.cols[point.colPath.length - 1], point.colPath[point.colPath.length - 1]);
+    }
+    return out;
 }

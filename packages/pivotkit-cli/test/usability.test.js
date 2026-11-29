@@ -1,5 +1,5 @@
-// What a person reads when something is wrong or right, as found by a usability review of the CLI:
-// the owner's case (the table's own CSV given as --data), the fields a view needs and the data has,
+// What a person reads when something is wrong or right: the table's own CSV given as --data in
+// place of the data, the fields a view needs and the data has,
 // what --lenient did, an output name that contradicts --format, a line that says what was written,
 // --verbose, the value that made a column text, where a view is not JSON, the way to the help, the
 // options a command's help lists, a missing directory, --limit, --version --json and the report's
@@ -11,8 +11,8 @@ import { join } from "node:path";
 import { main } from "../src/cli.js";
 import { run, tempDir } from "./helpers.js";
 
-/** The weather example and the table's own CSV of its view (Export → Table as CSV), as the owner had them. */
-async function ownerDir() {
+/** The weather example and the table's own CSV of its view (Export → Table as CSV), side by side. */
+async function tableCsvDir() {
     const dir = tempDir();
     assert.equal((await run(["example", "weather", "-q"], { cwd: dir })).code, 0);
     assert.equal((await run(["render", "weather.pivotkit.json", "--data", "weather.csv", "-o", "pivotkit-weather.csv", "-q"], { cwd: dir })).code, 0);
@@ -20,18 +20,18 @@ async function ownerDir() {
 }
 
 test("the table's own CSV as --data: one error first, the view's fields and the data's, what the file looks like and what to use", async () => {
-    const dir = await ownerDir();
+    const dir = await tableCsvDir();
     const r = await run(["render", "weather.pivotkit.json", "--data", "pivotkit-weather.csv", "-o", "out.html"], { cwd: dir });
     assert.equal(r.code, 1);
     const lines = r.stderr.trimEnd().split("\n");
     assert.match(lines[0], /^error dataMismatch: pivotkit-weather\.csv does not have the fields the view uses$/);
     assert.match(r.stderr, /^ {2}the view uses: City, Date, Mean °C$/m);
-    assert.match(r.stderr, /^ {2}the data has: Date by month of year, Jan, Feb, .*, Dec, Grand Total$/m);
+    assert.match(r.stderr, /^ {2}the data has: Month, Jan, Feb, .*, Dec, Grand Total$/m);
     assert.match(r.stderr, /looks like an exported pivot result \("Grand Total", "Average of Mean °C"\), not the rows the report was made from/);
     assert.match(r.stderr, /^ {2}in the report, take Export → Source data → All rows as CSV, and give that file to --data$/m);
     // the errors that follow from it are counted, not repeated
     assert.doesNotMatch(r.stderr, /unknownField/);
-    assert.match(r.stderr, /^ {2}and 3 more errors from the missing fields \(--json lists them\)$/m);
+    assert.match(r.stderr, /^ {2}and 2 more errors from the missing fields \(--json lists them\)$/m);
     assert.match(lines.at(-1), /^nothing written: the view has errors\.$/);
     assert.equal(existsSync(join(dir, "out.html")), false);
     // --json: the mismatch first, every finding kept
@@ -40,7 +40,7 @@ test("the table's own CSV as --data: one error first, the view's fields and the 
     assert.equal(errors[0].code, "dataMismatch");
     assert.deepEqual(errors[0].missing, ["City", "Date", "Mean °C"]);
     assert.equal(errors[0].pivotResult, true);
-    assert.deepEqual(errors.slice(1).map((f) => f.code).sort(), ["groupingNameTaken", "unknownField", "unknownField"]);
+    assert.deepEqual(errors.slice(1).map((f) => f.code).sort(), ["groupingNoSource", "unknownField", "unknownField", "unknownField", "unknownField"]);
     // validate says the same
     const valid = await run(["validate", "weather.pivotkit.json", "--data", "pivotkit-weather.csv"], { cwd: dir });
     assert.equal(valid.code, 1);
@@ -143,9 +143,9 @@ test("a view that is not JSON: where it stops being JSON", async () => {
 test("a usage error ends with the way to the command's help", async () => {
     const r = await run(["render", "--formt", "csv"]);
     assert.equal(r.code, 2);
-    assert.match(r.stderr.trimEnd(), /; see "pivotkit help render"$/);
+    assert.match(r.stderr.trimEnd(), / run "pivotkit render --help"$/);
     const missing = await run(["render", '{"rows":["Region"]}'], { cwd: tempDir() });
-    assert.match(missing.stderr.trimEnd(), /see "pivotkit help render"$/);
+    assert.match(missing.stderr.trimEnd(), /; run "pivotkit render --help"$/);
 });
 
 test("a command's help lists only the options it uses", async () => {
@@ -156,7 +156,7 @@ test("a command's help lists only the options it uses", async () => {
     assert.ok(!validate.includes("--now"));
     assert.ok(validate.includes("--time-zone"));
     assert.ok((await run(["help", "render"])).stdout.includes("--now"));
-    // still accepted where they do nothing, as before (scripts pass them to every command)
+    // accepted where they do nothing: scripts pass them to every command
     assert.equal((await run(["validate", '{"rows":[]}', "--now", "2026-01-01", "--data", "-", "--data-format", "csv"], { input: "A\n1\n" })).code, 0);
 });
 
@@ -189,7 +189,7 @@ test("--version --json: the versions and the environment a bug report needs", as
     assert.equal(v.environment.limits.rows, 1_000_000);
     const odd = JSON.parse((await run(["--version", "--json"], { env: { PIVOTKIT_TIME_ZONE: "Mars/Olympus" } })).stdout);
     assert.equal(odd.environment.timeZone.known, false);
-    // without --json: one line, as before
+    // without --json: one line
     assert.match((await run(["--version"])).stdout, /^pivotkit-cli \S+ \(pivotkit-report \S+, pivotkit-core \S+\)\n$/);
 });
 
@@ -235,10 +235,10 @@ test("a field of the view file missing, one new field of its type in the data: r
 });
 
 test("--lenient over a data mismatch: every error counted, and that the report cannot show the data", async () => {
-    const dir = await ownerDir();
+    const dir = await tableCsvDir();
     const r = await run(["render", "weather.pivotkit.json", "--data", "pivotkit-weather.csv", "-o", "out.html", "--lenient"], { cwd: dir });
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /^wrote out\.html despite 4 errors \(--lenient\): the data lacks the view's fields, so the report shows none of them$/m);
+    assert.match(r.stderr, /^wrote out\.html despite 6 errors \(--lenient\): the data lacks the view's fields, so the report shows none of them$/m);
     // the way back to the data, also when the file is at hand
     assert.match(r.stderr, /^ {2}or give --data the file the report was made from, if you have it$/m);
 });

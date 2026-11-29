@@ -1,5 +1,5 @@
-// Bugs the reviews of the built server found, each a test that failed before its fix: a padded field
-// name past the policy, counts in a cut chart's or a limit's message, a readable output directory, a
+// Edges of the policy, the files and the sign-in that once let through what they should not; each
+// test failed before its fix: a padded field name past the policy, counts in a cut chart's or a limit's message, a readable output directory, a
 // file: path past a source's scopes, an operator's file name in an error, a parser's quote of a file,
 // a worker's hidden count, a caller without a token, the body read before the token.
 import { test } from "node:test";
@@ -40,7 +40,10 @@ test("a cut chart and a limit say no count for a view over a summary field", () 
         assert.equal(chart.isError, false);
         const many = await call(client, "render_view", { source: "people", view: { rows: ["Name"] }, format: "csv" });
         assert.match(many.text, /^LIMIT_EXCEEDED: the report is over a limit of the server \(limits\.groups\)/);
-        assert.doesNotMatch(many.text, /\d{2}/);
+        // the message ends with the call's id (random letters and digits, no count): the rest holds no count
+        const [message, id] = many.text.split(/ \(request id ([A-Za-z0-9_-]{11})\)$/);
+        assert.match(id ?? "", /^[A-Za-z0-9_-]{11}$/, many.text);
+        assert.doesNotMatch(message, /\d{2}/);
     });
 });
 
@@ -50,7 +53,7 @@ test("chartCut and tableCut findings are left out for a view over a summary fiel
         const r = await call(client, "render_view", { source: "people", view: { rows: ["Name"], values: [{ field: "Salary", agg: "sum" }], display: "chart" }, format: "svg" });
         assert.equal(r.data.ok, true);
         assert.deepEqual(r.data.findings.filter((f) => f.code === "chartCut"), []);
-        assert.doesNotMatch(r.text, /60|50 of/);
+        assert.doesNotMatch(r.text, /\b(60|50) of\b/);
     });
 });
 

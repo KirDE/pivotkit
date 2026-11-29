@@ -1,6 +1,6 @@
 {
   "name": "pivotkit-server",
-  "version": "0.1.1",
+  "version": "0.7.0",
   "description": "pivotkit's reports over HTTP: a REST service with an OpenAPI 3.1 document, and the shared core of the MCP server (sources, exposure policy with profiles, workers, output, token or OAuth sign-in). One command for the REST service, the MCP server and the CLI.",
   "license": "MIT",
   "author": "eizedev <oss@eize.dev>",
@@ -39,41 +39,56 @@
       "default": "./src/rest/index.js"
     },
     "./policy": {
-      "types": "./types/policy.d.ts",
-      "default": "./src/policy.js"
+      "types": "./types/policy-entry.d.ts",
+      "default": "./src/policy-entry.js"
+    },
+    "./internal": {
+      "types": "./types/internal.d.ts",
+      "default": "./src/internal.js"
     },
     "./package.json": "./package.json"
   },
   "files": [
     "bin",
     "src",
+    "viewer",
     "types",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.js\"",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/*.test.js\"",
+    "test": "node ../../scripts/test-run.js node --test \"test/**/*.test.js\"",
+    "coverage": "node ../../scripts/test-run.js node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/**/*.test.js\"",
     "types": "tsc -p .",
+    "bench:records": "node --expose-gc bench/records.js",
     "test:types": "tsc -p test/types",
     "prepack": "npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
   },
   "dependencies": {
     "echarts": "6.1.0",
-    "jose": "6.2.17",
-    "pivotkit-cli": "^0.2.1",
-    "pivotkit-core": "^0.6.1",
-    "pivotkit-report": "^0.2.1",
-    "pivotkit-xlsx": "^0.3.1"
+    "jose": "6.2.18",
+    "pivotkit-core": "^0.12.0",
+    "pivotkit-node": "^0.3.0",
+    "pivotkit-report": "^0.8.0",
+    "pivotkit-xlsx": "^0.9.0"
+  },
+  "peerDependencies": {
+    "pivotkit-element": "^0.12.0"
+  },
+  "peerDependenciesMeta": {
+    "pivotkit-element": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",
-    "@types/node": "22.20.4",
-    "pivotkit-mcp": "0.1.1"
+    "@types/node": "24.19.2",
+    "pivotkit-cli": "0.8.0",
+    "pivotkit-mcp": "0.7.0"
   },
   "types": "./types/index.d.ts",
   "publishConfig": {

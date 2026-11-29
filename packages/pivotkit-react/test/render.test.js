@@ -6,6 +6,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { PivotReport } from "pivotkit-react";
 import { LABELS } from "pivotkit-react/labels";
+import { NOTICE_IDS, TIP_IDS } from "../src/tip-state.js";
 
 const rows = [
     { Region: "North", Product: "A", Units: 3 },
@@ -24,9 +25,12 @@ function render(props) {
     }
 }
 
-test("the package exports the component, and the labels from pivotkit-react/labels with every text", async () => {
+test("the package exports the component and the tip ids, and the labels from pivotkit-react/labels with every text", async () => {
     const mod = await import("pivotkit-react");
-    assert.deepEqual(Object.keys(mod).sort(), ["PivotReport"]);
+    assert.deepEqual(Object.keys(mod).sort(), ["NOTICE_IDS", "PivotReport", "TIP_IDS"]);
+    // the ids of the tips' table, for a host that checks a `tips` list (#720)
+    assert.deepEqual([mod.TIP_IDS, mod.NOTICE_IDS], [TIP_IDS, NOTICE_IDS]);
+    // the report's languages; a new one is added here too (AGENTS.md, "Adding a language")
     assert.deepEqual(Object.keys(LABELS), ["en", "de"]);
     // the first load's texts and the menus' (loaded with the menus) in one object
     assert.deepEqual([LABELS.en.zones.rows, LABELS.en.cancel, LABELS.de.showAsNames.runningTotal], ["Rows", "Cancel", "Laufende Summe"]);
@@ -105,4 +109,61 @@ test("a server render offers Enlarge but no Full screen (known in the browser on
     const html = renderToString(React.createElement(PivotReport, { data: [{ Region: "North", Units: 3 }], defaultView: { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] } }));
     assert.match(html, /data-testid="enlarge"/);
     assert.doesNotMatch(html, /data-testid="full-screen"/);
+});
+
+test("multiple footer ranges visibly name their host-labelled date sources", () => {
+    const {html, errors} = render({
+        data: [{Order:"2024-01-01",Ship:"2024-02-01",Units:1}],
+        view: {rows:["Order"],filters:[{field:"Ship",type:"compare",op:">=",value:"2024-01-01"}],values:[{field:"Units",agg:"sum"}]},
+        fieldDefaults: {Order:{label:"Order Date"},Ship:{label:"Ship Date"}}
+    });
+    assert.deepEqual(errors,[]);
+    assert.match(html,/Order Date: /);
+    assert.match(html,/Ship Date: /);
+});
+
+test("invalid locale with date fields renders the controlled error instead of throwing", () => {
+    const {html} = render({data:[{Date:"2024-01-01",Amount:1}], locale:"invalid_locale", defaultView:{rows:["Date"],values:[{field:"Amount",agg:"sum"}]}});
+    assert.match(html, /role="alert"/);
+});
+
+test("layout limit failures retain computed date field metadata", () => {
+    const {html} = render({data:[{Date:"2024-01-01",Amount:1}], limits:{work:1}, defaultView:{rows:["Date"],values:[{field:"Amount",agg:"sum"}]}});
+    assert.match(html, /role="alert"/);
+    assert.match(html, /data-testid="field-info"/);
+});
+
+// A bundler (esbuild, Vite, webpack) drops an import of a file that package.json's "sideEffects"
+// leaves out, and esbuild warns. dist/ imports some chunks only to keep its modules' order
+// ("import './x.js'"): each of them must be listed.
+test("every file dist/ imports for its effects is listed in sideEffects", async () => {
+    const { readFile, readdir } = await import("node:fs/promises");
+    const dist = new URL("../dist/", import.meta.url);
+    const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+    const listed = pkg.sideEffects.map((pattern) => new RegExp(`^${pattern.replace(/[.]/g, "\\.").replace(/\*/g, "[^/]*")}$`));
+    const files = (await readdir(dist, { recursive: true })).filter((f) => f.endsWith(".js"));
+    const bare = [];
+    for (const file of files) {
+        const code = await readFile(new URL(file, dist), "utf8");
+        for (const m of code.matchAll(/^import\s*"(\.{1,2}\/[^"]+)"/gm)) {
+            bare.push(`./dist/${new URL(m[1], new URL(file, "file:///x/")).pathname.slice(3)}`);
+        }
+    }
+    assert.ok(bare.length > 0, "dist/ imports no file for its effects: the check would prove nothing");
+    for (const file of bare) {
+        assert.ok(listed.some((re) => re.test(file)), `${file} is imported for its effects but not listed in sideEffects`);
+    }
+});
+
+test("German texts and the tips' table are part of the package's first render: dist/index.js imports dist/deferred.js, which has them", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const index = await readFile(new URL("../dist/index.js", import.meta.url), "utf8");
+    // a file of its own next to index.js, so pivotkit-element can bundle deferred-late.js in its place
+    assert.match(index, /^import \{[^}]*\bDEFERRED\b[^}]*\} from "\.\/deferred\.js";/m);
+    const { DEFERRED } = await import("../dist/deferred.js");
+    assert.equal(DEFERRED.loadTips, null);
+    assert.deepEqual(Object.keys(DEFERRED.loadLabels), []);
+    const late = await import("../dist/deferred-late.js");
+    assert.equal(late.DEFERRED.tips, null);
+    assert.deepEqual(Object.keys(late.DEFERRED.loadLabels), ["de"]);
 });

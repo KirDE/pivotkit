@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computePivot, emptyView, encode, migrate, normalize, toGrid, validate, VIEW_ISSUE_CODES, VIEW_VERSION } from "../src/index.js";
-import { SALES } from "./fixtures.js";
+import { SALES, random } from "./fixtures.js";
 import { ISSUE_CASES, issuesOf } from "./issue-cases.js";
-import { VIEW_ISSUES } from "../src/view.js";
+import { VIEW_ISSUES, runMigrations } from "../src/view.js";
 
 const data = encode(SALES);
 /** The normalized view alone; the issues are checked through validate(). */
@@ -124,8 +124,16 @@ test("filter, sort and collapsed entries are checked against the field types", (
         sort: [{ field: "Region", by: "value", value: { field: "Region", agg: "sum" } }],
         collapsed: { rows: [["North"], ["North", "A"], "North"] }
     }, data);
-    const messages = errors.map((e) => `${e.path}: ${e.message}`);
-    assert.equal(messages.length, 8, messages.join("\n"));
+    assert.deepEqual(errors.map((e) => [e.path, e.code]), [
+        ["filters[0].items", "itemType"],
+        ["filters[1]", "filterCount"],
+        ["filters[2]", "filterValue"],
+        ["filters[3]", "filterText"],
+        ["filters[4]", "unknownFilterType"],
+        ["sort[0].value", "aggregatorType"],
+        ["collapsed.rows", "collapsedPath"],
+        ["collapsed.rows", "collapsedPath"]
+    ]);
     const n = norm({ filters: [{ field: "Units", type: "include", items: ["abc", 3, "4"] }] }, data);
     assert.deepEqual(n.filters[0].items, [3, 4]);
 });
@@ -139,7 +147,8 @@ test("derived fields cannot shadow columns or chain", () => {
             { name: "B", field: "Units", by: "bin", size: 0 }
         ]
     }, data);
-    assert.equal(errors.length, 3);
+    // Y alone is fine: a column's name taken, a grouping of a grouping and a bin of size 0 are not
+    assert.deepEqual(errors.map((e) => [e.path, e.code]), [["derived[0]", "groupingNameTaken"], ["derived[2]", "groupingNoSource"], ["derived[3]", "binSize"]]);
 });
 
 test("computePivot normalizes what it gets, so a hostile view cannot break it", () => {
@@ -160,8 +169,7 @@ test("a newer version is refused, never read as an older one", () => {
     assert.deepEqual(norm({ rows: ["Region"] }).rows, ["Region"]);
 });
 
-test("migrate runs one step per version up to the current one", async () => {
-    const { runMigrations } = await import("../src/view.js");
+test("migrate runs one step per version up to the current one", () => {
     // a made-up history: version 1 named the rows "rowFields", version 2 the columns "colFields"
     const steps = {
         1: ({ rowFields, ...v }) => ({ ...v, rows: rowFields }),
@@ -204,22 +212,11 @@ test("one locale precedence: the view, then the options, then en-US", () => {
     assert.equal(text(decimal), "15.88");
     assert.equal(text(decimal, { locale: "de-DE" }), "15,88");
     assert.equal(text(decimal, {}, { locale: "de-DE" }), "15,88");
-    assert.equal(text({ ...decimal, formatting: { locale: "fr-CH" } }, { locale: "de-DE" }, { locale: "de-DE" }), "15,88");
+    // the view's en-GB writes a point, the options' de-DE a comma: the view wins in the text too
+    assert.equal(text({ ...decimal, formatting: { locale: "en-GB" } }, { locale: "de-DE" }, { locale: "de-DE" }), "15.88");
     assert.equal(toGrid(computePivot(data, { ...decimal, formatting: { locale: "en-GB" } }), { locale: "de-DE" }).locale, "en-GB");
     assert.equal(toGrid(computePivot(data, decimal)).locale, "en-US");
 });
-
-/** A deterministic random generator (mulberry32). */
-function random(seed) {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
 
 test("fuzz: normalize never throws, its output is valid and normalizes to itself", () => {
     const rnd = random(7);
@@ -264,16 +261,73 @@ test("a custom sort order: listed items first in their order, the rest by label,
     assert.deepEqual(validate({ rows: ["Region"], sort: [{ field: "Region", by: "custom" }] }, data).errors.map((e) => e.path), ["sort[0].items"]);
 });
 
+test("a switch that is not true or false and a section that is not an object are reported, never dropped silently", () => {
+    const bad = normalize({ totals: { grandTotalRow: "no" }, chart: { stacked: "yes", referenceLines: { trend: 1 } } }, data);
+    assert.deepEqual(bad.issues.map((i) => [i.path, i.code]), [["totals.grandTotalRow", "notSwitch"], ["chart.stacked", "notSwitch"], ["chart.referenceLines.trend", "notSwitch"]]);
+    assert.equal(bad.view.totals.grandTotalRow, emptyView().totals.grandTotalRow);
+    assert.equal(bad.view.chart.stacked, false);
+    for (const key of ["chart", "formatting", "collapsed"]) {
+        const got = normalize({ [key]: "abc" }, data);
+        assert.deepEqual(got.issues.map((i) => [i.path, i.code, i.params.value]), [[key, "notSection", "abc"]], key);
+        assert.deepEqual(got.view[key], emptyView()[key], key);
+    }
+    assert.deepEqual(normalize({ chart: { referenceLines: [] } }, data).issues.map((i) => i.path), ["chart.referenceLines"]);
+    // null is "not given", as for a section; the value an issue quotes has no direction characters
+    assert.deepEqual(normalize({ chart: { stacked: null }, totals: { rowSubtotals: null } }, data).issues, []);
+    assert.equal(normalize({ chart: { stacked: "a\u202eb" } }, data).issues[0].params.value, "ab");
+});
+
+test("settings earlier versions dropped without a word are warnings, so a strict check still takes the view", () => {
+    const view = {
+        rows: ["Region"],
+        values: [{ field: "Units", agg: "sum", showAs: { type: "percentOfRowTotal", axis: "columns" } }],
+        sort: [{ field: "Region", by: "size", order: "descending" }],
+        totals: { grandTotalRow: "false" },
+        collapsed: [],
+        chart: "bar",
+        formatting: "de-DE"
+    };
+    const got = validate(view, data);
+    assert.equal(got.valid, true);
+    assert.deepEqual(got.warnings.map((i) => [i.path, i.code]), [
+        ["values[0].showAs.axis", "unknownSetting"],
+        ["sort[0].by", "unknownSetting"],
+        ["sort[0].order", "unknownSetting"],
+        ["totals.grandTotalRow", "notSwitch"],
+        ["collapsed", "notSection"],
+        ["chart", "notSection"],
+        ["formatting", "notSection"]
+    ]);
+    // the value is still dropped for its default
+    const n = normalize(view, data).view;
+    assert.deepEqual([n.values[0].showAs.axis, n.sort[0].by, n.sort[0].order, n.totals.grandTotalRow], ["rows", "label", "asc", true]);
+    // null is "not given" for them, as before they were reported
+    const nulls = { rows: ["Region"], values: [{ field: "Units", agg: "sum", showAs: { type: "runningTotal", axis: null } }], sort: [{ field: "Region", by: null, order: null }] };
+    assert.deepEqual(normalize(nulls, data).issues, []);
+});
+
+test("a choice of the display or the chart that is not allowed is an error, null included, as the schema refuses it", () => {
+    for (const v of [{ display: null }, { display: "radar" }, { chart: { type: null } }, { chart: { legend: null } }]) {
+        assert.deepEqual(validate(v, data).errors.map((i) => [i.code, i.severity]), [["unknownSetting", "error"]], JSON.stringify(v));
+    }
+});
+
+test("an issue cuts a long reference line target it quotes, as it cuts any value", () => {
+    const issue = normalize({ chart: { referenceLines: { target: "x".repeat(5000) } } }, data).issues[0];
+    assert.equal(issue.code, "unknownSetting");
+    assert.ok(issue.message.length < 130, issue.message.length);
+});
+
 test("chart display settings: value labels, legend, title and smooth lines, checked against fixed lists", () => {
-    assert.deepEqual(emptyView().chart, { type: "auto", stacked: false, horizontal: false, valueLabels: "auto", legend: "auto", title: null, smooth: false, axisLabels: "auto", groupLabels: "auto", labelPosition: "outside" });
-    const chart = { type: "pie", valueLabels: "both", legend: "right", title: "  Units by region ", smooth: true, labelPosition: "inside" };
-    assert.deepEqual(norm({ chart }).chart, { type: "pie", stacked: false, horizontal: false, valueLabels: "both", legend: "right", title: "Units by region", smooth: true, axisLabels: "auto", groupLabels: "auto", labelPosition: "inside" });
+    assert.deepEqual(emptyView().chart, { type: "auto", stacked: false, horizontal: false, valueLabels: "auto", legend: "auto", title: null, smooth: false, axisLabels: "auto", groupLabels: "auto", labelPosition: "outside", tooltip: "auto", zoom: "auto", stackPercent: false, hidden: [], referenceLines: { average: false, trend: false, target: null, extremes: false }, colors: [], tooltipShare: false });
+    const chart = { type: "pie", valueLabels: "both", legend: "right", title: "  Units by region ", smooth: true, labelPosition: "inside", tooltip: "axis" };
+    assert.deepEqual(norm({ chart }).chart, { ...emptyView().chart, type: "pie", valueLabels: "both", legend: "right", title: "Units by region", smooth: true, labelPosition: "inside", tooltip: "axis" });
     assert.equal(norm({ chart: { type: "donut" } }).chart.type, "donut");
     assert.deepEqual(validate({ chart }, data), { valid: true, errors: [], warnings: [] });
     // unknown settings fall back to their defaults and are reported
     const bad = normalize({ chart: { valueLabels: "everything", legend: "left", title: 42, smooth: "yes", labelPosition: "above" } }, data);
     assert.deepEqual(bad.view.chart, emptyView().chart);
-    assert.deepEqual(bad.issues.map((i) => i.path), ["chart.valueLabels", "chart.legend", "chart.labelPosition", "chart.title"]);
+    assert.deepEqual(bad.issues.map((i) => i.path), ["chart.valueLabels", "chart.legend", "chart.smooth", "chart.labelPosition", "chart.title"]);
     assert.equal(norm({ chart: { title: "x".repeat(300) } }).chart.title, null);
     assert.equal(norm({ chart: { title: "   " } }).chart.title, null);
     // a view of before these settings reads with their defaults
@@ -345,7 +399,7 @@ test("every issue carries a severity: errors leave a part out, warnings keep it"
     assert.equal(valid, true);
     assert.deepEqual(errors, []);
     assert.deepEqual(warnings, [{
-        path: "filters[0].items", message: 'item "north" is no item of "Region"; did you mean "North"?', code: "itemCase", severity: "warning",
+        path: "filters[0].items", message: 'item "north" is no item of "Region": the data spells it otherwise', code: "itemCase", severity: "warning",
         params: { field: "Region", value: "north", suggestion: "North" }
     }]);
     // the item stays as it was written: a warning changes nothing
@@ -406,4 +460,54 @@ test("a key inside a part of the view that this version does not know is a warni
         ["formatting.timezone", "timeZone"]
     ]);
     assert.ok(warnings.every((w) => w.code === "unknownKey" && w.severity === "warning"));
+});
+
+// Guard for "say in plain words what was dropped": every leaf of a full view, given a value of a
+// wrong kind, gives an issue, is taken as given, or leaves the view as it was. A section added to the
+// view belongs in `full` too, or this guard does not see it. null is no wrong value: it means "not
+// given", and the default without an issue is what it asks for.
+test("a wrong value anywhere in a view gives an issue or changes nothing", () => {
+    const full = {
+        version: VIEW_VERSION,
+        rows: ["Region", "Month"],
+        cols: ["Product"],
+        derived: [{ name: "Month", field: "Date", by: "month" }],
+        values: [{ field: "Units", agg: "sum", label: "Units sold", showAs: { type: "runningTotal", axis: "rows" }, format: "number", conditional: { type: "dataBar", color: "#336699" } }],
+        filters: [{ field: "Rep", type: "in", items: ["Ann"], blanks: "exclude" }],
+        sort: [{ field: "Region", by: "value", order: "desc" }],
+        totals: { grandTotalRow: true, grandTotalColumn: false, rowSubtotals: true, colSubtotals: false },
+        collapsed: { rows: [["North"]], cols: [] },
+        display: "table",
+        chart: { type: "bar", stacked: true, horizontal: false, valueLabels: "both", legend: "right", title: "Units", smooth: false, hidden: ["A"], colors: [{ name: "North", color: "#E3000F" }], referenceLines: { average: true, trend: false, target: 3, extremes: false }, tooltipShare: false },
+        formatting: { locale: "de-DE", weekStart: 1 }
+    };
+    const base = normalize(full, data);
+    assert.deepEqual(base.issues, [], "the full view is valid");
+    const leaves = [];
+    const walk = (node, path) => {
+        if (node !== null && typeof node === "object") {
+            for (const [k, v] of Object.entries(node)) walk(v, [...path, k]);
+        } else if (path.length > 0 && path[0] !== "version") {
+            leaves.push(path);
+        }
+    };
+    walk(full, []);
+    const silent = [];
+    for (const path of leaves) {
+        for (const wrong of ["zz", 5, [], {}, true]) {
+            const view = structuredClone(full);
+            let at = view;
+            for (const k of path.slice(0, -1)) at = at[k];
+            if (JSON.stringify(at[path.at(-1)]) === JSON.stringify(wrong)) continue;
+            at[path.at(-1)] = wrong;
+            const got = normalize(view, data);
+            let kept = got.view;
+            for (const k of path) kept = kept?.[k];
+            // a value taken as given is no drop (true for a switch, 5 for a target, an item the data
+            // lacks), nor is one converted to the field's type (the item 5 of a text field is "5")
+            const taken = JSON.stringify(kept) === JSON.stringify(wrong) || (typeof wrong !== "object" && kept === String(wrong));
+            if (got.issues.length === 0 && !taken && JSON.stringify(got.view) !== JSON.stringify(base.view)) silent.push(`${path.join(".")} = ${JSON.stringify(wrong)}`);
+        }
+    }
+    assert.deepEqual(silent, []);
 });

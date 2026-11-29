@@ -3,7 +3,8 @@
 // Escape or the left arrow to the row it came from, Escape on the first level closes the menu and the
 // focus goes back to its button, Tab closes it and moves on; levels with form controls are groups
 // with a heading; the search finds a choice in any level. Every test fails without its feature.
-import { chipMenu, chips, expect, openLevel, openZones, tableRows, test, toolbar } from "./fixtures.js";
+import { SEARCH_HITS } from "../../packages/pivotkit-react/src/menu-topics.js";
+import { chipMenu, chips, expect, openLevel, openZones, tableRows, test, textOf, toolbar } from "./fixtures.js";
 
 /** The data-testid of the focused element, inside a shadow root too. */
 const focused = (page) => page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
@@ -72,8 +73,8 @@ test.describe("a field's menu by keyboard", () => {
         await expect(menu.getByTestId("topic-state-group")).toHaveText("● Month");
         await openLevel(menu, "group");
         await expect(menu.getByTestId("level-title")).toHaveText("Created by month › Group");
-        await expect(menu.getByText("Along the time line")).toBeVisible();
-        await expect(menu.getByText("Same period every year")).toBeVisible();
+        await expect(menu.getByText("One item per period")).toBeVisible();
+        await expect(menu.getByText("Same period, years combined")).toBeVisible();
         // the unit in use takes the focus
         await expect(menu.getByTestId("group-yearMonth")).toBeFocused();
         // one column: the items one below the other, each hint on its right
@@ -81,10 +82,13 @@ test.describe("a field's menu by keyboard", () => {
         expect(a.x).toBe(b.x);
         expect(b.y).toBeGreaterThan(a.y);
         const hint = menu.getByTestId("group-quarter").locator(".pk-item-hint");
-        await expect(hint).toHaveText("Q1 of every year");
+        await expect(hint).toHaveText("Q1–Q4 · 2 years together");
         expect(parseFloat(await hint.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
         await menu.getByTestId("group-quarter").click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Created by quarter of year"]);
+        // the table's title names the combined years; the chip keeps the plain name
+        await expect(page.getByTestId("pivot-table")).toContainText("2025–2026 combined");
+        await expect(page.locator('[data-zone="rows"] .pk-chip-name')).not.toContainText("combined");
     });
 });
 
@@ -120,10 +124,10 @@ test.describe("screen readers", () => {
         await expect(menu.getByRole("status")).toContainText("All 5 items shown");
     });
 
-    test("Options is a menu: the totals and help as switches (menuitemcheckbox), off with the reason, the shortcuts a level", async ({ page }) => {
+    test("Table settings is a menu: the totals as switches (menuitemcheckbox), off with the reason", async ({ page }) => {
         await page.goto("?data=sales");
-        await toolbar(page, "options");
-        const menu = page.getByRole("menu", { name: "Options" });
+        await toolbar(page, "table-settings");
+        const menu = page.getByRole("menu", { name: "Table settings" });
         await expect(menu.getByRole("group", { name: "Totals" })).toMatchAriaSnapshot(`
           - group "Totals":
             - menuitemcheckbox "Grand total row" [checked]
@@ -186,6 +190,23 @@ test.describe("the search of a menu", () => {
         await search.press("Escape");
         await expect(search).toHaveValue("");
         await expect(menu.getByTestId("topic-summarize")).toBeVisible();
+    });
+
+    test("says when it shows only the first hits; a narrower search shows all and no hint", async ({ page }) => {
+        await page.goto("?data=sales");
+        await chipMenu(page, "Sum of Revenue");
+        const menu = page.locator(".pk-chip-menu");
+        const search = menu.getByTestId("menu-search");
+        const hits = menu.getByTestId("menu-search-hits").locator('[role^="menuitem"]');
+        const more = menu.getByTestId("menu-search-more");
+        await search.fill("o");
+        await expect(hits).toHaveCount(SEARCH_HITS);
+        await expect(more).toHaveText(textOf("searchMore", { count: SEARCH_HITS }));
+        // "of": fewer hits than fit, all of them shown
+        await search.fill("of");
+        await expect(hits.first()).toContainText("List of distinct values");
+        expect(await hits.count()).toBeLessThan(SEARCH_HITS);
+        await expect(more).toHaveCount(0);
     });
 });
 
@@ -310,7 +331,7 @@ test.describe("what the usability review found", () => {
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
         await chipMenu(page, "Region");
-        await search.fill("compare its total");
+        await search.fill("filter by total");
         await search.press("ArrowDown");
         await page.keyboard.press("Enter");
         await expect(menu.getByTestId("level-title")).toHaveText("Region › Filter");
@@ -329,7 +350,10 @@ test.describe("what the usability review found", () => {
         await page.goto("?data=weather&preset=0");
         await chipMenu(page, "City");
         const menu = page.locator(".pk-chip-menu");
-        const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const settled = async () => {
+            await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+            await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+        };
         await settled();
         const before = await menu.boundingBox();
         await openLevel(menu, "filter");
@@ -362,7 +386,8 @@ test.describe("what the usability review found", () => {
         await page.goto("?data=endoflife&preset=3");
         await chipMenu(page, "Average of Support years", "format");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("format-current")).toHaveText("Number, 1 decimal");
+        // named, with its example as every format has
+        await expect(menu.getByTestId("format-current")).toHaveText("Number, 1 decimal1,234.5");
         await expect(menu.getByTestId("format-current")).toHaveAttribute("aria-checked", "true");
         await expect(menu.getByTestId("format-current")).toBeFocused();
         const xs = await menu.locator('[role="menuitemradio"]').evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
@@ -386,7 +411,7 @@ test.describe("what the usability review found", () => {
         await expect(page.getByTestId("topic-state-sort")).toHaveText("● Largest Sum of Revenue first");
         await expect(page.getByRole("group", { name: "Sort, Largest Sum of Revenue first, changed" })).toBeVisible();
         await page.keyboard.press("Escape");
-        await toolbar(page, "options");
+        await toolbar(page, "table-settings");
         await expect(page.getByTestId("expand-all")).toHaveAttribute("aria-disabled", "true");
         await expect(page.getByTestId("expand-all")).not.toHaveAttribute("aria-checked", /.*/);
     });

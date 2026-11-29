@@ -1,10 +1,8 @@
 # pivotkit-report
 
-Render [pivotkit](https://pivotkit.eize.dev/) views without a browser: a view over rows as an HTML
-report to print or save as PDF, CSV, JSON, an Excel workbook (.xlsx) or the chart as SVG. The same
-table and chart as the report on the screen, from pivotkit-core's engine and exporters; the print
-template is HTML with `{{placeholders}}`, and everything filled into it is escaped. Runs in Node and
-in the browser.
+Render [pivotkit](https://pivotkit.eize.dev/) views without a browser. It turns a view over rows into
+an HTML report to print or save as PDF, CSV, JSON, an Excel workbook (.xlsx) or the chart as SVG. It
+runs in Node and in the browser.
 
 ## Install
 
@@ -12,10 +10,15 @@ in the browser.
 npm install pivotkit-report echarts
 ```
 
-ES modules for Node 22 or later and browsers from Chrome 111, Firefox 113 and Safari 16.4. It depends
-on pivotkit-core (a caret range on the minor version it was released with, see its `package.json`). ECharts (`>=6.1.0 <7`) is an optional peer dependency: only
-the SVG and the chart of an HTML report need it, passed in as `options.echarts`. TypeScript
-declarations are included.
+- ES modules for Node 24 or later and browsers from Chrome 111, Firefox 113 and Safari 16.4.
+- It depends on pivotkit-core with a caret range on the minor version it shipped with. Its
+  `package.json` names the range.
+- ECharts (`>=6.1.0 <7`) is an optional peer dependency. Only the SVG and the chart of an HTML report
+  need it. You pass it in as `options.echarts`.
+- The package includes TypeScript declarations.
+
+pivotkit is 0.x: a minor release can break things. [Versioning](https://pivotkit.eize.dev/versioning/)
+says how each break is marked, [Upgrading](https://pivotkit.eize.dev/getting-started/upgrading/) what to do.
 
 ## Example
 
@@ -24,11 +27,27 @@ import { writeFile } from "node:fs/promises";
 import * as echarts from "echarts";
 import { render } from "pivotkit-report";
 
-const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }], display: "chart" };
-const result = await render(view, rows, { format: "html", echarts, now: "2026-11-13" });
-if (!result.ok) console.warn(result.issues);   // a bad view never throws: its issues come back
-await writeFile("report.html", result.body);  // Uint8Array; result.text for the text formats
+const view = {
+  rows: ["Region"],
+  values: [{ field: "Units", agg: "sum" }],
+  display: "chart"
+};
+const result = await render(view, rows, {
+  format: "html",
+  echarts,
+  now: "2026-11-13"
+});
+// a bad view never throws: its issues come back
+if (!result.ok) console.warn(result.issues);
+// result.body is a Uint8Array; result.text is the same body as text (not for xlsx)
+await writeFile("report.html", result.body);
 ```
+
+## How it works
+
+- Draws the same table and chart as the report on the screen, with pivotkit-core's engine and
+  exporters.
+- Uses HTML with `{{placeholders}}` as the print template, and escapes everything it fills into it.
 
 ## Where in the docs
 

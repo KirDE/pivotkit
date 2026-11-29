@@ -1,4 +1,5 @@
 // Keyboard, focus and screen reader behaviour (WCAG 2.2 AA): every test here fails without its fix.
+import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
 import { chipMenu, chips, expect, tableRows, test, toolbar } from "./fixtures.js";
 
 test.describe("keyboard and focus", () => {
@@ -121,7 +122,7 @@ test.describe("keyboard and focus", () => {
         await expect(page.locator(".pk-popover [data-pk-option]").first()).toBeFocused();
         await page.getByTestId("swap").focus();
         await expect(page.locator(".pk-popover")).toHaveCount(0);
-        await toolbar(page, "options");
+        await toolbar(page, "table-settings");
         await expect(page.locator(".pk-popover")).toHaveCount(1);
         await page.evaluate(() => document.body.focus());
         await page.keyboard.press("Escape");
@@ -145,7 +146,7 @@ test.describe("names, roles and sizes", () => {
     test("Table | Chart are toggle buttons; the table has a name and a described hint", async ({ page }) => {
         await page.goto("?data=sales");
         await expect(page.getByRole("radio")).toHaveCount(0);
-        await expect(page.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("tab", { name: "Table" })).toHaveAttribute("aria-selected", "true");
         const table = page.getByRole("table", { name: "Pivot table" });
         await expect(table).toBeVisible();
         const hint = await table.getAttribute("aria-describedby");
@@ -202,7 +203,8 @@ test.describe("names, roles and sizes", () => {
         await page.getByTestId("field-menu-Lead hours").click();
         await expect(page.getByRole("menuitem", { name: "Add to Values", exact: true })).toHaveCount(0);
         await page.getByRole("menuitem", { name: "Add to Values again" }).click();
-        await expect.poll(() => chips(page, "values")).toEqual(["Count of Ticket", "Average of Lead hours", "Average of Lead hours"]);
+        // the second one is told apart by its number
+        await expect.poll(() => chips(page, "values")).toEqual(["Count of Ticket", "Average of Lead hours", "Average of Lead hours (2)"]);
     });
 
     test("every control is at least 24 by 24 px (WCAG 2.5.8), wide and narrow", async ({ page }) => {
@@ -237,6 +239,8 @@ test.describe("names, roles and sizes", () => {
 
 test.describe("notes", () => {
     test("no note for an add; Undone names the step; notes sit in view, under the table when its end is on screen; a note stays while hovered", async ({ page }) => {
+        // the notes' time is counted on the page's clock
+        await page.clock.install();
         await page.goto("?data=sales");
         await page.locator('.pk-field[data-field="Channel"] .pk-field-name').click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country", "Channel"]);
@@ -253,10 +257,11 @@ test.describe("notes", () => {
             return (await toast.boundingBox()).y - (table.y + table.height);
         }).toBeGreaterThanOrEqual(0);
         await toast.hover();
-        await page.waitForTimeout(6800);
+        await page.clock.fastForward(SHOWN_MS + 800);
         await expect(toast).toBeVisible();
         await page.mouse.move(0, 0);
-        await expect(toast).toHaveCount(0, { timeout: 9000 });
+        await page.clock.fastForward(SHOWN_MS);
+        await expect(toast).toHaveCount(0);
     });
 });
 

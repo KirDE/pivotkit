@@ -2,14 +2,16 @@
 // search entries made from what is typed ("last 3 years", "from 2022").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computePivot, encode, normalize, relativeDateRange } from "pivotkit-core";
-import { LABELS, fill, plural } from "../src/labels.js";
-import { en as menuEn } from "../src/menu-labels.js";
-import { de as menuDe } from "../src/menu-labels-de.js";
-import { QUICK_UNITS, RULES_MAX, RULE_TYPES, filterState, keepsBlanks, rowsInRange, setRuleBlanks, setTopFilter, setLabelFilter, textOn, quickChoice, removeRules, resetFilter, ruleKind, ruleText, setAnchor, setItemFilter, setQuickRange, setRule, setYearsCombined, yearRules } from "../src/menu-ops.js";
+import { PivotkitError, computePivot, encode, normalize, relativeDateRange } from "pivotkit-core";
+import { belowLimits } from "../src/limits-context.js";
+import { fill, plural } from "../src/labels.js";
+// the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
+import "../src/deferred.js";
+import { QUICK_UNITS, RULES_MAX, RULE_TYPES, conditionKind, filterState, itemTotals, keepsBlanks, rowsInRange, setRuleBlanks, setTopFilter, setLabelFilter, textOn, quickChoice, removeRules, resetFilter, ruleKind, ruleText, setAnchor, setItemFilter, setQuickRange, setRule, setYearsCombined, yearRules } from "../src/menu-ops.js";
 import { axisTopics, filterZoneTopics, searchEntries, searchHits } from "../src/menu-topics.js";
-import { compareText, itemRuleText, rangeText, relativeText } from "../src/names.js";
-import { addField, dateSpan, filtersOf, groupField } from "../src/view-ops.js";
+import { compareText, itemRuleText, namedUntil, rangeShare, rangeText, relativeText } from "../src/names.js";
+import { addField, dateSpan, filterZoneFields, filtersOf, groupField, selectedItems } from "../src/view-ops.js";
+import { MENU } from "./helpers.js";
 
 const data = encode([
     { Region: "North", Units: 3, Price: 10, Released: "2019-05-01" },
@@ -17,7 +19,6 @@ const data = encode([
     { Region: "West", Units: 1, Price: 30, Released: "2025-12-20" }
 ]);
 const norm = (v) => normalize(v, data).view;
-const MENU = { en: { ...LABELS.en, ...menuEn }, de: { ...LABELS.de, ...menuDe } };
 const types = new Map([["region", "string"], ["units", "number"], ["price", "number"], ["released", "date"]]);
 const byYear = norm(groupField(norm({ rows: ["Released"] }), "Released", "year", { name: "Released (Year)" }).view);
 const byMonth = norm(groupField(norm({ rows: ["Released"] }), "Released", "yearMonth", { name: "Released (Month)" }).view);
@@ -192,7 +193,8 @@ test("the words of a rule: the chip, the first level and the Filter level say th
     assert.equal(relativeText(r("year", 5), L, "en-US", "UTC", now, span), "last 5 years (2023–2025; 2022, 2026 have no data)");
     assert.equal(relativeText(r("month", 12), L, "en-US", "UTC", now, span), "last 12 months (Dec 2025; 2026 has no data)");
     assert.equal(relativeText(r("year", 1), L, "en-US", "UTC", now, span), "this year (2026 has no data)");
-    assert.equal(relativeText(r("day", 7), L, "en-US", "UTC", now, span), "last 7 days (Nov 3, 2026–Nov 9, 2026 has no data)");
+    // today (Nov 9) is not over: the days without data are named up to yesterday (#586)
+    assert.equal(relativeText(r("day", 7), L, "en-US", "UTC", now, span), "last 7 days (Nov 3, 2026–Nov 8, 2026 has no data)");
     // the data cover the range: the range alone
     assert.equal(relativeText(r("year", 3), L, "en-US", "UTC", "2025-06-01", span), "last 3 years (2023–2025)");
     // a part missing inside a year that has data is written as the unit writes it
@@ -221,9 +223,58 @@ test("the words of a rule: the chip, the first level and the Filter level say th
     assert.equal(filterState(setRule(byYear, YEAR, null, total), YEAR, state, L, "en-US"), "last 5 years (2022–2026), Count of rows > 3");
 });
 
+test("the data's share of a range names no day from today on: they have no data yet (#586)", () => {
+    const L = MENU.en;
+    // Tuesday, Nov 17, 2026: the current week runs from Monday, Nov 16, to Sunday, Nov 22
+    const now = "2026-11-17";
+    const until = (iso) => ({ min: Date.UTC(2025, 0, 1), max: Date.parse(iso) });
+    const weeks = { unit: "week", count: 4 };
+    // the issue's case: data up to yesterday, or up to today, are complete; the range alone
+    assert.equal(relativeText(weeks, L, "en-US", "UTC", now, until("2026-11-16")), "last 4 weeks (Oct 26, 2026–Nov 22, 2026)");
+    assert.equal(relativeText(weeks, L, "en-US", "UTC", now, until("2026-11-17")), "last 4 weeks (Oct 26, 2026–Nov 22, 2026)");
+    assert.equal(relativeText(weeks, MENU.de, "de-DE", "UTC", now, until("2026-11-16")), "letzte 4 Wochen (26.10.2026–22.11.2026)");
+    // past days without rows still warn, named up to yesterday
+    assert.equal(relativeText(weeks, L, "en-US", "UTC", now, until("2026-11-10")), "last 4 weeks (Oct 26, 2026–Nov 10, 2026; Nov 11, 2026–Nov 16, 2026 have no data)");
+    assert.equal(relativeText(weeks, L, "en-US", "UTC", now, until("2026-11-15")), "last 4 weeks (Oct 26, 2026–Nov 15, 2026; Nov 16, 2026 has no data)");
+    assert.equal(relativeText(weeks, MENU.de, "de-DE", "UTC", now, until("2026-11-10")), "letzte 4 Wochen (26.10.2026–10.11.2026; 11.11.2026–16.11.2026 haben keine Daten)");
+    // a range with no past day and no data: today alone, the current week on its Monday
+    assert.equal(relativeText({ unit: "day", count: 1 }, L, "en-US", "UTC", now, until("2026-11-16")), "last 1 day (Nov 17, 2026)");
+    assert.equal(relativeText({ unit: "week", count: 1 }, L, "en-US", "UTC", "2026-11-16", until("2026-11-15")), "last 1 week (Nov 16, 2026–Nov 22, 2026)");
+    // a range without any data names its days up to yesterday, not the days ahead
+    assert.equal(relativeText({ unit: "week", count: 1 }, L, "en-US", "UTC", now, until("2026-11-15")), "last 1 week (Nov 16, 2026 has no data)");
+    assert.equal(relativeText(weeks, L, "en-US", "UTC", now, until("2025-06-30")), "last 4 weeks (Oct 26, 2026–Nov 16, 2026 has no data)");
+    assert.equal(relativeText({ unit: "week", count: 1 }, MENU.de, "de-DE", "UTC", now, until("2026-11-15")), "letzte 1 Woche (16.11.2026 hat keine Daten)");
+    assert.deepEqual(rangeShare({ from: "2026-11-16", to: "2026-11-22" }, "week", until("2026-11-15"), "en-US", now), { none: true, to: "2026-11-16" });
+    // a range wholly before today keeps its end
+    assert.deepEqual(rangeShare({ from: "2026-11-02", to: "2026-11-08" }, "week", until("2026-10-31"), "en-US", now), { none: true });
+    // months and years: the current one is named while its past days have no rows
+    assert.equal(relativeText({ unit: "month", count: 3 }, L, "en-US", "UTC", now, until("2026-10-31")), "last 3 months (Sep 2026–Oct 2026; Nov 2026 has no data)");
+    assert.equal(relativeText({ unit: "month", count: 3 }, L, "en-US", "UTC", "2026-11-01", until("2026-10-31")), "last 3 months (Sep 2026–Nov 2026)");
+    // today in the data's time zone: 11 PM on Nov 16 in New York is Nov 17 in UTC, so Nov 16 is not over
+    const late = new Date("2026-11-17T04:00:00Z");
+    assert.equal(relativeText(weeks, L, "en-US", "America/New_York", late, until("2026-11-15")), "last 4 weeks (Oct 26, 2026–Nov 22, 2026)");
+    assert.equal(relativeText(weeks, L, "en-US", "UTC", late, until("2026-11-15")), "last 4 weeks (Oct 26, 2026–Nov 15, 2026; Nov 16, 2026 has no data)");
+    // data with dates ahead (end-of-life dates), a range ahead as Next keeps: the years after their last date are named
+    assert.deepEqual(rangeShare({ from: "2027-01-01", to: "2036-12-31" }, "year", until("2031-06-30"), "en-US", now), { none: false, data: "2027–2031", missing: ["2032–2036"], count: 5 });
+    // the share alone: with today inside the range, no day from today on is named
+    const range = { from: "2026-10-26", to: "2026-11-22" };
+    assert.equal(rangeShare(range, "week", until("2026-11-16"), "en-US", "2026-11-17"), null);
+    // a range wholly after today on data that ended before it, as Next keeps: the whole range warns
+    assert.deepEqual(rangeShare({ from: "2026-11-23", to: "2026-12-06" }, "week", until("2026-11-16"), "en-US", now), { none: true });
+    assert.deepEqual(rangeShare({ from: "2027-01-01", to: "2029-12-31" }, "year", until("2026-11-16"), "en-US", now), { none: true });
+    // data with a few rows dated after today: every missing day is named, today's week too
+    assert.equal(rangeShare(range, "week", { min: Date.UTC(2025, 0, 1), max: Date.UTC(2026, 10, 18) }, "en-US", now).missing.join(), "Nov 19, 2026–Nov 22, 2026");
+    // namedUntil: yesterday only while the range holds today and the data have no date after today
+    assert.equal(namedUntil(range, until("2026-11-16"), now), "2026-11-16");
+    assert.equal(namedUntil({ from: "2026-11-17", to: "2026-11-30" }, until("2026-11-16"), now), "2026-11-16");
+    assert.equal(namedUntil({ from: "2026-11-23", to: "2026-12-06" }, until("2026-11-16"), now), "2026-12-06");
+    assert.equal(namedUntil(range, until("2026-11-18"), now), "2026-11-22");
+    assert.deepEqual(rangeShare(range, "week", until("2026-11-10"), "en-US", "2026-11-17"), { none: false, data: "Oct 26, 2026–Nov 10, 2026", missing: ["Nov 11, 2026–Nov 16, 2026"], count: 2 });
+});
+
 test("search: quick choices with the count typed, a year compared, and the rules by name; they apply at once", () => {
     const topics = axisTopics({ view: byYear, zone: "rows", index: 0, field: YEAR, types, labels: MENU.en, locale: "en-US", encoded: data });
-    const hits = (q) => searchHits(searchEntries(topics, q), q, "en-US");
+    const hits = (q) => searchHits(searchEntries(topics, q), q, "en-US").hits;
     const years = relativeDateRange("year", 2);
     const last2 = hits("last 2 years")[0];
     // the words of the chip, with a capital (the data's share of the range included)
@@ -234,42 +285,82 @@ test("search: quick choices with the count typed, a year compared, and the rules
     assert.deepEqual(filtersOf(last2.choice.change().view, YEAR, RULE_TYPES), [{ field: YEAR, type: "relative", unit: "year", count: 2, not: false, blanks: "exclude" }]);
     // a range counted back from the latest record (2025): the search's choices count from it too
     const anchored = axisTopics({ view: setQuickRange(byYear, YEAR, { unit: "year", count: 1, anchor: "latest" }), zone: "rows", index: 0, field: YEAR, types, labels: MENU.en, locale: "en-US", encoded: data });
-    const hit = searchHits(searchEntries(anchored, "last 3 years"), "last 3 years", "en-US")[0];
+    const hit = searchHits(searchEntries(anchored, "last 3 years"), "last 3 years", "en-US").hits[0];
     assert.equal(hit.text, chip({ unit: "year", count: 3, anchor: "latest" }).replace(/^l/, "L"));
     assert.deepEqual(filtersOf(hit.choice.change().view, YEAR, RULE_TYPES), [{ field: YEAR, type: "relative", unit: "year", count: 3, anchor: "latest", not: false, blanks: "exclude" }]);
     // a cyclic grouping has no quick choices to find
     const cyclic = axisTopics({ view: byCyclic, zone: "rows", index: 0, field: CYCLIC, types, labels: MENU.en, locale: "en-US", encoded: data });
-    assert.equal(searchHits(searchEntries(cyclic, "last 2 years"), "last 2 years", "en-US").length, 0);
+    assert.equal(searchHits(searchEntries(cyclic, "last 2 years"), "last 2 years", "en-US").hits.length, 0);
     // a year grouping: no months
     assert.equal(hits("last 2 months").length, 0);
     const from = hits("from 2022")[0];
     assert.equal(from.text, "From 2022");
     assert.deepEqual(filtersOf(from.choice.change().view, YEAR, RULE_TYPES), [{ field: YEAR, type: "compare", op: ">=", value: 2022, not: false, blanks: "exclude" }]);
-    assert.deepEqual(hits("rule").map((e) => e.id).slice(0, 2), ["open-filter-rules", "open-filter-text"]);
+    // "rule" finds the rules first, and the buttons that add one under their "Filter by …" names
+    assert.equal(hits("rule")[0].id, "open-filter-rules");
+    assert.ok(hits("rule").some((e) => e.id === "open-filter-text"));
+    assert.ok(hits("rule").some((e) => e.id === "open-filter-value"));
     // a date field: months too, and a year as its first or last day
     const raw = axisTopics({ view: norm({ rows: ["Released"] }), zone: "rows", index: 0, field: "Released", types, labels: MENU.en, locale: "en-US", encoded: data });
-    const rawHits = (q) => searchHits(searchEntries(raw, q), q, "en-US");
+    const rawHits = (q) => searchHits(searchEntries(raw, q), q, "en-US").hits;
     assert.equal(rawHits("last 6 months").length, 1);
     // a date field compares days: no year entry, whose chip would say a day ("from Jan 1, 2022")
     assert.equal(rawHits("up to 2022").length, 0);
     assert.equal(rawHits("from 2022").length, 0);
     // German words
     const de = axisTopics({ view: byYear, zone: "rows", index: 0, field: YEAR, types, labels: MENU.de, locale: "de-DE", encoded: data });
-    assert.equal(searchHits(searchEntries(de, "ab 2022"), "ab 2022", "de-DE")[0].text, "Ab 2022");
-    assert.ok(searchHits(searchEntries(de, "letzte 3 jahre"), "letzte 3 jahre", "de-DE")[0].text.startsWith("Letzte 3 Jahre ("));
+    assert.equal(searchHits(searchEntries(de, "ab 2022"), "ab 2022", "de-DE").hits[0].text, "Ab 2022");
+    assert.ok(searchHits(searchEntries(de, "letzte 3 jahre"), "letzte 3 jahre", "de-DE").hits[0].text.startsWith("Letzte 3 Jahre ("));
     // a text field gets none of them; nothing typed, nothing made
     const text = axisTopics({ view: norm({ rows: ["Region"] }), zone: "rows", index: 0, field: "Region", types, labels: MENU.en, locale: "en-US", encoded: data });
-    assert.equal(searchHits(searchEntries(text, "last 2 years"), "last 2 years", "en-US").length, 0);
+    assert.equal(searchHits(searchEntries(text, "last 2 years"), "last 2 years", "en-US").hits.length, 0);
     assert.equal(searchEntries(topics).some((e) => e.id.startsWith("quick-")), false);
 });
 
-test("the Filters zone's menu: Filter with its state, then Move to (no sort, grouping or Top items)", () => {
+test("the Filters zone's menu: Filter with its state, Group for a date, Name, then Move to (no sort or Top items)", () => {
     const v = setQuickRange(addField(norm({}), "Released", "filters"), "Released", { unit: "year", count: 2 });
     const topics = filterZoneTopics({ view: v, index: 0, field: "Released", types, labels: MENU.en, locale: "en-US", state: { summary: null, rules: ["last 2 years"] }, encoded: data });
-    assert.deepEqual(topics.map((t) => t.id), ["filter", "move"]);
+    assert.deepEqual(topics.map((t) => t.id), ["filter", "group", "name", "move"]);
     assert.equal(topics[0].state, "last 2 years");
     assert.equal(topics[0].changed, true);
-    assert.deepEqual(topics[1].groups[0].choices.map((c) => c.id), ["move-cols", "move-rows", "move-values"]);
+    assert.deepEqual(topics[3].groups[0].choices.map((c) => c.id), ["move-cols", "move-rows", "move-values"]);
+    // a text field in Filters: no Group
+    const text = filterZoneTopics({ view: addField(norm({}), "Region", "filters"), index: 0, field: "Region", types, labels: MENU.en, locale: "en-US", encoded: data });
+    assert.deepEqual(text.map((t) => t.id), ["filter", "name", "move"]);
+});
+
+test("a date in Filters is grouped from its menu: the grouping takes its place among the Filters, its filter starts empty", () => {
+    let v = addField(addField(addField(norm({ rows: ["Region"] }), "Product", "filters"), "Released", "filters"), "Region", "filters");
+    v = setQuickRange(v, "Released", { unit: "year", count: 2 });
+    const at = (view) => filterZoneFields(view);
+    assert.deepEqual(at(v), ["Product", "Released", "Region"]);
+    const group = filterZoneTopics({ view: v, index: 1, field: "Released", types, labels: MENU.en, locale: "en-US", encoded: data }).find((t) => t.id === "group");
+    assert.equal(group.title, MENU.en.groupTopic);
+    assert.equal(group.state, MENU.en.groupNoneShort);
+    const year = group.groups.flatMap((g) => g.choices).find((c) => c.id === "group-year");
+    const { view: next, note } = year.change();
+    assert.deepEqual(at(next), ["Product", "Released by year", "Region"]);
+    assert.deepEqual(filtersOf(next, "Released", RULE_TYPES), []);
+    assert.equal(note.step, "group");
+    // grouped, its state says the unit, and None takes it back to the date
+    const again = filterZoneTopics({ view: next, index: 1, field: "Released by year", types, labels: MENU.en, locale: "en-US", encoded: data }).find((t) => t.id === "group");
+    assert.equal(again.state, MENU.en.units.year);
+    assert.deepEqual(at(again.groups.flatMap((g) => g.choices).find((c) => c.id === "group-none").change().view), ["Product", "Released", "Region"]);
+    // the grouping starts with an empty pick; the filtered date's menu said that it clears the filter
+    assert.deepEqual(filtersOf(next, "Released by year").map((f) => [f.type, f.items, f.not]), [["in", [], true]]);
+    assert.equal(group.intro.endsWith(MENU.en.groupClearsFilter), true);
+});
+
+test("a date in Filters grouped to a grouping the report has already: it goes there, no second chip or pick", () => {
+    // Released by year on Rows, filtered to 2025; the raw date in Filters
+    let v = addField(norm({ derived: [{ name: "Released by year", field: "Released", by: "year" }], rows: ["Released by year"] }), "Released", "filters");
+    v = setItemFilter(v, "Released by year", [2025], [2019, 2022, 2025]);
+    const group = filterZoneTopics({ view: v, index: 0, field: "Released", types, labels: MENU.en, locale: "en-US", encoded: data }).find((t) => t.id === "group");
+    const { view: next } = group.groups.flatMap((g) => g.choices).find((c) => c.id === "group-year").change();
+    assert.deepEqual(filterZoneFields(next), []);
+    assert.deepEqual(next.rows, ["Released by year"]);
+    assert.deepEqual(next.filters.map((f) => [f.field, f.type]), [["Released by year", "in"]]);
+    assert.deepEqual(selectedItems(next, "Released by year", [2019, 2022, 2025]), [2025]);
 });
 
 test("a rule on the names says its words as the others do; counts of one have their own words (en, de)", () => {
@@ -439,7 +530,7 @@ test("Top items with ties: the items tied with the last one stay; a change keeps
     const by = { field: "Score", agg: "sum" };
     const names = (v) => computePivot(tied, v).rowRoot.children.map((n) => n.key).sort();
     const top2 = setTopFilter(base, "Name", { count: 2, bottom: false, by });
-    assert.deepEqual(names(top2).length, 2);
+    assert.equal(names(top2).length, 2);
     const ties = setTopFilter(top2, "Name", { count: 2, bottom: false, by, ties: "all" }, filtersOf(top2, "Name", ["top"])[0]);
     assert.deepEqual(filtersOf(ties, "Name", ["top"])[0].ties, "all");
     assert.deepEqual(names(ties), ["A", "B", "C", "D"]);
@@ -459,7 +550,7 @@ test("search: a quick choice found takes the place of the one set, keeps a range
     const view = norm(setRule(setQuickRange(byYear, YEAR, { unit: "year", count: 5, blanks: "include" }, null), YEAR, null, rule));
     assert.equal(quickChoice(view, YEAR, fk).count, 5);
     const topics = axisTopics({ view, zone: "rows", index: 0, field: YEAR, types, labels: MENU.en, locale: "en-US", encoded: data });
-    const hit = searchHits(searchEntries(topics, "last 3 years"), "last 3 years", "en-US")[0];
+    const hit = searchHits(searchEntries(topics, "last 3 years"), "last 3 years", "en-US").hits[0];
     const ranges = filtersOf(hit.choice.change().view, YEAR, ["relative"]);
     assert.deepEqual(ranges.map((f) => [f.count, f.not, f.blanks]), [[3, false, "include"], [1, true, "include"]]);
 });
@@ -503,6 +594,42 @@ test("Counted back from: every relative range of the field takes the reference, 
 test("search: the rule on the name is found by its operators, \"does not begin with\" among them (review)", () => {
     for (const [L, locale, q] of [[MENU.en, "en-US", "does not begin"], [MENU.en, "en-US", "not end with"], [MENU.de, "de-DE", "beginnt nicht"]]) {
         const topics = axisTopics({ view: norm({ rows: ["Region"] }), zone: "rows", index: 0, field: "Region", types, labels: L, locale, encoded: data });
-        assert.deepEqual(searchHits(searchEntries(topics, q), q, locale).map((e) => e.id), ["open-filter-text"], q);
+        assert.deepEqual(searchHits(searchEntries(topics, q), q, locale).hits.map((e) => e.id), ["open-filter-text"], q);
     }
+});
+
+test("a condition on the names of spaces only is none, as an empty one", () => {
+    const v = norm({ rows: ["Region"] });
+    assert.deepEqual(filtersOf(setLabelFilter(v, "Region", { op: "contains", value: "   " }), "Region", ["text"]), []);
+    assert.equal(filtersOf(setLabelFilter(v, "Region", { op: "contains", value: " a " }), "Region", ["text"]).length, 1);
+});
+
+test("the condition on the labels by the field's type, none for dates and yes/no", () => {
+    const data = encode([{ Region: "North", Units: 3, Day: "2026-01-05", Done: true }]);
+    const view = { derived: [{ name: "Day by month", field: "Day", by: "yearMonth" }, { name: "Units (by 2)", field: "Units", by: "bin", size: 2 }] };
+    assert.equal(conditionKind(data, view, "Region"), "text");
+    assert.equal(conditionKind(data, view, "Units"), "number");
+    assert.equal(conditionKind(data, view, "Units (by 2)"), "number");
+    assert.equal(conditionKind(data, view, "Day"), null);
+    assert.equal(conditionKind(data, view, "Day by month"), null, "a grouping of a date is a date");
+    assert.equal(conditionKind(data, view, "Done"), null);
+});
+
+// The rules on totals compare what itemTotals counts: with the host's limits, as the report computes,
+// and over a limit no totals instead of an error the menu cannot catch.
+test("itemTotals counts with the host's limits; over a limit it gives no totals, never an error", async () => {
+    const rows = Array.from({ length: 50 }, (_, i) => ({ Item: `i${i}`, Units: i }));
+    const data = encode(rows);
+    const view = normalize({ rows: ["Item"], values: [{ field: "Units", agg: "sum" }] }, data).view;
+    const by = { field: "Units", agg: "sum" };
+    assert.equal(itemTotals(data, view, "Item", by, [], { groups: 10 }).totals.size, 0);
+    assert.equal(itemTotals(data, view, "Item", by, [], { groups: 10 }).rows, 0);
+    assert.equal(itemTotals(data, view, "Item", by, []).totals.size, 50);
+});
+
+test("belowLimits gives the fallback only for a limit the data or view is over; any other error is thrown on", async () => {
+    assert.equal(belowLimits(() => { throw new PivotkitError("LIMIT_EXCEEDED", "over"); }, "none"), "none");
+    assert.throws(() => belowLimits(() => { throw new PivotkitError("INVALID_ARGUMENT", "a defect"); }, "none"), /a defect/);
+    assert.throws(() => belowLimits(() => { throw new TypeError("a bug"); }, "none"), TypeError);
+    assert.equal(belowLimits(() => 3, "none"), 3);
 });

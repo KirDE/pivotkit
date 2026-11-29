@@ -14,6 +14,7 @@
 import { PivotkitError } from "./errors.js";
 import { resolveLimits } from "./limits.js";
 import { isDateMs, parseIso } from "./time.js";
+import { CONTROLS, HIDDEN } from "./util.js";
 
 /** The column types a loaded table can have (`encode`'s, without "null"). */
 export const IMPORT_TYPES = Object.freeze(["string", "number", "date", "boolean"]);
@@ -35,7 +36,10 @@ export const IMPORT_NOTE_CODES = Object.freeze([
     "TEXT_CUT",
     "CHARACTERS_REMOVED",
     "DATE_ORDER",
+    "DECIMAL_MARK",
     "VALUES_NOT_CONVERTED",
+    "NUMBERS_TOO_LARGE",
+    "NUMBERS_ROUNDED",
     "JSON_PROPERTY",
     "JSON_FLATTENED",
     "SHEET",
@@ -66,6 +70,8 @@ export const IMPORT_NOTE_CODES = Object.freeze([
  * @property {number} rowCount
  * @property {ImportNote[]} notes
  * @property {ImportHints} hints
+ * @property {string[]} [unnamed]  the columns the file gives no name (a blank header cell, a row longer than the header) as they are named here ("Column 7"); a plugin's own table may leave it out
+ * @property {number[]} [longRows]  the rows (0-based, in `data`) with more cells than the named header (its empty cells at the end left out), whose cells may be shifted (a separator inside a value); none where the file is uniform (every row as wide, wider than the named header, every cell beyond it empty: a separator that ends every line); a plugin's own table may leave it out
  *
  * @typedef {object} ImportProgress
  * @property {"read" | "unpack" | "parse" | "type"} phase
@@ -88,13 +94,8 @@ const HEADER_SAMPLE = 50;
 /** Rows between two progress reports and abort checks. */
 export const ROW_STEP = 16_384;
 
-// C0 controls except tab, line feed and carriage return (made spaces), DEL, C1 controls, invisible
-// format characters (soft hyphen, zero width space, word joiner, byte order mark, tag characters; the
-// joiners U+200C and U+200D stay, scripts and emoji need them), lone surrogates, and the
-// characters that change the direction of text (U+061C, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069):
-// a name like "invoice" + U+202E + "txt.exe" shows reversed.
-// eslint-disable-next-line no-control-regex
-const REMOVED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\u{E0000}-\u{E007F}]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/gu;
+// controls and invisible characters (util.js); tab, line feed and carriage return become spaces
+const REMOVED = new RegExp(`${CONTROLS.source}|${HIDDEN.source}`, "gu");
 const REMOVED_ANY = new RegExp(REMOVED.source, "u");
 const BREAKS = /[\t\r\n\u2028\u2029]+/g;
 
@@ -212,8 +213,14 @@ export function noteMessage(code, p) {
             return `Control or text direction characters were removed from ${n(p.count)} value(s).`;
         case "DATE_ORDER":
             return `Dates in "${p.column}" were read as ${p.order === "mdy" ? "month/day/year" : "day/month/year"}; the values fit both.`;
+        case "DECIMAL_MARK":
+            return `Numbers in "${p.column}" were read with "${p.decimal}" as the decimal mark; some, such as "${p.example}", also fit the other mark.`;
         case "VALUES_NOT_CONVERTED":
             return `${n(p.count)} value(s) in "${p.column}" are no ${p.type} and are empty.`;
+        case "NUMBERS_TOO_LARGE":
+            return `Numbers in "${p.column}" too large to hold are empty: ${n(p.count)}.`;
+        case "NUMBERS_ROUNDED":
+            return `Long whole numbers in "${p.column}" may have lost digits: ${n(p.count)}. IDs belong in text.`;
         case "JSON_PROPERTY":
             return `The rows were read from "${p.property}".`;
         case "JSON_FLATTENED":
@@ -248,8 +255,12 @@ export function cleanText(text) {
 // ---------------------------------------------------------------------------------------------------
 // Reading values from text
 
-const EN_NUMBER = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-const DE_NUMBER = /^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$/;
+// English: "," only between groups of three digits ("1,234.5"), so "1,5" is never 15
+// a first group of digits never starts with 0: "0,125" and "0.500" are decimals, not 125 and 500
+const EN_NUMBER = /^[+-]?(?:(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const DE_NUMBER = /^[+-]?(?:[1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,\d+)?$/;
+// only groups of three: "1,234,567" or "1.234.567", a whole number in either notation
+const GROUPED = /^[+-]?[1-9]\d{0,2}(?:([.,])\d{3})(?:\1\d{3})*$/;
 // a leading zero before another digit: a postcode or an identifier ("01067", "007"), kept as text
 const LEADING_ZERO = /^[+-]?0\d/;
 // more significant digits than a double holds exactly: an identifier, kept as text
@@ -316,8 +327,8 @@ function digitCount(t) {
 }
 
 /**
- * A number written as text in a notation; null when it is none. English: "1234.5", no group
- * separators ("1,5" is never 15); German: "1.234,5" or "1234,5".
+ * A number written as text in a notation; null when it is none. English: "1234.5" or "1,234.5"
+ * ("1,5" is never 15); German: "1.234,5" or "1234,5".
  * @param {string} t  trimmed
  * @param {"." | ","} decimal
  */
@@ -325,7 +336,7 @@ export function textToNumber(t, decimal) {
     if (t.length > 40 || !(decimal === "," ? DE_NUMBER : EN_NUMBER).test(t)) {
         return null;
     }
-    const n = Number(decimal === "," ? t.replaceAll(".", "").replace(",", ".") : t);
+    const n = Number(decimal === "," ? t.replaceAll(".", "").replace(",", ".") : t.replaceAll(",", ""));
     return Number.isFinite(n) ? n : null;
 }
 
@@ -334,8 +345,9 @@ function keepsText(t) {
     if (LEADING_ZERO.test(t)) {
         return true;
     }
-    // a whole number of more digits than a double holds exactly is an identifier (a long fraction is not)
-    return /^[+-]?\d+$/.test(t) && digitCount(t) > MAX_DIGITS;
+    // a whole number of more digits than a double holds exactly is an identifier (a long fraction is
+    // not), also when its digits are grouped
+    return (/^[+-]?\d+$/.test(t) || GROUPED.test(t)) && digitCount(t) > MAX_DIGITS;
 }
 
 function textToBoolean(t) {
@@ -370,7 +382,8 @@ export function dateToIso(d) {
 
 /**
  * Converters per type: a cleaned value as read -> a value of the type, or undefined when it does not
- * convert (null stays null).
+ * convert (null stays null). Text a number reads in the hint's decimal mark first, then in the other
+ * one; with `onlyDecimal` (a mark the caller picked for the column) in the hint's mark alone.
  */
 const TO = {
     string(v) {
@@ -378,12 +391,12 @@ const TO = {
         if (v instanceof Date) return dateToIso(v) ?? undefined;
         return String(v);
     },
-    number(v, hints) {
+    number(v, hints, onlyDecimal) {
         if (typeof v === "number") return v;
         if (typeof v === "boolean") return v ? 1 : 0;
         if (typeof v === "string") {
             const first = textToNumber(v, hints.decimal);
-            return first ?? textToNumber(v, hints.decimal === "," ? "." : ",") ?? undefined;
+            return first ?? (onlyDecimal ? undefined : textToNumber(v, hints.decimal === "," ? "." : ",")) ?? undefined;
         }
         return undefined;
     },
@@ -414,9 +427,10 @@ const TO = {
  * @param {unknown[]} raw
  * @param {ImportType} type
  * @param {ImportHints} hints
+ * @param {boolean} [onlyDecimal]  numbers in text read in `hints.decimal` alone
  * @returns {{ values: unknown[], failed: number }}
  */
-export function convertColumn(raw, type, hints) {
+export function convertColumn(raw, type, hints, onlyDecimal = false) {
     if (type === "string" && raw.every((v) => v === null || typeof v === "string")) {
         return { values: raw, failed: 0 };
     }
@@ -429,7 +443,7 @@ export function convertColumn(raw, type, hints) {
             values[i] = null;
             continue;
         }
-        const out = to(v, hints);
+        const out = to(v, hints, onlyDecimal);
         if (out === undefined) {
             values[i] = null;
             failed++;
@@ -446,7 +460,7 @@ export function convertColumn(raw, type, hints) {
  * notation the column's text fits (the hint's decimal mark first when it fits both).
  * @param {unknown[]} raw
  * @param {ImportHints} hints
- * @returns {{ type: ImportType, dateOrder?: "dmy" | "mdy", ambiguousOrder?: boolean, decimal?: "." | "," }}
+ * @returns {{ type: ImportType, dateOrder?: "dmy" | "mdy", ambiguousOrder?: boolean, decimal?: "." | ",", ambiguousDecimal?: boolean, example?: string, point?: number, comma?: number }}
  */
 export function inferColumn(raw, hints) {
     let numbers = 0;
@@ -485,10 +499,50 @@ export function inferColumn(raw, hints) {
 }
 
 /**
+ * Which number notations a column of text fits, value by value: English, German, and whether a value
+ * reads as a different number in each ("1,234", "1.500"), so the choice needs a note. Also used when
+ * a person makes a text column a number (applyTypes).
+ */
+function numberNotations() {
+    /** @type {{ en: boolean, de: boolean, example: string | null, point: number, comma: number }} example: the first value both notations read, as different numbers; point, comma: its number in each */
+    const fits = { en: true, de: true, example: null, point: 0, comma: 0 };
+    return {
+        fits,
+        /** @param {string} t */
+        add(t) {
+            if (keepsText(t)) {
+                fits.en = false;
+                fits.de = false;
+                return;
+            }
+            const en = textToNumber(t, ".");
+            const de = textToNumber(t, ",");
+            if (en === null) fits.en = false;
+            if (de === null) fits.de = false;
+            if (fits.example === null && en !== null && de !== null && en !== de) {
+                fits.example = t;
+                fits.point = en;
+                fits.comma = de;
+            }
+        },
+        /** @param {ImportHints} hints */
+        result(hints) {
+            if (!fits.en && !fits.de) return { type: /** @type {const} */ ("string") };
+            /** @type {"." | ","} */
+            const decimal = fits.en && fits.de ? hints.decimal : fits.en ? "." : ",";
+            // the column fits both and a value reads as different numbers in them: the choice needs a note.
+            // A value only one notation fits ("5,5") decides the column: "1,234" next to it is 1.234, no note.
+            const ambiguous = fits.en && fits.de && fits.example !== null;
+            return { type: /** @type {const} */ ("number"), decimal, ...(ambiguous ? { ambiguousDecimal: true, example: fits.example, point: fits.point, comma: fits.comma } : {}) };
+        }
+    };
+}
+
+/**
  * The type of a column of text.
  * @param {Array<string | null>} raw
  * @param {ImportHints} hints
- * @returns {{ type: ImportType, dateOrder?: "dmy" | "mdy", ambiguousOrder?: boolean, decimal?: "." | "," }}
+ * @returns {{ type: ImportType, dateOrder?: "dmy" | "mdy", ambiguousOrder?: boolean, decimal?: "." | ",", ambiguousDecimal?: boolean, example?: string, point?: number, comma?: number }}
  */
 function inferText(raw, hints) {
     let bool = true;
@@ -497,8 +551,7 @@ function inferText(raw, hints) {
     let slash = true;
     let dayFirst = false;
     let monthFirst = false;
-    let en = true;
-    let de = true;
+    const numbers = numberNotations();
     for (const t of raw) {
         if (t === null) continue;
         if (bool && textToBoolean(t) === null) bool = false;
@@ -513,16 +566,8 @@ function inferText(raw, hints) {
                 if (+m[2] > 12) monthFirst = true;
             }
         }
-        if (en || de) {
-            if (keepsText(t)) {
-                en = false;
-                de = false;
-            } else {
-                if (en && textToNumber(t, ".") === null) en = false;
-                if (de && textToNumber(t, ",") === null) de = false;
-            }
-        }
-        if (!bool && !iso && !dotted && !slash && !en && !de) {
+        if (numbers.fits.en || numbers.fits.de) numbers.add(t);
+        if (!bool && !iso && !dotted && !slash && !numbers.fits.en && !numbers.fits.de) {
             return { type: "string" };
         }
     }
@@ -536,19 +581,31 @@ function inferText(raw, hints) {
             return { type: "date", dateOrder: order, ambiguousOrder: !dayFirst && !monthFirst };
         }
     }
-    if (en && de) return { type: "number", decimal: hints.decimal };
-    if (en) return { type: "number", decimal: "." };
-    if (de) return { type: "number", decimal: "," };
-    return { type: "string" };
+    return numbers.result(hints);
 }
 
 // ---------------------------------------------------------------------------------------------------
 // The table builder
 
+// whole numbers from here on hold no more than 15 to 17 exact digits; from 1e21 on JSON writes them
+// with an exponent, as measurements, not as identifiers
+const ROUNDED_BELOW = 1e21;
+
+/**
+ * Counts a number a double changed before the reader saw it (JSON's 1e999 is Infinity, its
+ * 9007199254740993 is 9007199254740992): it can only be noted, by column.
+ */
+function countNumber(v, column, counts) {
+    if (typeof v !== "number" || Number.isNaN(v)) return;
+    const add = (map) => map.set(column, (map.get(column) ?? 0) + 1);
+    if (!Number.isFinite(v)) add(counts.tooLarge);
+    else if (Number.isInteger(v) && !Number.isSafeInteger(v) && Math.abs(v) < ROUNDED_BELOW) add(counts.rounded);
+}
+
 /**
  * A cleaned value as read: text without control and direction characters, line breaks as spaces,
- * trimmed and cut to `max`; a non-finite number, an invalid date and empty text are null; a nested
- * value is its JSON text.
+ * trimmed and cut to `max`; a non-finite number (JSON's 1e999), an invalid date and empty text are
+ * null; a nested value is its JSON text. `counts` counts the text changed for the notes.
  */
 function cleanValue(v, max, counts) {
     if (v === null || v === undefined) return null;
@@ -619,7 +676,13 @@ export function createTable(options) {
     const hints = tableHints(options.hints, options.locale);
     /** @type {ImportNote[]} */
     const notes = [];
-    const counts = { removed: 0, cut: 0, empty: 0, extraRows: 0 };
+    /** numbers a double changed, by column: too large to hold, and whole numbers that may have lost digits */
+    const counts = { removed: 0, cut: 0, empty: 0, extraRows: 0, tooLarge: new Map(), rounded: new Map() };
+    /** @type {number[]} the rows with more cells than the named header (longRowsOf decides) */
+    const wideRows = [];
+    /** what longRowsOf needs to tell a separator that ends every line: the rows' least and most width, and whether a cell beyond the named header has a value */
+    const shape = { min: Infinity, max: 0, beyond: false };
+    let namedWidth = 0;
     /** @type {unknown[][]} */
     const columns = [];
     /** @type {unknown[] | null} */
@@ -638,6 +701,7 @@ export function createTable(options) {
         let filled = 0;
         const row = new Array(cells.length);
         for (let i = 0; i < cells.length; i++) {
+            countNumber(cells[i], i, counts);
             const v = cleanValue(cells[i], limits.textLength, counts);
             row[i] = v;
             if (v !== null) filled = i + 1;
@@ -649,6 +713,10 @@ export function createTable(options) {
         if (filled > headerWidth) {
             counts.extraRows++;
         }
+        shape.min = Math.min(shape.min, cells.length);
+        shape.max = Math.max(shape.max, cells.length);
+        if (filled > namedWidth) shape.beyond = true;
+        if (cells.length > namedWidth) wideRows.push(rowCount);
         if (filled > columns.length) {
             // a wide row late in a long file: the limits before a column of rowCount values is allocated
             checkFileLimit("columns", filled, limits.columns, file, "columns");
@@ -669,6 +737,9 @@ export function createTable(options) {
             return c === null ? null : c instanceof Date ? dateToIso(c) : String(c);
         });
         headerWidth = header.length;
+        // the header's named width: its empty cells at the end are a separator that ends the line
+        namedWidth = header.length;
+        while (namedWidth > 0 && (header[namedWidth - 1] === null || header[namedWidth - 1] === "")) namedWidth--;
         checkFileLimit("columns", headerWidth, limits.columns, file, "columns");
         for (let c = 0; c < headerWidth; c++) columns.push([]);
     };
@@ -724,9 +795,23 @@ export function createTable(options) {
          */
         finish(types) {
             if (sample !== null) flushSample();
-            return finishTable({ header: header ?? [], columns, rowCount, notes, counts, hints, limits, types });
+            return finishTable({ header: header ?? [], columns, rowCount, notes, counts, hints, limits, types, longRows: longRowsOf(wideRows, shape, namedWidth) });
         }
     };
+}
+
+/**
+ * The rows whose cells may be shifted: those with more cells than the named header. None where the
+ * file is uniform: every row as wide, wider than the named header, and every cell beyond it empty in
+ * every row (an export that ends every line with a separator). Any mix counts every wider row.
+ * @param {number[]} wideRows
+ * @param {{ min: number, max: number, beyond: boolean }} shape
+ * @param {number} namedWidth
+ * @returns {number[]}
+ */
+function longRowsOf(wideRows, shape, namedWidth) {
+    const uniform = shape.min === shape.max && shape.min > namedWidth && !shape.beyond;
+    return uniform ? [] : wideRows;
 }
 
 /** Column names: cleaned, "Column N" for an empty one, "Name (2)" for a repeated one (case-insensitive). */
@@ -760,7 +845,7 @@ function nameColumns(header, count, notes) {
     return names;
 }
 
-function finishTable({ header, columns, rowCount, notes, counts, hints, limits, types }) {
+function finishTable({ header, columns, rowCount, notes, counts, hints, limits, types, longRows = [] }) {
     // columns without a name and without a value go
     const keep = [];
     for (let c = 0; c < columns.length; c++) {
@@ -773,12 +858,17 @@ function finishTable({ header, columns, rowCount, notes, counts, hints, limits, 
     }
     const keptHeader = keep.map((c) => (c < header.length ? header[c] : null));
     const names = nameColumns(keptHeader, keep.length, notes);
+    const unnamed = names.filter((_, i) => keptHeader[i] === null || keptHeader[i] === "");
     const raw = keep.map((c) => columns[c]);
     const added = keep.filter((c) => c >= header.length).length;
     if (counts.extraRows > 0 && added > 0) notes.push(note("COLUMNS_ADDED", { rows: counts.extraRows, count: added }));
     if (counts.empty > 0) notes.push(note("ROWS_EMPTY", { count: counts.empty }));
     if (counts.cut > 0) notes.push(note("TEXT_CUT", { count: counts.cut, max: limits.textLength }));
     if (counts.removed > 0) notes.push(note("CHARACTERS_REMOVED", { count: counts.removed }));
+    keep.forEach((c, k) => {
+        if (counts.tooLarge?.has(c)) notes.push(note("NUMBERS_TOO_LARGE", { column: names[k], count: counts.tooLarge.get(c) }));
+        if (counts.rounded?.has(c)) notes.push(note("NUMBERS_ROUNDED", { column: names[k], count: counts.rounded.get(c) }));
+    });
     /** @type {ImportTable} */
     const table = {
         columns: names,
@@ -788,61 +878,114 @@ function finishTable({ header, columns, rowCount, notes, counts, hints, limits, 
         detected: [],
         rowCount,
         notes,
-        hints
+        hints,
+        unnamed,
+        longRows
     };
     const inferred = raw.map((values) => inferColumn(values, hints));
     table.detected = inferred.map((x) => x.type);
-    inferred.forEach((x, c) => {
-        if (x.ambiguousOrder) notes.push(note("DATE_ORDER", { column: names[c], order: x.dateOrder }));
-    });
     return applyTypes(table, types, inferred);
 }
 
 /**
  * The table with its columns typed: `types` (by position, or by name case-insensitively) where given,
- * else the inferred type.
+ * else the inferred type; a number column with a mark in `marks` reads its text in that mark alone.
  * @param {ImportTable} table
  * @param {ReadOptions["types"]} types
  * @param {Array<ReturnType<typeof inferColumn>>} [inferred]
+ * @param {Array<"." | "," | undefined>} [marks]  the decimal mark picked per column, by position
  * @returns {ImportTable}
  */
-function applyTypes(table, types, inferred) {
-    const wanted = typesByPosition(table.columns, types);
-    const notes = table.notes.filter((x) => x.code !== "VALUES_NOT_CONVERTED");
+function applyTypes(table, types, inferred, marks = []) {
+    const wanted = /** @type {Array<ImportType | undefined>} */ (byPosition(table.columns, types, IMPORT_TYPES));
+    const notes = table.notes.filter((x) => !COLUMN_NOTES.has(x.code));
     const outTypes = [];
     const data = [];
     for (let c = 0; c < table.columns.length; c++) {
-        const own = inferred?.[c];
         const type = wanted[c] ?? table.detected[c];
-        // a column read in another notation than the table's hint converts in that notation first
-        const hints = own && own.type === type ? { ...table.hints, ...(own.decimal ? { decimal: own.decimal } : {}), ...(own.dateOrder ? { dateOrder: own.dateOrder } : {}) } : table.hints;
-        if (table.types[c] === type && table.data[c] !== undefined) {
-            // the column keeps its type: its values and its note stay as they are
+        const mark = type === "number" ? marks[c] : undefined;
+        if (table.types[c] === type && table.data[c] !== undefined && !mark) {
+            // the column keeps its type: its values and its notes stay as they are
             outTypes.push(type);
             data.push(table.data[c]);
-            const kept = table.notes.find((x) => x.code === "VALUES_NOT_CONVERTED" && x.params.column === table.columns[c]);
-            if (kept) notes.push(kept);
+            notes.push(...table.notes.filter((x) => COLUMN_NOTES.has(x.code) && x.params.column === table.columns[c]));
             continue;
         }
-        const { values, failed } = convertColumn(table.raw[c], type, hints);
-        if (failed > 0) notes.push(note("VALUES_NOT_CONVERTED", { column: table.columns[c], type, count: failed }));
+        const typed = typeColumn(table, c, type, inferred?.[c], mark);
+        notes.push(...typed.notes);
         outTypes.push(type);
-        data.push(values);
+        data.push(typed.values);
     }
     return { ...table, types: outTypes, data, notes };
 }
 
-/** `types` (an array by position or an object by name) as one entry per column; invalid entries are ignored. */
-function typesByPosition(columns, types) {
+/**
+ * One column's values as `type`, with the notes about how they were read.
+ * @param {ImportTable} table
+ * @param {number} c
+ * @param {ImportType} type
+ * @param {ReturnType<typeof inferColumn> | undefined} own  the column's inferred reading, when its type is the detected one
+ * @param {"." | "," | undefined} mark  the decimal mark picked for the column
+ */
+function typeColumn(table, c, type, own, mark) {
+    const column = table.columns[c];
+    const found = readingOf(table.raw[c], type, own, table.hints);
+    // a picked mark replaces the one found; the note stays while the values fit both, so the choice can go back
+    const read = mark ? { ...(found ?? { type }), decimal: mark } : found;
+    // a column read in another notation than the table's hint converts in that notation first
+    const hints = { ...table.hints, ...(read?.decimal ? { decimal: read.decimal } : {}), ...(read?.dateOrder ? { dateOrder: read.dateOrder } : {}) };
+    const notes = [];
+    if (read?.ambiguousOrder) notes.push(note("DATE_ORDER", { column, order: read.dateOrder }));
+    if (read?.ambiguousDecimal) notes.push(note("DECIMAL_MARK", { column, decimal: read.decimal, example: read.example, point: read.point, comma: read.comma }));
+    const { values, failed } = convertColumn(table.raw[c], type, hints, Boolean(mark));
+    if (failed > 0) notes.push(note("VALUES_NOT_CONVERTED", { column, type, count: failed }));
+    return { values, notes };
+}
+
+/** The notes about one column's reading; applyTypes makes them again when the column's type changes. */
+const COLUMN_NOTES = new Set(["VALUES_NOT_CONVERTED", "DATE_ORDER", "DECIMAL_MARK"]);
+
+/**
+ * How a column's text is read as `type`: as inferred when that is its type; a column of text made a
+ * number reads in the notation its values fit (the decimal mark is a column's, never a value's).
+ * @param {unknown[]} raw
+ * @param {ImportType} type
+ * @param {ReturnType<typeof inferColumn> | undefined} own
+ * @param {ImportHints} hints
+ * @returns {ReturnType<typeof inferColumn> | undefined}
+ */
+function readingOf(raw, type, own, hints) {
+    if (own && own.type === type) return own;
+    if (type !== "number") return undefined;
+    const numbers = numberNotations();
+    for (const v of raw) {
+        // a value that is no number in either notation is no evidence for one (it stays empty, noted)
+        if (typeof v === "string" && (textToNumber(v, ".") !== null || textToNumber(v, ",") !== null)) numbers.add(v);
+    }
+    const read = numbers.result(hints);
+    return read.type === "number" ? read : undefined;
+}
+
+/**
+ * A setting per column (`types`, `decimal`) as one entry per column: an array by position or an
+ * object by column name (case-insensitively); entries not in `allowed` are ignored.
+ * @template T
+ * @param {string[]} columns
+ * @param {unknown} given
+ * @param {readonly T[]} allowed
+ * @returns {Array<T | undefined>}
+ */
+function byPosition(columns, given, allowed) {
+    const ok = (v) => allowed.includes(/** @type {T} */ (v));
     const out = new Array(columns.length).fill(undefined);
-    if (Array.isArray(types)) {
+    if (Array.isArray(given)) {
         for (let c = 0; c < columns.length; c++) {
-            if (IMPORT_TYPES.includes(types[c])) out[c] = types[c];
+            if (ok(given[c])) out[c] = given[c];
         }
-    } else if (types && typeof types === "object") {
+    } else if (given && typeof given === "object") {
         const byName = new Map();
-        for (const k of Object.keys(types)) {
-            if (IMPORT_TYPES.includes(types[k])) byName.set(k.toLowerCase(), types[k]);
+        for (const k of Object.keys(given)) {
+            if (ok(given[k])) byName.set(k.toLowerCase(), given[k]);
         }
         columns.forEach((name, c) => {
             out[c] = byName.get(name.toLowerCase());
@@ -851,19 +994,27 @@ function typesByPosition(columns, types) {
     return out;
 }
 
+/** @type {ReadonlyArray<"." | ",">} the decimal marks a caller can pick for a column */
+const MARKS = Object.freeze([".", ","]);
+
 /**
  * The table with other column types, from the values as read (`raw`): what the user picks in a
  * preview, without reading the file again. Values that do not convert are blank, with a note.
+ * `options.decimal` picks the decimal mark of number columns ("." or ","), by position or by column
+ * name: their text reads in that mark alone, a value that does not fit it is blank, with a note. A
+ * column without one keeps its mark while its type stays, and reads in its values' notation again
+ * when its type changes.
  * @param {ImportTable} table
  * @param {ReadOptions["types"]} types  by position or by column name; a missing entry keeps the column's current type
+ * @param {{ decimal?: Array<"." | "," | null | undefined> | Record<string, "." | ","> }} [options]
  * @returns {ImportTable}
  */
-export function retype(table, types) {
+export function retype(table, types, options = {}) {
     if (!table || !Array.isArray(table.columns) || !Array.isArray(table.raw) || table.raw.length !== table.columns.length) {
         throw new PivotkitError("INVALID_ARGUMENT", "retype(table, types): table must be a table read by a reader, with its raw values");
     }
-    const wanted = typesByPosition(table.columns, types);
+    const wanted = /** @type {Array<ImportType | undefined>} */ (byPosition(table.columns, types, IMPORT_TYPES));
     const merged = table.columns.map((_, c) => wanted[c] ?? table.types[c] ?? table.detected[c]);
     const inferred = table.raw.map((values, c) => (merged[c] === table.detected[c] ? inferColumn(values, table.hints) : undefined));
-    return applyTypes(table, merged, inferred);
+    return applyTypes(table, merged, inferred, byPosition(table.columns, options?.decimal, MARKS));
 }

@@ -5,16 +5,19 @@ import { readFile } from "node:fs/promises";
 import { chips, expect, test } from "./fixtures.js";
 
 test.describe("without descriptions", () => {
-    test("a report without labels or descriptions has no i, no extra text, the names as they are", async ({ page }) => {
+    test("non-date fields without descriptions have no i; dates have computed context", async ({ page }) => {
         await page.goto("?data=sales");
         await expect(page.locator(".pk-root")).toBeVisible();
-        // no "i" of a field anywhere (the zones' own "i" explains the zones, not a field)
-        await expect(page.locator(".pk-info:not(.pk-zone-info)")).toHaveCount(0);
+        // a date field's "i" gives its range (#109); no other field has an "i" (the zones' and their
+        // section's own "i" explain the zones, not a field)
+        await expect(page.locator('.pk-field[data-field="Month"] .pk-info')).toHaveCount(1);
+        await expect(page.locator(".pk-info:not(.pk-zone-info, .pk-section-info)")).toHaveCount(1);
         await expect(page.locator(".pk-field-desc")).toHaveCount(0);
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         expect(await chips(page, "values")).toEqual(["Sum of Revenue"]);
         // no description: the field name keeps its plain accessible description, the headers no tooltip
-        expect(await page.locator(".pk-field-name[aria-describedby]").count()).toBe(0);
+        expect(await page.locator('.pk-field:not([data-field="Month"]) .pk-field-name[aria-describedby]').count()).toBe(0);
+        await expect(page.locator('.pk-field[data-field="Month"] .pk-field-name[aria-describedby]')).toHaveCount(1);
         expect(await page.locator(".pk-table th[title], .pk-table th[aria-description]").count()).toBe(0);
         await page.getByTestId("chip-menu-Region").click();
         await expect(page.locator(".pk-chip-menu").getByTestId("menu-info")).toHaveCount(0);
@@ -40,6 +43,7 @@ test.describe("descriptions of the real data", () => {
         const link0 = pop.locator("a");
         const lb = await link0.boundingBox();
         await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2, { steps: 8 });
+        // it does not close a moment later either
         await page.waitForTimeout(400);
         await expect(link0).toBeVisible();
         await page.mouse.move(5, 5);
@@ -63,15 +67,16 @@ test.describe("descriptions of the real data", () => {
         await expect(page.locator(`[id="${described}"]`)).toContainText("de facto definition");
     });
 
-    test("a tap opens the description", async ({ browser }) => {
-        const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-        const page = await context.newPage();
-        await page.goto("?data=countries&preset=0");
-        await page.getByTestId("show-fields").tap();
-        await page.locator('.pk-field[data-field="GDP (US$)"] .pk-info').tap();
-        await expect(page.locator(".pk-info-pop")).toContainText("current prices");
-        await expect(page.locator(".pk-info-pop a")).toBeVisible();
-        await context.close();
+    test.describe("a touch screen", () => {
+        test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+        test("a tap opens the description", async ({ page }) => {
+            await page.goto("?data=countries&preset=0");
+            await page.getByTestId("show-fields").tap();
+            await page.locator('.pk-field[data-field="GDP (US$)"] .pk-info').tap();
+            await expect(page.locator(".pk-info-pop")).toContainText("current prices");
+            await expect(page.locator(".pk-info-pop a")).toBeVisible();
+        });
     });
 
     test("chips, their menus, the table headers and the drill-down carry the description", async ({ page }) => {

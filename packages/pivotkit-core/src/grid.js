@@ -10,7 +10,7 @@
 
 import { checkLimit, expect } from "./errors.js";
 import { formatterFor, parseFormat } from "./format.js";
-import { DEFAULT_LABELS, fieldLabel, fill } from "./labels.js";
+import { DEFAULT_LABELS, fieldLabel, fill, withFieldLabels } from "./labels.js";
 import { axisLines } from "./layout.js";
 import { resolveLimits } from "./limits.js";
 import { isPivotResult } from "./pivot.js";
@@ -101,6 +101,37 @@ export function defaultFormat(result, vi) {
     }
     return `number:${FRACTIONAL.has(spec.agg) ? AUTO_DECIMALS : sourceDecimals(result.encoded, spec.field)}`;
 }
+
+/**
+ * Names told apart: a name that comes again gets its place among the same ones, as a repeated column
+ * name does when data is read ("Sum of Revenue", "Sum of Revenue (2)"). Case-insensitive.
+ * @param {string[]} names
+ * @returns {string[]}
+ */
+export function numberRepeats(names) {
+    // every name taken so far, the given ones and the numbered ones: a number is bumped until the
+    // name is free ("X", "X (2)" given, then "X" again is "X (3)")
+    const taken = new Set(names.map((n) => n.toLowerCase()));
+    const used = new Set();
+    const next = new Map();
+    return names.map((name) => {
+        const key = name.toLowerCase();
+        if (!used.has(key)) {
+            used.add(key);
+            return name;
+        }
+        let n = next.get(key) ?? 2;
+        while (taken.has(`${key} (${n})`) || used.has(`${key} (${n})`)) {
+            n += 1;
+        }
+        next.set(key, n + 1);
+        used.add(`${key} (${n})`);
+        return `${name} (${n})`;
+    });
+}
+
+/** The name of every value of a view, a repeated one numbered (numberRepeats). */
+export const valueNames = (values, labels = DEFAULT_LABELS) => numberRepeats(values.map((v) => valueName(v, labels)));
 
 /**
  * "Sum of Sales", or the value's own label. A value shown as a calculation says so: "% of grand
@@ -404,7 +435,8 @@ export function toGrid(result, options) {
     const limits = resolveLimits(options);
     const view = result.view;
     const locale = resolveLocale(view.formatting.locale, options.locale ?? result.locale);
-    const labels = { ...DEFAULT_LABELS, ...(options.labels || {}) };
+    // the view's own names for fields (#158) over the host's
+    const labels = withFieldLabels({ ...DEFAULT_LABELS, ...(options.labels || {}) }, view.fieldLabels);
     // without values a total carries no number: no subtotal or grand total line on either axis
     const totals = view.values.length > 0 ? view.totals : { grandTotalRow: false, grandTotalColumn: false, rowSubtotals: false, colSubtotals: false };
     const rowLines = axisLines(result.rowRoot, view.rows.length, view.collapsed.rows, totals.rowSubtotals, totals.grandTotalRow);
@@ -431,7 +463,7 @@ export function toGrid(result, options) {
         width,
         formats,
         formatters: formats.map((f) => formatterFor(f, locale)),
-        names: view.values.map((v) => valueName(v, labels))
+        names: valueNames(view.values, labels)
     };
     const header = headerRows(g);
     const body = bodyRows(g, rowLines);

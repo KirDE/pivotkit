@@ -7,15 +7,16 @@ import { encode, fieldLabel, normalize, VIEW_ISSUE_CODES } from "pivotkit-core";
 import { ISSUE_CASES, issuesOf } from "../../pivotkit-core/test/issue-cases.js";
 import { SALES } from "../../pivotkit-core/test/fixtures.js";
 import { fill, LABELS, resolveLabels } from "../src/labels.js";
+// the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
+import "../src/deferred.js";
 import { valueLabel } from "../src/names.js";
 import { de } from "../src/unused-texts-de.js";
 import { en, unusedItem, unusedItems } from "../src/unused-texts.js";
 import { UNUSED_TEXTS_OF, loadUnused, unusedNow, unusedTexts } from "../src/unused-load.js";
-import { partOf, stillApplies } from "../src/unused-keep.js";
+import { partOf, stillApplies, unusedNotes } from "../src/unused-keep.js";
+import { keys } from "./helpers.js";
 
 const data = encode(SALES);
-const keys = (o, p = "") => Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" && !Array.isArray(v) ? keys(v, `${p}${k}.`) : [`${p}${k}`])).sort();
-/** The line of an issue as one text. */
 /** What unused.jsx gives a line of the report's: its labels, fill and the names of fields and values. */
 const ctxOf = (labels) => ({ labels, fill, field: (name) => fieldLabel(name, labels.core), value: (spec) => valueLabel(spec, labels) });
 /** An issue's parts in the texts of `lang` (null: English) with the host's texts of `labels`. */
@@ -78,6 +79,28 @@ test("an issue's line names the value, the field or the part of the view it is a
     assert.equal(line(issues[0], raw, LABELS.de, de), "Planet: die Daten haben kein Feld mit diesem Namen - es wird in Zeilen weggelassen");
 });
 
+test("a target line that is no number has its line: the setting by name, in English and German (#48)", () => {
+    const raw = { chart: { referenceLines: { target: "lots" } } };
+    const [issue] = normalize(raw, data).issues;
+    assert.equal(line(issue, raw, LABELS.en), "Chart: the target line “lots” is unknown - the default is used");
+    assert.equal(line(issue, raw, LABELS.de, de), "Diagramm: Ziellinie „lots“ ist unbekannt - die Voreinstellung gilt");
+});
+
+test("a switch that is not on or off, a part that is not an object and a sort of another kind say so by name", () => {
+    const raw = { rows: ["Region"], chart: { stacked: "yes" }, formatting: "de-DE", sort: [{ field: "Region", by: "size" }] };
+    const lines = (labels, lang) => normalize(raw, data).issues.map((issue) => line(issue, raw, labels, lang));
+    assert.deepEqual(lines(LABELS.en), [
+        "Region: the sort “size” is unknown - the default is used",
+        "Chart: the stacking is on or off, not “yes” - the default is used",
+        "Formatting: this part holds no settings (“de-DE”) - the usual settings are used"
+    ]);
+    assert.deepEqual(lines(LABELS.de, de), [
+        "Region: Sortierung „size“ ist unbekannt - die Voreinstellung gilt",
+        "Diagramm: Stapeln ist an oder aus, nicht „yes“ - die Voreinstellung gilt",
+        "Formatierung: dieser Teil enthält keine Einstellungen („de-DE“) - die üblichen gelten"
+    ]);
+});
+
 test("a host's field labels name the fields; a host's texts and an unknown code have their line", () => {
     // the report puts the host's field labels (fieldDefaults) into labels.core.fields
     const host = resolveLabels("en", { unused: { codes: { placedTwice: "twice - once is enough" } } });
@@ -87,7 +110,7 @@ test("a host's field labels name the fields; a host's texts and an unknown code 
     assert.equal(line(issue, raw, labels), "Sales region: twice - once is enough");
     // a code of a newer pivotkit-core, a view without that part: the general text, the part's name
     assert.equal(line({ path: "chart.depth", message: "unknown depth", code: "newThing" }, {}, LABELS.en), "Chart: this part could not be used - it is left out");
-    // a pivotkit-core without codes (0.1.0): the core's own message
+    // an issue without a code: the core's own message
     assert.equal(line({ path: "rows[0]", message: 'unknown field "Planet"' }, { rows: ["Planet"] }, LABELS.en), 'Planet: unknown field "Planet"');
     assert.equal(line({ path: "label", message: "unknown key", code: "unknownKey" }, {}, LABELS.en), "“label”: this setting is unknown here - it is ignored");
     assert.equal(line({ path: "label", message: "unknown key", code: "unknownKey" }, {}, LABELS.de, de), "„label“: diese Einstellung ist hier unbekannt - sie wird ignoriert");
@@ -171,4 +194,15 @@ test("a key inside a section is named by itself, and an item in another case nam
         "“lable”: this setting is unknown here - it is ignored",
         "Region: the data has no item “north”, but “North” - the filter keeps the item as written"
     ]);
+});
+
+test("a loaded view's issues become lines, all but a template's own name and description", () => {
+    const raw = { name: "Sales", description: "By region", rows: ["region"], lable: 1 };
+    const { issues } = normalize(raw, data);
+    const lines = unusedNotes(issues, raw);
+    assert.deepEqual(lines.map((n) => n.issue.path), ["lable"]);
+    assert.ok(lines.every((n) => n.raw === raw));
+    // the same keys anywhere else are lines like every other unknown key
+    const nested = [{ path: "chart.name", message: "unknown key", code: "unknownKey" }];
+    assert.equal(unusedNotes(nested, raw).length, 1);
 });

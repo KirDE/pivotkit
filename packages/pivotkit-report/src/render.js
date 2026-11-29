@@ -6,15 +6,15 @@
  * template throw PivotkitError.
  */
 
-import { PivotkitError, closest, computePivot, describeView, encode, fromViewFile, normalize, outsideLimits, reportLabels, toGrid } from "pivotkit-core";
-import { toCsvBytes, toJson, toXlsx } from "pivotkit-core/export";
+import { PivotkitError, closest, computePivot, describeLabels, describeView, encode, fromViewFile, normalize, outsideLimits, reportLabels, toGrid } from "pivotkit-core";
+import { isDataAsOf, toCsvBytes, toJson, toXlsx } from "pivotkit-core/export";
 import { DEFAULT_TEMPLATE } from "./default-template.js";
 import { htmlTable } from "./html-table.js";
 import { reportCss } from "./report-css.js";
 import { chartSvg } from "./svg.js";
 import { TEMPLATE_LIMIT, escapeHtml, fillTemplate, parseTemplate } from "./template.js";
-import { fill, textsFor } from "./texts.js";
-import { cleanTokens, conditionalColors, tokenStyle } from "./tokens.js";
+import { countText, fill, textsFor } from "./texts.js";
+import { BASE_TOKENS, REPORT_FONT, TOKEN_LENGTH, cleanTokens, conditionalColors, reportTokens, tokenStyle } from "./tokens.js";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -38,7 +38,7 @@ export const REPORT_LIMITS = Object.freeze({ template: TEMPLATE_LIMIT, chartWidt
 export const CHART_SIZE = Object.freeze({ width: 800, height: 480 });
 
 /** Issues of a report itself (warnings), besides a view's (VIEW_ISSUES). */
-export const REPORT_ISSUE_CODES = Object.freeze(["chartUnavailable", "tableCut", "chartCut", "viewFile"]);
+export const REPORT_ISSUE_CODES = Object.freeze(["chartUnavailable", "chartNotInXlsx", "tableCut", "chartCut", "viewFile"]);
 
 /** Languages written from right to left. */
 const RTL = new Set(["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"]);
@@ -53,25 +53,33 @@ const RTL = new Set(["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"
  * @property {boolean} [trusted]  the view is the host's own: the host's limits instead of outsideLimits() (default false)
  * @property {boolean} [strict]  no body when the view has an error (default false: the normalized view is rendered)
  * @property {Partial<import("pivotkit-core").Labels>} [labels]  pivotkit-core's texts (totals, value names)
- * @property {Partial<import("./texts.js").ReportTexts>} [texts]  the report's words around the table
- * @property {Record<string, string>} [tokens]  --pk-* colours over the light ones (the chart and the report)
+ * @property {import("pivotkit-core").DescribeLabelsInput} [describeLabels]  html: the words of the filters and the summary (describeView); default those of the locale's language, and words given in part go over them
+ * @property {import("./texts.js").ReportTextsInput} [texts]  the report's words around the table; a count (rowsCount, rowsFiltered) as one text or its plural forms
+ * @property {boolean} [rowCount]  html: false leaves the data's row count out of {{rows}} and the details (default true)
+ * @property {Record<string, string>} [tokens]  --pk-* colours over the light ones (the chart and the report); html: a template's own CSS over them
+ * @property {Record<string, string>} [darkTokens]  html: --pk-* colours over the dark ones, for a screen in dark mode (paper and the chart stay light); a template's own CSS over them
  * @property {string} [title]  the report's title; default the view file's name, the chart's title, "Report"
  * @property {string} [description]  default the view file's description
  * @property {string} [source]  where the data comes from, for the report's details (a file name)
+ * @property {string} [dataAsOf]  when the data is from, ISO 8601 in UTC to the second ("2026-11-15T08:00:00Z"): html prints it in the details ("Data as of") and as {{dataAsOf}}, xlsx keeps it as the document property DataAsOf
  * @property {string} [template]  html: a print template (parseTemplate), default DEFAULT_TEMPLATE
  * @property {boolean | "auto"} [chart]  html: with the chart; "auto" (default) when the view shows the chart
+ *   (display "chart" or "both")
  * @property {"image" | "inline"} [chartEmbed]  html: the chart as a data: image (default) or as inline SVG
  * @property {{ init: Function }} [echarts]  the ECharts module (with its SVG renderer): svg, and html with a chart
  * @property {{ width?: number, height?: number }} [size]  of the chart in px, default 800 x 480
+ * @property {Record<string, string | [string, string]>} [colorMap]  svg and html: a fixed colour per series or slice name (hex, rgb(), hsl() or a CSS name), or a pair for light and dark as pivotkit-react takes it, of which the report draws the light one; the view's chart.colors win over it
  * @property {number} [tableCells]  html: cells of the table at most, default REPORT_LIMITS.tableCells
  * @property {boolean} [bom]  csv: start with a byte order mark, so Excel reads it as UTF-8 (default true)
+ * @property {"full" | "shown"} [numbers]  csv and json: "full" (default) writes numbers with full precision, "shown" rounds each to the decimals the view shows
+ * @property {boolean} [flatHeader]  csv: one header row instead of one per column field (default false)
  */
 
 /** @type {Readonly<Record<string, ReadonlyArray<unknown>>>} The options that take one of a few values. */
-const OPTION_VALUES = Object.freeze({ chart: [true, false, "auto"], chartEmbed: ["image", "inline"], bom: [true, false], strict: [true, false], trusted: [true, false] });
+const OPTION_VALUES = Object.freeze({ chart: [true, false, "auto"], chartEmbed: ["image", "inline"], bom: [true, false], strict: [true, false], trusted: [true, false], numbers: ["full", "shown"], flatHeader: [true, false], rowCount: [true, false] });
 
 /** The names of RenderOptions: any other is refused, so a misspelt option is not ignored. */
-const OPTION_KEYS = Object.freeze(["format", "locale", "timeZone", "now", "limits", "trusted", "strict", "labels", "texts", "tokens", "title", "description", "source", "template", "chart", "chartEmbed", "echarts", "size", "tableCells", "bom"]);
+const OPTION_KEYS = Object.freeze(["format", "locale", "timeZone", "now", "limits", "trusted", "strict", "labels", "describeLabels", "texts", "tokens", "darkTokens", "title", "description", "source", "template", "chart", "chartEmbed", "echarts", "size", "colorMap", "tableCells", "bom", "dataAsOf", "numbers", "flatHeader", "rowCount"]);
 
 /**
  * @typedef {object} RenderResult
@@ -84,7 +92,24 @@ const OPTION_KEYS = Object.freeze(["format", "locale", "timeZone", "now", "limit
  * @property {boolean} ok  no issue of severity "error"
  * @property {{ rows: number, columns: number, sourceRows: number, keptRows: number, truncated: boolean } | null} summary  the table's body rows and columns, the data's rows, the rows its filters keep, whether a part was cut
  * @property {import("pivotkit-core").View | null} view  the normalized view that was rendered
+ * @property {import("pivotkit-core").Grid} [grid]  the table as pivotkit-core's toGrid made it, for another export of the same result (toCsv, toJson); absent when `strict` gave no body
  */
+
+/**
+ * A view given as an object, as the JSON text fromViewFile reads; a view JSON cannot write (one that
+ * holds itself, a BigInt) is no view, so the text is one fromViewFile refuses with an issue.
+ * @param {unknown} view
+ */
+function viewText(view) {
+    try {
+        return JSON.stringify(view ?? null);
+    } catch {
+        return "not JSON: the view holds itself or a value JSON cannot write";
+    }
+}
+
+/** What a wrong option is, for its message: "null", "a list", "an object", "a number". */
+const kindOf = (value) => (value === null ? "null" : Array.isArray(value) ? "a list" : typeof value === "object" ? "an object" : `a ${typeof value}`);
 
 /** @param {string} key  @param {string} message */
 const badOption = (key, message) => new PivotkitError("INVALID_OPTION", `render: ${message}`, { option: key });
@@ -116,6 +141,9 @@ function sizeOf(size) {
     return { width, height };
 }
 
+/** The words of the filters and the summary: the locale's language, as the report's other words, with the host's over them; their numbers follow the locale. */
+const describeWords = (options, locale) => describeLabels(locale, options.describeLabels);
+
 /** "Nov 13, 2026, 10:00 AM" of `now` in the locale and time zone. */
 function generatedText(now, locale, timeZone) {
     const date = now === undefined ? new Date() : new Date(/** @type {any} */ (now));
@@ -123,6 +151,102 @@ function generatedText(now, locale, timeZone) {
         throw badOption("now", "now must be a date, a time in ms or an ISO text");
     }
     return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
+}
+
+/** "Nov 15, 2026, 8:00 AM UTC" of a dataAsOf in the locale and time zone, with the zone named: the data's age is read without the report's "generated" time. */
+function dataAsOfText(asOf, locale, timeZone) {
+    return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short" }).format(new Date(asOf));
+}
+
+/**
+ * Refuses an option render cannot use, with INVALID_OPTION naming it, before any work: an unknown name
+ * (with the closest one), an unknown format, a value of the wrong kind. A misspelt or mistyped option
+ * is never ignored.
+ * @param {RenderOptions} options
+ * @returns {keyof typeof RENDER_FORMATS}  the format, "html" when none is given
+ */
+function checkOptions(options) {
+    for (const key of Object.keys(options)) {
+        if (!OPTION_KEYS.includes(key)) {
+            const near = closest(key, OPTION_KEYS);
+            throw badOption(key, `unknown option ${JSON.stringify(key.slice(0, 40))}${near ? `; did you mean ${JSON.stringify(near)}?` : ""}`);
+        }
+    }
+    const format = options.format ?? "html";
+    if (!Object.hasOwn(RENDER_FORMATS, format)) {
+        throw badOption("format", `unknown format ${JSON.stringify(String(format)).slice(0, 40)}; one of ${Object.keys(RENDER_FORMATS).join(", ")}`);
+    }
+    // options that take one of a few values: anything else (a CLI's "on") would be read as the default
+    for (const [key, allowed] of Object.entries(OPTION_VALUES)) {
+        const value = /** @type {Record<string, unknown>} */ (options)[key];
+        if (value !== undefined && !allowed.includes(value)) {
+            throw badOption(key, `${key} takes ${allowed.map((v) => JSON.stringify(v)).join(", ")}, not ${JSON.stringify(String(value)).slice(0, 40)}`);
+        }
+    }
+    if ((format === "svg" || (format === "html" && options.chart === true)) && typeof options.echarts?.init !== "function") {
+        throw badOption("echarts", `${format === "svg" ? "an SVG" : "a report with chart: true"} needs ECharts: pass the echarts module (with its SVG renderer) as options.echarts`);
+    }
+    checkValues(options);
+    return format;
+}
+
+/**
+ * The part of checkOptions for options whose value has a kind of its own: an object, a text, a number,
+ * a time.
+ * @param {RenderOptions} options
+ */
+function checkValues(options) {
+    if (options.colorMap !== undefined && (options.colorMap === null || typeof options.colorMap !== "object" || Array.isArray(options.colorMap))) {
+        throw badOption("colorMap", "colorMap must be an object of a colour per name");
+    }
+    if (options.dataAsOf !== undefined && !isDataAsOf(options.dataAsOf)) {
+        throw badOption("dataAsOf", 'dataAsOf is a time in UTC to the second: "2026-11-15T08:00:00Z"');
+    }
+    // the colours are an object: another type would give the default colours without a word (a token
+    // in it that cannot be used is still left out on its own: tokens.js cleanTokens)
+    for (const key of /** @type {const} */ (["tokens", "darkTokens"])) {
+        const value = options[key];
+        if (value !== undefined && (value === null || typeof value !== "object" || Array.isArray(value))) {
+            throw badOption(key, `${key} is an object of --pk-* names and their values, not ${kindOf(value)}`);
+        }
+    }
+    checkKinds(options);
+}
+
+/**
+ * The part of checkValues for texts, objects of texts and the table's size. null is "not given", as
+ * the defaults read it.
+ * @param {RenderOptions} options
+ */
+function checkKinds(options) {
+    // another type would throw deep inside (title.trim),
+    // print "[object Object]" or give a table of headers only
+    for (const key of /** @type {const} */ (["title", "description", "source"])) {
+        const value = options[key];
+        if (value !== undefined && value !== null && typeof value !== "string") {
+            throw badOption(key, `${key} is a text, not ${kindOf(value)}`);
+        }
+    }
+    for (const key of /** @type {const} */ (["labels", "describeLabels", "texts"])) {
+        const value = options[key];
+        if (value !== undefined && value !== null && (typeof value !== "object" || Array.isArray(value))) {
+            throw badOption(key, `${key} is an object of texts by name, not ${kindOf(value)}`);
+        }
+    }
+    try {
+        describeLabels("en", options.describeLabels);
+    } catch (error) {
+        // a key describeView does not know or a word of the wrong kind: the core's words, render's code
+        throw badOption("describeLabels", `describeLabels.${/** @type {any} */ (error).details?.problem ?? /** @type {Error} */ (error).message}`);
+    }
+    const cells = options.tableCells;
+    if (cells !== undefined && cells !== null && !(typeof cells === "number" && cells >= 1 && (Number.isInteger(cells) || cells === Infinity))) {
+        throw badOption("tableCells", `tableCells is a whole number of at least 1 (Infinity: no limit), not ${typeof cells === "number" ? String(cells) : kindOf(cells)}`);
+    }
+    if (options.now !== undefined) {
+        // checked here, so a wrong one is named as an option before any work
+        generatedText(options.now, "en-US", "UTC");
+    }
 }
 
 /**
@@ -136,37 +260,14 @@ export async function render(view, data, options = {}) {
     if (options === null || typeof options !== "object" || Array.isArray(options)) {
         throw badOption("options", "options must be an object");
     }
-    for (const key of Object.keys(options)) {
-        if (!OPTION_KEYS.includes(key)) {
-            const near = closest(key, OPTION_KEYS);
-            throw badOption(key, `unknown option ${JSON.stringify(key.slice(0, 40))}${near ? `; did you mean ${JSON.stringify(near)}?` : ""}`);
-        }
-    }
-    const format = options.format ?? "html";
-    if (!Object.hasOwn(RENDER_FORMATS, format)) {
-        throw badOption("format", `unknown format ${JSON.stringify(String(format)).slice(0, 40)}; one of ${Object.keys(RENDER_FORMATS).join(", ")}`);
-    }
+    const format = checkOptions(options);
     const kind = RENDER_FORMATS[format];
     const base = { format, mediaType: kind.mediaType, extension: kind.extension };
     // a template is checked before any work
     const template = format === "html" ? parseTemplate(options.template ?? DEFAULT_TEMPLATE) : null;
     const size = format === "svg" || format === "html" ? sizeOf(options.size) : null;
-    // options that take one of a few values: anything else (a CLI's "on") would be read as the default
-    for (const [key, allowed] of Object.entries(OPTION_VALUES)) {
-        const value = /** @type {Record<string, unknown>} */ (options)[key];
-        if (value !== undefined && !allowed.includes(value)) {
-            throw badOption(key, `${key} takes ${allowed.map((v) => JSON.stringify(v)).join(", ")}, not ${JSON.stringify(String(value)).slice(0, 40)}`);
-        }
-    }
-    if ((format === "svg" || (format === "html" && options.chart === true)) && typeof options.echarts?.init !== "function") {
-        throw badOption("echarts", `${format === "svg" ? "an SVG" : "a report with chart: true"} needs ECharts: pass the echarts module (with its SVG renderer) as options.echarts`);
-    }
-    if (options.now !== undefined) {
-        // checked here, so a wrong one is named as an option before any work
-        generatedText(options.now, "en-US", "UTC");
-    }
     const issues = [];
-    const read = fromViewFile(typeof view === "string" ? view : JSON.stringify(view ?? null));
+    const read = fromViewFile(typeof view === "string" ? view : viewText(view));
     if (read.failed) {
         issues.push({ path: "", code: "viewFile", message: `not a view: ${read.issues.at(-1)?.message ?? read.failed}`, severity: "error", params: { value: read.failed } });
     }
@@ -186,20 +287,29 @@ export async function render(view, data, options = {}) {
         return { ...base, body: null, issues, ok, summary: null, view: normalized.view };
     }
     // the report's own words in the language of its locale (pivotkit-core's REPORT_LABELS, as the report on a page shows them), unless given
-    const grid = toGrid(result, { labels: options.labels ?? reportLabels(result.locale ?? pivotOptions.locale), ...(options.limits ? { limits: options.limits } : {}) });
+    const words = options.labels ?? reportLabels(result.locale ?? pivotOptions.locale);
+    const grid = toGrid(result, { labels: words, ...(options.limits ? { limits: options.limits } : {}) });
     const summary = { rows: grid.bodyRows.length, columns: grid.columnCount, sourceRows: data2.length, keptRows: result.rows.length, truncated: false };
     const texts = textsFor(grid.locale, options.texts);
     const title = (options.title ?? (read.name || normalized.view.chart.title || texts.untitled)).trim() || texts.untitled;
+    // the light values the chart and the cells' colours are drawn with: the host's tokens, and over
+    // them the template's own (its CSS is the one place of its design; template-style.js)
+    // (template-style.js is loaded only for a template of the host's: a page that renders with the
+    // default one, as pivotkit-react's Export menu, never loads it)
+    const theme = template && options.template !== undefined ? (await import("./template-style.js")).templateTheme(template, options.tokens ?? {}, { base: BASE_TOKENS, font: REPORT_FONT, maxLength: TOKEN_LENGTH, clean: cleanTokens }) : reportTokens(options.tokens);
     const chartOf = () =>
         chartSvg(result, {
             echarts: /** @type {any} */ (options.echarts),
-            style: tokenStyle(options.tokens),
+            style: tokenStyle(theme),
             // set for the formats that draw a chart (svg, html), the only callers of chartOf
             .../** @type {{ width: number, height: number }} */ (size),
             locale: grid.locale,
-            labels: options.labels,
+            // the chart's words as the table's: "Other (n)", the reference lines, totals
+            labels: words,
             limits: options.limits,
             now: options.now,
+            // a pair is light and dark (pivotkit-react's colorMap): a report is light
+            colorMap: options.colorMap ? Object.fromEntries(Object.entries(options.colorMap).map(([name, c]) => [name, Array.isArray(c) ? c[0] : c])) : undefined,
             maxCategories: REPORT_LIMITS.categories
         });
     const chartCut = (chart) => {
@@ -211,25 +321,29 @@ export async function render(view, data, options = {}) {
     /** @type {Uint8Array} */
     let body;
     if (format === "json") {
-        body = new TextEncoder().encode(toJson(grid));
+        body = new TextEncoder().encode(toJson(grid, { numbers: options.numbers }));
     } else if (format === "csv") {
-        body = toCsvBytes(grid, { bom: options.bom !== false });
+        body = toCsvBytes(grid, { bom: options.bom !== false, numbers: options.numbers, flatHeader: options.flatHeader });
     } else if (format === "xlsx") {
-        body = toXlsx(grid, { sheetName: title, theme: conditionalColors(options.tokens) });
+        // a workbook is the table: a view that shows the chart says where the chart is
+        if (normalized.view.display === "chart") {
+            issues.push(reportIssue("chartNotInXlsx", REPORT_TEXTS_EN.chartNotInXlsx));
+        }
+        body = toXlsx(grid, { sheetName: title, theme: conditionalColors(theme), ...(options.dataAsOf ? { dataAsOf: options.dataAsOf } : {}) });
     } else if (format === "svg") {
         const chart = chartOf();
         chartCut(chart);
         body = new TextEncoder().encode(chart.svg);
     } else {
         const number = new Intl.NumberFormat(grid.locale);
-        const table = htmlTable(grid, { maxCells: options.tableCells ?? REPORT_LIMITS.tableCells, ...conditionalColors(options.tokens) });
+        const table = htmlTable(grid, { maxCells: options.tableCells ?? REPORT_LIMITS.tableCells, ...conditionalColors(theme) });
         let tableNote = "";
         if (table.cut) {
             summary.truncated = true;
             issues.push(reportIssue("tableCut", fill(REPORT_TEXTS_EN.tableCut, { shown: table.cut.rows, count: table.cut.of }), { value: String(table.cut.rows), max: table.cut.of }));
             tableNote = `<p class="pk-report-note">${escapeHtml(fill(texts.tableCut, { shown: number.format(table.cut.rows), count: number.format(table.cut.of) }))}</p>`;
         }
-        const wantChart = options.chart === true || ((options.chart ?? "auto") === "auto" && normalized.view.display === "chart");
+        const wantChart = options.chart === true || ((options.chart ?? "auto") === "auto" && normalized.view.display !== "table");
         let chartHtml = "";
         if (wantChart && typeof options.echarts?.init !== "function") {
             issues.push(reportIssue("chartUnavailable", REPORT_TEXTS_EN.chartUnavailable));
@@ -240,29 +354,38 @@ export async function render(view, data, options = {}) {
             const inner = options.chartEmbed === "inline" ? chart.svg : `<img alt="${escapeHtml(`${texts.chart}: ${title}`)}" width="${size?.width}" height="${size?.height}" src="data:image/svg+xml;base64,${base64(new TextEncoder().encode(chart.svg))}">`;
             chartHtml = `<figure class="pk-report-chart">${inner}${note}</figure>`;
         }
-        const described = describeView(normalized.view, data2, { ...(limits ? { limits } : {}) });
+        const filterWords = describeWords(options, grid.locale);
+        const described = describeView(normalized.view, data2, { labels: filterWords, locale: grid.locale, ...(limits ? { limits } : {}) });
         const timeZone = options.timeZone ?? grid.timeZone ?? "UTC";
+        // "6 of 8 rows" while a filter leaves rows out, as pivotkit-react's row count says; the data's
+        // row count picks the form. With rowCount false neither {{rows}} nor the details say it.
+        const counted = options.rowCount !== false;
+        const filtered = summary.keptRows < summary.sourceRows;
+        const total = number.format(summary.sourceRows);
+        const kept = { shown: number.format(summary.keptRows), count: total };
+        const rowsText = !counted ? "" : filtered ? countText(texts.rowsFiltered, summary.sourceRows, texts.countLang.rowsFiltered, kept) : countText(texts.rowsCount, summary.sourceRows, texts.countLang.rowsCount, { count: total });
         const values = {
             title,
             description: options.description ?? read.description ?? "",
             source: options.source ?? "",
             generated: generatedText(options.now, grid.locale, timeZone),
-            rows: fill(texts.rowsCount, { count: number.format(data2.length) }),
-            filters: described.filters.length ? described.filters.map((f) => f.text).join("; ") : texts.noFilters,
+            dataAsOf: options.dataAsOf ? dataAsOfText(options.dataAsOf, grid.locale, timeZone) : "",
+            rows: rowsText,
+            filters: described.filters.length ? described.filters.map((f) => f.text).join(filterWords.filterList) : texts.noFilters,
             summary: described.text,
             lang: grid.locale,
             dir: RTL.has(grid.locale.split("-")[0].toLowerCase()) ? "rtl" : "ltr"
         };
         const detail = (label, value) => (value ? `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>` : "");
         const markup = {
-            style: `<style>${reportCss({ columns: grid.columnCount, tokens: cleanTokens(options.tokens ?? {}), extra: table.css })}</style>`,
+            style: `<style>${reportCss({ columns: grid.columnCount, tokens: cleanTokens(options.tokens ?? {}), darkTokens: cleanTokens(options.darkTokens ?? {}), chartSurface: theme["--pk-surface"], chartMuted: theme["--pk-muted"], extra: table.css })}</style>`,
             chart: chartHtml,
             table: table.html + tableNote,
-            details: `<dl class="pk-report-details">${detail(texts.source, values.source)}${detail(texts.rows, number.format(data2.length))}${detail(texts.filters, values.filters)}${detail(texts.generated, values.generated)}</dl>`
+            details: `<dl class="pk-report-details">${detail(texts.source, values.source)}${detail(texts.dataAsOf, values.dataAsOf)}${counted ? detail(texts.rows, filtered ? fill(texts.rowsKept, kept) : total) : ""}${detail(texts.filters, values.filters)}${detail(texts.generated, values.generated)}</dl>`
         };
         body = new TextEncoder().encode(fillTemplate(/** @type {any} */ (template), { ...values, ...markup }));
     }
-    const out = { ...base, body, issues, ok, summary, view: normalized.view };
+    const out = { ...base, body, issues, ok, summary, view: normalized.view, grid };
     return kind.text ? { ...out, text: new TextDecoder().decode(body) } : out;
 }
 

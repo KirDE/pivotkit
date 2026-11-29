@@ -1,8 +1,14 @@
 // Compiled by `npm run test:types` against the generated declarations, through the package's own
 // exports map: the published types must describe the public API as a TypeScript user sees it.
-import { computePivot, encode, fieldDefaultsFromSchema, fieldLabel, isDateMs, MAX_DATE_MS, normalize, PivotkitError, relativeDateRange, toEChartsOption, toGrid, type EncodeIssue, type Grid, type PivotResult, type SchemaFieldDefaults, type View } from "pivotkit-core";
+import {
+    computePivot, dateUnitFor, DESCRIBE_LABELS, describeLabels, describeSource, describeView, encode, fieldDefaultsFromSchema, fieldLabel, foldText, GROUPING_NAMES, groupingName, isDateMs, isIdentifierName, LIMITS,
+    MAX_DATE_MS, normalize, outsideLimits, PivotkitError, relativeDateRange, renameFields, suggestLayout, toEChartsOption, toGrid, validate, viewFromLayout,
+    type ColumnarData, type EncodeIssue, type Grid, type LayoutView, type PivotResult, type SchemaFieldDefaults, type View, type DescribeLabelsInput
+} from "pivotkit-core";
 import { rowsToCsv, rowsToXlsx, toCsv, toJson, toTsv, toXlsx } from "pivotkit-core/export";
 import { parseTemplates, templatesFromSchema, TEMPLATE_LIMITS, TEMPLATES_EXTENSION } from "pivotkit-core/templates";
+import { BUILT_IN_READERS, createTable, readFile, retype, sourceIdOf, validatePlugin, type ImportTable, type PluginTable, type ReaderModule, type ReaderPlugin } from "pivotkit-core/import";
+import { readViewLink } from "pivotkit-core/link";
 
 const data = encode([{ Region: "North", Units: 3 }], { timeZone: "UTC", inferNumbers: true });
 const { view, issues }: { view: View; issues: Array<{ path: string; message: string }> } = normalize({ rows: ["Region"] }, data);
@@ -44,10 +50,8 @@ void anchored;
 void latest;
 
 // loading a file: the built-in readers and a reader plugin; the table is encode's columnar input
-import { BUILT_IN_READERS, createTable, readFile, retype, validatePlugin, type ImportTable, type PluginTable, type ReaderModule, type ReaderPlugin } from "pivotkit-core/import";
-import { LIMITS as READ_LIMITS } from "pivotkit-core";
 // a reader's table builder: its options are typed
-const builder = createTable({ file: "a.csv", limits: READ_LIMITS, locale: "en-US", hints: { decimal: "," } });
+const builder = createTable({ file: "a.csv", limits: LIMITS, locale: "en-US", hints: { decimal: "," } });
 builder.row(["a"]);
 const builtTable: ImportTable = builder.finish();
 void builtTable;
@@ -57,18 +61,25 @@ createTable({ locale: "en-US" });
 const handBuilt: PluginTable = { columns: ["a"], types: ["string"], data: [["x"]], notes: [] };
 const handReader: ReaderModule = { read: async () => handBuilt };
 void handReader;
-import { type ColumnarData } from "pivotkit-core";
 const plugin: ReaderPlugin = validatePlugin({ apiVersion: 1, kind: "reader", name: "demo", label: "Demo", accept: [".demo"], load: async () => ({ read: async () => ({}) }) });
 export async function load(file: File): Promise<number> {
     const table: ImportTable = await readFile(file, { plugins: [plugin, ...BUILT_IN_READERS], limits: { fileBytes: 1_000_000 }, signal: new AbortController().signal, onProgress: (p) => void p.phase, types: { Zip: "string" } });
     const again: ImportTable = retype(table, ["string", "number"]);
+    // the decimal mark of number columns, by name or by position
+    const comma: ImportTable = retype(table, {}, { decimal: { Sales: "," } });
+    const byPosition: ImportTable = retype(table, ["number"], { decimal: [","] });
+    void comma;
+    void byPosition;
+    // a decimal mark is "." or ",", by name in an object or by position in an array
+    // @ts-expect-error ";" is no decimal mark
+    retype(table, {}, { decimal: { Sales: ";" } });
+    // @ts-expect-error one mark is not a list or a record of marks
+    retype(table, {}, { decimal: "," });
     const columnar: ColumnarData = { columns: again.columns, types: again.types, data: again.data };
     return encode(columnar).length + encode(table).length + table.notes.filter((n) => n.code === "TEXT_CUT").length;
 }
 
 // a link of a page's fragment, with its data source; views checked with severities and hints
-import { readViewLink } from "pivotkit-core/link";
-import { outsideLimits, validate, foldText } from "pivotkit-core";
 const link = readViewLink("#pivot-sales=1.abc", "sales", { allowParams: ["year"] });
 const srcId: string | undefined = link.src?.id;
 const year: string | undefined = link.src?.params?.year;
@@ -81,8 +92,6 @@ void warned;
 void folded;
 
 // a view from a layout and the data's field description; a file's source id
-import { describeSource, groupingName, isIdentifierName, renameFields, suggestLayout, viewFromLayout, dateUnitFor, GROUPING_NAMES, type LayoutView } from "pivotkit-core";
-import { sourceIdOf } from "pivotkit-core/import";
 const described = describeSource(encode([{ Region: "North", Units: 3 }]));
 const suggestion = suggestLayout(described, { locale: "de-DE" });
 const pickCodes: string[] = suggestion.picks.map((p) => p.code);
@@ -92,6 +101,15 @@ const noteCodes: string[] = built.notes.map((n) => n.code);
 const renamed: string[] = renameFields(built.view, { Region: "Area" }).unused;
 const unit: string | null = dateUnitFor(0, 86_400_000 * 90);
 const grouped: string = groupingName("Date", "yearMonth", { locale: "de-DE" }) + GROUPING_NAMES.en.name;
+// a view in German words, from the table or a locale; a partial table keeps English for the rest
+const inGerman: string = describeView({ rows: ["Region"] }, described, { labels: describeLabels("de-DE"), locale: "de-DE" }).text + describeView({ rows: ["Region"] }, described, { labels: { rows: DESCRIBE_LABELS.de.rows } }).text;
+// a nested table in part, at any depth
+const nestedWords: DescribeLabelsInput = { blanks: { exclude: "x" }, ranges: { last: { day: { other: "past {count} days" } } }, text: { equals: { not: "{field} is not {value}" } } };
+const inPart: string = describeView({ rows: ["Region"] }, described, { labels: nestedWords }).text;
+// a locale's words with a host's own over them
+const ownGerman: string = describeLabels("de-DE", nestedWords).blanks.exclude;
+// @ts-expect-error a table's word is a text
+void describeView({ rows: ["Region"] }, described, { labels: { blanks: { exclude: 1 } } });
 const identifier: boolean = isIdentifierName("Order No");
 const sourceId: Promise<string> = sourceIdOf("sales.csv", ["Region", "Units"]);
 void normalize(built.view, data);
@@ -109,5 +127,8 @@ void noteCodes;
 void renamed;
 void unit;
 void grouped;
+void inGerman;
+void inPart;
+void ownGerman;
 void identifier;
 void sourceId;

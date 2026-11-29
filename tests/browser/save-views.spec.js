@@ -9,16 +9,10 @@ const mine = (scope) => scope.getByTestId("topic-myViews").locator('[data-pk-ite
 /** The browser store of the playground's report, parsed. */
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("pivotkit:views:playground") ?? "null"));
 
-/** Opens the Views menu of an element (its own button, or through "More"); an open one stays open. */
-async function elementViews(report) {
-    const views = report.getByTestId("views");
-    if (await views.count()) {
-        if ((await views.getAttribute("aria-expanded")) !== "true") await views.click();
-    }
-    else {
-        await report.getByTestId("more").click();
-        await report.getByTestId("more-views").click();
-    }
+/** The host's answer to its oldest save still waiting: the test decides when the slow host answers. */
+async function answer(page) {
+    await expect.poll(() => page.evaluate(() => window.__answers.length)).toBeGreaterThan(0);
+    await page.evaluate(() => window.__answers.shift()());
 }
 
 for (const width of [1280, 1440]) {
@@ -58,7 +52,7 @@ test("on a phone, with Views in More: More carries the dot for unsaved changes t
     await expect(page.getByTestId("view-name")).toHaveText("Median lead time by month");
     await expect(page.getByTestId("more-changed")).toHaveCount(0);
     // a change: the other of Table and Chart
-    const chart = (await page.getByTestId("show-chart").getAttribute("aria-pressed")) === "true";
+    const chart = (await page.getByTestId("show-chart").getAttribute("aria-selected")) === "true";
     await page.getByTestId(chart ? "show-table" : "show-chart").click();
     await expect(page.getByTestId("more").getByTestId("more-changed")).toHaveText("Unsaved changes");
     await expect(page.getByTestId("view-changed")).toHaveCount(1);
@@ -214,11 +208,11 @@ test("web component: a shared view saves only for a user who may publish; New an
         document.addEventListener("pivot-export", (e) => window.__exports.push(e.detail.kind));
         document.getElementById("views").canPublish = false;
     });
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("saved-view-Team view").click();
     await expect(report.getByTestId("view-name")).toHaveText("Team view");
     // no right to publish: Save is off, the reason says what to do
-    await elementViews(report);
+    await toolbar(report, "views");
     await expect(report.getByTestId("save-loaded")).toBeDisabled();
     await expect(report.getByTestId("save-loaded")).toContainText("Shared view: you cannot change it. Use Save as.");
 
@@ -226,18 +220,18 @@ test("web component: a shared view saves only for a user who may publish; New an
     await openSaveAs(report);
     await report.getByTestId("saved-view-name").fill("Mine");
     await report.getByTestId("saved-view-name").press("Enter");
-    await elementViews(report);
+    await toolbar(report, "views");
     await expect(report.getByTestId("saved-view-Mine")).toBeVisible();
     await expect(report.locator('[data-testid^="publish-view-"]')).toHaveCount(0);
     expect(await page.evaluate(() => window.__events)).toEqual([]);
     await page.keyboard.press("Escape");
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("saved-view-Team view").click();
 
     // may publish: Save asks first (everyone sees it); Cancel sends nothing, Replace publishes under
     // the same name, normalized against the data
     await page.evaluate(() => (document.getElementById("views").canPublish = true));
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("save-loaded").click();
     await expect(report.getByTestId("replace-shared-confirm")).toContainText("Replace the shared view “Team view” for everyone?");
     // the focus on Cancel: Enter cancels
@@ -267,20 +261,22 @@ test("web component, the host's saves: Save and Save as send the name with scope
     await report.locator('[data-testid="pivot-table"]').waitFor();
     await page.evaluate(() => {
         const el = document.getElementById("views");
-        // the host keeps the user's views: its own entry, its answer after 400 ms
+        // the host keeps the user's views: its own entry; it answers when the test says (answer())
         el.saveTemplates = true;
         el.templates = [...el.templates, { name: "Host mine", view: { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] }, scope: "user", deletable: true }];
-        el.addEventListener("pivot-template-save", (e) => e.detail.respondWith(new Promise((done) => setTimeout(done, 400))));
+        window.__answers = [];
+        el.addEventListener("pivot-template-save", (e) => e.detail.respondWith(new Promise((done) => window.__answers.push(done))));
     });
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("saved-view-Host mine").click();
     await expect(report.getByTestId("view-name")).toHaveText("Host mine");
     await report.getByTestId("show-chart").click();
     await expect(report.getByTestId("view-changed")).toHaveCount(1);
     // Save, then a change before the host answers: the change is not saved, the mark stays
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("save-loaded").click();
     await report.getByTestId("show-table").click();
+    await answer(page);
     await expect(report.locator(".pk-toasts")).toContainText("View “Host mine” saved");
     await expect(report.getByTestId("view-changed")).toHaveCount(1);
     // back to what was saved: no mark
@@ -288,12 +284,13 @@ test("web component, the host's saves: Save and Save as send the name with scope
     await expect(report.getByTestId("view-changed")).toHaveCount(0);
 
     // Save as onto the host's view: asks, then the same event with that name
-    await elementViews(report);
+    await toolbar(report, "views");
     await openSaveAs(report);
     await expect(report.getByTestId("saved-view-name").locator("xpath=following::button[1]")).toHaveText("Save as");
     await report.getByTestId("saved-view-name").fill("Host mine");
     await report.getByTestId("saved-view-name").press("Enter");
     await report.getByTestId("confirm-replace").click();
+    await answer(page);
     await expect.poll(() => page.evaluate(() => window.__events.length)).toBe(2);
     const events = await page.evaluate(() => window.__events);
     expect(events.map((e) => [e.type, e.detail.name, e.detail.scope, e.detail.view.display])).toEqual([
@@ -306,7 +303,7 @@ test("web component: another source with the same columns keeps the view, not th
     await page.goto("pages/element-views.html");
     const report = page.locator("#views");
     await report.locator('[data-testid="pivot-table"]').waitFor();
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("saved-view-Team view").click();
     await expect(report.getByTestId("view-name")).toHaveText("Team view");
     await page.evaluate(() => (document.getElementById("views").sourceId = "other"));
@@ -371,27 +368,32 @@ test("web component: a slow save that answers after New or after another view is
         const el = document.getElementById("views");
         el.saveTemplates = true;
         el.templates = [...el.templates, { name: "Host mine", view: { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] }, scope: "user" }];
-        el.addEventListener("pivot-template-save", (e) => e.detail.respondWith(new Promise((done) => setTimeout(done, 500))));
+        // the host answers when the test says (answer()), after the next step
+        window.__answers = [];
+        el.addEventListener("pivot-template-save", (e) => e.detail.respondWith(new Promise((done) => window.__answers.push(done))));
     });
     // Save as "Slow", then New before the host answers: the empty report gets no name
-    await elementViews(report);
+    await toolbar(report, "views");
     await openSaveAs(report);
     await report.getByTestId("saved-view-name").fill("Slow");
     await report.getByTestId("saved-view-name").press("Enter");
     await page.keyboard.press("Escape");
     await (await startOver(report, "new-report")).click();
     await expect(report.getByTestId("empty-state")).toBeVisible();
+    await answer(page);
     await expect(report.locator(".pk-toasts")).toContainText("View “Slow” saved");
     await expect(report.getByTestId("view-name")).toHaveCount(0);
     // load "Host mine", Save as "Later", then load "Team view" before the answer: it keeps its own name
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("saved-view-Host mine").click();
-    await elementViews(report);
+    await toolbar(report, "views");
     await openSaveAs(report);
     await report.getByTestId("saved-view-name").fill("Later");
     await report.getByTestId("saved-view-name").press("Enter");
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("saved-view-Team view").click();
+    await expect(report.getByTestId("view-name")).toHaveText("Team view");
+    await answer(page);
     await expect(report.locator(".pk-toasts")).toContainText("View “Later” saved");
     await expect(report.getByTestId("view-name")).toHaveText("Team view");
     await expect(report.getByTestId("view-changed")).toHaveCount(0);
@@ -410,14 +412,14 @@ test("web component: Publish and Save over a shared view hand over the view in t
         // a user's view of the host without a sort of its own: Publish sends it as the report shows it
         el.templates = [...el.templates, { name: "Plain", view: { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] }, scope: "user" }];
     });
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("publish-view-Plain").click();
     await report.getByTestId("confirm-publish").click();
     await expect(report.locator(".pk-toasts")).toContainText("View “Plain” published");
     // the page made it a shared view; Save over it: the view shown, with the same custom order
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.locator('[data-testid="topic-sharedViews"]').getByTestId("saved-view-Plain").click();
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("save-loaded").click();
     await report.getByTestId("confirm-replace-shared").click();
     await expect.poll(() => page.evaluate(() => window.__events.filter((e) => e.type === "pivot-template-publish").length)).toBe(2);
@@ -431,6 +433,22 @@ test("web component: Publish and Save over a shared view hand over the view in t
     expect(saved.detail.source).toEqual({ id: "sales", name: "Sales" });
 });
 
+test("web component: a view's Publish button names its action and does not look like Open view file", async ({ page }) => {
+    await page.goto("pages/element-views.html");
+    const report = page.locator("#views");
+    await report.locator('[data-testid="pivot-table"]').waitFor();
+    await page.evaluate(() => {
+        const el = document.getElementById("views");
+        el.templates = [...el.templates, { name: "Plain", view: { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] }, scope: "user" }];
+    });
+    await toolbar(report, "views");
+    const publish = report.getByTestId("publish-view-Plain");
+    await expect(publish).toHaveAccessibleName("Publish Plain as a shared view");
+    await expect(publish).toHaveAttribute("title", "Publish Plain as a shared view");
+    const drawn = (el) => el.locator("svg path").first().getAttribute("d");
+    expect(await drawn(publish)).not.toBe(await drawn(report.getByTestId("load-view")));
+});
+
 test("web component: Publish of a host's view file made for other data hands over the data the file names", async ({ page }) => {
     await page.goto("pages/element-views.html");
     const report = page.locator("#views");
@@ -441,7 +459,7 @@ test("web component: Publish of a host's view file made for other data hands ove
         el.sourceName = "Sales";
         el.templates = [...el.templates, { file: { format: "pivotkit-view", formatVersion: 2, name: "Of other data", source: { id: "archive" }, view: { rows: ["Region"] } }, scope: "user" }];
     });
-    await elementViews(report);
+    await toolbar(report, "views");
     await report.getByTestId("publish-view-Of other data").click();
     await report.getByTestId("confirm-publish").click();
     await expect.poll(() => page.evaluate(() => window.__events.filter((e) => e.type === "pivot-template-publish").length)).toBe(1);

@@ -1,26 +1,17 @@
-// The browser tests run in Playwright's container image (.github/workflows/ci.yml): its browsers belong
-// to one Playwright version, which must be the version of @playwright/test the tests are run with.
+// The repository's release rules: every dependency pinned and this repository's own packages on caret
+// ranges, check-release, the lock files of the examples and of React 19, the version statements of the
+// docs, and no merge conflict marker. The workflows are tests/workflows.test.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { releaseProblems, unreleasedEntries } from "../scripts/check-release.js";
+import { agentsFiles, currentStateDocs } from "./markdown-files.js";
+import { tempDir } from "./temp-dir.js";
 
 const root = new URL("../", import.meta.url);
-
-test("the Playwright container image matches @playwright/test in package-lock.json", () => {
-    const lock = JSON.parse(readFileSync(new URL("package-lock.json", root), "utf8"));
-    const locked = lock.packages["node_modules/@playwright/test"].version;
-    const ci = readFileSync(new URL(".github/workflows/ci.yml", root), "utf8");
-    const images = [...ci.matchAll(/mcr\.microsoft\.com\/playwright:v([0-9][^-@\s]*)[^@\s]*@sha256:[0-9a-f]{64}/g)].map((m) => m[1]);
-    assert.ok(images.length > 0, "no Playwright image pinned by tag and digest in ci.yml");
-    for (const v of images) {
-        assert.equal(v, locked, `ci.yml uses the Playwright image v${v}, package-lock.json has @playwright/test ${locked}: raise both together`);
-    }
-});
 
 // The pinning rule: every dependency of a third party is one exact version (with the lock file); a
 // package of this repository that another one depends on takes a caret range on its current version
@@ -38,7 +29,8 @@ test("every dependency is pinned to an exact version; this repository's own pack
     const manifests = ["package.json", ...WORKSPACES.map((w) => `${w}/package.json`), "tests/react19/package.json", ...LINKED];
     for (const file of manifests) {
         const pkg = JSON.parse(readFileSync(new URL(file, root), "utf8"));
-        for (const section of ["dependencies", "devDependencies"]) {
+        // peerDependencies of third parties are ranges on purpose: the host brings React and ECharts
+        for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
             for (const [name, range] of Object.entries(pkg[section] ?? {})) {
                 if (LINKED.includes(file) && OWN.has(name)) {
                     assert.equal(range, `file:../../packages/${name}`, `${file} ${section}.${name} is "${range}", not the package of this repository`);
@@ -47,41 +39,6 @@ test("every dependency is pinned to an exact version; this repository's own pack
                 } else {
                     assert.match(range, /^\d+\.\d+\.\d+$/, `${file} ${section}.${name} is "${range}", not an exact version`);
                 }
-            }
-        }
-    }
-});
-
-/**
- * Whether a version is inside a caret range, as npm reads it: ^1.2.3 is 1.x from 1.2.3, ^0.2.3 is
- * 0.2.x from 0.2.3, ^0.0.3 is 0.0.3 alone. Plain x.y.z versions only, as this repository uses them.
- */
-function caretSatisfies(range, version) {
-    const [a, b, c] = range.replace(/^\^/, "").split(".").map(Number);
-    const [x, y, z] = version.split(".").map(Number);
-    const atLeast = x > a || (x === a && (y > b || (y === b && z >= c)));
-    if (a > 0) return atLeast && x === a;
-    if (b > 0) return atLeast && x === 0 && y === b;
-    return x === 0 && y === 0 && z === c;
-}
-
-test("caretSatisfies reads caret ranges as npm does", () => {
-    assert.equal(caretSatisfies("^0.1.0", "0.1.4"), true);
-    assert.equal(caretSatisfies("^0.1.0", "0.2.0"), false);
-    assert.equal(caretSatisfies("^0.0.1", "0.0.2"), false);
-    assert.equal(caretSatisfies("^1.2.0", "1.9.0"), true);
-    assert.equal(caretSatisfies("^1.2.0", "1.1.9"), false);
-});
-
-// publish order (CONTRIBUTING.md, "Releasing"): a range of an own package must take the version in this
-// repository, else npm would fetch another one from the registry instead of linking the workspace
-test("every caret range on an own package is satisfied by the workspace version", () => {
-    for (const name of OWN) {
-        const pkg = JSON.parse(readFileSync(new URL(`packages/${name}/package.json`, root), "utf8"));
-        for (const [dep, range] of Object.entries(pkg.dependencies ?? {})) {
-            if (OWN.has(dep)) {
-                const own = JSON.parse(readFileSync(new URL(`packages/${dep}/package.json`, root), "utf8"));
-                assert.ok(caretSatisfies(range, own.version), `${name} needs ${dep}@${range}, the repository has ${own.version}`);
             }
         }
     }
@@ -157,13 +114,10 @@ test("check-release refuses a package whose own dependency has unreleased change
 // published one, E404 (as npm 11 does for an unknown package or version) or a network error. No network.
 // The script is run through a symlink to that directory, which its main guard must follow (else it
 // checks nothing and exits 0).
-test("check-release --published refuses a dependency that is not on npm and says when npm cannot tell", { skip: process.platform === "win32" && "the stub npm is a POSIX shell script; releases run on Linux" }, (t) => {
-    const dir = mkdtempSync(join(realpathSync(tmpdir()), "pivotkit-check-release-"));
-    const link = `${dir}-link`;
-    t.after(() => {
-        rmSync(link, { force: true });
-        rmSync(dir, { recursive: true, force: true });
-    });
+test("check-release --published refuses a dependency that is not on npm and says when npm cannot tell", { skip: process.platform === "win32" && "the stub npm is a POSIX shell script; releases run on Linux" }, () => {
+    const scratch = tempDir("check-release");
+    const dir = join(scratch, "repository");
+    const link = join(scratch, "link");
     const files = {
         "package.json": { type: "module", workspaces: ["packages/pivotkit-core", "packages/pivotkit-report", "packages/pivotkit-react"] },
         "packages/pivotkit-core/package.json": { name: "pivotkit-core", version: "0.6.0" },
@@ -220,7 +174,7 @@ exit 1
     // pivotkit-report 0.3.1 is not on npm (only an older version is): refused, with the publish order
     r = run({ NPM_STUB_PUBLISHED: "pivotkit-core@0.6.0 pivotkit-report@0.3.0" }, "--published");
     assert.equal(r.status, 1);
-    assert.equal(r.stderr, "pivotkit-react depends on pivotkit-report 0.3.1, which is not on npm: publish pivotkit-report first (CONTRIBUTING.md, \"Releasing\")\n");
+    assert.equal(r.stderr, "pivotkit-react depends on pivotkit-report 0.3.1, which is not on npm: publish pivotkit-report first (RELEASING.md)\n");
 
     // npm cannot reach the registry: refused for each dependency, with npm's error, not as "not published"
     r = run({ NPM_STUB_PUBLISHED: "pivotkit-core@0.6.0 pivotkit-report@0.3.1", NPM_STUB_OFFLINE: "1" }, "--published");
@@ -240,57 +194,6 @@ exit 1
     r = run({ NPM_STUB_PUBLISHED: "pivotkit-core@0.6.0 pivotkit-report@0.3.1" }, "--published");
     assert.equal(r.status, 1);
     assert.match(r.stderr, /^pivotkit-react depends on pivotkit-core, whose CHANGELOG has 1 unreleased entry: release pivotkit-core first/);
-});
-
-/** The text of a job of a workflow file: from "  <job>:" to the next job. */
-function jobOf(file, job) {
-    const text = readFileSync(new URL(file, root), "utf8");
-    const start = text.indexOf(`\n  ${job}:\n`);
-    assert.ok(start !== -1, `${file} has no job ${job}`);
-    const next = text.slice(start + 1).search(/\n {2}[a-z-]+:\n/);
-    return next === -1 ? text.slice(start) : text.slice(start, start + 1 + next);
-}
-
-// npm audit signatures checks the registry signatures of what npm ci installed: the step right after
-// the install, in CI's test job and in the release's build job
-test("CI's test job and the release build verify the registry signatures right after npm ci", () => {
-    for (const [file, job] of [[".github/workflows/ci.yml", "test"], [".github/workflows/release.yml", "build"]]) {
-        const section = jobOf(file, job);
-        const install = section.indexOf("run: npm ci --no-audit");
-        const audit = section.indexOf("run: npm audit signatures");
-        assert.ok(install !== -1 && audit > install, `${file} ${job}: npm audit signatures after npm ci`);
-        assert.equal((section.slice(install, audit).match(/\n {6}- /g) ?? []).length, 1, `${file} ${job}: npm audit signatures is the step right after the install`);
-    }
-});
-
-// pivotkit-cli's file handling is tested on Windows too (junctions, drive letters, device names)
-test("CI runs pivotkit-cli's tests on Windows", () => {
-    const job = jobOf(".github/workflows/ci.yml", "windows");
-    assert.match(job, /runs-on: windows-latest/);
-    assert.match(job, /run: npm test -w pivotkit-cli/);
-});
-
-test("the release workflow runs check-release for the tagged package before it packs", () => {
-    const release = readFileSync(new URL(".github/workflows/release.yml", root), "utf8");
-    const check = release.indexOf("node scripts/check-release.js");
-    assert.ok(check !== -1, "release.yml does not run scripts/check-release.js");
-    assert.ok(check < release.indexOf("npm pack --workspace"), "check-release runs after the pack");
-});
-
-test("every package of this repository is checked, packed and released", () => {
-    const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
-    const release = readFileSync(new URL(".github/workflows/release.yml", root), "utf8");
-    for (const name of OWN) {
-        assert.ok(pkg.scripts["pack:check"].includes(`check-pack.js ${name}`), `pack:check misses ${name}`);
-        assert.ok(release.includes(`"${name}@*"`), `release.yml has no tag pattern for ${name}`);
-        // the case of the tag check: "pivotkit-core|pivotkit-react|...) ;;"
-        const accepted = /^\s*((?:pivotkit-[a-z]+\|?)+)\) ;;$/m.exec(release)?.[1].split("|") ?? [];
-        assert.ok(accepted.includes(name), `release.yml does not accept a ${name} tag`);
-    }
-    // the docs site may be published by hand from a release tag of any package
-    const docs = readFileSync(new URL(".github/workflows/docs.yml", root), "utf8");
-    const tagPattern = new RegExp(/\^pivotkit-\([a-z|]+\)@[^\s"]+/.exec(docs)?.[0].replace(/\\\\/g, "\\") ?? "^$");
-    for (const name of OWN) assert.ok(tagPattern.test(`${name}@1.2.3`), `docs.yml does not accept the tag ${name}@1.2.3`);
 });
 
 // pivotkit-element bundles its own packages: they are build-time devDependencies, pinned to the
@@ -328,64 +231,37 @@ test("the Angular example installs from its own lock file, at the versions its p
     }
 });
 
-// The browser tests run as one job per engine (WebKit in shards) and React version, each well inside
-// its timeout: the matrix covers every Playwright project on React 18 and 19, every shard of a project,
-// and each job runs its own project and shard only.
-test("the browser jobs cover every engine and every shard on React 18 and 19", () => {
-    const ci = readFileSync(new URL(".github/workflows/ci.yml", root), "utf8");
-    const config = readFileSync(new URL("playwright.config.js", root), "utf8");
-    const projects = [...config.matchAll(/name: "(\w+)", use: \{ \.\.\.devices/g)].map((m) => m[1]);
-    assert.deepEqual(projects, ["chromium", "firefox", "webkit"]);
-    const job = ci.slice(ci.indexOf("\n  browser:"));
-    assert.match(job, /react: \["18", "19"\]/);
-    const targets = [...job.matchAll(/- \{ browser: (\w+), shard: (\d+), of: (\d+) \}/g)].map((m) => ({ browser: m[1], shard: Number(m[2]), of: Number(m[3]) }));
-    for (const browser of projects) {
-        const shards = targets.filter((t) => t.browser === browser);
-        assert.ok(shards.length > 0, `${browser} has no job`);
-        assert.deepEqual(shards.map((t) => t.shard), Array.from({ length: shards[0].of }, (_, i) => i + 1), `${browser}: every shard once`);
-        assert.ok(shards.every((t) => t.of === shards.length), `${browser}: shards of one size`);
-    }
-    assert.match(job, /npx playwright test --project=\$\{\{ matrix\.target\.browser \}\} --shard=\$\{\{ matrix\.target\.shard \}\}\/\$\{\{ matrix\.target\.of \}\}/);
-    const minutes = Number(/timeout-minutes: (\d+)/.exec(job)?.[1]);
-    assert.ok(minutes > 0 && minutes <= 15, `browser job timeout ${minutes} minutes`);
-});
-
-// npm reads "dir/file.tgz" as the GitHub repository <owner>/<repo>; a local tarball needs ./ or /
-test("the release workflow publishes the tarball by a path npm reads as a file", () => {
-    const release = readFileSync(new URL(".github/workflows/release.yml", root), "utf8");
-    const publishes = [...release.matchAll(/npm publish\s+"?([^"\s]+)/g)].map((m) => m[1]);
-    assert.ok(publishes.length > 0, "no npm publish in release.yml");
-    for (const target of publishes) {
-        assert.match(target, /^(\.\/|\/)/, `npm publish ${target}: start the path with ./`);
-    }
-});
-
 // Docs and READMEs name no version of pivotkit as a fact about the present, so a release cannot leave
 // one behind: no caret range of a pivotkit package. The statements that must name the current version
-// are listed here, each with the package whose version it names, and in CONTRIBUTING.md's release steps.
+// are listed here, each with the package whose version it names, and in RELEASING.md's release steps.
 const VERSION_STATEMENTS = [
-    { file: "docs/compare.md", pattern: /^\| \*\*pivotkit\*\* \| [^|]+ \| (\d+\.\d+\.\d+) on \d{4}-\d{2}-\d{2} \|/m, pkg: "pivotkit-core" },
+    { file: "docs/compare.md", pattern: /^\| \*\*pivotkit\*\* \| [^|]+ \| pivotkit-core (\d+\.\d+\.\d+) on \d{4}-\d{2}-\d{2} \|/m, pkg: "pivotkit-core" },
     { file: "docs/reference/view-file.md", pattern: /"generator": \{ "name": "pivotkit-react", "version": "(\d+\.\d+\.\d+)" \}/, pkg: "pivotkit-react" },
     // the official plugins table: the pivotkit-core version pivotkit-xlsx needs (its caret range on core)
     { file: "docs/reference/plugins.md", pattern: /^\| <span id="pivotkit-xlsx"><\/span>.*\| (\d+\.\d+(?:\.\d+)?) \(plugin API \d+\) \|$/m, pkg: "pivotkit-core" }
 ];
+const UPGRADING = "docs/getting-started/upgrading.md";
 const minorOf = (version) => version.split(".").slice(0, 2).join(".");
 
-/** The Markdown files a reader takes as the current state: READMEs, AGENTS.md, CONTRIBUTING.md, SECURITY.md, docs/. */
-function docFiles() {
-    const files = ["README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", ...WORKSPACES.map((w) => `${w}/README.md`)];
-    for (const entry of readdirSync(new URL("docs/", root), { recursive: true, withFileTypes: true })) {
-        const path = `${entry.parentPath ?? entry.path}/${entry.name}`.slice(fileURLToPath(new URL("docs/", root)).length);
-        if (entry.isFile() && entry.name.endsWith(".md") && !path.startsWith("playground")) files.push(`docs/${path}`);
+test("agentsFiles finds the nested AGENTS.md files in a copy without .git, outside build output", () => {
+    const dir = tempDir("agents-files");
+    for (const path of ["AGENTS.md", "packages/a/AGENTS.md", "node_modules/b/AGENTS.md", "packages/a/dist/AGENTS.md", "docs/README.md"]) {
+        mkdirSync(join(dir, dirname(path)), { recursive: true });
+        writeFileSync(join(dir, path), "# AGENTS.md\n");
     }
-    return files;
-}
+    assert.deepEqual(agentsFiles(dir), ["AGENTS.md", "packages/a/AGENTS.md"]);
+});
 
-test("docs and READMEs write no caret range of a pivotkit package; the version statements name the current minor", () => {
-    for (const file of docFiles()) {
+test("docs and READMEs write no caret range of a pivotkit package and name no pivotkit release in prose; the version statements name the current minor", () => {
+    for (const file of currentStateDocs()) {
         const text = readFileSync(new URL(file, root), "utf8");
         const range = /"?pivotkit-[a-z]+"?:? *"?\^\d+\.\d+\.\d+|\^0\.[1-9]\d*\.\d+/.exec(text);
         assert.equal(range, null, `${file} writes the range ${range?.[0]}: write it without a version (\`^<version of pivotkit-core>\`, \`^0.y.z\`)`);
+        // "pivotkit 0.8 does not know it" is true today and wrong for the next reader: say what a
+        // reader that lacks the feature does instead (AGENTS.md, "Docs name no version of pivotkit").
+        // The upgrading page is the one place that names releases.
+        const named = file === UPGRADING ? null : /\bpivotkit \d+\.\d+/.exec(text);
+        assert.equal(named, null, `${file} names "${named?.[0]}": describe what an older reader does, without its version`);
     }
     for (const { file, pattern, pkg } of VERSION_STATEMENTS) {
         const found = pattern.exec(readFileSync(new URL(file, root), "utf8"))?.[1];
@@ -393,4 +269,34 @@ test("docs and READMEs write no caret range of a pivotkit package; the version s
         const { version } = JSON.parse(readFileSync(new URL(`packages/${pkg}/package.json`, root), "utf8"));
         assert.equal(minorOf(found), minorOf(version), `${file} names ${pkg} ${found}, the repository has ${version}: update it in the release pull request`);
     }
+});
+
+// The "Server in 5 minutes" and Kubernetes commands and the README's docker line are copied as they
+// are: every image tag, release tag and PIVOTKIT_VERSION on the page names pivotkit-server's version
+// in full, and so does the example version of the container examples (RELEASING.md, "Each release")
+const IMAGE_VERSIONS = /ghcr\.io\/eizedev\/pivotkit:(\d+\.\d+\.\d+)|pivotkit-server@(\d+\.\d+\.\d+)|PIVOTKIT_VERSION\s*=\s*"?(\d+\.\d+\.\d+)|e\.g\. (\d+\.\d+\.\d+)/g;
+test("server-in-5-minutes.md, kubernetes.md, the README and the container examples name pivotkit-server's current version everywhere, in full", () => {
+    const { version } = JSON.parse(readFileSync(new URL("packages/pivotkit-server/package.json", root), "utf8"));
+    const named = (file) => [...readFileSync(new URL(file, root), "utf8").matchAll(IMAGE_VERSIONS)].map((m) => [m[0], m[1] ?? m[2] ?? m[3] ?? m[4]]);
+    const page = named("docs/getting-started/server-in-5-minutes.md");
+    assert.ok(page.some(([m]) => m.startsWith("ghcr")) && page.some(([m]) => m.startsWith("pivotkit-server@")) && page.some(([m]) => m.includes("PIVOTKIT_VERSION")), `the page names no image tag, release tag or PIVOTKIT_VERSION: ${JSON.stringify(page)}`);
+    // the Kubernetes page downloads the manifest of a release tag, never of main
+    const kubernetes = named("docs/getting-started/kubernetes.md");
+    assert.ok(kubernetes.some(([m]) => m.startsWith("pivotkit-server@")), `kubernetes.md names no release tag pivotkit-server@<version>: ${JSON.stringify(kubernetes)}`);
+    assert.doesNotMatch(readFileSync(new URL("docs/getting-started/kubernetes.md", root), "utf8"), /eizedev\/pivotkit\/(blob\/)?main\/docker\//, "kubernetes.md takes a file of docker/ from main: name the release tag pivotkit-server@<version>");
+    assert.ok(named("README.md").some(([m]) => m.startsWith("ghcr")), "the README's docker line names no image tag ghcr.io/eizedev/pivotkit:<version>");
+    for (const file of ["docs/getting-started/server-in-5-minutes.md", "docs/getting-started/kubernetes.md", "README.md", "docker/compose.example.yml", "docker/compose.secrets.example.yml", "docker/kubernetes.example.yaml"]) {
+        for (const [where, found] of named(file)) {
+            assert.equal(found, version, `${file}: ${where} is not pivotkit-server ${version}: update it in the release pull request`);
+        }
+    }
+});
+
+// A merge that left its conflict markers in a file (a CHANGELOG is the usual one) is refused: the
+// markers are lines of their own, so no text of the repository has them otherwise.
+test("no tracked text file holds a merge conflict marker", () => {
+    const found = spawnSync("git", ["grep", "-n", "-I", "-E", "^(<<<<<<<|>>>>>>>)( |$)|^=======$"], { cwd: fileURLToPath(root), encoding: "utf8" });
+    // git grep: 0 found, 1 nothing found, more an error
+    assert.ok(found.status === 0 || found.status === 1, `git grep failed: ${found.stderr}`);
+    assert.equal(found.stdout, "", `conflict markers left by a merge:\n${found.stdout}`);
 });

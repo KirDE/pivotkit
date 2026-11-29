@@ -5,11 +5,18 @@
  *
  * - "string", "number", "theme", "height": the attribute is the property's storage (reflected), as
  *   with a native element: setting the property sets the attribute, null or undefined removes it.
- * - "flag": a boolean attribute (present = true). "on-unless-false": true unless the attribute is
- *   "false" (drill-down defaults to on). "flag-or-url": present = true, a value other than "" and
- *   "true" is a URL ("false" turns it off). "flag-or-json": present = true, "false" off, a JSON object
- *   that object (Source data's `{ "columns": [...] }`); any other text is off, so a mistake hands
- *   out nothing, and said once in the console.
+ * - Every boolean attribute reads "false" (any case, trimmed) as off, so a page that writes
+ *   `share-link="false"` does not switch it on. Any other value is on, as HTML reads it.
+ * - "flag": present = true, absent or "false" = false. "on-unless-false": true unless the attribute
+ *   is "false" (drill-down defaults to on).
+ * - "flag-or-url": present = true, a value other than "" and "true" is a URL ("false" turns it
+ *   off).
+ * - "flag-or-json": present = true, "false" off, a JSON object that object (Source data's
+ *   `{ "columns": [...] }`); any other text is off, so a mistake hands out nothing, and said once
+ *   in the console.
+ * - "on-off": "on" or "off" (any case, trimmed); anything else, or no attribute, leaves the report's
+ *   default.
+ * - "session": "session" (any case, trimmed) keeps the view for the tab; anything else is off.
  * - "json": the attribute is parsed into the property (a view); setting the property does not write
  *   the attribute back, since a view is an object.
  */
@@ -30,6 +37,7 @@ export const ATTRIBUTES = Object.freeze([
     { attr: "drill-down", prop: "drillDown", kind: "on-unless-false" },
     { attr: "drill-down-limit", prop: "drillDownLimit", kind: "number" },
     { attr: "export-data", prop: "exportData", kind: "flag-or-json" },
+    { attr: "drill-down-export", prop: "drillDownExport", kind: "flag" },
     { attr: "save-templates", prop: "saveTemplates", kind: "flag" },
     { attr: "template-store", prop: "templateStore", kind: "string" },
     { attr: "can-publish", prop: "canPublish", kind: "flag" },
@@ -46,13 +54,17 @@ export const ATTRIBUTES = Object.freeze([
     { attr: "schema-url", prop: "schemaUrl", kind: "string" },
     { attr: "grow", prop: "grow", kind: "on-off" },
     { attr: "field-list", prop: "fieldList", kind: "string" },
+    { attr: "zones", prop: "zones", kind: "string" },
     { attr: "allow-import", prop: "allowImport", kind: "flag" },
+    { attr: "server-url", prop: "serverUrl", kind: "string" },
+    { attr: "server-source", prop: "serverSource", kind: "string" },
+    { attr: "server-params", prop: "serverParams", kind: "string" },
     { attr: "view", prop: "view", kind: "json" },
     { attr: "default-view", prop: "defaultView", kind: "json" }
 ]);
 
-/** Properties without an attribute: objects and arrays a host sets from script, and the import worker's URL. */
-export const OBJECT_PROPS = Object.freeze(["data", "dataKey", "templates", "labels", "fieldDefaults", "limits", "importLimits", "dismissedTips", "chartOptions", "sources", "plugins", "importWorkerUrl"]);
+/** Properties without an attribute: objects and arrays a host sets from script, the import worker's URL, and the server's getToken. */
+export const OBJECT_PROPS = Object.freeze(["data", "dataKey", "templates", "labels", "fieldDefaults", "limits", "importLimits", "dismissedTips", "chartOptions", "colorMap", "sources", "plugins", "importWorkerUrl", "getToken"]);
 
 const THEMES = new Set(["auto", "light", "dark"]);
 
@@ -67,6 +79,12 @@ function warnOnce(text) {
 }
 
 /**
+ * Whether a boolean attribute's value says off: "false" in any case, with spaces around it.
+ * @param {string} value
+ */
+const isFalse = (value) => value.trim().toLowerCase() === "false";
+
+/**
  * The property value of an attribute value.
  * @param {AttributeDef} def
  * @param {string | null} value  the attribute, null when absent
@@ -75,12 +93,12 @@ function warnOnce(text) {
 export function fromAttribute(def, value) {
     switch (def.kind) {
         case "flag":
-            return value !== null;
+            return value !== null && !isFalse(value);
         case "on-unless-false":
-            return value === null || value.trim().toLowerCase() !== "false";
+            return value === null || !isFalse(value);
         case "flag-or-json": {
             const text = value?.trim() ?? null;
-            if (text === null || text.toLowerCase() === "false") {
+            if (text === null || isFalse(text)) {
                 return false;
             }
             if (text === "" || text.toLowerCase() === "true") {
@@ -94,7 +112,7 @@ export function fromAttribute(def, value) {
         }
         case "flag-or-url": {
             const text = value?.trim() ?? null;
-            if (text === null || text.toLowerCase() === "false") {
+            if (text === null || isFalse(text)) {
                 return undefined;
             }
             return text === "" || text.toLowerCase() === "true" ? true : text;
@@ -180,3 +198,10 @@ export function parseJson(text) {
 export function localeOf(locale, lang) {
     return locale?.trim() || lang?.trim() || undefined;
 }
+
+/**
+ * The names of server-params ("customer, year"): the parameters the page's query string may set.
+ * @param {string | undefined} text
+ * @returns {string[]}
+ */
+export const paramNames = (text) => (typeof text === "string" ? text.split(",").map((n) => n.trim()).filter(Boolean) : []);

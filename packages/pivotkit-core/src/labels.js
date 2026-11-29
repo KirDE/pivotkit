@@ -3,6 +3,7 @@
  */
 
 import { collator, dateFormatter } from "./intl.js";
+import { isPlainObject } from "./util.js";
 
 /** @type {Intl.DateTimeFormatOptions} */
 const DATE = { dateStyle: "medium", timeZone: "UTC" };
@@ -22,6 +23,9 @@ const DATE_TIME = { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" };
  * @property {Record<string, string>} aggregators
  * @property {string} [showAsName]  the name of a value shown as a calculation; {showAs} and {value}
  * @property {Record<string, string>} [showAs]  names of the "show values as" calculations
+ * @property {{ average: string, trend: string, target: string }} [referenceLines]  the names of a
+ *   chart's reference lines
+ * @property {string} [otherSlices]  the slice of a pie that holds its smallest ones, "Other ({count})"
  * @property {Record<string, string>} [fields]  display names of fields by field name (matched
  *   case-insensitively): the corner headers, value names and exports show them; views keep the names
  */
@@ -68,7 +72,9 @@ export const DEFAULT_LABELS = Object.freeze({
         percentRunningTotal: "% running total",
         rankAscending: "Rank (smallest first)",
         rankDescending: "Rank (largest first)"
-    })
+    }),
+    referenceLines: Object.freeze({ average: "Average", trend: "Trend", target: "Target" }),
+    otherSlices: "Other ({count})"
 });
 
 /**
@@ -139,7 +145,9 @@ export const REPORT_LABELS = Object.freeze({
             percentRunningTotal: "% laufende Summe",
             rankAscending: "Rang (kleinster zuerst)",
             rankDescending: "Rang (größter zuerst)"
-        }
+        },
+        referenceLines: { average: "Durchschnitt", trend: "Trend", target: "Ziel" },
+        otherSlices: "Andere ({count})"
     })
 });
 
@@ -181,10 +189,10 @@ export const GROUPING_NAMES = Object.freeze({
 export function groupingName(field, unit, options = {}) {
     const names = String(options.locale ?? "").split("-")[0].toLowerCase() === "de" ? GROUPING_NAMES.de : GROUPING_NAMES.en;
     if (unit === "bin") {
-        return names.bins.replace("{field}", () => field).replace("{size}", () => String(options.size));
+        return fill(names.bins, { field, size: options.size });
     }
-    const inName = Object.hasOwn(names.units, unit) ? names.units[unit] : unit;
-    return names.name.replace("{field}", () => field).replace("{unit}", () => inName);
+    // one pass: a field's own name may hold "{unit}" or "{size}" and stays as it is
+    return fill(names.name, { field, unit: Object.hasOwn(names.units, unit) ? names.units[unit] : unit });
 }
 
 // their nested tables too: a report shares them, nobody may change them in place
@@ -192,6 +200,50 @@ for (const labels of Object.values(REPORT_LABELS)) {
     Object.freeze(labels.aggregators);
     Object.freeze(labels.showAs);
 }
+
+/** The categories of Intl.PluralRules: the keys a count's forms may have. */
+export const PLURAL_CATEGORIES = Object.freeze(["zero", "one", "two", "few", "many", "other"]);
+
+/**
+ * The form of a count's words for `count` in `lang` (Intl.PluralRules): `forms[category]`, else
+ * `forms.other`, else "". A language Intl has no rules for counts as English, never as the
+ * runtime's language; a tag Intl does not take gets `other`. No forms give "".
+ * @param {Readonly<Partial<Record<string, string>>> | null | undefined} forms  e.g. { one: "{count} row", other: "{count} rows" }
+ * @param {number} count
+ * @param {string} lang
+ * @returns {string}
+ */
+export function pluralForm(forms, count, lang) {
+    if (forms === null || typeof forms !== "object") {
+        return "";
+    }
+    let category = "other";
+    try {
+        category = new Intl.PluralRules(Intl.PluralRules.supportedLocalesOf(lang)[0] ?? "en").select(count);
+    } catch {
+        // the "other" form
+    }
+    const form = typeof forms[category] === "string" ? forms[category] : forms.other;
+    return typeof form === "string" ? form : "";
+}
+
+/**
+ * The row count in words, English and German: pivotkit-react's line under the result and
+ * pivotkit-report's HTML report both say it. One form per Intl.PluralRules category; `rowsFiltered`
+ * is the count while a filter leaves rows out: the rows kept ({shown}) of the data's ({count}, which
+ * picks the form).
+ * @type {Readonly<Record<"en" | "de", Readonly<{ rowsCount: Readonly<{ one: string, other: string }>, rowsFiltered: Readonly<{ one: string, other: string }> }>>>}
+ */
+export const ROW_COUNT_TEXTS = Object.freeze({
+    en: Object.freeze({
+        rowsCount: Object.freeze({ one: "{count} row", other: "{count} rows" }),
+        rowsFiltered: Object.freeze({ one: "{shown} of {count} row", other: "{shown} of {count} rows" })
+    }),
+    de: Object.freeze({
+        rowsCount: Object.freeze({ one: "{count} Zeile", other: "{count} Zeilen" }),
+        rowsFiltered: Object.freeze({ one: "{shown} von {count} Zeile", other: "{shown} von {count} Zeilen" })
+    })
+});
 
 /**
  * The REPORT_LABELS of a locale's language ("de-DE": German), English for any other.
@@ -201,6 +253,35 @@ for (const labels of Object.values(REPORT_LABELS)) {
 export function reportLabels(locale) {
     const lang = String(locale ?? "").split("-")[0].toLowerCase();
     return lang === "de" ? REPORT_LABELS.de : REPORT_LABELS.en;
+}
+
+/**
+ * Labels with a view's names of its own for fields (view.fieldLabels, #158) over `labels.fields` (a
+ * host's display names): a host's entry for the same field, in any case, gives way. Without names,
+ * `labels` as it is.
+ * @template {{ fields?: Record<string, string> }} L
+ * @param {L} labels
+ * @param {Record<string, string> | undefined} fieldLabels
+ * @returns {L}
+ */
+export function withFieldLabels(labels, fieldLabels) {
+    if (!isPlainObject(fieldLabels) || Object.keys(fieldLabels).length === 0) {
+        return labels;
+    }
+    const own = new Set(Object.keys(fieldLabels).map((k) => k.toLowerCase()));
+    /** @type {Record<string, string>} */
+    const fields = {};
+    const add = (k, v) => Object.defineProperty(fields, k, { value: v, enumerable: true, writable: true, configurable: true });
+    const host = labels && isPlainObject(labels.fields) ? labels.fields : {};
+    for (const k of Object.keys(host)) {
+        if (!own.has(k.toLowerCase())) {
+            add(k, host[k]);
+        }
+    }
+    for (const k of Object.keys(fieldLabels)) {
+        add(k, fieldLabels[k]);
+    }
+    return { ...labels, fields };
 }
 
 /**

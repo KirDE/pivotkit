@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: ["main"]
+  # every base branch: a pull request stacked on another one is tested too
   pull_request:
-    branches: ["main"]
 
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
     strategy:
       matrix:
         # the maintained Node LTS lines
-        node: ["22", "24"]
+        node: ["24", "26"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,18 +33,42 @@ jobs:
         # no install scripts: nothing here needs one, and a hijacked dependency could run one
         run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Registry signatures
-        # every installed package carries the registry's signature (and its attestation where it has one)
-        run: npm audit signatures
+        # every installed package carries the registry's signature (and its attestation where it has one);
+        # an answer of the registry that cannot be read is tried again (scripts/audit-signatures.js)
+        run: node scripts/audit-signatures.js
       - name: Lint
         run: npm run lint
+      # The growth guards (scripts/growth.js): a ratchet on scripts/growth-baseline.json, one step
+      # each so a red step names its guard. The numbers do not depend on the Node version
+      - name: Function size and complexity
+        if: matrix.node == '24'
+        run: node scripts/growth.js functions
+      - name: Unused exports and files
+        if: matrix.node == '24'
+        run: node scripts/growth.js unused
+      - name: Duplicated code
+        if: matrix.node == '24'
+        run: node scripts/growth.js duplication
+      - name: Docs size
+        if: matrix.node == '24'
+        run: node scripts/growth.js docs
       - name: Types
         # type check of the JSDoc sources, generated .d.ts, and a TypeScript consumer compiled against them
         run: npm run types
+      - name: Temporary directories before the tests
+        # the pivotkit-* names already there, for the check after the repository checks. Linux only:
+        # the windows job does not run it
+        run: node scripts/temp-dirs.js save "$RUNNER_TEMP/temp-dirs.json"
       - name: Unit tests with coverage
         run: npm run coverage
       - name: Repository checks
-        # the Playwright image matches the locked @playwright/test, every dependency is pinned
-        run: node --test "tests/*.test.js"
+        # the Playwright image matches the locked @playwright/test, every dependency is pinned; a run
+        # that leaves a temporary directory behind fails (scripts/test-run.js)
+        run: node scripts/test-run.js node --test "tests/*.test.js"
+      - name: No temporary directory left behind
+        # of any run or process: one killed without its exit event, or started without the run's id.
+        # A directory a sweep of tempDir() removed during the tests fails it too
+        run: node scripts/temp-dirs.js check "$RUNNER_TEMP/temp-dirs.json"
       - name: Package contents
         # npm pack --dry-run: LICENSE, docs, sources and types in the tarball; publishes nothing
         run: npm run pack:check
@@ -63,11 +87,22 @@ jobs:
         if: matrix.node == '24'
         run: npm run size -w pivotkit-xlsx
 
-  windows:
-    # pivotkit-cli's file handling on Windows: drive letters, junctions (reparse points), no
-    # O_NOFOLLOW. Its tests only; the other jobs run on Linux
-    runs-on: windows-latest
-    timeout-minutes: 15
+  platforms:
+    # pivotkit-node, pivotkit-cli and pivotkit-server on Windows and macOS; the other jobs run on Linux. Windows:
+    # drive letters, junctions (reparse points), no O_NOFOLLOW, no POSIX modes. macOS: its own file
+    # system and signals. The server's tests cover the workers, the output directory, download
+    # markers (hard links), listen, the state directory, sign-in and the secret files. On Windows,
+    # the tests of file modes, owners, FIFOs, symbolic links and a caught SIGTERM skip themselves or
+    # check what Windows does instead
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: macos, os: macos-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,19 +114,23 @@ jobs:
         run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Build
         run: npm run build
+      - name: pivotkit-node tests
+        run: npm test -w pivotkit-node
       - name: pivotkit-cli tests
         run: npm test -w pivotkit-cli
+      - name: pivotkit-server tests
+        run: npm test -w pivotkit-server
 
   angular:
     # The Angular example (examples/angular): a standalone component with <pivot-report>, built by
     # Angular's CLI from its own lock file against this repository's pivotkit-element (linked from
     # packages/), then one Playwright test in Chromium, Firefox and WebKit. The same Playwright image
-    # as the browser jobs (tests/ci.test.js checks every image in this file).
+    # as the browser jobs (tests/workflows.test.js checks every image of the workflows).
     name: angular
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --user 1001
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,67 +163,8 @@ jobs:
           retention-days: 14
 
   browser:
-    # The playground (examples/playground), the host pages and the web component's pages
-    # (tests/browser/pages) in Chromium, Firefox and WebKit, on React 18 (the workspace's, as
-    # PowerShell Universal provides it) and on React 19 (tests/react19, its own lock file). One job per
-    # engine and React version, WebKit (the slowest) in two shards, so each has room within its timeout
-    # and a failure names its engine.
-    # Playwright's own image carries the browsers and their system libraries, so nothing is installed
-    # with apt. Its version must be the one of @playwright/test in package-lock.json; tests/ci.test.js
-    # checks that and this matrix.
-    name: browser (${{ matrix.target.browser }} ${{ matrix.target.shard }}/${{ matrix.target.of }}, React ${{ matrix.react }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        react: ["18", "19"]
-        target:
-          - { browser: chromium, shard: 1, of: 1 }
-          - { browser: firefox, shard: 1, of: 1 }
-          - { browser: webkit, shard: 1, of: 2 }
-          - { browser: webkit, shard: 2, of: 2 }
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
-      options: --user 1001
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install
-        run: npm ci --no-audit --no-fund --ignore-scripts
-      - name: Install React 19
-        if: matrix.react == '19'
-        run: npm ci --prefix tests/react19 --no-audit --no-fund --ignore-scripts
-      - name: Build
-        # the packages, the playground and the test pages, on the job's React
-        env:
-          PIVOTKIT_REACT: ${{ matrix.react }}
-        run: npm run build:playground
-      - name: React 19 types
-        if: matrix.react == '19'
-        # Generate declarations in workspace build order, then resolve the consumer's React from
-        # tests/react19 via tsconfig paths, never from the React 18 workspace install.
-        run: npm run types && npm run types --prefix tests/react19
-      - name: Browser tests
-        # tests/browser against the build, in the job's engine and shard only
-        env:
-          PIVOTKIT_REACT: ${{ matrix.react }}
-        run: npx playwright test --project=${{ matrix.target.browser }} --shard=${{ matrix.target.shard }}/${{ matrix.target.of }}
-      - name: Playground build
-        # the static files the tests opened, to try the playground without building it
-        if: success() && matrix.react == '18' && matrix.target.browser == 'chromium'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playground
-          path: examples/playground/dist/
-          retention-days: 14
-      - name: Test report
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-report-${{ matrix.target.browser }}-${{ matrix.target.shard }}-of-${{ matrix.target.of }}-react-${{ matrix.react }}
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
+    # the browser matrix (browser.yml) on every push to main, as part of this run: release.yml and
+    # image.yml need this run green for the tagged commit. A pull request starts browser.yml itself,
+    # unless it changes only docs, Markdown or the Angular example
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/browser.yml

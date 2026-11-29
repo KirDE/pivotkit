@@ -4,13 +4,14 @@
  * side by side, by a value), Filter (filter-level.jsx: quick choices of a date, the values with their
  * counts, the rules), the grouping of a date or a number, Top items, Move to. A field in Filters: the
  * same Filter, Move to. A value: Summarize by, Show as, Number format, Highlight, Name, Move to. The topics are data
- * (chip-topics.js); this module draws the levels that hold a form. Every choice applies at once; a
+ * (menu-topics.js); this module draws the levels that hold a form. Every choice applies at once; a
  * number typed applies a moment after the typing stops, a name on Enter or when the field is left,
  * and Escape in a field gives back what applies. Remove field is the menu's last item.
  */
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useContext, useId, useMemo, useState } from "react";
 import { computePivot, fieldLabel } from "pivotkit-core";
+import { LimitsContext, belowLimits } from "./limits-context.js";
 import { ClearInput } from "./clear-input.jsx";
 import { useFormName } from "./dom.js";
 import { FilterLevel } from "./filter-level.jsx";
@@ -20,10 +21,15 @@ import { fill, plural } from "./labels.js";
 import { LevelMenu, MenuItem, useAppliedText, useLater } from "./levels.jsx";
 import { MeasurePick, NumberField, Radio, choiceIndex, fieldKeys, measuresOf, readNumber } from "./menu-fields.jsx";
 import { numberText } from "./numbers.js";
-import { groupingName, valueLabel } from "./names.js";
+import { groupingName, sourceFieldName, valueLabel, valueLabels } from "./names.js";
 import { TOP_COUNTS, axisTopics, filterZoneTopics, valueTopics } from "./menu-topics.js";
-import { filtersOf, groupField, groupingOf, sourceOf } from "./view-ops.js";
+import { filtersOf, groupField, groupingOf, setFieldLabel, sourceOf } from "./view-ops.js";
 import { binProblem, setTopFilter, updateValue } from "./menu-ops.js";
+
+/** How many items of the field the report shows on `axis`, with its limits; null over one (the report says why). */
+function itemsShown(encoded, view, axis, limits) {
+    return belowLimits(() => computePivot(encoded, view, { limits })[axis].children.length, null);
+}
 
 /**
  * The Top items level: Off, Top 3, Top 5, Top 10, or a count of one's own, largest or smallest
@@ -36,7 +42,8 @@ function TopLevel({ view, field, types, labels, locale, commit, back, encoded })
     const top = filtersOf(view, field, ["top"])[0];
     // the items the top shows: the field's items of the result, when it is the first on its axis (not one per group above it)
     const axis = view.rows[0]?.toLowerCase() === field.toLowerCase() ? "rowRoot" : view.cols[0]?.toLowerCase() === field.toLowerCase() ? "colRoot" : null;
-    const shown = useMemo(() => (top && axis && encoded ? computePivot(encoded, view)[axis].children.length : null), [top, axis, encoded, view]);
+    const limits = useContext(LimitsContext);
+    const shown = useMemo(() => (top && axis && encoded ? itemsShown(encoded, view, axis, limits) : null), [top, axis, encoded, view, limits]);
     const { choices, names } = measuresOf(view, types, labels, top?.by);
     const [by, setBy] = useState(() => choiceIndex(choices, top?.by));
     const quick = top && !top.bottom && TOP_COUNTS.includes(top.count) ? top.count : null;
@@ -263,6 +270,44 @@ function NameLevel({ view, index, labels, commit, back }) {
 }
 
 /**
+ * A field's own name in the report (#158): applies on Enter or when the field is left; the × gives the
+ * field its name back at once. The placeholder is the name it has without one.
+ */
+function FieldNameLevel({ view, field, labels, commit, back }) {
+    const own = Object.entries(view.fieldLabels ?? {}).find(([key]) => key.toLowerCase() === field.toLowerCase())?.[1] ?? "";
+    const original = sourceFieldName(field, labels);
+    const note = { step: "rename", field: original };
+    const text = useAppliedText(own, (t) => commit(setFieldLabel(view, field, t), note), 0);
+    return (
+        <div className="pk-inline-form pk-level-form">
+            <ClearInput
+                type="text"
+                value={text.text}
+                placeholder={original}
+                onChange={text.set}
+                onBlur={text.flush}
+                onKeyDown={fieldKeys({
+                    now: () => {
+                        text.flush();
+                        back();
+                    },
+                    restore: text.restore,
+                    back
+                })}
+                onClear={() => (own ? commit(setFieldLabel(view, field, null), note) : undefined)}
+                clearLabel={labels.fieldNameReset}
+                aria-label={labels.rename}
+                maxLength={200}
+                data-autofocus=""
+                data-testid="field-name"
+            />
+            <p className="pk-hint">{labels.fieldNameHint}</p>
+            <p className="pk-hint">{labels.nameHint}</p>
+        </div>
+    );
+}
+
+/**
  * The head of a chip menu: the field's name, with its "i" (the field's description and its "Learn
  * more", and `extra`, a paragraph of the report's own after it) when there is one.
  * @param {{ name: string, info?: { description: string, href?: string }, extra?: string | null, labels: any }} props
@@ -328,7 +373,8 @@ const picker = (commit, close) => (/** @type {import("./menu-topics.js").Choice}
 /** The menu of a chip on Rows or Columns. */
 export function AxisMenu({ view, zone, index, field, types, labels, commit, close, onRemove, defaultsOf, rangeOf, locale, info, state, encoded }) {
     const source = sourceOf(view, field);
-    const topics = axisTopics({ view, zone, index, field, types, labels, locale, state, defaultsOf, encoded });
+    const limits = useContext(LimitsContext);
+    const topics = axisTopics({ view, zone, index, field, types, labels, locale, state, defaultsOf, encoded, limits });
     const regroup = (unit, size, origin) => {
         close();
         const sourceName = fieldLabel(source, labels.core);
@@ -342,13 +388,14 @@ export function AxisMenu({ view, zone, index, field, types, labels, commit, clos
             <TopLevel view={view} field={field} types={types} labels={labels} locale={locale} commit={commit} back={back} encoded={encoded} />
         ) : id === "bins" ? (
             <BinsLevel view={view} field={field} labels={labels} locale={locale} range={rangeOf?.(source) ?? null} regroup={regroup} back={back} />
+        ) : id === "name" ? (
+            <FieldNameLevel view={view} field={field} labels={labels} commit={commit} back={back} />
         ) : null;
     const name = fieldLabel(field, labels.core);
     return (
         <LevelMenu
             name={name}
             labels={labels}
-            locale={locale}
             topics={topics}
             close={close}
             onPick={picker(commit, close)}
@@ -361,18 +408,23 @@ export function AxisMenu({ view, zone, index, field, types, labels, commit, clos
     );
 }
 
-/** The menu of a chip in Filters (the whole report): the same Filter level, Move to. */
+/** The menu of a chip in Filters (the whole report): the same Filter level, Group for a date, Move to. */
 export function FilterMenu({ view, index, field, types, labels, commit, close, onRemove, locale, info, state, encoded }) {
     const name = fieldLabel(field, labels.core);
     return (
         <LevelMenu
             name={name}
             labels={labels}
-            locale={locale}
             topics={filterZoneTopics({ view, index, field, types, labels, locale, state, encoded })}
             close={close}
             onPick={picker(commit, close)}
-            panel={(id, back, hint) => (id === "filter" ? <FilterLevel view={view} field={field} encoded={encoded} types={types} labels={labels} locale={locale} commit={commit} back={back} hint={hint} /> : null)}
+            panel={(id, back, hint) =>
+                id === "filter" ? (
+                    <FilterLevel view={view} field={field} encoded={encoded} types={types} labels={labels} locale={locale} commit={commit} back={back} hint={hint} />
+                ) : id === "name" ? (
+                    <FieldNameLevel view={view} field={field} labels={labels} commit={commit} back={back} />
+                ) : null
+            }
             search
             head={<MenuHead name={name} info={info} labels={labels} />}
             foot={<RemoveItem labels={labels} onRemove={onRemove} close={close} />}
@@ -383,13 +435,12 @@ export function FilterMenu({ view, index, field, types, labels, commit, close, o
 /** The menu of a value chip. */
 export function ValueMenu({ view, index, types, labels, commit, close, onRemove, defaultsOf, info, earlier, locale = "en-US" }) {
     const { explain } = React.useContext(HelpContext);
-    const name = valueLabel(view.values[index], labels);
+    const name = valueLabels(view.values, labels)[index];
     const topics = valueTopics({ view, index, types, labels, locale, defaultsOf, earlier });
     return (
         <LevelMenu
             name={name}
             labels={labels}
-            locale={locale}
             topics={topics}
             close={close}
             onPick={picker(commit, close)}

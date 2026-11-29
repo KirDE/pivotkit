@@ -1,247 +1,148 @@
 ---
 title: Upgrading
-description: What a host or a script checks when it moves to the next release of pivotkit - from 0.6.0 to 0.6.1 (the services' output files and request limits, checks at start, years before 1 AD and the command line), from 0.5 to 0.6 (Table as CSV, Source data, the report's words and the command line) and from 0.4 to 0.5 (view and file format 2, dark theme selectors, the colour scale, labels, font weights, chart text and column subtotals).
+description: How to update pivotkit's packages, the image and the plugin, and what you must change for the newest release.
 ---
 
 # Upgrading
 
-Each section lists what changes between two releases and whom it concerns; **Breaking** marks a
-change that needs your action when it applies.
+For everyone who updates an installation of pivotkit. The first part says how to update, for each
+way of installing. The second part lists the changes of the newest release that need your action,
+and those of the next release once `main` has any. Every other change is in the package's
+`CHANGELOG.md`. [Versioning](../versioning.md) says which releases may break things.
 
-## From 0.6.0 to 0.6.1 { #from-0-6-0 }
+## Update an installation { #update }
 
-Hosts of the report change nothing. Operators of pivotkit-server and pivotkit-mcp check the first
-three rows: the output directory names its files differently and has a size limit, and the MCP
-endpoint has request limits. Each package's `CHANGELOG.md` has the full list.
+Read [what changed](#changes) before you update. For a setup others rely on, update to a version
+you name and checked, not to whatever is newest. `npm view <package> version` names a package's
+newest release.
 
-| Change | Applies to you when | Action |
-| --- | --- | --- |
-| [Versions move together](#versions-0-6-1) | you also install pivotkit-core, pivotkit-report or pivotkit-xlsx yourself | update them to the same release |
-| [Output files of the services](#output-0-6-1) | you run pivotkit-server or pivotkit-mcp with an output directory | remove the reports of 0.6.0 by hand once; check `output.maxMb` and `output.maxFiles`; a missing directory is now made |
-| [Request limits of the MCP endpoint](#mcp-limits-0-6-1) | clients use pivotkit-mcp or pivotkit-server's `/mcp` over HTTP | raise `mcp.rateLimit` or `mcp.concurrency` for busy clients |
-| [Checks at start](#checks-0-6-1) | you run `check-config` in a pipeline or start the service from scripts | fix what it now names |
-| [Years before 1 AD](#bce-0-6-1) | your data has dates before 1 AD or after 9999, and tests or screenshots show them | take the new labels |
-| [Command line](#cli-0-6-1) | a script runs `pivotkit` with `--strict`, `-o` or on Windows | check the list below |
+pivotkit's packages of one release belong together. pivotkit-server and pivotkit-mcp in particular:
+install both of one release in one command. A pivotkit-mcp that does not fit the pivotkit-server
+beside it stops `serve` and `mcp` with "does not fit pivotkit-server" or "does not provide an export
+named".
 
-### Versions move together { #versions-0-6-1 }
+### Installed with `npm install --global` { #update-global }
 
-The packages of this release depend on each other at its versions (pivotkit-core 0.6.1,
-pivotkit-react 0.6.1, pivotkit-report 0.2.1, pivotkit-xlsx 0.3.1, ...). A host that also lists
-pivotkit-core, pivotkit-report or pivotkit-xlsx itself updates them with pivotkit-react, or npm may
-install two copies.
-
-### Output files of the services { #output-0-6-1 }
-
-pivotkit-server and pivotkit-mcp name the reports and drafts they write `<name>.pivotkit-out.<format>`
-(`sales.pivotkit-out.xlsx`) and count, clean up (`output.maxAgeDays`) and delete only files named so.
-**Breaking** for the directory's old files: reports written by 0.6.0 are neither counted nor deleted;
-remove them by hand once.
-
-- `output.maxMb` (default 1024) is new: a new report deletes the oldest reports until the directory
-  fits it and `output.maxFiles`, instead of refusing every caller. Set both to what the disk holds.
-- Schedule drafts are never deleted this way and may take at most half of `output.maxFiles` (none
-  at 1); a draft over that answers 409 `NO_OUTPUT`.
-- An output directory the server cannot write is a problem in `check-config` (exit 1), a warning at
-  start, and 409 `NO_OUTPUT` for a report, instead of 500 `INTERNAL`.
-- A missing output directory is made at start, with its parents (mode 0700, or 0755 narrowed by the
-  umask when `output.baseUrl` is set), with a warning in the log; before, the start failed. A setup
-  that relies on that error (a directory on a volume that must be mounted first) sets
-  `output.create: false`.
-
-See [the REST service's options](../reference/rest.md#running).
-
-### Request limits of the MCP endpoint { #mcp-limits-0-6-1 }
-
-Over HTTP, the MCP endpoint limits each caller as the REST service does: `mcp.rateLimit.perMinute`
-(120), `.burst` (30), `.failedAuthPerMinute` (30) and `mcp.concurrency` (4); over a limit the answer
-is 429 with `Retry-After`. Both services also have `http.maxConnectionsPerAddress` (default 0, no
-bound), and a client has 5 seconds for its headers (was 15). See [the MCP server's
-configuration](../reference/mcp.md#configuration).
-
-### Checks at start { #checks-0-6-1 }
-
-- A static token with characters a bearer token cannot carry is refused at start and in
-  `check-config`: no request could have sent it. Make one with the command the message names.
-- `check-config` warns of a policy rule that names no column of its source, with the name probably
-  meant (exit 0): such a rule left the real column at the default level.
-- With OAuth and neither required scopes nor `auth.toolScopes`, the REST service warns at start, as
-  the MCP endpoint does.
-
-### Years before 1 AD { #bce-0-6-1 }
-
-Date labels write a year before 1 AD with its era: `yearQuarter` "Q1 2 BC" (was "Q1 -1"), a date
-"Jan 11, 2 BC" (was "Jan 11, 2", the same as 2 AD), `yearWeek` "2 BC-W02". `toCsv` and `toJson`
-write a date before year 0 or after 9999 in its signed ISO form (`-000001-01-11`). `isIdentifierName`
-takes `HTTPId` and `ABCId` as identifiers, so such a number field is counted when placed, as `ID` is.
-
-### Command line { #cli-0-6-1 }
-
-- `--sheet` for data that is no workbook is a warning `ignoredOption`: with `--strict` the run
-  exits 1.
-- `-o` naming the data file or the view file (also through a link or another case of its name),
-  `--save-view` naming the data file, and `-o -` are usage errors (exit 2) instead of replacing the
-  input or writing a file named `-`.
-- On Windows, a device name as the output (`-o NUL`, `CON`, `COM1.csv`) is refused, as `/dev/null`
-  is elsewhere.
-- `--json`: an error that follows from a grouping the view cannot make has `followsFrom` with the
-  grouping's code and is counted there on stderr instead of shown.
-- `describe --data <file>` without an argument describes the data.
-
-## From 0.5 to 0.6 { #from-0-5 }
-
-Hosts of the report change nothing: views, files and links of 0.5 load with the same result, and the
-new features are off until you turn them on. Scripts that read what pivotkit-report or the command
-line write check the last two rows. Each package's `CHANGELOG.md` has the full list.
-
-| Change | Applies to you when | Action |
-| --- | --- | --- |
-| [Versions move together](#versions-0-6) | you also install pivotkit-core, pivotkit-report or pivotkit-xlsx yourself | update them to the same release |
-| [Export → Table as CSV](#table-as-csv) | your tests or screenshots look for "CSV file (.csv)" | look for "Table as CSV (.csv)" |
-| [Source data](#source-data-0-6) | you want people to download the rows | set `exportData` (`export-data`); off by default |
-| [The report's words in pivotkit-report](#report-words) | a script reads the words of a report pivotkit-report or the CLI writes | take the new words, or pass `labels: DEFAULT_LABELS` |
-| [Command line](#cli-0-6) | a script runs `pivotkit` and reads its exit code, `--json` or stderr | check the list below |
-
-### Versions move together { #versions-0-6 }
-
-Each package depends on the others of the same release, and in 0.x a caret range admits one minor
-only. A host that also lists pivotkit-core, pivotkit-report or pivotkit-xlsx itself updates them to
-the versions released with pivotkit-react 0.6 (their CHANGELOGs say which), or npm installs two
-copies.
-
-### Export → Table as CSV { #table-as-csv }
-
-The Export menu's **CSV file (.csv)** is called **Table as CSV (.csv)** (German **Tabelle als CSV
-(.csv)**), so it is not taken for the rows behind the report. Its label key (`exportCsv`) and its
-`onExport` kind `"csv"` stay.
-
-### Source data { #source-data-0-6 }
-
-`exportData` (pivotkit-element: `export-data`) adds **Source data** to the Export menu: every row of
-the data shown as CSV or JSON. It is off by default because it holds columns no view places; see
-[security](../security.md). `onSaveTemplate`, `onPublishTemplate` and the element's
-`pivot-template-save` and `pivot-template-publish` also get `source`, the data the view was made for;
-a host that ignores it changes nothing.
-
-### The report's words in pivotkit-report { #report-words }
-
-Without `labels`, `render()` (and so `pivotkit render`) writes the report's words in the language of
-its locale, German for `de-DE` ("Gesamtergebnis", "Summe von Units"), and in English the words the
-report on a page shows: "Yes" and "No" instead of "true" and "false", "Distinct count" instead of
-"Count Unique". The HTML report's details give "Rows: 8" (it said "Rows: 8 rows"). Pass
-`labels: DEFAULT_LABELS` (pivotkit-core) for the engine's own words.
-
-### Command line { #cli-0-6 }
-
-- A view file or link that names a workbook's sheet the data does not have is an error (exit 2,
-  `NO_SHEET`), not a run on the first sheet; `--sheet` reads another.
-- `--strict` also fails on `LINES_SKIPPED` (title lines skipped, a warning now) and on the new
-  `noRowsKept` (filters that keep no row).
-- `--json`: `validate` and `describe` of a view add `uses`; `describe` of a view gives `findings`
-  instead of `errors` and `warnings`; `describe` of data gives `rows`, `fields` and `text`; every
-  command with data gives `sheet`.
-- `-o report.html -f csv` is a usage error (the name and the format disagree).
-- Usage errors end with `see "pivotkit help <command>"`, and `render` says on stderr what it wrote
-  (`-q` keeps it off).
-
-## From 0.4 to 0.5 { #from-0-4 }
-
-Most hosts change nothing: views, files and links of 0.4 load with the same result. Check the list
-below for what your page does; **Breaking** marks a change that needs your action when it applies.
-Each package's `CHANGELOG.md` has the full list.
-
-| Change | Applies to you when | Action |
-| --- | --- | --- |
-| **Breaking:** [view and file format 2](#view-and-file-format-2) | users share views, files or links with a page that still runs 0.4 | upgrade those pages too |
-| **Breaking:** [dark theme selectors](#dark-theme-selectors) | your CSS sets `--pk-*` tokens for the dark theme | write them for `[data-pk-theme="dark"]` |
-| **Breaking:** [import maps](#import-maps) | your page loads pivotkit-react through an import map | map `pivotkit-report` and `pivotkit-core/chart` |
-| [Colour scale in blue](#colour-scale) | you liked red, yellow, green | set three tokens |
-| [Column subtotals off](#column-subtotals) | your start view or templates rely on column subtotals | add `totals: { colSubtotals: true }` |
-| [Label `filter` removed](#labels) | you pass `labels.filter` | nothing; remove it |
-| [Font weights 550 and 650 are 600](#font-weights) | you compare screenshots | nothing, or `--pk-weight-strong` |
-| [Chart text 14 px](#chart-text) | you compare screenshots | nothing |
-
-### View and file format 2 { #view-and-file-format-2 }
-
-**Breaking.** The report writes views, [view files](../reference/view-file.md) and links of format
-version 2: a filter has one shape with `not` and `blanks`. Views, files and links of version 1 load
-with the same result. pivotkit 0.4 refuses a view, file or link of version 2 as newer, so a link
-shared from the new release does not open on a page that still runs 0.4. A host that reads the
-filters of a normalized view in its own code reads the new shape (pivotkit-core's CHANGELOG lists the
-names).
-
-### Dark theme selectors { #dark-theme-selectors }
-
-**Breaking** for a host that sets its own dark colours. Write them for the theme the report shows,
-not for an attribute of the page:
-
-```css
-/* pivotkit-react */
-.pk-root[data-pk-theme="dark"] {
-    --pk-surface: #101418;
-}
-/* pivotkit-element */
-pivot-report[data-pk-theme="dark"] {
-    --pk-surface: #101418;
-}
+```bash
+npm outdated --global
+npm install --global pivotkit-server@<version> pivotkit-mcp@<version> pivotkit-cli@<version>
+pivotkit-server --version
 ```
 
-A rule such as `html[data-theme="dark"] .pk-root` keeps working on screen, but the Excel export and
-the HTML report read the light theme by showing it on the report for a moment: a rule on the page's
-attribute stays active then, and your dark colours land in the file
-([Theming, Light and dark](../reference/theming.md#light-and-dark)).
+- The [viewer page](../reference/records.md#records-viewer) needs pivotkit-element beside
+  pivotkit-server, in the same minor release: add `pivotkit-element@<version>` to the command.
+  With `npx`, the page does not run: pivotkit-element is not installed beside it.
+- `npm update --global` takes every global package to its newest release, across minor versions
+  too. Name the version instead.
+- Install global packages into a folder you own, set as npm's `prefix`. Don't use `sudo`.
+- To check the registry's signatures first, install the release into an empty folder and run
+  `npm audit signatures` there. npm does not check them for global packages.
 
-### Import maps { #import-maps }
+### In a project or an app folder { #update-project }
 
-**Breaking** for a page without a bundler. pivotkit-react imports `pivotkit-report` (on the first
-HTML report, SVG or print of the Export menu) and `pivotkit-core/chart` (on the first chart) by their
-bare names: add both to the import map
-([Bundlers and import maps](react.md#bundlers-and-import-maps)). A bundler and pivotkit-element need
-nothing.
+`npm update` stays inside the range in `package.json`. In 0.x, `^0.y.z` takes the later 0.y
+patches, never the next minor version. For a new minor version, name it:
 
-### Colour scale { #colour-scale }
-
-A colour scale without colours of its own runs from light to strong blue (`--pk-scale-low` and
-`--pk-scale-high`, the heatmap's colours): it says "more", not "good" or "bad". `--pk-scale-mid` is no
-longer set; a host that sets it gets a three-colour scale. The colours of 0.4, red over yellow to
-green, come back with these tokens (on `pivot-report` for the web component):
-
-```css
-.pk-root {
-    --pk-scale-low: #f8696b;
-    --pk-scale-mid: #ffeb84;
-    --pk-scale-high: #63be7b;
-}
-.pk-root[data-pk-theme="dark"] {
-    --pk-scale-low: #c2413f;
-    --pk-scale-mid: #b39a2e;
-    --pk-scale-high: #3f9a5c;
-}
+```bash
+npm install <package>@<version>
+npm audit signatures
 ```
 
-The Excel export and the HTML report take them too. A view's own colours are unchanged. With
-pivotkit-core alone, pass `theme: { colorScale: ["#f8696b", "#ffeb84", "#63be7b"] }` to `toXlsx`.
+### Started with `npx` { #update-npx }
 
-### Column subtotals { #column-subtotals }
+`npx -y pivotkit-mcp` without a version takes the newest release at each start. When a global install
+or one in a parent folder exists, `npx` runs that copy instead. Write the version into the
+command: `npx -y pivotkit-mcp@<version>`. Use `@latest` only for a setup of your own: `-y` then runs
+each new release unread. The same holds for `pivotkit-cli` and `pivotkit-server`.
 
-Column subtotals are off by default; row subtotals and both grand totals stay on. Every view the
-report saves, shares or stores names all four totals, so these keep what they showed. A start view, a
-template or a view file written by hand without `totals.colSubtotals` shows no column subtotals now:
-add `totals: { colSubtotals: true }` to keep them.
+### Restart what runs { #update-restart }
 
-### Labels { #labels }
+A running process keeps the version it started with.
 
-The field list's menu has one entry for filtering, **Add to Filters**; the label key `filter` of the
-old "Filter…" entry is gone, and a host's text for it is ignored.
+- An MCP client over stdio starts the server per session. Restart the client.
+- Restart `pivotkit-server serve` and `pivotkit-mcp --http`, for example
+  `nssm restart pivotkit` for [the Windows service](powershell-universal.md#psu-service).
 
-### Font weights { #font-weights }
+### The container image { #update-image }
 
-The font weights are four tokens (`--pk-weight-normal` 400, `--pk-weight-medium` 500,
-`--pk-weight-strong` 600, `--pk-weight-bold` 700). The weights 550 (field chips, the drill-down's
-path) and 650 (titles, table headers) are 600 (`--pk-weight-strong`); a font without those faces drew
-them as 600 or 700 anyway.
+Each release of pivotkit-server builds the image. It holds pivotkit-mcp and pivotkit-cli of
+the same commit, so a release of pivotkit-cli or pivotkit-mcp alone reaches the image with the next
+pivotkit-server release. Its [tags](../reference/container.md): `<version>` never moves, `<major>.<minor>`
+follows that minor version's patches, and `latest` follows the release published last, which can be
+a new minor version. Use the exact version or its digest in production, and
+[check the signature](../reference/container.md#verify) before you restart.
 
-### Chart text { #chart-text }
+Pulling a tag does not change a running container. Make it again:
 
-The chart's axes, legend and labels are 14 px (`--pk-chart-text-size`, by default `--pk-small`), not
-ECharts' 12 px; labels slant or thin out a little sooner. Text in the report is never below 14 px.
-With pivotkit-core alone, `theme: { textSize: 12 }` keeps the old size.
+=== "docker run"
+
+    ```bash
+    docker pull ghcr.io/eizedev/pivotkit:<version>
+    docker rm -f pivotkit
+    # then the same docker run as before, with the new tag
+    ```
+
+    Token, keys and reports stay in the volume `pivotkit`. A configuration that writes to `/out`
+    needs a volume there too, or the reports and drafts are lost with the container.
+
+=== "Docker Compose"
+
+    Set `PIVOTKIT_VERSION` (shell or `.env`) for
+    [compose.example.yml](https://github.com/eizedev/pivotkit/blob/main/docker/compose.example.yml),
+    then `docker compose pull` and `docker compose up -d`. With a `<major>.<minor>` tag, each pull
+    takes that line's newest patch: check its signature too.
+
+=== "Kubernetes"
+
+    Write the exact version or the digest into the manifest. A node that pulled a moving tag once keeps
+    that image, and `latest` is pulled at every start, so either updates when you don't expect it.
+    Change the version and apply the manifest again, or use `kubectl set image`. The [example](kubernetes.md) replaces the pod
+    (`strategy: Recreate`), as one output directory takes one server process.
+
+`docker run --rm ghcr.io/eizedev/pivotkit:<version> --version` prints the version. Add `mcp` or
+`cli` before `--version` for the others.
+
+### The Claude Code plugin { #update-plugin }
+
+The plugin holds only [the skill](mcp.md#skill), not the server. Update it on its own, then restart
+Claude Code:
+
+```bash
+claude plugin marketplace update pivotkit
+claude plugin update pivotkit-mcp@pivotkit
+```
+
+## What changed { #changes }
+
+### From 0.11 to 0.12 { #from-0-11 }
+
+Every package moves one minor with this release: pivotkit-core, pivotkit-react and pivotkit-element
+from 0.11 to 0.12, pivotkit-server and pivotkit-mcp from 0.6 to 0.7, pivotkit-cli from 0.7 to 0.8,
+pivotkit-xlsx from 0.8 to 0.9, pivotkit-report from 0.7 to 0.8 and pivotkit-node from 0.2 to 0.3.
+The table lists the changes that need an action. The changelogs list changes of texts, of the
+layout, and new options.
+
+| Change | Applies to you when | Action |
+| --- | --- | --- |
+| **Breaking:** `describeSource` takes a fields array or a schema (`{ fields }`, `{ schema: { fields } }`) only when each entry has a string `name` and a [field type](../reference/core.md), and throws `INVALID_ARGUMENT` otherwise | you call `describeSource` yourself with raw rows, or with fields without a `type` or with a type of your own | pass the data `encode()` returns, or give each field its type |
+| `create_link` takes `access`, a live link's [access level](../reference/records.md#records-access), with a group by its [title](../reference/records.md#records-group-titles) | an MCP client keeps the tool list of an earlier connection | connect the client again, so it sees the new input |
+| The viewer page (`rest.browser.viewer`, new) serves the report from pivotkit-element installed beside pivotkit-server | you turn the viewer page on | install `pivotkit-element` of the same minor release where pivotkit-server is installed, with `--global` for a global install ([update](#update-global)). With `npx` the page does not run. `check-config` warns when pivotkit-element is missing or too old |
+| With a state directory, the server makes `secrets/browser.key` where a profile reads rows (`records`) | you back up or mount `secrets/` file by file | keep `browser.key` with the other files, or set `rest.browser.key`. Without it, browser tokens and link levels end on a restart |
+| A treemap writes its labels in white at each tile's top left and draws a tile too light for them darker, just enough for 4.6:1 | your treemap must show its own tile colours exactly | set `--pk-chart-tile-contrast: 0` to keep every tile's colour, or `--pk-chart-tile-text` for another text colour. See [theming](../reference/theming.md#chart-colours). Code that calls pivotkit-core's `decorateOption` itself passes `parseColor` (ECharts' `color.parse`), so tiles in a colour name or `hsl()` are darkened too ([`decorateOption`](../reference/core.md)) |
+| A token exchange sends a person's token only when their issuer is the exchange's issuer | your code builds callers with `callerOf("oauth", authInfo, ...)` from pivotkit-server's exports and the sources use a token exchange | pass `authInfo.extra.issuer` exactly as `auth.issuer` or the entry of `auth.issuers` writes it. Otherwise the caller does not see a source with a token exchange (`SOURCE_NOT_FOUND`). See [JavaScript exports](../reference/service-exports.md) |
+| [Versions move together](#update) | you list pivotkit-core, pivotkit-report or pivotkit-xlsx yourself | update them to the release of pivotkit-react 0.12: core 0.12.0, report 0.8.0, xlsx 0.9.0 |
+
+## Older releases { #older }
+
+The changes of 0.11 and earlier are in each package's changelog:
+[pivotkit-react](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-react/CHANGELOG.md),
+[pivotkit-server](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-server/CHANGELOG.md),
+[pivotkit-mcp](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-mcp/CHANGELOG.md),
+[pivotkit-cli](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-cli/CHANGELOG.md) and
+the [other packages](https://github.com/eizedev/pivotkit/tree/main/packages). Read the entries marked
+**Breaking** and the sections "Upgrading from" of every minor version from yours to the new one.
+Earlier versions of this page have the details:
+[0.11](https://github.com/eizedev/pivotkit/blob/fb7696cde3196b091ff25f2e068850aa0b00d572/docs/getting-started/upgrading.md?plain=1#L114),
+[0.10](https://github.com/eizedev/pivotkit/blob/a1ff8bd8b3e91317d6fae46b074b87d019ebfcb9/docs/getting-started/upgrading.md?plain=1#L114),
+[0.9](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md#from-0-8-2)
+and [0.4 to 0.8](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md).

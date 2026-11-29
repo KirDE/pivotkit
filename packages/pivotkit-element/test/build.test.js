@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import * as esbuild from "esbuild";
-import { bundledPackages, loadGroups, options } from "../build.js";
+import { CHUNK_GROUPS, SIZE_BUDGET_KIB, SIZE_NODE, bundledPackages, loadGroups, options, shadowStyleRuns, zlibNote } from "../build.js";
 import { hostStyles } from "../src/host-css.js";
 import { options as reactOptions } from "../../pivotkit-react/build.js";
 
@@ -78,7 +78,24 @@ test("the chart chunks hold the chart types pivotkit-react's echarts.js imports,
     // a chart type is in the bundle when its install.js is (echarts/core itself brings helpers of others)
     const drawn = new Set(inputsOf(groups.chart).flatMap((i) => /echarts[\\/]lib[\\/]chart[\\/](\w+)[\\/]install\.js$/.exec(i)?.[1] ?? []));
     assert.deepEqual([...drawn].sort(), [...new Set(imported)].sort());
-    assert.deepEqual([...drawn].sort(), ["bar", "heatmap", "line", "pie"]);
+    assert.deepEqual([...drawn].sort(), ["bar", "heatmap", "line", "pie", "treemap"]);
+});
+
+test("every load group has a budget and every budget a group: SIZE_BUDGET_KIB is initial and CHUNK_GROUPS, in one order", () => {
+    assert.deepEqual(Object.keys(SIZE_BUDGET_KIB), ["initial", ...CHUNK_GROUPS.map(([group]) => group)]);
+});
+
+test("a chunk loaded on demand that belongs to no load group fails the build instead of counting nowhere", () => {
+    const metafile = /** @type {any} */ ({
+        outputs: {
+            "dist/index.js": { imports: [{ path: "dist/chunks/export-AAAA.js", kind: "dynamic-import" }, { path: "dist/chunks/charts2-BBBB.js", kind: "dynamic-import" }] },
+            "dist/chunks/export-AAAA.js": { imports: [] },
+            "dist/chunks/charts2-BBBB.js": { imports: [] }
+        }
+    });
+    assert.throws(() => loadGroups(metafile), /dist\/chunks\/charts2-BBBB\.js loads on demand but belongs to no load group/);
+    metafile.outputs["dist/index.js"].imports.pop();
+    assert.deepEqual(Object.fromEntries(loadGroups(metafile).map((g) => [g.group, g.files])).export, ["dist/chunks/export-AAAA.js"]);
 });
 
 test("a page loads React, the report and the core first; ECharts, the export and the menus only on demand", () => {
@@ -155,8 +172,9 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
     const menus = closure("menus.js");
     const chart = closure("echarts.js");
     // the menus' view changes and the filter's summary, sharing (copy, download, load a view), the
-    // drill-down's table; the chart's marks (with pivotkit-core/chart's label layout) come with ECharts
-    for (const [mod, group, name] of [["src/menu-ops.js", menus, "menus"], ["src/share-actions.js", menus, "menus"], ["src/drill-table.js", menus, "menus"], ["src/chart-decorate.js", chart, "chart"]]) {
+    // drill-down's table; the chart's marks (with pivotkit-core/chart's label layout), its instance
+    // with its events and each draw come with ECharts
+    for (const [mod, group, name] of [["src/menu-ops.js", menus, "menus"], ["src/share-actions.js", menus, "menus"], ["src/drill-table.js", menus, "menus"], ["src/chart-decorate.js", chart, "chart"], ["src/chart-draw.js", chart, "chart"]]) {
         assert.ok(group.has(mod), `${mod} is not in the ${name}`);
         assert.ok(!first.has(mod), `${mod} is in the first load`);
     }
@@ -168,14 +186,52 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
         assert.ok(text(groups.menus).includes(words), `"${words}" is not in the menus`);
         assert.ok(!text(groups.initial).includes(words), `"${words}" is in the first load`);
     }
-    // pivotkit-core/chart (the chart's marks and label layout) loads with the chart, never first
-    for (const name of ["pivotkit-core/src/chart-style.js", "pivotkit-core/src/chart-layout.js"]) {
+    // pivotkit-core/chart (the chart's marks and label layout) and the ECharts option (chart.js, which
+    // pivotkit-core's index.js re-exports too: build.js's barrelOff) load with the chart, never first
+    for (const name of ["pivotkit-core/src/chart-style.js", "pivotkit-core/src/chart-layout.js", "pivotkit-core/src/chart.js"]) {
         assert.ok(inputsOf(groups.chart).some((i) => i.includes(name)), `${name} is not in the chart group`);
         assert.ok(!inputsOf(groups.initial).some((i) => i.includes(name)), `${name} is in the first load`);
     }
+    // the view's description and its words (describe.js and describe-labels.js, which pivotkit-core's
+    // index.js re-exports too: build.js's barrelOff) load with the HTML report; the Excel number
+    // formats (excel-format.js) with the export
+    for (const [name, group] of [["pivotkit-core/src/describe.js", "report"], ["pivotkit-core/src/describe-labels.js", "report"], ["pivotkit-core/src/excel-format.js", "export"]]) {
+        assert.ok(inputsOf(groups[group]).some((i) => i.includes(name)), `${name} is not in the ${group} group`);
+        assert.ok(!inputsOf(groups.initial).some((i) => i.includes(name)), `${name} is in the first load`);
+    }
+    // the chart data stays first: the chart's text alternative and the tips read it (chart-series.js)
+    assert.ok(inputsOf(groups.initial).some((i) => i.includes("pivotkit-core/src/chart-series.js")), "chart-series.js is not in the first load");
     // what stays first: the header sort's texts and its aria-sort (table.jsx renders it)
     assert.ok(text(groups.initial).includes("Sort by {value}: largest first"));
     assert.ok(text(groups.initial).includes('"aria-sort"'));
+});
+
+test("a bundled import of toEChartsOption from pivotkit-core's index.js fails the build: the chart takes it from pivotkit-core/chart", async () => {
+    // the element's options with one module in place of the entries
+    const bundle = (contents) => esbuild.build({ ...options, entryPoints: undefined, splitting: false, outdir: undefined, stdin: { contents, resolveDir: new URL(".", pkgDir).pathname }, write: false, logLevel: "silent" });
+    await assert.rejects(bundle('import { toEChartsOption } from "pivotkit-core"; console.log(toEChartsOption);'), /toEChartsOption/);
+    const ok = await bundle('import { toEChartsOption } from "pivotkit-core/chart"; console.log(toEChartsOption);');
+    assert.equal(ok.errors.length, 0);
+});
+
+test("only pivotkit-report gets describeView from pivotkit-core's index.js: a bundled import elsewhere fails the build", async () => {
+    const bundle = (contents, resolveDir) => esbuild.build({ ...options, entryPoints: undefined, splitting: false, outdir: undefined, stdin: { contents, resolveDir }, write: false, metafile: true, logLevel: "silent" });
+    await assert.rejects(bundle('import { describeView } from "pivotkit-core"; console.log(describeView);', new URL(".", pkgDir).pathname), /describeView/);
+    // a namespace import too: esbuild only warns there, and the name would be undefined at run time
+    await assert.rejects(bundle('import * as core from "pivotkit-core"; console.log(core.describeView);', new URL(".", pkgDir).pathname), /describeView/);
+    await assert.rejects(bundle('import { DESCRIBE_LABELS } from "pivotkit-core"; console.log(DESCRIBE_LABELS);', new URL(".", pkgDir).pathname), /DESCRIBE_LABELS/);
+    // pivotkit-report's own import, with the rest of the index, and one copy of each module
+    const report = await bundle('import { render } from "pivotkit-report"; console.log(render);', new URL(".", pkgDir).pathname);
+    const inputs = Object.keys(report.metafile.inputs);
+    assert.equal(inputs.filter((i) => /pivotkit-core[\\/]src[\\/]describe\.js$/.test(i)).length, 1);
+    assert.equal(inputs.filter((i) => /pivotkit-core[\\/]src[\\/]index\.js$/.test(i)).length, 1);
+});
+
+test("the size check says when its gzip sizes can differ from CI's", () => {
+    const node = (version, shared) => ({ version, versions: { zlib: "1.3.2" }, config: { variables: { node_shared_zlib: shared } } });
+    assert.deepEqual(zlibNote(node(`v${SIZE_NODE}.1.0`, false)), [`gzip level 9 with zlib 1.3.2, Node v${SIZE_NODE}.1.0`]);
+    assert.match(zlibNote(node(`v${SIZE_NODE}.1.0`, true))[1], /system's zlib/);
+    assert.match(zlibNote(node("v22.1.0", false))[1], /this is Node 22/);
 });
 
 test("the HTML report, the SVG and printing load on first use: pivotkit-report is no part of the first load or the menus", () => {
@@ -185,6 +241,11 @@ test("the HTML report, the SVG and printing load on first use: pivotkit-report i
         for (const other of ["initial", "menus"]) {
             assert.ok(!inputsOf(groups[other]).some((i) => i.includes(name)), `${name} is in ${other}`);
         }
+    }
+    // reading a print template's own CSS (a host's template only) is a chunk of its own, never loaded with the report
+    assert.ok(inputsOf(groups.template).some((i) => i.includes("pivotkit-report/src/template-style.js")), "template-style.js is not a group of its own");
+    for (const other of ["initial", "menus", "report", "export"]) {
+        assert.ok(!inputsOf(groups[other]).some((i) => i.includes("pivotkit-report/src/template-style.js")), `template-style.js is in ${other}`);
     }
 });
 
@@ -203,6 +264,20 @@ test("loading data (allow-import) loads on first use: the import UI, its texts a
         assert.ok(!text(groups.initial).includes(words), `"${words}" is in the first load`);
     }
     assert.ok(text(groups.initial).includes("Or load your own data"), "the empty report's line is not in the first load");
+});
+
+test("a report with server-url loads the server's code on first use: the rows' state, the request and the network code are no part of the first load", () => {
+    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
+    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
+    // use-server-rows.js, server-request.js and server-rows.js, by words only they hold
+    for (const words of ["reading the server's rows failed", "server.getToken must be a function", "/api/v1/sources/records"]) {
+        assert.ok(text(groups.server).includes(words), `"${words}" is not in the server group`);
+        for (const other of ["initial", "menus"]) {
+            assert.ok(!text(groups[other]).includes(words), `"${words}" is in ${other}`);
+        }
+    }
+    // the console line of a report whose server code did not load (PivotReport.jsx ServerGate) stays first
+    assert.ok(text(groups.initial).includes("the server's code did not load"), "the gate's message is not in the first load");
 });
 
 test("the import worker is one file next to dist/, without imports, where the element's code looks for it", async () => {
@@ -260,4 +335,40 @@ test("every file dist/index.js imports for its effects is listed in sideEffects"
     for (const file of bare) {
         assert.ok(listed.some((re) => re.test(file)), `${file} is imported by dist/index.js for its effects but not listed in sideEffects`);
     }
+});
+
+test("the German first-load texts and the tips' table are no part of the first load: each is a group of its own", () => {
+    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
+    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
+    // "Pivot-Bericht" is the report's name in German, "Pivot report" in English
+    assert.ok(text(groups.lang).includes("Pivot-Bericht"), "the German texts' chunk lacks them");
+    for (const other of ["initial", "menus", "texts", "tips"]) {
+        assert.ok(!text(groups[other]).includes("Pivot-Bericht"), `the German first-load texts are in ${other}`);
+    }
+    assert.ok(text(groups.initial).includes("Pivot report"), "the English first-load texts are not in the first load");
+    // the tips' table (src/tips.js: TIP_THRESHOLDS) loads after the first render; their state first
+    assert.ok(inputsOf(groups.tips).some((i) => /pivotkit-react[\\/]dist[\\/]chunks[\\/]tips-/.test(i)), "the tips' table is not a group of its own");
+    assert.ok(!text(groups.initial).includes("pieSlices: 7"), "the tips' table is in the first load");
+    assert.ok(text(groups.tips).includes("pieSlices: 7") || text(groups.tips).includes("pieSlices:7"), "the tips' group lacks the table");
+    // pivotkit-react's deferred.js (German at once) is not bundled, deferred-late.js is
+    assert.ok(inputsOf(groups.initial).some((i) => i.endsWith("pivotkit-react/dist/deferred-late.js")));
+    assert.ok(!Object.keys(built.metafile.inputs).some((i) => i.endsWith("pivotkit-react/dist/deferred.js")), "pivotkit-react's deferred.js is bundled");
+});
+
+test("the rules only the menus match load with the menus, in their place: first load and menus together are the whole stylesheet", async () => {
+    const { joinStyles } = await import("../src/css-split.js");
+    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
+    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
+    const runs = await shadowStyleRuns();
+    // a rule of the Filter level (.pk-summary-card) waits for the menus, the toolbar's buttons (.pk-btn) do not
+    const has = (css, cls) => new RegExp(`\\.${cls}[{,.:>\\[ ]`).test(css);
+    assert.ok(has(joinStyles(runs.first, null), "pk-btn"), "the buttons' rules are not in the first load's runs");
+    assert.ok(!has(joinStyles(runs.first, null), "pk-summary-card"), "the Filter level's rules are in the first load's runs");
+    assert.ok(has(text(groups.initial), "pk-btn"), "the buttons' rules are not in the first load");
+    assert.ok(!has(text(groups.initial), "pk-summary-card"), "the Filter level's rules are in the first load");
+    assert.ok(has(text(groups.menus), "pk-summary-card"), "the Filter level's rules are not in the menus");
+    // put together they are pivotkit-react's stylesheet as the shadow root had it in one piece
+    const { code } = await esbuild.transform(hostStyles(reactCss), { loader: "css", minify: true });
+    assert.equal(runs.menus.length, runs.first.length - 1);
+    assert.ok(joinStyles(runs.first, runs.menus) === code, "the runs put together are not the stylesheet");
 });

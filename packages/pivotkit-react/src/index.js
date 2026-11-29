@@ -15,7 +15,18 @@
  * A view of pivotkit-core: what the report shows, as JSON. Hosts store and pass it; a partial view is
  * filled with defaults, anything unknown is dropped (pivotkit-core's normalize()).
  * @typedef {import("pivotkit-core").View} View
- * @typedef {{ [K in keyof View]?: View[K] extends Array<infer T> ? Array<T extends object ? Partial<T> : T> : View[K] extends object ? Partial<View[K]> : View[K] }} ViewInput
+ * @typedef {{ [K in keyof View]?: View[K] extends Array<infer T> ? Array<T extends object ? Partial<T> : T> : View[K] extends object ? Partial<View[K]> : View[K] }} PivotView
+ *   a view as a host passes it: the name pivotkit-element uses too (#563)
+ */
+
+/**
+ * The old name of PivotView.
+ * @typedef {PivotView} ViewInput
+ * @deprecated PK-DEP-0001: use `PivotView`, the same type under the name both packages use.
+ *   `ViewInput` goes no earlier than 2.0.0.
+ */
+
+/**
  * @typedef {import("./labels.js").UiLabels} UiLabels
  * @typedef {import("./labels.js").PartialLabels} PartialLabels
  */
@@ -23,7 +34,7 @@
 /**
  * @typedef {object} Template  an entry of the Views menu: a view, or a view file
  * @property {string} [name]  shown in the menu; default the view file's name (an entry without a name is left out)
- * @property {ViewInput} [view]
+ * @property {PivotView} [view]
  * @property {Record<string, unknown> | string} [file]  a view file ("pivotkit-view", its object or text)
  *   instead of `view`, read by pivotkit-core's fromViewFile
  * @property {"shared" | "user"} [scope]  the group: "Shared views" (for everyone) or "My views" (the
@@ -80,12 +91,12 @@
 /**
  * @typedef {object} ExportFile  a file the report made, before it is downloaded, or a text before it
  *   goes on the clipboard
- * @property {"xlsx" | "csv" | "png" | "html" | "svg" | "print" | "json" | "data-csv" | "data-json" | "copy-table" | "copy-json" | "drill-copy" | "drill-json" | "drill-csv" | "drill-xlsx"} kind
+ * @property {"xlsx" | "csv" | "png" | "html" | "svg" | "print" | "json" | "data-csv" | "data-json" | "copy-table" | "copy-json" | "copy-chart" | "drill-copy" | "drill-json" | "drill-csv" | "drill-xlsx"} kind
  *   "html": the HTML report; "svg": the chart as SVG; "print": the HTML report before it is printed
  *   (returning false prints nothing: the host prints it, e.g. as a PDF of its own);
  *   "json": the view file (Views, "Download view"); "data-csv", "data-json": Export → Source data, every
  *   row of the data shown as it is (`<fileName>-data.csv`, `<fileName>-data.json`); "copy-table", "copy-json": Export → Copy table,
- *   Copy data as JSON; "drill-*": the drill-down panel's Export menu (Copy, Copy as JSON, Download
+ *   Copy data as JSON; "copy-chart": Export → Copy chart image, the PNG before it goes on the clipboard; "drill-*": the drill-down panel's Export menu (Copy, Copy as JSON, Download
  *   CSV, Download Excel)
  * @property {string} fileName  with the extension ("pivot.xlsx"), made safe; for a copy the name it
  *   would have as a file ("pivot.tsv", "Central – Jul 2026.json")
@@ -102,8 +113,8 @@
  *   per array or object, or once per `dataKey`
  * @property {string | number} [dataKey]  identity of `data`: a new array with the same key is not encoded again
  * @property {import("pivotkit-core").Encoded} [encoded]  already encoded data, instead of `data`
- * @property {ViewInput} [view]  controlled: the view to show; pass back what onViewChange gives
- * @property {ViewInput} [defaultView]  uncontrolled: the start view; the report keeps the view itself
+ * @property {PivotView} [view]  controlled: the view to show; pass back what onViewChange gives
+ * @property {PivotView} [defaultView]  uncontrolled: the start view; the report keeps the view itself
  * @property {(view: View) => void} [onViewChange]  every change, normalized
  * @property {Template[]} [templates]  the entries of the Views menu, in two groups by `scope`
  * @property {(name: string, view: View, where: TemplateScope) => unknown} [onSaveTemplate]  shows
@@ -112,7 +123,7 @@
  *   rejects. It wins over `templateStore`
  * @property {(name: string, where: TemplateScope) => unknown} [onDeleteTemplate]  deletes a template
  *   marked `deletable` (`where.scope`: its group); the entry goes when it returns (or its promise resolves)
- * @property {(name: string, view: ViewInput, where: { source: TemplateSource | null }) => unknown} [onPublishTemplate]  with `canPublish`:
+ * @property {(name: string, view: PivotView, where: { source: TemplateSource | null }) => unknown} [onPublishTemplate]  with `canPublish`:
  *   "Publish as shared view" on each of the user's views; the host makes it a shared entry of
  *   `templates`; "published" is shown when it returns or its promise resolves; `where.source` the data the
  *   view was made for: the data shown (null without a source id), or the data a view file or a view of
@@ -152,7 +163,10 @@
  *   of the data shown, as a CSV or JSON file, for the user's own analysis or the command line.
  *   `true`: every column; `{ columns }`: only these, in this order, which the drill-down panel's
  *   copies and files keep to as well (none left: both off). Default false: the rows may hold more
- *   than the report shows (docs/security.md)
+ *   than the report shows (docs/security.md). Off, the drill-down panel shows its rows but has no
+ *   copy and no download, unless `drillDownExport` is set
+ * @property {boolean} [drillDownExport]  the drill-down panel's copy and download while `exportData`
+ *   is off, with every column (default false). With `exportData` on, the panel has them anyway
  * @property {"on" | "off" | string | string[]} [tips]  the tips above the result: "on" (default), "off"
  *   (none, and no switch in Options), or the ids of the tips allowed (an array, or a comma-separated text)
  * @property {string} [storageKey]  remembers dismissed tips in localStorage under this key (one per
@@ -168,6 +182,10 @@
  *   it wins over the view's chart settings. Functions, values that are not plain JSON and the
  *   options that are markup or addresses (a string `formatter`, `rich`, `link`, `image`) are left out
  *   with a console warning
+ * @property {Record<string, string | [string, string]>} [colorMap]  a fixed colour per series or
+ *   slice name across charts: `{ Failed: "#e3000f", Success: ["#287233", "#4caf50"] }` (one colour,
+ *   or one for light and one for dark). Names match without regard to case; hex, rgb(), hsl() or a
+ *   CSS name. The view's own colours (Display → Colours) win over it
  * @property {boolean | string} [shareLink]  "Copy link" in the Views menu and opening a shared
  *   link: `true` links to the page's own address without its query, a string is the base URL as it is; the view travels in the
  *   URL fragment (`#pivot=`, `#pivot-<storageKey>=` with a storageKey). Off by default
@@ -193,6 +211,9 @@
  * @property {"open" | "collapsed"} [fieldList]  the field list of a wide or medium report open or
  *   collapsed to a rail; without it the user's choice («, remembered with the tips per storageKey)
  *   decides. With it the user can still change it until the page is loaded again
+ * @property {"open" | "folded"} [zones]  the zones' start state: open, or folded to the heading row
+ *   "Fields in the report"; without it the report's height decides (folded below 600 px, 820 px when
+ *   the zones stack). The user can still fold or open them until the page is loaded again
  * @property {boolean} [loading]  the host is loading the data: the report shows its skeleton (before
  *   the first data) or covers its result (later loads)
  * @property {boolean} [allowImport]  people may load a file into the report in the browser: a Data
@@ -207,6 +228,13 @@
  *   (`cause` "load"; returning false refuses it, the data stays), the host's data shown again
  *   ("original"), one of those undone or redone ("undo", "redo"), or the file shown again by a report
  *   mounted again with its storageKey ("restore")
+ * @property {import("./server.js").ServerConnection} [server]  the report reads its rows from
+ *   pivotkit-server with a short-lived browser token: `{ url, source, getToken, allowParams }`. The
+ *   page names the server in its own code, never from a link; the parameters come from the page's
+ *   query string, only the names in `allowParams`. It takes the place of `data`
+ * @property {(state: import("./use-server-rows.js").ServerState) => void} [onServerState]  every state
+ *   of a report with a server: loading, ready, refused, linkRefused, expired, large, unreachable, busy;
+ *   with the server's code and request id, never the token
  * @property {() => Worker} [importWorker]  starts a module worker that runs pivotkit-react's
  *   `import-worker` entry, so CSV and JSON files are read off the page; without it they are read on
  *   the page (pivotkit-element brings its own)
@@ -237,3 +265,5 @@
  */
 
 export { PivotReport } from "./PivotReport.jsx";
+// the ids a host may list in `tips` (TIP_IDS) and those of the notices, which always show (NOTICE_IDS)
+export { NOTICE_IDS, TIP_IDS } from "./tip-state.js";

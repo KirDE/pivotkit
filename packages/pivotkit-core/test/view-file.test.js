@@ -39,7 +39,9 @@ test("a view file has its keys in the canonical order and lists the fields the v
         ]
     });
     assert.deepEqual(file.extensions, {});
-    assert.equal(file.view, view);
+    // the view, without the chart keys newer than 0.7 at their defaults (NEWER_CHART_KEYS); reading puts them back
+    assert.deepEqual(file.view, { ...view, chart: Object.fromEntries(Object.entries(view.chart).filter(([key]) => !["tooltip", "zoom", "stackPercent", "hidden", "referenceLines", "colors", "tooltipShare"].includes(key))) });
+    assert.deepEqual(fromViewFile(file).view, view);
 });
 
 test("without a description, a time or data the keys are left out, and the text is the same bytes every time", () => {
@@ -166,6 +168,22 @@ test("names, descriptions and the source are plain text, capped; a broken envelo
     assert.equal(fromViewFile({ format: VIEW_FILE_FORMAT, view }).issues[0].path, "formatVersion");
     // field names are plain text too
     assert.equal(fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: 1, source: { fields: [{ name: "a\u0000\nb", type: "string" }] }, view }).source?.fields?.[0].name, "a b");
+    // direction and zero-width characters go, as in templates: "inv\u202etxt.exe" cannot read as another name
+    const hidden = fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: 1, name: "inv\u202etxt.exe\u200b", source: { id: "x\u2066y\u061c" }, view });
+    assert.deepEqual([hidden.name, hidden.source?.id], ["invtxt.exe", "xy"]);
+    // a field's name keeps its inner spaces and joiners, so it still matches the data's; an id is cut, never given "…"
+    const names = fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: 1, source: { id: "i".repeat(300), fields: [{ name: "Net  Sales", type: "number" }, { name: "ab\u200cc", type: "string" }] }, view });
+    assert.deepEqual(names.source?.fields?.map((f) => f.name), ["Net  Sales", "ab\u200cc"]);
+    assert.equal(names.source?.id, "i".repeat(VIEW_FILE_LIMITS.name));
+});
+
+test("a view file's name, description, source name and generator keep their inner spaces and are cut without \"…\", written and read", () => {
+    const long = `a  b ${"y".repeat(300)}`;
+    const meta = { name: long, description: "line1\n\nline2   x", source: { id: "s", name: "Sales   2026" }, generator: { name: "my   app", version: "1  2" } };
+    const file = toViewFile(view, meta);
+    assert.deepEqual([file.name, file.description, file.source.name, file.generator.name, file.generator.version], [long.slice(0, VIEW_FILE_LIMITS.name), "line1 line2   x", "Sales   2026", "my   app", "1  2"]);
+    const read = fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: 2, ...meta, view });
+    assert.deepEqual([read.name, read.description, read.source?.name, read.generator?.name], [long.slice(0, VIEW_FILE_LIMITS.name), "line1 line2   x", "Sales   2026", "my   app"]);
 });
 
 test("with the data it says whether the view fits: same source, every field there with its type", () => {
@@ -194,4 +212,14 @@ test("the suggested file name is a slug with .pivotkit.json", () => {
     assert.equal(viewFileName("…"), "view.pivotkit.json");
     assert.equal(viewFileName(undefined), "view.pivotkit.json");
     assert.ok(viewFileName("x".repeat(500)).length <= 80 + ".pivotkit.json".length);
+});
+
+test("reference lines on: a file leaves out the high and low points while they are off, so a reader of 0.8 takes it without a warning", () => {
+    const lines = { ...view, chart: { ...view.chart, referenceLines: { average: true, trend: false, target: null, extremes: false } } };
+    assert.deepEqual(toViewFile(lines).view.chart.referenceLines, { average: true, trend: false, target: null });
+    assert.deepEqual(fromViewFile(toViewFile(lines)).view.chart.referenceLines, lines.chart.referenceLines);
+    // switched on, it is written
+    const on = { ...view, chart: { ...view.chart, referenceLines: { average: false, trend: false, target: null, extremes: true } } };
+    assert.equal(toViewFile(on).view.chart.referenceLines.extremes, true);
+    assert.deepEqual(fromViewFile(toViewFile(on)).view, on);
 });

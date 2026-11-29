@@ -13,10 +13,10 @@ extra_css = ["assets/site.css"]
 nav = [
   { "Home" = "index.md" },
   { "Features" = "features.md" },
-  { "Live demo" = "demo.md" },
+  { "Try pivotkit" = "demo.md" },
   { "Comparison" = "compare.md" },
   { "Use a report" = [
-    { "Overview" = "use/index.md" },
+    { "Where to start" = "use/index.md" },
     { "Quick start" = "use/quick-start.md" },
     { "Learn with real data" = "learn.md" },
     { "Load your own data" = "use/load-data.md" },
@@ -26,13 +26,14 @@ nav = [
     { "Charts" = "use/charts.md" },
     { "The rows behind a number" = "use/drill-down.md" },
     { "Views, saving and sharing" = "use/views.md" },
+    { "Open a shared live report" = "use/open-a-shared-report.md" },
     { "Export and copy" = "use/export.md" },
     { "Keyboard and screen readers" = "use/keyboard.md" },
     { "Small screens, menus and tips" = "use/layout.md" },
     { "Behaviour reference" = "use/behaviour.md" },
   ] },
   { "Embed pivotkit" = [
-    { "Overview" = "embed/index.md" },
+    { "Which package fits" = "embed/index.md" },
     { "Getting started: React" = "getting-started/react.md" },
     { "Getting started: web component" = "getting-started/web-component.md" },
     { "Getting started: engine only" = "getting-started/engine.md" },
@@ -56,18 +57,33 @@ nav = [
     { "pivotkit-cli" = "reference/cli.md" },
     { "pivotkit-report" = "reference/report.md" },
     { "Print template" = "reference/print-template.md" },
+    { "Your own corporate design" = "reference/corporate-design.md" },
   ] },
   { "Services: REST and MCP" = [
+    { "Server in 5 minutes" = "getting-started/server-in-5-minutes.md" },
     { "Getting started: REST service" = "getting-started/rest.md" },
     { "Getting started: MCP server" = "getting-started/mcp.md" },
     { "pivotkit-server (REST)" = "reference/rest.md" },
     { "pivotkit-mcp" = "reference/mcp.md" },
+    { "Data sources" = "reference/sources.md" },
+    { "Code sources" = "reference/code-sources.md" },
+    { "Download links" = "reference/delivery.md" },
+    { "Your own name and links" = "reference/branding.md" },
+    { "Sign-in and identity providers" = "reference/sign-in.md" },
+    { "Tokens and keys" = "reference/tokens.md" },
+    { "Rows of a source" = "reference/records.md" },
     { "Container image" = "reference/container.md" },
+    { "Operations and logs" = "reference/operations.md" },
+    { "Kubernetes" = "getting-started/kubernetes.md" },
+    { "Services next to PowerShell Universal" = "getting-started/powershell-universal.md" },
+    { "JavaScript exports" = "reference/service-exports.md" },
   ] },
   { "Reference" = [
     { "pivotkit-core" = "reference/core.md" },
     { "pivotkit-react props" = "reference/react.md" },
+    { "pivotkit-react layout and menus" = "reference/react-layout.md" },
     { "pivotkit-element" = "reference/element.md" },
+    { "Live rows in the browser" = "reference/live-rows.md" },
     { "View file format" = "reference/view-file.md" },
     { "Loading files" = "reference/import.md" },
     { "Plugins" = "reference/plugins.md" },
@@ -76,8 +92,12 @@ nav = [
     { "Localisation" = "reference/localisation.md" },
   ] },
   { "Security" = "security.md" },
+  { "What reaches an AI model" = "model-data.md" },
   { "Privacy for operators" = "privacy.md" },
+  { "What works with pivotkit" = "compatibility.md" },
   { "Browser support" = "browser-support.md" },
+  { "Versioning" = "versioning.md" },
+  { "Decisions" = "decisions/index.md" },
   { "FAQ" = "faq.md" },
 ]
 
@@ -125,8 +145,9 @@ pymdownx.inlinehilite = {}
 pymdownx.tabbed = { alternate_style = true }
 # collapsible blocks (???) for details below a page's steps and tables
 pymdownx.details = {}
-# the "Learn with real data" page shows the marked sections of the playground's data/sources.js
-pymdownx.snippets = { base_path = ["examples/playground/data"], check_paths = true }
+# the "Learn with real data" page shows the marked sections of the playground's data/sources.js, the
+# Kubernetes page those of docker/kubernetes.example.yaml
+pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_paths = true }
 
 # Pages that moved keep their address: the old page (and each of its sections, by its anchor) sends
 # the reader to the new place.
@@ -174,8 +195,9 @@ listed here in one file.
 """
 
 [project.plugins.llmstxt.sections]
-"Start" = ["index.md", "compare.md", "features.md", "faq.md", "security.md", "privacy.md", "browser-support.md", "demo.md"]
+"Start" = ["index.md", "compare.md", "features.md", "faq.md", "security.md", "model-data.md", "privacy.md", "compatibility.md", "browser-support.md", "versioning.md", "demo.md"]
 "Use a report (for the people who build reports)" = ["use/*.md", "learn.md"]
 "Embed pivotkit (for developers)" = ["embed/*.md", "getting-started/*.md"]
 "Concepts" = ["concepts/*.md"]
 "Reference" = ["reference/*.md"]
+"Decisions" = ["decisions/*.md"]

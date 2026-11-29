@@ -6,6 +6,574 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- Count complete expanded-year days in relative quick choices.
+
+## [0.12.0] - 2026-11-29
+
+### Added
+
+- `server={{ url, source, getToken, allowParams, refreshKey }}`: the report reads its rows from
+  pivotkit-server with a short-lived browser token from `getToken()`
+  ([live rows](https://pivotkit.eize.dev/reference/live-rows/)). The address and the source come
+  from the page's code, never from a link. The parameters come from the query string, only the names
+  in `allowParams`. The token goes into the `Authorization` header only and is renewed before it
+  expires or after a 401 ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- Its states: a message in place of the report while it shows no rows (no access, the link not
+  shared with this account or no longer working, a link that does not fit, the sign-in ended, failed
+  or too large, too much data, the server busy or not reachable), a banner above the report when
+  reading rows again fails, and after 3 seconds a line over the skeleton. A line for IT support
+  names the server's code and request id where there is one. `onServerState` gets every state,
+  never the token. The texts are `labels.server`, English and German
+  ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- A busy server's `Retry-After` of up to 60 seconds is counted down, and the report then reads
+  again on its own, once; **Try again** stays. A host with its own language adds the new texts
+  `labels.server.busy.textAuto` and `saidAuto`
+  ([#1018](https://github.com/eizedev/pivotkit/issues/1018)).
+- Copy link of a report with a server keeps the parameters it read and `pk-access`. The toast and
+  the share note name the parameters ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- The rows' state, the network code, the states and their texts load on first use
+  (`dist/chunks/server-module-*.js`). A report without `server` loads none of it; a report with one
+  shows its skeleton until it is here.
+- A report with a server names its parameters in the toast and the share note by the server's
+  `title` for them, else by their name in the link
+  ([#1019](https://github.com/eizedev/pivotkit/issues/1019)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.12.0` (was `^0.11.0`) and `pivotkit-report` `^0.8.0` (was
+  `^0.7.0`): a host that also lists pivotkit-core updates both together, or it gets two copies.
+- A treemap's labels are white at each tile's top left, as in ECharts, and a tile too light for
+  them is drawn darker, just enough for 4.6:1. See pivotkit-core's changelog. New tokens:
+  `--pk-chart-tile-text`, `--pk-chart-tile-contrast`, `--pk-chart-tile-size`,
+  `--pk-chart-tile-weight` and `--pk-chart-tile-padding` ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+- The README names the table and chart side by side, the drill-down from a chart point, the
+  `--pk-*` tokens, a file people drop onto the report, and `server` among the features a host turns
+  on.
+- The README's table of docs links is shorter: one row per topic, plus the live demo and the FAQ
+  ([#1030](https://github.com/eizedev/pivotkit/pull/1030), thanks @ItsHardikSoni).
+
+### Fixed
+
+- The chart draws again when the `--pk-*` tokens it was drawn with change without a theme switch: a
+  stylesheet that loads or is removed after the first draw, or a `<style>` added or written into
+  later. Before, it kept the old colours until the next theme switch
+  ([#1000](https://github.com/eizedev/pivotkit/issues/1000)).
+- Chart settings › Entries of a treemap shows each tile's colour beside it. Before, a tile in the
+  palette's colour had an empty swatch and its colour field started at black, and a pale colour set
+  there showed lighter than its tile. The picker opens on the colour set, and a hidden tile keeps
+  its colour in the list ([#1009](https://github.com/eizedev/pivotkit/issues/1009)).
+- The menu search says when it shows only the first 8 results
+  ([#851](https://github.com/eizedev/pivotkit/issues/851), [#941](https://github.com/eizedev/pivotkit/pull/941), thanks @harshita-jangra).
+
+## [0.11.0] - 2026-11-26
+
+### Added
+
+- Each zone has a colour: `--pk-zone-rows`, `--pk-zone-columns`, `--pk-zone-values` and
+  `--pk-zone-filters` (the values colour is `#0b785c`, so a value's name keeps 4.6:1 on the Grand
+  Total column's header too). Its chips, its marks in the field list and a field's name in the
+  table's header take a fill mixed from it (`--pk-zone-tint`, 16 %, into `--pk-zone-tint-base`). New
+  tokens for a chip's controls (`--pk-control-icon`), the sort colour (`--pk-sort-arrow`, the accent
+  by default), the up-down mark of a header that is not sorted (`--pk-sort-arrow-rest`) and a
+  field's hover in the field list (`--pk-field-hover`)
+  ([#920](https://github.com/eizedev/pivotkit/issues/920)).
+- Each field's name in the table's header carries its zone's icon and fill; with two or more values
+  each value's name carries the icon alone. A long name wraps beside its icon. In a narrow report
+  (under 640 px), a long row field's name in the corner wraps under its icon, so that a value stays in
+  view. Header cells name the cells they head (`scope`), and the empty corner names the fields in Rows
+  and Columns for a screen reader ([#920](https://github.com/eizedev/pivotkit/issues/920)).
+- The package exports `TIP_IDS` and `NOTICE_IDS`, the ids of the tips and of the notices. A host
+  that checks a `tips` list no longer reads them from an internal chunk
+  ([#720](https://github.com/eizedev/pivotkit/issues/720)).
+- The import preview lets a person pick a column's decimal mark. Under a number column with the
+  note `DECIMAL_MARK`, a label asks what the note's example means, such as "“1,234” means". It
+  names the choice, which offers "1234 (thousands)" and "1 point 234" ("1 Komma 234" in German).
+  The note points there first. New texts `markOf`, `markQuestion` and `markOption` in
+  `labels.dataImport`
+  ([#787](https://github.com/eizedev/pivotkit/issues/787)).
+- A field's menu on Rows or Columns has **Default order** ("Standardreihenfolge"), in a group named
+  "Sort order". It takes the field back to its own order: A to Z, oldest first, or the host's
+  order. It ends a sort by a value or by a column too. While the field already sorts this way, it
+  is greyed out with "Already the default order.". The search finds it by "reset" and "unsorted"
+  too, and Undo names it "default order of Region". New texts `sortOrder`, `sortDefault`,
+  `sortIsDefault`, `sortDefaultKeywords` and `steps.sortDefault`
+  ([#917](https://github.com/eizedev/pivotkit/issues/917)).
+- Chart settings says what a choice does where its name alone does not. A line under Automatic says
+  what it shows on this chart: under Value labels, Legend and Axis labels. Lines under Every n-th,
+  Trend and Share in the tooltip say what they do. The Tooltip's **i** says when Share in the
+  tooltip adds a share: for sums and counts, not for averages or values below zero. New texts
+  `chartNotes`
+  ([#916](https://github.com/eizedev/pivotkit/issues/916)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.11.0` (was `^0.10.0`) and `pivotkit-report` `^0.7.0` (was
+  `^0.6.0`): a host that also lists pivotkit-core updates both together, or it gets two copies.
+- A sort mark stands behind the name of every header that sorts, so readers see that it sorts, as
+  in AG Grid. It follows the name's last word, on a name in two lines too, and keeps a gap to the
+  cell's edge. It takes no room in the text, so no word breaks for it. A header that sorts has
+  0.25em more room at its end. A row of months keeps its width, and a column as wide as its
+  header's name grows by that 0.25em. The focus ring goes round the name and the mark. A header
+  that is not sorted shows an up-down mark (↕) in grey (`--pk-sort-arrow-rest`, 3:1 on the header
+  and on each zone's fill), in the text colour on hover
+  and focus. The sorted header shows the arrow of its order, bold, in the sort colour
+  (`--pk-sort-arrow`, the accent blue by default; set it to red, say, to change it), the same arrow
+  as on the sorted chip. A custom order shows a list beside the arrow of its direction on both. On a
+  field's filled name the mark stands inside the fill, as far from its end as the zone's icon from
+  its start. In forced colours the marks take the system's text colour. The sorted header's
+  description says its order and what the next click does
+  ([#920](https://github.com/eizedev/pivotkit/issues/920)).
+- Chips of rows, columns and values have the zone's fill and no coloured frame; a filter's chip
+  stays neutral. The field type icons are neutral: `--pk-type-*` default to `--pk-muted` and stay
+  overridable. They are drawn at 16px, so their letters stand as tall as 11px text. Chips take
+  `--pk-radius-sm`, and `--pk-radius` is 8px (was 10px)
+  ([#920](https://github.com/eizedev/pivotkit/issues/920)).
+- The README says that a minor release of 0.x can break things, with links to Versioning and Upgrading.
+- Chart settings › **Series** is now **Entries** ("Reihen" is now "Einträge" in German): readers did
+  not know the word "series". The search still finds it by "series" ("Reihen", "Serien"). New text
+  `shownSeriesKeywords`
+  ([#918](https://github.com/eizedev/pivotkit/issues/918)).
+- The chart's ECharts instance, its events and each draw are in `chart-draw.js`, which loads with
+  ECharts. A report that never shows a chart no longer loads that code
+  ([#772](https://github.com/eizedev/pivotkit/issues/772)).
+
+### Fixed
+
+- A heatmap's Chart settings no longer list Legend. Its colour scale takes the legend's place, so
+  none of its choices changed anything
+  ([#916](https://github.com/eizedev/pivotkit/issues/916)).
+- On horizontal bars, Chart settings › Axis names its choice **All** ("Alle"), not "All (slanted)":
+  those labels are never slanted. A line under it says that it writes every name straight. New text
+  `axisLabelAllStraight`
+  ([#963](https://github.com/eizedev/pivotkit/issues/963)).
+- A menu's search shows a greyed-out choice greyed out, with its reason, as its level does. Before,
+  a hit such as Default order or Reset filter looked like one to pick and did nothing.
+- The line under a menu choice, what it does or why it is greyed out, is read as the choice's
+  description, not as part of its name.
+- The chart's text on coloured fills reads in both themes, with pivotkit-core's fix
+  ([#913](https://github.com/eizedev/pivotkit/issues/913), [#914](https://github.com/eizedev/pivotkit/issues/914)):
+  a treemap's labels on plates in the background colour, in the middle of their tiles and cut to fit, a heatmap's numbers in the ink that reads on
+  each cell, the ▲ and ▼ of high and low points in the muted text colour (`--pk-muted`).
+- A report mounted again while a link is in the page's address, such as a second report on the page
+  or one a host mounts anew on a theme switch, opens the link. Before, it threw a `TypeError` and
+  showed nothing, because the link opened before the report was ready for it
+  ([#735](https://github.com/eizedev/pivotkit/issues/735)).
+
+## [0.10.0] - 2026-11-24
+
+### Added
+
+- English and German texts for the import notes `DECIMAL_MARK`, `NUMBERS_TOO_LARGE` and
+  `NUMBERS_ROUNDED` of pivotkit-core, and for its view issues `notSwitch` and `notSection`. The
+  warning about unused parts names the switches and the sort by name.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.10.0` (was `^0.9.0`) and `pivotkit-report` `^0.6.0` (was
+  `^0.5.0`): a host that also lists pivotkit-core updates both together, or it gets two copies.
+- **Breaking:** the theme token `--pk-knob` is gone, as announced for 0.9.0: nothing draws a switch.
+  A page that sets it keeps its value unused; remove it.
+- **Breaking:** the label `settingsShort` is gone: no text uses it. TypeScript code that sets it in
+  `labels` no longer compiles; remove it.
+- `<PivotReport>` is built from hooks and small components, one per concern, instead of one large
+  component. Its props, events, markup and behaviour stay the same.
+
+### Fixed
+
+- The menus count with the host's `limits`, as the report does: a field's items in the Filter level,
+  the totals its rules compare and the items a Top N shows. With a raised `limits.groups` or
+  `limits.cells`, a view the report showed could stop the menu with an error nothing caught. Over a
+  limit, a menu now leaves its counts out; the report says what is over it. The Filter level counts
+  what each rule keeps again when the host changes `limits`.
+- A chart or a link whose part failed to load (offline, a deploy in between) loads again on the next
+  try. Before, the failed import was kept for the life of the page. Every part that loads on demand
+  now follows one rule (`lazy.js`).
+- An error note stays until it is closed, also when two newer notes come.
+- The report ignores a view kept for the tab with `persistView="session"` when it is longer than a
+  view file may be, and shows its start view. Storage counts as outside input.
+- The flash of a zone that takes a field and the floating chips of the empty report last a multiple
+  of `--pk-duration`, as the other animations do. A host that sets `--pk-duration: 0ms` stops them,
+  and a longer value makes them longer. The flash ends with its animation, not after a fixed 600 ms.
+  The chips' short start delays stay fixed.
+- The report reads `chartOptions` without calling a getter. It leaves a getter out and names it in
+  the console warning. Past 2,000 entries the warning has one line for it, not one per object still
+  to come.
+- A `fileName` that is a Windows device name before a dot, such as `aux.data`, becomes `pivot`, as
+  `aux` alone did. Windows reserves `AUX.data.csv` too, and `COM¹` as `COM1`.
+- Type-ahead and the search compare letters in the language of the menu's texts. This holds in a
+  field's menu, the settings menus, More, and Views. Before, they used the browser's language or the
+  number locale.
+- The help of the chart's zoom says that the arrow keys move the slider. It said the slider could
+  not be moved by keyboard yet.
+- On a phone, the settings button beside the tabs shows its icon only, as Enlarge and Full screen
+  do. Its whole name stays its tooltip and its name for a screen reader. The tabs and the buttons
+  now share one line on a 390 px phone in German too; before, the buttons moved to a line above the
+  tabs.
+- The table's headers wrap between words only. On a phone, "Category" or "Population" broke inside
+  the word. Every header's sort arrow now sits before its text, in the cell's padding, as a column's
+  arrow already did.
+- On a phone, one note shows above the result at a time. A notice that the result is cut ("Region
+  shows the top 3 only") takes the place of a tip; the tip shows once the notice is gone. A wider
+  report still shows both.
+- The empty report's tip says what to do without dragging: **+ Add**, or a field's menu (⋮).
+- No tooltip shows over the menu of a clicked bar or point while it is open. Before, the tooltip of
+  the bar under the pointer covered part of the menu.
+- A menu that a low window cuts off shows that it goes on: its last line fades out until the list is
+  scrolled to its end.
+- **Number format** lists the euro once. A view's `currency:EUR` was a checked entry of its own above
+  **Currency**, with the same name. Another currency is named with its code and shows its example:
+  **Currency (USD)**, `$1,234.50`.
+- The buttons beside the tabs Table and Chart were cut off at the report's right edge, on phones and
+  on reports whose field list takes room beside the result. When their whole names have no room,
+  they now show their short form, as on a phone. When even that has no room, they move to a line
+  above the tabs ([#706](https://github.com/eizedev/pivotkit/issues/706)).
+- **Only** beside a value in a field's filter is reached with Tab and shows while its row has the
+  focus. A touch screen always shows it. Before, a tap at the end of a row hit the hidden button and
+  kept only that value.
+- The **Filter** level of a field's menu says **Applies at once** beside Select all and Select none.
+  The button of **Pick items** that picks every item again reads **Pick all again**, not Clear,
+  which read like Select none. Its state ("4 of 5 picked") takes a line of its own on a narrow
+  menu instead of being cut off.
+- **Number format** offers one entry for whole numbers. **Whole number** looked the same as
+  **Number, no decimals** and has left the menu. A view with the `integer` format shows
+  Number, no decimals checked, and a search for "whole" finds it. **Percent** shows that it reads the
+  value as a share: 0.25 → 25%.
+- **Publish** of a view in **Views › My views** has an icon of its own. It looked like
+  **Open view file…**.
+
+## [0.9.0] - 2026-11-22
+
+### Added
+
+- A click on a bar, a point, a slice or a heatmap cell opens a small menu at it: **Show the rows**,
+  then **Only …** and **Without …** for its item and its series' item. A filter from it shows on the
+  chip, and Undo takes it back. A double click opens the rows at once. In English and German
+  ([filter from the chart](https://pivotkit.eize.dev/use/charts/#filter-from-the-chart), [#53](https://github.com/eizedev/pivotkit/issues/53)).
+- **Name** in the chip menu of a field in Rows, Columns or Filters: a name of the report's own for it.
+  The chip, the table, the chart and the exports show it. The field list shows the field's own name
+  under it and finds the field by either. In English and German
+  ([fields](https://pivotkit.eize.dev/use/fields/), [#158](https://github.com/eizedev/pivotkit/issues/158)).
+- The tab **Both** shows the table and the chart side by side on a wide report, with a divider to
+  drag or move with the arrow keys, and **Table settings** and **Chart settings** beside each other.
+  A narrower report shows the table. In English and German
+  ([table and chart side by side](https://pivotkit.eize.dev/use/charts/#both), [#51](https://github.com/eizedev/pivotkit/issues/51)).
+- The view type is exported as `PivotView`, the name pivotkit-element uses too ([#563](https://github.com/eizedev/pivotkit/issues/563)).
+- A date in Filters has **Group** in its chip's menu, as on Rows and Columns. A unit such as Year
+  puts the grouping in the date's place among the Filters, with every item kept
+  ([#100](https://github.com/eizedev/pivotkit/issues/100)).
+- A tip on stacked bars or areas of an average, a minimum or another value that does not add up:
+  the top of the stack is no total. **Switch to Bars** shows the parts side by side, in English and German
+  ([#536](https://github.com/eizedev/pivotkit/issues/536)).
+- Highlight › Colour scale has a row **Colours**: the theme's light to dark blue, blue to orange,
+  blue to red and red to green, each with a strip of its colours. A choice writes the value's own
+  colours (`conditional.colors`), so older versions show them too
+  ([#95](https://github.com/eizedev/pivotkit/issues/95)).
+- A click on a column's name in the table sorts the rows by that column ("Largest Average of Mean °C
+  in Jul first"); a column field's name sorts that field. Every name that sorts shows a faint arrow
+  at rest, on a desktop too, and a column's arrow takes no room of its own
+  ([#70](https://github.com/eizedev/pivotkit/issues/70)).
+- Chart settings offers **Bars and lines** and **Treemap**. Bars and lines needs two fields in
+  Values and says so. A treemap's labels take the token colour that reads on each tile
+  ([chart types](https://pivotkit.eize.dev/use/charts/#chart-types), [#518](https://github.com/eizedev/pivotkit/issues/518)).
+- A pie or donut without a legend keeps a whole label on each slice: where they have no room, the
+  smallest slices go into one grey slice "Other (n)". Its tooltip lists them. The token
+  `--pk-chart-other` colours it
+  ([many slices](https://pivotkit.eize.dev/use/charts/#many-slices), [#544](https://github.com/eizedev/pivotkit/issues/544)).
+- Chart settings › Reference lines › High and low points puts a dot with ▲ or ▼ and the value at
+  each series' highest and lowest value. The text for screen readers names them
+  ([high and low points](https://pivotkit.eize.dev/use/charts/#high-and-low-points), [#574](https://github.com/eizedev/pivotkit/issues/574)).
+- The warning above the result names a field that a view names twice, and two fields of one name,
+  in English and German (pivotkit-core's `labelTwice` and `labelTaken`,
+  [#699](https://github.com/eizedev/pivotkit/issues/699)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.9.0` (was `^0.8.0`) and `pivotkit-report` `^0.5.0` (was `^0.4.0`): a host
+  that also lists pivotkit-core updates both together, or it gets two copies.
+- `onCellClick` for a chart point comes at **Show the rows** or a double click, no longer at the
+  click that opens the point's menu
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#53](https://github.com/eizedev/pivotkit/issues/53)).
+- A sheet on a phone closes at a click on its scrim only when the press started there.
+- A field's filter says "Only if the name…" with "(any name)" instead of "Text condition". While
+  every value is ticked and no condition is set, its count says "All 14 selected · nothing filtered
+  yet" ([#595](https://github.com/eizedev/pivotkit/issues/595)).
+- The buttons that add a rule in the Filter level read "Filter by <field>", "Filter by total" and
+  "Filter by name" (German "Nach <Feld> filtern", "Nach Gesamtwert filtern", "Nach Name filtern"). The
+  menu's search finds them by "rule" too ([#177](https://github.com/eizedev/pivotkit/issues/177)).
+- On a touch screen every button takes a finger, at least 44 x 44 px: the toolbar, the tabs,
+  Settings, Enlarge, Full screen, the zones' heading, the chips and the small text buttons. Every
+  menu's rows are at least 44 px high, Export and Data too, and so are a filter's values and a
+  rule's fields. A row's fold arrow and a field's name in the field list keep their size, with a
+  hit area 44 px across. The taller toolbar, tabs and chips leave the table about a seventh less
+  room on a phone ([#72](https://github.com/eizedev/pivotkit/issues/72)).
+- `dist/index.js` imports `dist/deferred.js`, a file of its own with the German texts of the first
+  render and the tips' table. The report works as before. pivotkit-element bundles another file in
+  its place to load them later. A host that copies files by hand deploys the whole `dist/` folder, as
+  before. `package.json` lists `dist/chunks/*.js` under `sideEffects`, so a bundler keeps the order
+  of the package's modules without a warning
+  ([#546](https://github.com/eizedev/pivotkit/issues/546)).
+- The messages about a loaded view no longer name pivotkit, in English and German: "This is not a
+  view.", "This is neither a view in JSON nor a link to a report.", "This link is damaged or not a
+  link to a report." and "This view comes from a newer version and cannot be read here. Update the
+  application to open it." The notes about unused parts of a view say the same
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#612](https://github.com/eizedev/pivotkit/issues/612)).
+- The month names of a combined month grouping and of the grouping hint come from pivotkit-core's
+  `monthName`, so the names are defined in one place. They read as before
+  ([#662](https://github.com/eizedev/pivotkit/issues/662)).
+
+### Deprecated
+
+- PK-DEP-0001: the type `ViewInput`. Use `PivotView`, the same type. `ViewInput` goes no earlier than
+  2.0.0 ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#563](https://github.com/eizedev/pivotkit/issues/563)).
+
+### Fixed
+
+- The menu at a chart point offers **Show the rows** only when the rows go somewhere: the drill-down
+  panel or `onCellClick`. With `drillDown={false}` and no `onCellClick`, the entry did nothing
+  ([#705](https://github.com/eizedev/pivotkit/issues/705)).
+
+## [0.8.2] - 2026-11-19
+
+### Fixed
+
+- The arrow keys in a long table no longer leave the focus one cell behind. When the table scrolled
+  between two key presses, the focus could stay on the cell before the one the keys moved to, and
+  the status line named that row ([#416](https://github.com/eizedev/pivotkit/issues/416)).
+
+## [0.8.1] - 2026-11-18
+
+### Added
+
+- Theme tokens for the tabs, icon buttons, button frames and primary buttons, so a host themes them
+  without changing the general tokens: `--pk-tab-bg`, `--pk-tab-text`, `--pk-tab-selected-bg`,
+  `--pk-tab-selected-text`, `--pk-icon-button-text`, `--pk-icon-button-hover-bg`,
+  `--pk-button-border`, `--pk-button-border-hover`, `--pk-primary-bg`, `--pk-primary-text` and
+  `--pk-primary-hover-bg`. Their defaults are today's colours
+  ([#604](https://github.com/eizedev/pivotkit/issues/604)).
+
+### Changed
+
+- The four zones form an even grid. From 640 px of the main area, Filters and Columns sit on top
+  and Rows and Values below, in equal halves at every width. Below 640 px they stand in one column.
+  A chip never widens a zone, so the drop targets stay in place while fields are added
+  ([#605](https://github.com/eizedev/pivotkit/issues/605)).
+- A zone narrower than 26em puts its title row above its chips, as on a phone.
+- Each zone has a frame, from the new token `--pk-zone-border`, and a little more height,
+  from the new token `--pk-shelf-pad-block`. `--pk-shelf-min` is now the least width of a half of
+  the grid.
+- The Filters hint is shorter: "Add or drop a field to filter".
+
+## [0.8.0] - 2026-11-18
+
+### Upgrading from 0.7
+
+- Table and Chart are tabs on top of the result, with "Table settings" or "Chart settings" beside
+  them. The chart type button, Options and Layout left the toolbar. More is always at its end, with
+  Help first. The zones fold under the heading "Fields in the report", and Swap rows and columns sits
+  at the end of that row. The labels `layout`, `showLayout`, `options` and `chartDisplay` are no longer
+  shown, and the test ids `chart-type`, `options` and `layout` are gone
+  ([#580](https://github.com/eizedev/pivotkit/issues/580),
+  [upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L511)).
+- The chart type menu lists the types, then a row per Display topic that opens a level: Value
+  labels, Legend, Title, Axis, Tooltip, Series and Layout ([#106](https://github.com/eizedev/pivotkit/issues/106)). Tests open the
+  level first; a choice is a menu item with `aria-checked`.
+- Bars, lines and areas with more than 20 categories get a zoom slider. Display › Axis › Zoom slider
+  › Off draws every category as before. A click on the legend changes the view, so Undo takes it
+  back ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L471)).
+- With `exportData` off, the default, the drill-down panel has no Export menu: no copy and no
+  download of its rows. Set `drillDownExport` to keep it
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L669)).
+- The row count under the result says "2,190 of 4,386 rows" when a filter leaves rows out. A host
+  whose `labels` set `rowsCount` or add a language sets the new label `rowsFiltered` too
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L679)).
+
+### Deprecated
+
+- The theme token `--pk-knob` is unused: the chart's Display settings have no switch any more. It
+  goes in 0.9.0 ([#106](https://github.com/eizedev/pivotkit/issues/106)).
+
+### Added
+
+- "+ Add" in each zone opens "Add to Rows" (or the zone's name): every field with its type and the
+  field list's search. A field placed elsewhere shows its zone and moves. A pick that would change
+  nothing is disabled with its reason. Values takes a field again, and Filters opens the field's
+  filter first. The focus goes to the new chip, and a status region says what happened. Test ids:
+  `add-field-<zone>`, `add-pick-<field>`, `zones-status`. New labels: `addField`, `addFieldTo`,
+  `movedFrom`; the menu adds `addAlready`, `addMoves` and `addSecond`
+  ([#581](https://github.com/eizedev/pivotkit/issues/581)).
+- The `zones` prop (`"open"` or `"folded"`) sets whether the zones start open or folded. Without it,
+  the report's height decides ([#580](https://github.com/eizedev/pivotkit/issues/580)).
+- Chart settings › Layout folds the groups of Rows in the words of the fields: "Show each Country",
+  "Show Region only". Table settings' Collapse all says what it keeps
+  ([#580](https://github.com/eizedev/pivotkit/issues/580)).
+- Theme tokens for the zones' section (`--pk-section-*`) and the tab shown (`--pk-tab-mark`)
+  ([#580](https://github.com/eizedev/pivotkit/issues/580)).
+- The data's date range before filters ("Data before filters: …"): in the footer next to the row count, and in a date
+  field's "i". The title of a cyclic grouping such as "Month of year" in the table and the chart
+  says which years it combines: "Date by month of year · 2023–2025 combined". With one year left,
+  month and quarter items carry it ("Jan 2025"); weekday, hour and week say "· 2025 only" in the
+  title. Exports keep the plain items and names.
+  Group lists the data's range first and shows hints from the data, under "One item per period"
+  and "Same period, years combined" ([#109](https://github.com/eizedev/pivotkit/issues/109)).
+- A zoom slider under a long category axis, Display › Axis › Zoom slider (Automatic, On, Off). It
+  works by mouse, touch and keyboard, and keeps its place when the chart is drawn again. The PNG
+  image leaves it out ([#36](https://github.com/eizedev/pivotkit/issues/36)), ([#575](https://github.com/eizedev/pivotkit/issues/575)).
+- A click on the legend hides or shows a series, or a slice. The view keeps it, a screen reader
+  hears it, and Undo takes it back. Display › Series does the same by keyboard ([#36](https://github.com/eizedev/pivotkit/issues/36)).
+- Display › Layout › Stacked to 100 % for stacked bars and areas of sums and counts. The tooltip
+  shows each part's value and share, and the total of the values ([#36](https://github.com/eizedev/pivotkit/issues/36)).
+- Export › **Copy chart image**: the chart as a PNG on the clipboard. `onExport` sees it first as
+  `"copy-chart"` ([#54](https://github.com/eizedev/pivotkit/issues/54)).
+- The `colorMap` prop: a fixed colour per series or slice name across charts, one colour or one per
+  theme. Display › Series has a colour beside each series or slice, a view's own colour
+  ([#54](https://github.com/eizedev/pivotkit/issues/54)).
+- Display › Tooltip › Share in the tooltip: each value's share of the category's total, of a single
+  series' total, or of a pie ([#54](https://github.com/eizedev/pivotkit/issues/54)).
+- Display › **Reference lines** in the chart type menu, for bars, lines and areas: a level with
+  **Average**, **Trend** and a **Target** (`chart.referenceLines`, [#48](https://github.com/eizedev/pivotkit/issues/48)).
+  Its row says which lines are on. The level offers only the lines the chart can draw, with a note
+  on the rest. The Target field reads "25%" as a share, with a hint for a value shown in percent.
+  The tooltip names the lines at the category, and the chart's text alternative names each with
+  its value.
+- `labels.chartLines` and `labels.chartTrendSpan`: the reference lines in the chart's text
+  alternative ("Reference lines: {lines}.", "from {from} to {to}"), and the token
+  `--pk-chart-reference` for a target and the lines of a stack's total (default `--pk-muted`).
+- Display › **Tooltip** in the chart type menu, for bars, lines and areas: **Automatic** or **All
+  series** (`chart.tooltip`, [#106](https://github.com/eizedev/pivotkit/issues/106)). All series lists
+  every series at the pointer's category, the hovered one first, its name in the strong weight.
+- `labels.chartTotal`, the tooltip's "Total" line (German "Gesamt"), and `labels.chartMore`, the
+  line for the series that do not fit ("+{count} more"), and `labels.chartMoreInTotal` for it when
+  a total is shown ("+{count} more (in the total)").
+- `--pk-tooltip-name-w` (default `12em`): the widest series name in the tooltip. A longer one ends
+  in "…".
+
+- `drillDownExport`: the drill-down panel's copy and download while `exportData` is off, with every
+  column. Off by default.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.8.0` (was `^0.7.0`) and `pivotkit-report` `^0.4.0` (was `^0.3.0`): a host
+  that also lists pivotkit-core updates both together, or it gets two copies.
+- The open zones are shelves: each zone's title, "i" and "+ Add" at its left, its chips beside them.
+  Shelves sit side by side while they fit and take a line of their own when they need it. The dashed
+  drop outline shows only while something is dragged. On a phone, "+ Add" sits at the right end of
+  the shelf's title row. A report with no field placed starts with its zones open, whatever its
+  height, unless `zones` says otherwise. The empty report's steps and the empty zones' hints name
+  "+ Add" too. A value that is in the view twice is "Sum of Revenue (2)" on its chip and in the
+  table. New tokens: `--pk-shelf-gap`, `--pk-shelf-pad`,
+  `--pk-shelf-min`, `--pk-chip-gap`, `--pk-chip-h`, `--pk-add-gap`, `--pk-add-hover`
+  ([#581](https://github.com/eizedev/pivotkit/issues/581)).
+- The chart's tooltip names the element under the pointer
+  ([#376](https://github.com/eizedev/pivotkit/issues/376)):
+  - A bar or a line point shows that series alone.
+  - A segment of stacked bars, or a point of a stacked area, adds the sum of the stack's parts. A
+    value that does not add up gets no total: only sums and counts do, and not when shown as a rank
+    or a percent difference.
+  - Between the elements it lists every series at the category. Between stacked bars it shows the
+    total only.
+  - A series without a value at the category is left out, not shown as an empty line.
+  - Pie, donut and heatmap keep the tooltip of the slice or cell.
+  - The tooltip stays inside the chart. When more series are there than fit, the last line says how
+    many more there are.
+
+- The drill-down panel's copy and download follow `exportData`. With it off, the panel shows the
+  rows but offers no copy and no download ([#263](https://github.com/eizedev/pivotkit/issues/263)).
+- pivotkit-core's ECharts option (`toEChartsOption`) loads with ECharts, from `pivotkit-core/chart`,
+  not with the first load ([#546](https://github.com/eizedev/pivotkit/issues/546)).
+- The row count under the result says how many of the data's rows the filters keep: "2,190 of 4,386
+  rows", German "2.190 von 4.386 Zeilen". With nothing filtered it says "4,386 rows" ([#108](https://github.com/eizedev/pivotkit/issues/108)).
+  Its words are pivotkit-core's `ROW_COUNT_TEXTS`, so the HTML report says the same ([#547](https://github.com/eizedev/pivotkit/issues/547)).
+
+### Fixed
+
+- The chart's tooltip names the element under the pointer after a redraw, and after the pointer
+  left the chart in one move, such as a tap elsewhere. It listed every series instead
+  ([#576](https://github.com/eizedev/pivotkit/issues/576)).
+- On a touch screen, a menu's rows and its Back row are at least 44 px high (`--pk-target-touch`)
+  on every level. They were 35 and 28 px ([#582](https://github.com/eizedev/pivotkit/issues/582)).
+- Row labels, the field names above them and the value names keep their natural width, on one
+  line, when the table fits the report. Only a table that would be wider than the report wraps them,
+  between words first. Then the row labels share the room the value columns leave, not a fixed 40 %
+  of the width. A word breaks only when it alone is wider than its column ([#584](https://github.com/eizedev/pivotkit/issues/584)).
+- On a touch screen, the first tap on a bar, a point or a heatmap cell shows its tooltip. The second
+  tap on it opens the rows behind it and calls `onCellClick`. The tooltip no longer stays over the
+  panel, and the panel no longer closes right after it opens ([#538](https://github.com/eizedev/pivotkit/issues/538)).
+- A heatmap whose `--pk-heat-low` or `--pk-heat-high` is in a form ECharts cannot mix, such as
+  `oklch()` or `rgb()` with spaces, shows the host's colours instead of black cells. So do the HTML
+  report and the SVG of the Export menu, whose table also takes an `oklch()` colour scale ([#386](https://github.com/eizedev/pivotkit/issues/386)).
+- With a field on Columns, a pie's, a donut's and a heatmap's tooltip is titled by the value, not by
+  the first column, from pivotkit-core ([#537](https://github.com/eizedev/pivotkit/issues/537)).
+- A view's locale that the browser has no data for, such as `xx-XX`, is reported as unknown, and
+  the report takes the `locale` prop. Such a `locale` prop takes `en-US` with a warning. Before,
+  both took the machine's locale, from pivotkit-core ([#552](https://github.com/eizedev/pivotkit/issues/552)).
+- Export → Source data is greyed out while the data have no rows, like the table's entries. It says
+  "The data has no rows yet." ([#585](https://github.com/eizedev/pivotkit/issues/585)).
+- A relative date filter that holds today no longer says that the days from today on have no data,
+  while the data have no date after today. Data up to yesterday give "last 4 weeks (Oct 26,
+  2026–Nov 22, 2026)", not a second part for the rest of the week. Days before today without rows
+  are still named, also in a range with no data at all: "last 1 week (Nov 16, 2026 has no data)".
+  A range wholly after today, and data with rows dated after today, name every day without data.
+  The "Include the current …" checkbox and its count back from the latest record follow the same
+  rule. The chip, its tooltip, the summary, the menu's first level and the Filter level's choices
+  say the same ([#586](https://github.com/eizedev/pivotkit/issues/586)).
+- "Table as CSV" in a locale whose own decimal mark is `٫` (`ar-EG`, `ar-SA`, `fa-IR`, `ur-IN`,
+  `ps-AF` and others) writes the decimal mark the locale uses with Latin digits, from pivotkit-core:
+  `9.6`, not `9٫6`, which parsers misread ([#478](https://github.com/eizedev/pivotkit/issues/478)).
+- The chart's labels at small sizes, from pivotkit-core: slanted category names leave the plot its
+  height, a donut's outside labels stay whole, the value at the end of a horizontal bar is not cut,
+  and a heatmap names every row that has room ([#228](https://github.com/eizedev/pivotkit/issues/228), [#229](https://github.com/eizedev/pivotkit/issues/229), [#230](https://github.com/eizedev/pivotkit/issues/230),
+  [#231](https://github.com/eizedev/pivotkit/issues/231)).
+- The zones fold when they no longer fit the report's box, also when the box keeps its size. Longer
+  texts in another language, more fields in Rows, a tip or a late stylesheet made them taller without
+  a resize, and they stayed open over a squeezed result. Folded that way, they open again once they
+  fit ([#93](https://github.com/eizedev/pivotkit/issues/93)).
+
+## [0.7.0] - 2026-11-16
+
+### Upgrading from 0.6
+
+What a host checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L803) has the details.
+
+- Export → HTML report carries the host's dark colours too. On a dark screen a colour scale's middle
+  colour (`--pk-scale-mid`) is the one your dark theme sets, not the light one; without it the cells
+  run halfway between the dark low and high colours ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1280)).
+- A field's Filter level shows its rules in a single column as wide as the menu, in every browser.
+  Tests or screenshots of that form take the new layout.
+- pivotkit-core moves to `^0.7.0` and pivotkit-report to `^0.3.0` with it.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.7.0` (was `^0.6.1`) and `pivotkit-report` `^0.3.0` (was `^0.2.1`): a host
+  that also lists pivotkit-core updates both together, or it gets two copies.
+
+### Fixed
+
+- The rules in a field's Filter level show in the WebKit of Playwright 1.65 (build 2388): the rule
+  list stacked in a wrapping column got no size there, so a new rule's row and its value field could
+  not be seen or used. The rules form is a single column as wide as the menu, each row with room for
+  its value, in every browser. Whether a Safari release shows the same fault was not checked
+  ([#474](https://github.com/eizedev/pivotkit/issues/474)).
+- Export → HTML report carries the host's dark colours too (pivotkit-report's `darkTokens`), read
+  from the report's dark theme whichever theme it shows: a reader on a dark screen sees the host's
+  dark design, not pivotkit's default dark colours. Paper and a print stay light. The report's
+  `--pk-scale-mid` on a dark screen is the one your dark theme resolves (pivotkit-report no longer
+  takes the light one there) ([#385](https://github.com/eizedev/pivotkit/issues/385)).
+- Print or save as PDF opens the print dialog in the click itself: the Export menu makes the print
+  frame ready when it opens, and the report's modules load when Print is pointed at or focused. A
+  page hidden while it printed (it gets no animation frame) did not print at all. Safari still asks
+  "This webpage is trying to print" after a cancelled print dialog: that is Safari's own rule
+  ([print or save as PDF](https://pivotkit.eize.dev/use/export/)) ([#210](https://github.com/eizedev/pivotkit/issues/210)).
+- A second click on a menu's button closes the menu in Safari and other WebKit browsers, as in the
+  others: the toolbar's menus (Export, Views, Data, Start over, More) and a field's chip menu. WebKit
+  does not focus a clicked button, so the press moved the focus out of the menu, which closed it,
+  and the click opened it again ([#393](https://github.com/eizedev/pivotkit/issues/393)).
+- `import "pivotkit-react/styles.css"` compiles in a strict TypeScript project without a bundler's
+  CSS types: the stylesheet ships its own declaration (`styles.css.d.ts`, the `types` condition of
+  its export); TypeScript answered TS2882 before
+  ([#165](https://github.com/eizedev/pivotkit/issues/165)).
+
 ## [0.6.1] - 2026-11-14
 
 ### Added
@@ -77,7 +645,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Upgrading from 0.5
 
-What a host checks; the [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-5) has the details.
+What a host checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1490) has the details.
 
 - Export → **CSV file (.csv)** is called **Table as CSV (.csv)** (German **Tabelle als CSV (.csv)**);
   its label key `exportCsv` and its `onExport` kind `"csv"` stay. Tests or screenshots that look for
@@ -96,7 +664,7 @@ What a host checks; the [upgrade page](https://pivotkit.eize.dev/getting-started
   fields, under the fields' own names, values not formatted (`<fileName>-data.csv`,
   `<fileName>-data.json`; `onExport` kinds `"data-csv"`, `"data-json"`). With the view file of
   Download view, `pivotkit render` makes the report again. It holds what the report holds, also
-  columns no view places, so it is off unless the host turns it on (docs/security.md, "Source data").
+  columns no view places, so it is off unless the host turns it on ([Security, Source data](https://pivotkit.eize.dev/security/#source-data)).
 
 ### Changed
 
@@ -124,7 +692,7 @@ What a host checks; the [upgrade page](https://pivotkit.eize.dev/getting-started
 
 ### Upgrading from 0.4
 
-What a host checks; the [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-4) has the details.
+What a host checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1554) has the details.
 
 - **Breaking:** views, view files and links are written in format version 2; pivotkit 0.4 refuses
   them as newer. Version 1 loads with the same result.
@@ -1049,7 +1617,15 @@ First release.
   weather (Open-Meteo), countries (World Bank), earthquakes (USGS), Nobel laureates and the release
   cycles of software products (endoflife.date).
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.6.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.12.0...HEAD
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.11.0...pivotkit-react@0.12.0
+[0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.10.0...pivotkit-react@0.11.0
+[0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.9.0...pivotkit-react@0.10.0
+[0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.8.2...pivotkit-react@0.9.0
+[0.8.2]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.8.1...pivotkit-react@0.8.2
+[0.8.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.8.0...pivotkit-react@0.8.1
+[0.8.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.7.0...pivotkit-react@0.8.0
+[0.7.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.6.1...pivotkit-react@0.7.0
 [0.6.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.6.0...pivotkit-react@0.6.1
 [0.6.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.5.0...pivotkit-react@0.6.0
 [0.5.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.4.0...pivotkit-react@0.5.0

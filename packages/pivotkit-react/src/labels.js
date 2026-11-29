@@ -1,35 +1,42 @@
 /*
- * The texts of the UI, in English and German. `labels.core` holds the texts pivotkit-core writes into
- * the table and the chart (totals, blank, value names); the rest belongs to the UI. A host passes a
+ * The texts of the UI in English, and the languages added to them (German: labels-de.js).
+ * `labels.core` holds the texts pivotkit-core writes into the table and the chart (totals, blank,
+ * value names); the rest belongs to the UI. A host passes a
  * partial object through the `labels` prop; it is merged over the language the locale picks (a whole
  * object for a language of its own, with its `lang`). Entries of the wrong type are ignored.
  * {name} placeholders are filled by fill(). The texts only the menus show are in menu-labels.js and
  * load with them; a host's entries for them are kept here and win there.
  */
 
-import { GROUPING_NAMES, PivotkitError, REPORT_LABELS } from "pivotkit-core";
+import { GROUPING_NAMES, PLURAL_CATEGORIES, PivotkitError, REPORT_LABELS, ROW_COUNT_TEXTS, pluralForm } from "pivotkit-core";
 
 /**
  * Every text of the UI: these and the menus' (menu-labels.js, loaded with the menus; a type import
  * only, so they stay out of the first load).
- * @typedef {typeof en & import("./menu-labels.js").MenuTexts & { unused?: import("./unused-texts.js").UnusedTexts, dataImport?: import("./import-labels.js").ImportTexts }} UiLabels
+ * @typedef {typeof en & import("./menu-labels.js").MenuTexts & { unused?: import("./unused-texts.js").UnusedTexts, dataImport?: import("./import-labels.js").ImportTexts, server?: import("./server-labels.js").ServerTexts }} UiLabels
  *   `unused`: the texts of a view's unused parts (unused-texts.js), loaded when a view has such parts;
  *   `dataImport`: those of loading data (import-labels.js), loaded with the import UI; a host's of
- *   both are kept aside as the menus' are
+ *   both are kept aside as the menus' are; `server`: those of a report with a server (server-labels.js),
+ *   loaded with its network code
  */
 
 export const en = {
     /** the language of the texts, for the report's lang attribute */
     lang: "en",
+    dateYearsCombined: "{years} combined",
+    dateYearOnly: "{years} only",
+    dateRangeTitle: "{field}: the data's first and last date, before filters",
+    dateRangeData: "Data before filters: {range}",
+    dateRangeField: "{field} before filters: {range}",
     /** the name of the report's region landmark */
     report: "Pivot report",
     core: /** @type {import("pivotkit-core").Labels} */ (REPORT_LABELS.en),
     zones: { rows: "Rows", cols: "Columns", values: "Values", filters: "Filters" },
     zoneHints: {
-        rows: "Drop fields here to group rows",
-        cols: "Drop fields here to group columns",
-        values: "Drop numbers here to sum or count them",
-        filters: "Drop fields here to filter the whole report"
+        rows: "Add or drop a field to group rows",
+        cols: "Add or drop a field to group columns",
+        values: "Add or drop a number to sum or count it",
+        filters: "Add or drop a field to filter"
     },
     fields: "Fields",
     fieldsHint: "Drag a field into Rows, Columns, Values or Filters, or open its menu.",
@@ -43,6 +50,11 @@ export const en = {
     addAgain: "Add to {zone} again",
     // a click on a field that is in its zone already: said in the status line
     alreadyIn: "{field} is already in {zone}",
+    // "+ Add" in each zone: its text, and its name and tooltip
+    addField: "Add",
+    addFieldTo: "Add a field to {zone}",
+    // said in the zones' status line after a field from "+ Add" moved there from another zone
+    movedFrom: "{field} moved from {from} to {zone}",
     move: "Move",
     moveTo: "Move to {zone}",
     dragHandle: "Drag {field}",
@@ -56,10 +68,17 @@ export const en = {
     toolbar: "Report toolbar",
     table: "Table",
     chart: "Chart",
+    // the table and the chart side by side (#51): the tab, and the divider between them
+    both: "Both",
+    // the Undo step of switching to both, and Enlarge and Full screen while both are shown
+    bothShown: "table and chart",
+    enlargeBoth: "Enlarge the table and the chart",
+    splitValue: "Table {table} %, chart {chart} %",
+    splitDivider: "Width of the table and the chart",
     view: "View",
     chartType: "Chart type",
     chartTypeIs: "Chart type: {type}",
-    chartTypes: { auto: "Automatic", bar: "Bars", stacked: "Stacked bars", horizontal: "Horizontal bars", line: "Lines", area: "Area", pie: "Pie", donut: "Donut", heatmap: "Heatmap" },
+    chartTypes: { auto: "Automatic", bar: "Bars", stacked: "Stacked bars", horizontal: "Horizontal bars", line: "Lines", area: "Area", pie: "Pie", donut: "Donut", heatmap: "Heatmap", combo: "Bars and lines", treemap: "Treemap" },
     undo: "Undo",
     redo: "Redo",
     // Start over: the toolbar's menu of Reset and New (or their entries in More), each with what it
@@ -74,10 +93,12 @@ export const en = {
     // next to Views: the name of the view loaded, and the mark while it has changes not saved
     unsavedChanges: "Unsaved changes",
     swap: "Swap rows and columns",
-    // the zones folded into one line (compact layout), and the toolbar button that does it (pressed: open)
-    layout: "Layout",
-    showLayout: "Show field layout",
+    // the section of the zones: its heading, and its line under it while open (folded: what is placed,
+    // or layoutEmpty)
+    zonesTitle: "Fields in the report",
+    zonesHint: "Drag fields into Filters, Columns, Rows and Values, or use Add in each one.",
     layoutEmpty: "No fields placed yet",
+    // always at the end of the toolbar: Help first, then the buttons that do not fit
     more: "More",
     // the Views menu: the saved views (the host's templates) and sharing
     views: "Views",
@@ -89,7 +110,9 @@ export const en = {
     emptyDrop: "Drop a file onto the report, or",
     emptyNoData: "Load data to start",
     exportLabel: "Export",
-    options: "Options",
+    // the button beside the tabs Table and Chart: the settings of the view shown
+    tableSettings: "Table settings",
+    chartSettings: "Chart settings",
     expand: "Expand {label}",
     collapse: "Collapse {label}",
     showAs: "Show as",
@@ -100,6 +123,8 @@ export const en = {
     sortCustomDesc: "Custom order, reversed",
     sortValueDesc: "Largest {value} first",
     sortValueAsc: "Smallest {value} first",
+    // a sort by a value in one column (#70): "Average of Temp in Jul"
+    valueInColumn: "{value} in {column}",
     // a click on a table header: its tooltip (what the next click does) and what a screen reader hears after it
     headerSort: "Sort {field}: {order}",
     headerSortDesc: "Sort by {value}: largest first",
@@ -112,7 +137,7 @@ export const en = {
     },
     // a date grouping's name: "Date by month"; the unit as it reads inside it (unitInName); pivotkit-core's GROUPING_NAMES
     derivedName: GROUPING_NAMES.en.name,
-    unitInName: { ...GROUPING_NAMES.en.units },
+    unitInName: GROUPING_NAMES.en.units,
     binsName: GROUPING_NAMES.en.bins,
     top: "Top",
     topBadge: "Top {count}",
@@ -124,12 +149,12 @@ export const en = {
     quote: "“{text}”",
     filterTitle: "Filter {field}",
     // the condition on the labels of a field: text, or a number's label
-    condition: "Text condition",
+    condition: "Only if the name…",
     // result
     emptyTitle: "Build your report in three steps",
     emptySteps: [
-        "Drag a field such as a team or region into Rows.",
-        "Drag a number into Values: it is summed, or counted for text.",
+        "Click + Add next to Rows, or drag a field such as a team or region into it.",
+        "Add a number to Values the same way: it is summed, or counted for text.",
         "Add a field to Columns, switch to Chart or export to Excel."
     ],
     emptyFields: "The data has no columns.",
@@ -152,8 +177,11 @@ export const en = {
     dismissIssues: "Dismiss",
     loadingChart: "Loading chart…",
     noChartData: "Add a value to see a chart.",
-    // a count in words: one form per Intl.PluralRules category of the language ("one", "other", ...)
-    rowsCount: { one: "{count} row", other: "{count} rows" },
+    // a count in words: one form per Intl.PluralRules category of the language ("one", "other", ...);
+    // the row counts are pivotkit-core's, so pivotkit-report's HTML report says the same
+    rowsCount: ROW_COUNT_TEXTS.en.rowsCount,
+    // a filter left rows out: the rows kept ({shown}) of the data's ({count}, which picks the form)
+    rowsFiltered: ROW_COUNT_TEXTS.en.rowsFiltered,
     tableName: "Pivot table",
     emptyCell: "No rows",
     emptyValue: "No value",
@@ -164,8 +192,24 @@ export const en = {
     chartCategories: { one: "{count} category", other: "{count} categories" },
     chartSeries: { one: "{count} series", other: "{count} series" },
     chartExtremes: "Highest {max} at {maxAt}; lowest {min} at {minAt}.",
+    // the chart's reference lines in its text alternative: "Average 25; Trend from 10 to 40"
+    chartLines: "Reference lines: {lines}.",
+    chartTrendSpan: "from {from} to {to}",
     // the last sentence of the chart's text alternative
     chartTableHint: "Switch to Table to read every value.",
+    // the tooltip's last line on stacked bars and areas: the sum of the stack's parts
+    chartTotal: "Total",
+    // the tooltip's line for the series that do not fit
+    chartMore: "+{count} more",
+    chartMoreInTotal: "+{count} more (in the total)",
+    // the chart's text alternative of a 100 % stack
+    chartShares: "Shown as shares of each stack.",
+    // the zoom slider by keyboard: its name, and what it shows
+    chartZoom: "Zoom window",
+    chartZoomWindow: "Categories {from} to {to} of {count}",
+    // said when a click on the legend hides or shows a series (or a slice)
+    chartHidden: "{name} hidden",
+    chartShown: "{name} shown",
     categories: "categories",
     close: "Close",
     // toasts and live region
@@ -184,7 +228,9 @@ export const en = {
         moved: "{field} moved to {zone}",
         reordered: "order in {zone}",
         sort: "sort of {field}",
+        sortDefault: "default order of {field}",
         group: "grouping of {field}",
+        rename: "name of {field}",
         filter: "filter on {field}",
         filtersRemoved: "filters removed",
         top: "top items of {field}",
@@ -221,6 +267,7 @@ export const en = {
         colSubtotals: "A Total column adds up the columns of the group before it; it is not an item of its own.",
         chartOverTime: "{field} is a date: lines show how the values change over time.",
         pieSlices: "A pie works for up to about {max} parts; this one has {count}. Bars compare them more easily.",
+        stackedTotal: "{value} does not add up, so the top of a stack is no total. Bars show the parts side by side.",
         pieColumns: "A pie draws one slice per row and adds up the columns ({fields}). Bars show the columns side by side.",
         chartDates: "The dates are on Columns, so each date is a line of its own. Swap rows and columns to draw the dates along the axis.",
         chartTrend: "Lines connect points into a trend. For categories such as countries, bars fit better.",
@@ -231,7 +278,7 @@ export const en = {
         values: "Add a number to Values to see sums or counts next to the labels.",
         afterDrag: "Undo takes the last step back. Every field and chip also has a menu with the same moves.",
         saveTemplate: "Save this view to open it again later?",
-        menus: "Every field also has a menu, and the toolbar has Undo.",
+        menus: "No need to drag: use + Add, or a field's menu (⋮).",
         cells: "Click a value, or press Enter on it, to see the rows behind it; click a header to sort. The arrow keys move between values."
     },
     tipActions: {
@@ -290,10 +337,10 @@ export const en = {
     viewFailed: {
         empty: "Paste a view or choose a file first.",
         tooLarge: "This is too large for a view.",
-        notJson: "This is neither a view in JSON nor a pivotkit link.",
-        notView: "This is not a pivotkit view.",
-        newer: "This view comes from a newer version of pivotkit and cannot be read here. Update pivotkit to open it.",
-        badLink: "This link is damaged or not a pivotkit link.",
+        notJson: "This is neither a view in JSON nor a link to a report.",
+        notView: "This is not a view.",
+        newer: "This view comes from a newer version and cannot be read here. Update the application to open it.",
+        badLink: "This link is damaged or not a link to a report.",
         file: "The file could not be read."
     },
     // filters
@@ -351,295 +398,102 @@ export const en = {
     fullScreen: "Full screen"
 };
 
-export const de = {
-    lang: "de",
-    report: "Pivot-Bericht",
-    core: /** @type {import("pivotkit-core").Labels} */ (REPORT_LABELS.de),
-    zones: { rows: "Zeilen", cols: "Spalten", values: "Werte", filters: "Filter" },
-    zoneHints: {
-        rows: "Felder hierher ziehen, um Zeilen zu gruppieren",
-        cols: "Felder hierher ziehen, um Spalten zu gruppieren",
-        values: "Zahlen hierher ziehen, um sie zu summieren oder zu zählen",
-        filters: "Felder hierher ziehen, um den ganzen Bericht zu filtern"
-    },
-    fields: "Felder",
-    fieldsHint: "Ein Feld in Zeilen, Spalten, Werte oder Filter ziehen oder sein Menü öffnen.",
-    searchFields: "Felder suchen",
-    fieldListKeys: "Pfeiltasten auf und ab wechseln zwischen den Feldern, links und rechts zum Griff eines Felds, seinem i und seinem Menü. Eingabe fügt das Feld hinzu, Umschalt+F10 öffnet sein Menü.",
-    noFieldMatch: "Kein Feld passt zu „{query}“.",
-    fieldMenu: "Optionen für {field}",
-    addTo: "Zu {zone} hinzufügen",
-    addAgain: "Noch einmal zu {zone} hinzufügen",
-    alreadyIn: "{field} ist bereits in {zone}",
-    move: "Verschieben",
-    moveTo: "Nach {zone} verschieben",
-    dragHandle: "{field} ziehen",
-    dragIntoZone: "In einen Bereich ziehen",
-    removeField: "{field} entfernen",
-    types: { string: "Text", number: "Zahl", date: "Datum", boolean: "Ja/Nein", null: "Leer" },
-    inZone: "in {zone}",
-    stateFiltered: "gefiltert",
-    stateSorted: "sortiert {order}",
-    toolbar: "Werkzeugleiste des Berichts",
-    table: "Tabelle",
-    chart: "Diagramm",
-    view: "Ansicht",
-    chartType: "Diagrammtyp",
-    chartTypeIs: "Diagrammtyp: {type}",
-    chartTypes: { auto: "Automatisch", bar: "Balken", stacked: "Gestapelte Balken", horizontal: "Liegende Balken", line: "Linien", area: "Fläche", pie: "Kreis", donut: "Ring", heatmap: "Heatmap" },
-    undo: "Rückgängig",
-    redo: "Wiederholen",
-    startOver: "Neu beginnen",
-    reset: "Zurücksetzen",
-    resetHint: "Zurück zur Startansicht. Deine Daten bleiben.",
-    resetAlready: "Schon in der Startansicht.",
-    resetStartEmpty: "Die Startansicht ist leer: Nimm „Neuer, leerer Bericht“.",
-    newHint: "Keine Felder. Rückgängig bringt den Bericht zurück. Deine Daten bleiben.",
-    newAlready: "Der Bericht ist schon leer.",
-    unsavedChanges: "Nicht gespeicherte Änderungen",
-    swap: "Zeilen und Spalten tauschen",
-    layout: "Anordnung",
-    showLayout: "Feldanordnung zeigen",
-    layoutEmpty: "Noch keine Felder angeordnet",
-    more: "Mehr",
-    views: "Ansichten",
-    data: "Daten",
-    dataLoaded: "Daten aus einer Datei",
-    loadData: "Daten laden…",
-    emptyLoad: "Oder eigene Daten laden: eine Datei auf den Bericht ziehen, oder",
-    emptyDrop: "Eine Datei auf den Bericht ziehen, oder",
-    emptyNoData: "Daten laden, um zu beginnen",
-    exportLabel: "Export",
-    options: "Optionen",
-    expand: "{label} aufklappen",
-    collapse: "{label} zuklappen",
-    showAs: "Anzeigen als",
-    sort: "Sortieren",
-    sortLabelAsc: "A bis Z",
-    sortLabelDesc: "Z bis A",
-    sortCustom: "Eigene Reihenfolge",
-    sortCustomDesc: "Eigene Reihenfolge, umgekehrt",
-    sortValueDesc: "Größte {value} zuerst",
-    sortValueAsc: "Kleinste {value} zuerst",
-    headerSort: "{field} sortieren: {order}",
-    headerSortDesc: "Nach {value} sortieren: größte zuerst",
-    headerSortAsc: "Nach {value} sortieren: kleinste zuerst",
-    headerSorted: "{field} sortiert: {order}",
-    units: {
-        year: "Jahr", yearQuarter: "Quartal", yearMonth: "Monat", yearWeek: "Woche", day: "Tag",
-        quarter: "Quartal im Jahr", month: "Monat im Jahr", week: "Woche im Jahr", weekday: "Wochentag", hour: "Stunde am Tag",
-        bin: "Bereiche"
-    },
-    derivedName: GROUPING_NAMES.de.name,
-    unitInName: { ...GROUPING_NAMES.de.units },
-    binsName: GROUPING_NAMES.de.bins,
-    top: "Oberste",
-    topBadge: "Top {count}",
-    bottomBadge: "Letzte {count}",
-    by: "nach {value}",
-    filtered: "Gefiltert",
-    filterSummary: "{shown} von {total}",
-    quote: "„{text}“",
-    filterTitle: "{field} filtern",
-    condition: "Textbedingung",
-    emptyTitle: "Den Bericht in drei Schritten bauen",
-    emptySteps: [
-        "Ein Feld wie Team oder Region in Zeilen ziehen.",
-        "Eine Zahl in Werte ziehen: Sie wird summiert, Text wird gezählt.",
-        "Ein Feld in Spalten ziehen, zum Diagramm wechseln oder nach Excel exportieren."
-    ],
-    emptyFields: "Die Daten haben keine Spalten.",
-    tryView: "Mit „{name}“ beginnen",
-    error: "Der Bericht kann nicht angezeigt werden: {message}",
-    tooLarge: "Diese Anordnung ergibt {value} Zellen, mehr als die Grenze von {max}. Ein Feld mit vielen Werten nach Filter verschieben oder filtern.",
-    tooManyGroups: "Diese Anordnung ergibt mehr als {max} Gruppen in Zeilen und Spalten. Ein Feld mit vielen Werten aus Zeilen oder Spalten entfernen oder filtern.",
-    tooManyCells: "Diese Anordnung ergibt mit ihren Teilergebnissen mehr als {max} Zellen. Ein Feld aus Zeilen oder Spalten entfernen oder filtern.",
-    tooManyRows: "Die Daten haben {value} Zeilen, mehr als die Grenze von {max}.",
-    tooMuchWork: "Diese Anordnung braucht {value} Zellberechnungen, mehr als die Grenze von {max}. Ein Feld aus Zeilen oder Spalten entfernen oder einen Wert wie Median oder Anzahl eindeutiger Werte.",
-    zoneFull: "{zone} nimmt höchstens {max} Felder auf. Zuerst eines entfernen.",
-    viewTrimmed: "„{name}“ hat mehr als {max} Felder in {zone}; der Bericht zeigt die ersten {max}.",
-    unusedParts: { one: "{count} Teil dieser Ansicht konnte nicht verwendet werden", other: "{count} Teile dieser Ansicht konnten nicht verwendet werden" },
-    unusedPath: "Für Entwickler:",
-    unusedMore: { one: "{count} weiteren zeigen", other: "{count} weitere zeigen" },
-    unusedFewer: "Weniger zeigen",
-    dismissIssues: "Ausblenden",
-    loadingChart: "Diagramm wird geladen…",
-    noChartData: "Einen Wert hinzufügen, um ein Diagramm zu sehen.",
-    rowsCount: { one: "{count} Zeile", other: "{count} Zeilen" },
-    tableName: "Pivot-Tabelle",
-    emptyCell: "Keine Zeilen",
-    emptyValue: "Kein Wert",
-    rowLabel: "Zeile: {label}",
-    chartSummary: "{type}: {values} nach {categories}.",
-    chartCounts: "{categories}, {series}.",
-    chartCategories: { one: "{count} Kategorie", other: "{count} Kategorien" },
-    chartSeries: { one: "{count} Reihe", other: "{count} Reihen" },
-    chartExtremes: "Höchster Wert {max} bei {maxAt}; niedrigster {min} bei {minAt}.",
-    chartTableHint: "Zur Tabelle wechseln, um jeden Wert zu lesen.",
-    categories: "Kategorien",
-    close: "Schließen",
-    toastRemoved: "{field} entfernt",
-    toastUndone: "Rückgängig: {step}",
-    toastRedone: "Wiederholt: {step}",
-    toastReset: "Zurück zur Startansicht",
-    newEmpty: "Neuer, leerer Bericht",
-    toastLoaded: "Ansicht „{name}“ geladen",
-    toastExportFailed: "Export fehlgeschlagen: {message}",
-    steps: {
-        added: "{field} zu {zone} hinzugefügt",
-        removed: "{field} entfernt",
-        moved: "{field} nach {zone} verschoben",
-        reordered: "Reihenfolge in {zone}",
-        sort: "Sortierung von {field}",
-        group: "Gruppierung von {field}",
-        filter: "Filter auf {field}",
-        filtersRemoved: "Filter entfernt",
-        top: "oberste Einträge von {field}",
-        value: "Einstellungen von {field}",
-        display: "Wechsel zu {display}",
-        chart: "Diagrammtyp {type}",
-        totals: "Summen",
-        collapse: "Auf- und Zuklappen",
-        swap: "Zeilen und Spalten getauscht",
-        template: "Ansicht „{name}“",
-        reset: "zurück zur Startansicht",
-        new: "neuer, leerer Bericht",
-        outside: "Änderung von außerhalb des Berichts",
-        viewLoaded: "Ansicht geladen",
-        chartDisplay: "Diagrammdarstellung",
-        change: "letzte Änderung"
-    },
-    tips: {
-        filterEmpty: "Nichts passt zum Filter. Den Filter entfernen oder andere Einträge wählen.",
-        top: "{field} zeigt nur die obersten {count}: Summen und Prozente beziehen sich auf diese Einträge, nicht auf alle.",
-        bottom: "{field} zeigt nur die untersten {count}: Summen und Prozente beziehen sich auf diese Einträge, nicht auf alle.",
-        chartCapped: "Die ersten {shown} von {total} Kategorien. Mit einem Filter oder „Nur die obersten Einträge“ auswählen.",
-        showAs: {
-            percentOfGrandTotal: "100 % ist das Gesamtergebnis: Jeder Wert ist sein Anteil am Ganzen.",
-            percentOfRowTotal: "100 % ist die Summe jeder Zeile: Die Werte einer Zeile ergeben zusammen 100 %.",
-            percentOfColumnTotal: "100 % ist die Summe jeder Spalte: Die Werte einer Spalte ergeben zusammen 100 %.",
-            percentOfParentRow: "100 % ist die Gruppe einer Zeile: Jede Zeile ist ihr Anteil an der Zeile darüber.",
-            percentOfParentColumn: "100 % ist die Gruppe einer Spalte: Jede Spalte ist ihr Anteil an der Spalte darüber.",
-            percentRunningTotal: "100 % ist die Summe entlang der Achse: Die laufende Summe endet bei 100 %.",
-            percentDifferenceFromPrevious: "Der vorherige Eintrag ist 100 %: Jeder Wert sagt, wie viel er gegenüber ihm gewachsen oder geschrumpft ist."
-        },
-        chartOverTime: "{field} ist ein Datum: Linien zeigen, wie sich die Werte über die Zeit ändern.",
-        pieSlices: "Ein Kreis eignet sich für bis zu etwa {max} Teile; dieser hat {count}. Balken lassen sich leichter vergleichen.",
-        pieColumns: "Ein Kreis zeigt ein Stück je Zeile und addiert dafür die Spalten ({fields}). Balken zeigen die Spalten nebeneinander.",
-        colSubtotals: "Eine Spalte „… gesamt“ addiert die Spalten der Gruppe davor; sie ist kein eigener Eintrag.",
-        chartDates: "Die Daten liegen in Spalten, so wird jedes Datum eine eigene Linie. Zeilen und Spalten tauschen, um die Daten entlang der Achse zu zeichnen.",
-        chartTrend: "Linien verbinden Punkte zu einem Verlauf. Für Kategorien wie Länder passen Balken besser.",
-        chartSeries: "{count} Reihen sind schwer zu unterscheiden. Zeilen und Spalten tauschen oder Spalten auf weniger Einträge filtern.",
-        textValue: "{field} ist Text, darum werden seine Einträge gezählt. Für Summen ein Zahlenfeld verwenden.",
-        dateUngrouped: "{field} macht für jedes Datum eine Zeile oder Spalte. Nach {unit} gruppiert ist es leichter zu lesen.",
-        manyColumns: "{count} Spalten nebeneinander sind schwer zu lesen. Zeilen und Spalten tauschen, um sie untereinander aufzulisten.",
-        values: "Eine Zahl in Werte ziehen, um neben den Beschriftungen Summen oder Anzahlen zu sehen.",
-        afterDrag: "Rückgängig nimmt den letzten Schritt zurück. Jedes Feld und jeder Chip hat auch ein Menü mit denselben Schritten.",
-        saveTemplate: "Diese Ansicht speichern, um sie später wieder zu öffnen?",
-        menus: "Jedes Feld hat auch ein Menü, und die Werkzeugleiste hat Rückgängig.",
-        cells: "Auf einen Wert klicken oder darauf Eingabe drücken, um die Zeilen dahinter zu sehen; auf eine Überschrift klicken, um zu sortieren. Die Pfeiltasten wechseln zwischen den Werten."
-    },
-    tipActions: {
-        removeFilters: "Filter entfernen",
-        swap: "Zeilen und Spalten tauschen",
-        groupDate: "Nach {unit} gruppieren",
-        saveTemplate: "Ansicht speichern",
-        bars: "Zu Balken wechseln",
-        auto: "Als Linien über die Zeit zeigen",
-        colSubtotalsOff: "Teilergebnisse der Spalten ausblenden"
-    },
-    dismissTip: "Tipp ausblenden",
-    tipsTitle: "Tipps",
-    skipToToolbar: "Zur Werkzeugleiste springen",
-    aboutField: "Über {field}",
-    learnMore: "Mehr erfahren",
-    dragInstructions: "Leertaste oder Eingabe hebt ein Feld auf. Die Pfeiltasten links und rechts bewegen es innerhalb eines Bereichs, hoch und runter in den Bereich darüber oder darunter. Mit Leertaste oder Eingabe ablegen, mit Escape abbrechen. Jedes Feld und jeder Chip hat auch ein Menü mit denselben Schritten.",
-    dragStart: "{field} aufgenommen.",
-    dragOverAt: "{field} ist über {zone}, Position {position} von {count}.",
-    dragOverEnd: "{field} ist über {zone}, am Ende.",
-    dragOverNone: "{field} ist über keinem Bereich.",
-    dragEndAt: "{field} in {zone} abgelegt, Position {position} von {count}.",
-    dragEndEnd: "{field} am Ende von {zone} abgelegt.",
-    dragRemove: "{field} ist über der Feldliste: Ablegen entfernt es.",
-    dragCancel: "Ziehen von {field} abgebrochen.",
-    panel: "Feldliste",
-    showFields: "Felder",
-    hideFields: "Feldliste schließen",
-    collapseFields: "Feldliste einklappen",
-    expandFields: "Feldliste anzeigen",
-    dropToRemove: "Zum Entfernen hier ablegen",
-    loadingReport: "Bericht wird geladen…",
-    loadingMenu: "Wird geladen…",
-    menuFailed: "Dieses Menü konnte nicht geladen werden.",
-    tryAgain: "Erneut versuchen",
-    axisEvery: "Jede {n}. Beschriftung wird gezeigt; auf einen Balken oder Punkt zeigen, um seinen Namen zu sehen.",
-    clearText: "Leeren",
-    toastViewLoaded: "Ansicht geladen",
-    toastViewLoadedPartly: "Ansicht geladen; einige Teile passen nicht zu diesen Daten",
-    toastLinkOpened: "Ansicht aus dem Link geöffnet",
-    toastLinkOpenedPartly: "Ansicht aus dem Link geöffnet; einige Teile passen nicht zu diesen Daten",
-    viewLeftOut: "Einige Teile passen nicht zu diesen Daten und wurden weggelassen: {parts}",
-    loadCheckSource: "Sie wurde für „{source}“ gemacht.",
-    loadCheckOtherSource: "Sie wurde für andere Daten gemacht.",
-    loadCheckMissing: "Felder, die diese Daten nicht haben: {fields}.",
-    loadCheckChanged: "Felder mit anderem Typ hier: {fields}.",
-    linkCheckTitle: "Die Ansicht des Links passt vielleicht nicht zu diesen Daten",
-    viewFailed: {
-        empty: "Zuerst eine Ansicht einfügen oder eine Datei wählen.",
-        tooLarge: "Das ist zu groß für eine Ansicht.",
-        notJson: "Das ist weder eine Ansicht als JSON noch ein pivotkit-Link.",
-        notView: "Das ist keine pivotkit-Ansicht.",
-        newer: "Diese Ansicht stammt aus einer neueren pivotkit-Version und kann hier nicht gelesen werden. Zum Öffnen pivotkit aktualisieren.",
-        badLink: "Dieser Link ist beschädigt oder kein pivotkit-Link.",
-        file: "Die Datei konnte nicht gelesen werden."
-    },
-    valueConditions: { compare: "{value} {op} {number}", between: "{value} zwischen {from} und {to}", notBetween: "{value} nicht zwischen {from} und {to}" },
-    countOfRows: "Anzahl der Zeilen",
-    labelOps: { equals: "ist", notEquals: "ist nicht", contains: "enthält", notContains: "enthält nicht", beginsWith: "beginnt mit", notBeginsWith: "beginnt nicht mit", endsWith: "endet mit", notEndsWith: "endet nicht mit" },
-    notRule: "nicht ({rule})",
-    relative: { year: "dieses Jahr", years: "letzte {count} Jahre", month: "letzter {count} Monat", months: "letzte {count} Monate", day: "letzter {count} Tag", days: "letzte {count} Tage" },
-    withRange: "{text} ({range})",
-    relativeTo: "{text} bis {end}",
-    relativeMore: {
-        last: {
-            hour: { one: "letzte {count} Stunde", other: "letzte {count} Stunden" }, day: { one: "letzter {count} Tag", other: "letzte {count} Tage" },
-            week: { one: "letzte {count} Woche", other: "letzte {count} Wochen" }, month: { one: "letzter {count} Monat", other: "letzte {count} Monate" },
-            quarter: { one: "letztes {count} Quartal", other: "letzte {count} Quartale" }, year: { one: "letztes {count} Jahr", other: "letzte {count} Jahre" }
-        },
-        next: {
-            hour: { one: "nächste {count} Stunde", other: "nächste {count} Stunden" }, day: { one: "nächster {count} Tag", other: "nächste {count} Tage" },
-            week: { one: "nächste {count} Woche", other: "nächste {count} Wochen" }, month: { one: "nächster {count} Monat", other: "nächste {count} Monate" },
-            quarter: { one: "nächstes {count} Quartal", other: "nächste {count} Quartale" }, year: { one: "nächstes {count} Jahr", other: "nächste {count} Jahre" }
-        },
-        before: {
-            hour: { one: "vor der letzten {count} Stunde", other: "vor den letzten {count} Stunden" }, day: { one: "vor dem letzten {count} Tag", other: "vor den letzten {count} Tagen" },
-            week: { one: "vor der letzten {count} Woche", other: "vor den letzten {count} Wochen" }, month: { one: "vor dem letzten {count} Monat", other: "vor den letzten {count} Monaten" },
-            quarter: { one: "vor dem letzten {count} Quartal", other: "vor den letzten {count} Quartalen" }, year: { one: "vor dem letzten {count} Jahr", other: "vor den letzten {count} Jahren" }
-        },
-        this: { hour: "diese Stunde", day: "heute", week: "diese Woche", month: "dieser Monat", quarter: "dieses Quartal", year: "dieses Jahr" },
-        rolling: "{text}, gleitend",
-        withoutCurrent: "{text}, ohne den laufenden Zeitraum",
-        fromLatest: "{text}, gezählt ab dem letzten Datensatz",
-        fromFirst: "{text}, gezählt ab dem ersten Datensatz",
-        fromDate: "{text}, gezählt ab {date}",
-        until: "bis {to}"
-    },
-    withShare: "{text} ({range}; {missing})",
-    noData: { one: "{range} hat keine Daten", other: "{range} haben keine Daten" },
-    compareShort: { "=": "{value}", "!=": "nicht {value}", ">": "nach {value}", ">=": "ab {value}", "<": "vor {value}", "<=": "bis {value}", between: "{from} bis {to}", notBetween: "nicht {from} bis {to}" },
-    zoneInfo: {
-        rows: "Zeilen gruppieren den Bericht nach einem Feld: Jeder Eintrag bekommt eine Zeile. Beispiel: Region in Zeilen listet Nord, Süd und West untereinander.",
-        cols: "Spalten teilen jede Zeile nach einem Feld: Jeder Eintrag bekommt eine Spalte. Beispiel: Jahr in Spalten stellt 2024 und 2025 nebeneinander.",
-        values: "Werte sind die Zahlen in den Zellen, summiert, gezählt oder gemittelt für jede Zeile und Spalte. Beispiel: Umsatz in Werte zeigt den Umsatz jeder Region.",
-        filters: "Filter behalten nur einige Einträge eines Felds im ganzen Bericht, ohne Zeile oder Spalte dafür. Beispiel: Land in Filter mit nur Deutschland ausgewählt."
-    },
-    enlarge: "Vergrößern",
-    reduce: "Verkleinern",
-    fullScreen: "Vollbild"
-};
+/**
+ * The first load's texts of each language that is here, by language: English always; another one once
+ * addLabels() added it (deferred.js at once, deferred-late.js when a report asks for it). The menus'
+ * texts are in menu-labels.js (English) and menu-labels-<lang>.js (menu-texts.js).
+ * @type {Record<string, typeof en>}
+ */
+export const LABELS = { en };
 
-/** @type {Readonly<{ en: typeof en, de: typeof en }>} the texts of the first load; the menus' are in menu-labels.js (English) and menu-labels-<lang>.js (menu-texts.js) */
-export const LABELS = Object.freeze({ en, de });
+/** @type {Set<() => void>} */
+const labelListeners = new Set();
+
+/**
+ * Adds a language's first-load texts, and tells the reports waiting for them.
+ * @param {string} lang
+ * @param {typeof en} texts
+ */
+export function addLabels(lang, texts) {
+    if (LABELS[lang] !== texts) {
+        LABELS[lang] = Object.freeze(texts);
+        labelListeners.forEach((listener) => listener());
+    }
+}
+
+/** Calls `listener` whenever a language's texts are added or failed to load; returns the unsubscribe. @param {() => void} listener */
+export function onLabels(listener) {
+    labelListeners.add(listener);
+    return () => void labelListeners.delete(listener);
+}
+
+/**
+ * The language of a locale, as the labels name it: "de" for "de-DE", "en" without a locale.
+ * @param {unknown} locale
+ */
+export const langOf = (locale) => (typeof locale === "string" ? locale.toLowerCase().split(/[-_]/)[0] : "en");
+
+/** Whether the first-load texts of `locale`'s language are here. @param {unknown} locale */
+export const hasLabels = (locale) => Object.hasOwn(LABELS, langOf(locale));
+
+/** Languages whose texts are loading. @type {Set<string>} */
+const labelsPending = new Set();
+/** Languages whose texts did not load, or not in time (a partial copy of dist/, offline): English stands in. */
+const labelsFailed = new Set();
+/** Languages whose failure the console was told about: once per page. */
+const labelsWarned = new Set();
+
+/** How long a report waits for its language's texts before it shows in English (ms). */
+export const LABELS_WAIT_MS = 4000;
+
+/**
+ * Whether a report in `locale` can show its texts: its language's are here, have no loader (English
+ * stands in, as for any language pivotkit has no texts for), or failed to load.
+ * @param {string | undefined} locale
+ * @param {Readonly<Record<string, () => Promise<void>>>} loaders  per language not here yet (deferred.js)
+ */
+export function labelsHere(locale, loaders) {
+    const lang = langOf(locale);
+    return Object.hasOwn(LABELS, lang) || !Object.hasOwn(loaders, lang) || labelsFailed.has(lang);
+}
+
+/**
+ * Loads the texts of `locale`'s language once (its loader adds them, addLabels). A failure, or no
+ * answer within LABELS_WAIT_MS, lets English stand in and is said once in the console; texts that
+ * arrive later still take their place. `again` tries a language that failed once more (a report that
+ * mounts after a failure).
+ * @param {string | undefined} locale
+ * @param {Readonly<Record<string, () => Promise<void>>>} loaders
+ * @param {{ again?: boolean }} [options]
+ */
+export function requestLabels(locale, loaders, { again = false } = {}) {
+    const lang = langOf(locale);
+    if (again && labelsFailed.has(lang) && !labelsPending.has(lang)) {
+        labelsFailed.delete(lang);
+    }
+    if (labelsHere(locale, loaders) || labelsPending.has(lang)) {
+        return;
+    }
+    labelsPending.add(lang);
+    const fail = (why) => {
+        if (!labelsFailed.has(lang) && !Object.hasOwn(LABELS, lang)) {
+            labelsFailed.add(lang);
+            if (!labelsWarned.has(lang)) {
+                labelsWarned.add(lang);
+                console.warn(`pivotkit: the ${lang} texts did not load, English stands in: ${why}`);
+            }
+            labelListeners.forEach((listener) => listener());
+        }
+    };
+    const timer = setTimeout(() => fail(`no answer within ${LABELS_WAIT_MS / 1000} s`), LABELS_WAIT_MS);
+    loaders[lang]().then(
+        () => labelsFailed.delete(lang),
+        (error) => fail(messageOf(error))
+    ).finally(() => {
+        clearTimeout(timer);
+        labelsPending.delete(lang);
+    });
+}
 
 /**
  * Partial labels a host passes: any entry of UiLabels, nested objects partial too.
@@ -689,9 +543,6 @@ export function fill(template, values) {
     return String(template).replace(/\{(\w+)\}/g, (all, name) => (Object.hasOwn(values, name) ? String(values[name]) : all));
 }
 
-/** The categories of Intl.PluralRules: the keys a count label may have. */
-const PLURAL_CATEGORIES = Object.freeze(["zero", "one", "two", "few", "many", "other"]);
-
 /** True for a count label: an object of plural forms with at least `other`. */
 const isPluralForms = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && Object.hasOwn(v, "other") && Object.keys(v).every((k) => PLURAL_CATEGORIES.includes(k));
 
@@ -703,14 +554,20 @@ const isPluralForms = (v) => v !== null && typeof v === "object" && !Array.isArr
  * @param {{ lang: string, locale: string }} options
  */
 export function plural(forms, count, { lang, locale }) {
-    let category = "other";
-    try {
-        category = new Intl.PluralRules(lang).select(count);
-    } catch {
-        // a language tag Intl does not take: the "other" form
-    }
-    const form = typeof forms[category] === "string" ? forms[category] : forms.other;
-    return fill(form ?? "", { count: count.toLocaleString(locale) });
+    return fill(pluralForm(forms, count, lang), { count: count.toLocaleString(locale) });
+}
+
+/**
+ * The row count under the result: "15,344 rows", or "5,110 of 15,344 rows" when a filter (Top N and
+ * value conditions too) leaves rows of the data out (#108).
+ * @param {number} shown  the source rows left after every filter
+ * @param {number} total  the data's rows
+ * @param {UiLabels} labels
+ * @param {string} locale
+ */
+export function rowCount(shown, total, labels, locale) {
+    const lang = { lang: labels.lang, locale };
+    return shown < total ? fill(plural(labels.rowsFiltered, total, lang), { shown: shown.toLocaleString(locale) }) : plural(labels.rowsCount, total, lang);
 }
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -788,14 +645,32 @@ function withLegacyTips(custom) {
 }
 
 /**
- * The labels for a locale: the language of the locale picks en or de (default en), the host's
- * partial labels are merged over them.
+ * Label keys the report no longer shows (#580), with the key that holds that text now. A host's
+ * labels may still set them; the report ignores them and says so once in the console.
+ */
+export const REMOVED_LABELS = Object.freeze({ layout: "zonesTitle", showLayout: "zonesTitle", options: "tableSettings", chartDisplay: "chartSettings" });
+
+/**
+ * The keys of REMOVED_LABELS a host's labels set, in their order, each with its replacement.
+ * @param {unknown} custom
+ * @returns {Array<[string, string]>}
+ */
+export function removedLabels(custom) {
+    if (!isObject(custom)) {
+        return [];
+    }
+    return Object.keys(/** @type {object} */ (custom)).filter((k) => Object.hasOwn(REMOVED_LABELS, k)).map((k) => [k, REMOVED_LABELS[k]]);
+}
+
+/**
+ * The labels for a locale: the language of the locale picks one of LABELS (default en, also for a
+ * language not added yet), the host's partial labels are merged over them.
  * @param {string | undefined} locale
  * @param {PartialLabels | object} [custom]
  * @returns {UiLabels}
  */
 export function resolveLabels(locale, custom) {
-    const lang = typeof locale === "string" ? locale.toLowerCase().split(/[-_]/)[0] : "en";
+    const lang = langOf(locale);
     const base = Object.hasOwn(LABELS, lang) ? LABELS[lang] : en;
     const own = withLegacyTips(custom);
     // the host's entries this language has no text for here (the menus' texts): kept aside under

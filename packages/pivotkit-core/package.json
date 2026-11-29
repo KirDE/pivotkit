@@ -1,6 +1,6 @@
 {
   "name": "pivotkit-core",
-  "version": "0.6.1",
+  "version": "0.12.0",
   "description": "Pivot engine without UI: typed encoding, pivot tables with totals and subtotals, show values as, filters, date grouping, chart options for Apache ECharts, views as JSON files, XLSX, CSV and JSON export.",
   "license": "MIT",
   "author": "eizedev <oss@eize.dev>",
@@ -49,6 +49,10 @@
       "types": "./types/templates.d.ts",
       "default": "./src/templates.js"
     },
+    "./internal": {
+      "types": "./types/internal.d.ts",
+      "default": "./src/internal.js"
+    },
     "./schema/view-file-1.json": "./schema/view-file-1.json",
     "./schema/view-2.json": "./schema/view-2.json",
     "./schema/view-file-2.json": "./schema/view-file-2.json",
@@ -63,13 +67,13 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test \"test/**/*.test.js\"",
     "test:types": "tsc -p test/types",
     "types": "tsc -p .",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/*.test.js\"",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/**/*.test.js\"",
     "bench": "node bench/bench.js",
     "prepack": "npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
   },
@@ -77,8 +81,8 @@
     "fflate": "0.8.3"
   },
   "devDependencies": {
-    "fast-xml-parser": "5.12.0",
-    "read-excel-file": "9.3.14"
+    "fast-xml-parser": "5.12.1",
+    "read-excel-file": "9.3.20"
   },
   "types": "./types/index.d.ts",
   "publishConfig": {

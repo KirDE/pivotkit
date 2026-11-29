@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computePivot, encode, findNode, toGrid, validate } from "../src/index.js";
+import { computePivot, encode, findNode, numberRepeats, toGrid, validate } from "../src/index.js";
+import { toEChartsOption } from "../src/chart.js";
 import { SALES } from "./fixtures.js";
+import * as SHOW_AS_MODULE from "../src/show-as.js";
 
 const data = encode(SALES);
 // Sum of Units by Region x Product:
@@ -107,4 +109,53 @@ test("a value shown as a calculation is named after it", () => {
     assert.equal(name({ agg: "count", showAs: "runningTotal" }), "Running total of Count");
     assert.equal(name({ field: "Units", agg: "sum", showAs: "percentOfGrandTotal", label: "Share" }), "Share", "an own name wins");
     assert.equal(name({ field: "Units", agg: "sum", showAs: "percentOfRowTotal" }, { showAsName: "{showAs} von {value}", showAs: { percentOfRowTotal: "% der Zeilensumme" } }), "% der Zeilensumme von Units");
+});
+
+test("the same value twice: the second is numbered in the table, its header and the chart's series (#581)", () => {
+    const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }, { field: "Units", agg: "sum", showAs: "percentOfGrandTotal" }, { field: "Units", agg: "sum" }] };
+    const grid = toGrid(computePivot(data, view));
+    assert.deepEqual(grid.valueNames, ["Sum of Units", "% of grand total of Units", "Sum of Units (2)"]);
+    const header = grid.rows.slice(0, grid.headerRows).flat().map((c) => c.text);
+    assert.ok(header.includes("Sum of Units (2)"), header.join(" | "));
+    const series = toEChartsOption(computePivot(data, { ...view, display: "chart", chart: { type: "bar" } })).series.map((s) => s.name);
+    assert.deepEqual(series, ["Sum of Units", "% of grand total of Units", "Sum of Units (2)"]);
+});
+
+test("numberRepeats numbers a name that comes again, case-insensitively", () => {
+    assert.deepEqual(numberRepeats(["Sum of A", "Count", "sum of a", "Sum of A"]), ["Sum of A", "Count", "sum of a (2)", "Sum of A (3)"]);
+});
+
+test("numberRepeats skips a number another name has already", () => {
+    assert.deepEqual(numberRepeats(["X", "X", "X (2)"]), ["X", "X (3)", "X (2)"]);
+    assert.deepEqual(numberRepeats(["X (2)", "X", "X"]), ["X (2)", "X", "X (3)"]);
+    const names = numberRepeats(["A", "A", "A (2)", "A (3)", "A"]);
+    assert.equal(new Set(names.map((n) => n.toLowerCase())).size, names.length);
+});
+
+test("rank and running total read each sibling group once: the work grows with the cells, not with cells x siblings", () => {
+    const { SHOW_AS } = SHOW_AS_MODULE;
+    // a group of n siblings under one parent, with values n-1 .. 0 and one gap
+    const n = 2000;
+    const parent = { parent: null, children: [] };
+    for (let i = 0; i < n; i++) parent.children.push({ parent, index: i });
+    const col = { parent: null };
+    const values = parent.children.map((node) => (node.index === 7 ? null : n - 1 - node.index));
+    for (const type of ["rankDescending", "rankAscending", "runningTotal"]) {
+        let reads = 0;
+        const memo = new Map();
+        const raw = (r) => {
+            reads++;
+            return r === parent ? null : values[r.index];
+        };
+        const results = parent.children.map((node) => SHOW_AS[type].compute(values[node.index], { rowNode: node, colNode: col, rowRoot: parent, colRoot: col, raw, axis: "rows", memo, key: 0 }));
+        // one pass over the group, plus the parent for a percent: not n per cell
+        assert.ok(reads <= 2 * n, `${type}: ${reads} reads of ${n} siblings`);
+        if (type === "rankDescending") {
+            assert.equal(results[0], 1);
+            assert.equal(results[1], 2);
+            assert.equal(results[7], null);
+        }
+        if (type === "rankAscending") assert.equal(results[n - 1], 1);
+        if (type === "runningTotal") assert.equal(results[1], 2 * n - 3);
+    }
 });

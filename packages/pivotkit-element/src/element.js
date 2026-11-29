@@ -14,7 +14,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { PivotReport } from "pivotkit-react";
 import { EVENTS, emit, request } from "./events.js";
-import { ATTRIBUTES, OBJECT_PROPS, fromAttribute, localeOf, toAttribute } from "./props.js";
+import { ATTRIBUTES, OBJECT_PROPS, fromAttribute, localeOf, paramNames, toAttribute } from "./props.js";
 import { adoptStyles } from "./styles.js";
 
 // the event names, so this entry has the same exports as the one that defines the tag
@@ -69,11 +69,12 @@ export { EVENTS };
 /**
  * @typedef {object} ExportFile  the detail of pivot-export: a file before its download, or a text
  *   before it goes on the clipboard
- * @property {"xlsx" | "csv" | "png" | "html" | "svg" | "print" | "json" | "data-csv" | "data-json" | "copy-table" | "copy-json" | "drill-copy" | "drill-json" | "drill-csv" | "drill-xlsx"} kind
+ * @property {"xlsx" | "csv" | "png" | "html" | "svg" | "print" | "json" | "data-csv" | "data-json" | "copy-table" | "copy-json" | "copy-chart" | "drill-copy" | "drill-json" | "drill-csv" | "drill-xlsx"} kind
  *   "html": the HTML report; "svg": the chart as SVG; "print": the HTML report before it is printed
  *   (respondWith(false) prints nothing); "json": the view file (Views, "Download view"); "data-csv",
  *   "data-json": Export → Source data, every row of the data shown as it is; "copy-table",
- *   "copy-json": Export → Copy table, Copy data as JSON; "drill-*": the drill-down panel's Export menu
+ *   "copy-json": Export → Copy table, Copy data as JSON; "copy-chart": Export → Copy chart image, the
+ *   PNG before it goes on the clipboard; "drill-*": the drill-down panel's Export menu
  * @property {string} fileName  with the extension ("pivot.xlsx"); for a copy the name it would have as a file
  * @property {Blob} blob
  * @property {string} [text]  a copy's text
@@ -129,6 +130,19 @@ export { EVENTS };
  */
 
 /**
+ * @typedef {object} ServerState  the detail of pivot-server-state: a report with server-url, what it does now
+ * @property {"loading" | "ready" | "refused" | "linkRefused" | "linkInvalid" | "unfit" | "expired" | "signIn" | "signInLarge" | "large" | "unreachable" | "busy"} state
+ *   the failed states as docs/reference/live-rows.md lists them
+ * @property {string} source
+ * @property {boolean} shown  the report shows rows from an earlier read meanwhile
+ * @property {string} [code]  the server's error code
+ * @property {number} [status]
+ * @property {string} [requestId]  to quote to IT support
+ * @property {number} [rows]  "ready": the rows read
+ * @property {string} [dataAsOf]  "ready": as the server says
+ */
+
+/**
  * @typedef {object} ReaderPlugin  a reader plugin of pivotkit-core/import, contract version 1 (pivotkit-xlsx)
  * @property {1} apiVersion
  * @property {"reader"} kind
@@ -151,6 +165,12 @@ export { EVENTS };
  * @property {string} [name]  the view's name in the file
  */
 
+/** The worker URLs of another origin said once in the console. */
+const refusedWorkers = new Set();
+
+/** Where the worker is from the module this code lands in (build.js: the bundle's layout). */
+const IMPORT_WORKER = typeof __PIVOTKIT_IMPORT_WORKER__ === "string" ? __PIVOTKIT_IMPORT_WORKER__ : "./import-worker.js";
+
 /**
  * Starts the import worker: the package's (dist/import-worker.js, next to this module's chunk), or
  * the app's own copy at `url` (importWorkerUrl, relative to the page) where a bundle moved the module
@@ -171,11 +191,6 @@ const startImportWorker = (url) => {
     }
     return new Worker(at, { type: "module" });
 };
-/** The worker URLs of another origin said once in the console. */
-const refusedWorkers = new Set();
-
-/** Where the worker is from the module this code lands in (build.js: the bundle's layout). */
-const IMPORT_WORKER = typeof __PIVOTKIT_IMPORT_WORKER__ === "string" ? __PIVOTKIT_IMPORT_WORKER__ : "./import-worker.js";
 
 /** The tag the package defines. */
 export const TAG = "pivot-report";
@@ -210,6 +225,8 @@ export class PivotReportElement extends Base {
     #lastView;
     /** The React key of the report: a new start view (defaultView) mounts a new report. */
     #start = { key: 0, json: "null" };
+    /** refresh() calls: a new count reads the server's rows again */
+    #refreshes = 0;
 
     constructor() {
         super();
@@ -326,14 +343,25 @@ export class PivotReportElement extends Base {
     }
 
     /**
-     * Export → Source data and the drill-down's exports: true for every column, `{ columns }` for
-     * those only (default false; attribute export-data, present or a JSON object).
+     * Export → Source data and the drill-down's copy and download: true for every column,
+     * `{ columns }` for those only (default false; attribute export-data, present or a JSON object).
      */
     get exportData() {
         return /** @type {boolean | { columns?: string[] }} */ (this.#read("export-data"));
     }
     set exportData(value) {
         this.#write("export-data", value);
+    }
+
+    /**
+     * The drill-down's copy and download while export-data is off, with every column (default false;
+     * attribute drill-down-export). With export-data set, the panel has them anyway.
+     */
+    get drillDownExport() {
+        return /** @type {boolean} */ (this.#read("drill-down-export"));
+    }
+    set drillDownExport(value) {
+        this.#write("drill-down-export", value);
     }
 
     /** Rows passed to the panel and to pivot-cell-click (default 1000). */
@@ -372,6 +400,17 @@ export class PivotReportElement extends Base {
     }
     set fieldList(value) {
         this.#write("field-list", value);
+    }
+
+    /**
+     * "open" or "folded": the zones' start state; without it the report's height decides. The user
+     * can fold or open them until the page is loaded again.
+     */
+    get zones() {
+        return /** @type {string | undefined} */ (this.#read("zones"));
+    }
+    set zones(value) {
+        this.#write("zones", value);
     }
 
     /** Offers "Publish as shared view" on the user's views; a publish is a pivot-template-publish event. */
@@ -585,6 +624,17 @@ export class PivotReportElement extends Base {
     }
 
     /**
+     * A fixed colour per series or slice name across charts: `{ Failed: "#e3000f", Success:
+     * ["#287233", "#4caf50"] }`, one colour or one for light and one for dark. The view's own colours win.
+     */
+    get colorMap() {
+        return /** @type {Record<string, string | [string, string]> | undefined} */ (this.#values.colorMap);
+    }
+    set colorMap(value) {
+        this.#set("colorMap", value);
+    }
+
+    /**
      * The other data the page can show, as { id, name }: a view made for one of them offers "Switch to
      * <name> and load" (event pivot-source-switch).
      */
@@ -593,6 +643,56 @@ export class PivotReportElement extends Base {
     }
     set sources(value) {
         this.#set("sources", value);
+    }
+
+    /**
+     * The address of the pivotkit-server the report reads its rows from (https://reports.example.com),
+     * with `server-source` and `getToken`: the page names it in its own markup or code, never from a
+     * link. The server's rows take the place of `data`.
+     */
+    get serverUrl() {
+        return /** @type {string | undefined} */ (this.#read("server-url"));
+    }
+    set serverUrl(value) {
+        this.#write("server-url", value);
+    }
+
+    /** The source whose rows the report reads from `server-url` ("sales"). */
+    get serverSource() {
+        return /** @type {string | undefined} */ (this.#read("server-source"));
+    }
+    set serverSource(value) {
+        this.#write("server-source", value);
+    }
+
+    /**
+     * The source's parameters the page's query string may set, comma-separated ("customer, year"):
+     * the report reads only these of it. None by default.
+     */
+    get serverParams() {
+        return /** @type {string | undefined} */ (this.#read("server-params"));
+    }
+    set serverParams(value) {
+        this.#write("server-params", value);
+    }
+
+    /**
+     * Gives a browser token for the report's request `{ source, params, access }`: its text, or the
+     * exchange route's answer, or a promise of either. Called at the start and when the token
+     * expired; nothing (null, "") means the person must sign in again. A property only.
+     */
+    get getToken() {
+        return /** @type {((request: { source: string, params: Record<string, string>, access?: string }) => unknown) | null} */ (this.#values.getToken ?? null);
+    }
+    /** @param {((request: { source: string, params: Record<string, string>, access?: string }) => unknown) | null | undefined} value */
+    set getToken(value) {
+        this.#set("getToken", value);
+    }
+
+    /** Reads the server's rows again (`server-url`); the report shows the rows it has until the new ones are there. */
+    refresh() {
+        this.#refreshes++;
+        this.#update();
     }
 
     /**
@@ -749,6 +849,7 @@ export class PivotReportElement extends Base {
             drillDown: this.drillDown,
             drillDownLimit: this.drillDownLimit,
             exportData: this.exportData,
+            drillDownExport: this.drillDownExport,
             locale: localeOf(this.locale, this.getAttribute("lang")),
             timeZone: this.timeZone,
             labels: v.labels,
@@ -763,6 +864,7 @@ export class PivotReportElement extends Base {
             dismissedTips: Array.isArray(v.dismissedTips) ? v.dismissedTips : undefined,
             onTipDismiss: this.#onTipDismiss,
             chartOptions: v.chartOptions,
+            colorMap: v.colorMap,
             shareLink: this.shareLink,
             persistView: this.persistView,
             loading: this.loading,
@@ -775,11 +877,14 @@ export class PivotReportElement extends Base {
             grow: this.grow,
             // another value reaches the report, which ignores it with a warning
             fieldList: /** @type {any} */ (this.fieldList),
+            zones: /** @type {any} */ (this.zones),
             onSourceSwitch: this.#onSourceSwitch,
             allowImport: this.allowImport,
             plugins: Array.isArray(v.plugins) ? v.plugins : undefined,
             onDataLoad: this.#onDataLoad,
-            importWorker: this.#startImportWorker
+            importWorker: this.#startImportWorker,
+            server: this.serverUrl ? { url: this.serverUrl, source: this.serverSource ?? "", getToken: /** @type {any} */ (v.getToken), allowParams: paramNames(this.serverParams), refreshKey: this.#refreshes } : undefined,
+            onServerState: this.#onServerState
         };
     }
 
@@ -815,6 +920,9 @@ export class PivotReportElement extends Base {
     #onSourceSwitch = (request) => {
         emit(this, EVENTS.sourceSwitch, request);
     };
+
+    /** Every state of a report with a server: loading, ready, or why no rows came; never the token. @param {ServerState} state */
+    #onServerState = (state) => emit(this, EVENTS.serverState, state);
 
     /** false (the file is not loaded) when a listener called preventDefault() on a load @param {DataLoad} load */
     #onDataLoad = (load) => emit(this, EVENTS.dataLoad, load, { cancelable: load.cause === "load" });

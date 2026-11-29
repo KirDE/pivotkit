@@ -16,7 +16,7 @@
  * pickFilter().
  */
 
-import { LIMITS, aggregatorsFor, foldText, isFormat, swapAxes } from "pivotkit-core";
+import { LIMITS, MAX_DATE_MS, aggregatorsFor, foldText, isFormat, swapAxes } from "pivotkit-core";
 import { CHART_TYPES } from "./chart-types.js";
 
 /** @typedef {"rows" | "cols" | "values" | "filters"} Zone */
@@ -72,7 +72,9 @@ export const same = (a, b) => typeof a === "string" && typeof b === "string" && 
 
 /**
  * The items of a picker whose label holds what was typed: as text filters compare (pivotkit-core's
- * foldText), so case and runs of whitespace, a no-break space among them, do not matter.
+ * foldText), so case and runs of whitespace, a no-break space among them, do not matter. Without a
+ * search (nothing or only white space typed) it gives `items` itself: filter.jsx tells by that
+ * whether a search is on.
  * @param {Array<{ label: string } & Record<string, any>>} items
  * @param {string} query
  */
@@ -127,6 +129,15 @@ function tidy(view) {
     const used = new Set([...view.rows, ...view.cols, ...view.values.map((v) => v.field), ...view.filters.map((f) => f.field)].filter(Boolean).map((n) => n.toLowerCase()));
     view.derived = view.derived.filter((d) => used.has(d.name.toLowerCase()));
     view.sort = view.sort.filter((s) => used.has(s.field.toLowerCase()));
+    // a field's own name goes with the field (#158): a field taken out, or regrouped under another name
+    if (view.fieldLabels) {
+        const kept = Object.entries(view.fieldLabels).filter(([field]) => used.has(field.toLowerCase()));
+        if (kept.length) {
+            view.fieldLabels = Object.fromEntries(kept);
+        } else {
+            delete view.fieldLabels;
+        }
+    }
     return view;
 }
 
@@ -164,14 +175,30 @@ function resetCollapsed(view, before) {
  * @returns {{ zone: "rows" | "cols" | "values", max: number } | null}
  */
 export function zoneOverLimit(view, limits) {
-    const limit = (name) => (limits && Number.isInteger(limits[name]) && limits[name] > 0 ? limits[name] : LIMITS[name]);
-    for (const [zone, name] of /** @type {const} */ ([["rows", "axisFields"], ["cols", "axisFields"], ["values", "values"]])) {
+    for (const zone of /** @type {const} */ (["rows", "cols", "values"])) {
         const list = view && Array.isArray(view[zone]) ? view[zone] : [];
-        if (list.length > limit(name)) {
-            return { zone, max: limit(name) };
+        const max = /** @type {number} */ (zoneMax(zone, limits));
+        if (list.length > max) {
+            return { zone, max };
         }
     }
     return null;
+}
+
+/**
+ * The most entries a zone holds (pivotkit-core's `axisFields` for Rows and Columns, `values` for
+ * Values), by the host's limits over the defaults; null for Filters, which has no such limit.
+ * @param {string} zone
+ * @param {Partial<import("pivotkit-core").Limits> | undefined} limits
+ * @returns {number | null}
+ */
+export function zoneMax(zone, limits) {
+    const name = zone === "values" ? "values" : zone === "rows" || zone === "cols" ? "axisFields" : null;
+    if (!name) {
+        return null;
+    }
+    const own = limits?.[name];
+    return typeof own === "number" && Number.isInteger(own) && own > 0 ? own : LIMITS[name];
 }
 
 /**
@@ -259,8 +286,6 @@ export function fieldAt(view, zone, index) {
  * Moves an entry from one zone to another (or within one zone) to an index of the target zone. A value
  * moved to an axis or Filters places its field there; an axis field moved to Values adds a value and
  * leaves the axis.
- */
-/**
  * @param {any} view
  * @param {Zone} from
  * @param {number} fromIndex
@@ -327,6 +352,9 @@ export function numberRange(encoded, field) {
     return min <= max ? { min, max } : null;
 }
 
+/** @type {WeakMap<import("pivotkit-core").Encoded, Map<string, {min: number, max: number} | null>>} */
+const dateSpans = new WeakMap();
+
 /**
  * The first and the last date of a date column (wall-clock ms, as the column holds them), or null
  * for another type or a column without dates: the data's span, which a relative range is measured
@@ -336,6 +364,15 @@ export function numberRange(encoded, field) {
  * @returns {{ min: number, max: number } | null}
  */
 export function dateSpan(encoded, field) {
+    let spans = dateSpans.get(encoded);
+    if (!spans) dateSpans.set(encoded, spans = new Map());
+    const key = field.toLowerCase();
+    if (spans.has(key)) {
+        const span = spans.get(key) ?? null;
+        spans.delete(key);
+        spans.set(key, span);
+        return span;
+    }
     const column = encoded.column(field);
     if (!column || column.type !== "date") {
         return null;
@@ -343,12 +380,18 @@ export function dateSpan(encoded, field) {
     let min = Infinity;
     let max = -Infinity;
     for (const v of column.dict) {
-        if (typeof v === "number") {
+        if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= MAX_DATE_MS) {
             min = Math.min(min, v);
             max = Math.max(max, v);
         }
     }
-    return min <= max ? { min, max } : null;
+    const span = min <= max ? { min, max } : null;
+    spans.set(key, span);
+    if (spans.size > LIMITS.cacheEntries) {
+        const oldest = spans.keys().next().value;
+        if (oldest !== undefined) spans.delete(oldest);
+    }
+    return span;
 }
 
 /**
@@ -388,11 +431,15 @@ export function groupField(view, field, unit, options = {}) {
         }
     }
     if (!same(name, field)) {
-        // the old field's filters name values the new grouping does not have
+        // the old field's filters name values the new grouping does not have; in Filters the
+        // grouping takes the field's place, with an empty pick; a grouping that is in the report
+        // already (on Rows, Columns or in Filters) stays where it is, alone
         const inFilterZone = !axis && filterZoneFields(view).some((f) => same(f, field));
+        const placed = [...view.rows, ...view.cols, ...filterZoneFields(view)].some((f) => same(f, name));
+        const place = next.filters.findIndex((f) => same(f.field, field));
         next.filters = next.filters.filter((f) => !same(f.field, field));
-        if (inFilterZone) {
-            next.filters.push(emptyPick(name));
+        if (inFilterZone && !placed) {
+            next.filters.splice(place, 0, emptyPick(name));
         }
     }
     next.sort = next.sort.map((s) => (same(s.field, field) ? { ...s, field: name } : s));
@@ -409,6 +456,34 @@ export function groupingOf(view, field) {
 export function sourceOf(view, field) {
     const spec = groupingOf(view, field);
     return spec ? spec.field : field;
+}
+
+/**
+ * A field's own name in the report (#158): the table, the chart and the exports show it instead of the
+ * field's name. An empty name or null takes it away; none left, the view has no fieldLabels.
+ * @param {any} view
+ * @param {string} field
+ * @param {string | null} name
+ */
+export function setFieldLabel(view, field, name) {
+    const next = clone(view);
+    const labels = { ...next.fieldLabels };
+    for (const key of Object.keys(labels)) {
+        if (same(key, field)) {
+            delete labels[key];
+        }
+    }
+    const text = typeof name === "string" ? name.trim() : "";
+    if (text) {
+        // a data field may be called "__proto__": an own property, never the prototype
+        Object.defineProperty(labels, field, { value: text, enumerable: true, writable: true, configurable: true });
+    }
+    if (Object.keys(labels).length) {
+        next.fieldLabels = labels;
+    } else {
+        delete next.fieldLabels;
+    }
+    return next;
 }
 
 /**
@@ -462,40 +537,56 @@ export function sortEntry(spec, hostOrdered) {
 }
 
 /**
- * What a click on a header of the table sorts: a row field's name sorts that field by label; a value's
- * name sorts the innermost row field by that value. Only a value's header that stands for the whole
- * row does (its column path is empty: the one value header over all columns, the values without
- * column fields, the grand total column), and only a value that gives a number (numericResult). Null
- * for every other header.
+ * What a click on a header of the table sorts: a field's name in the corner sorts that field by label
+ * (a row field or a column field); a value's name sorts the innermost row field by that value, over
+ * the whole row (an empty column path: the one value header over all columns, the values without
+ * column fields, the grand total column) or in its column (#70: the column's path; with several values a
+ * subtotal column's too). With one value, the innermost column's own label stands for its column; a
+ * subtotal column's has no value name to click and does not sort. Only a value that gives
+ * a number (numericResult). Null for every other header.
  * @param {any} view
- * @param {{ kind: string, field?: string, valueIndex?: number, colPath?: any[] }} cell  a header cell of the grid
+ * @param {{ kind: string, field?: string, valueIndex?: number, colPath?: any[], total?: number }} cell  a header cell of the grid
  * @param {(field: string) => string | undefined} typeOf  the column type of a field
- * @returns {{ field: string, ref?: { field: string | null, agg: string } } | null}
+ * @returns {{ field: string, ref?: { field: string | null, agg: string }, column?: any[] } | null}
  */
 export function headerSortTarget(view, cell, typeOf) {
     if (cell.kind === "corner") {
-        return cell.field && view.rows.some((f) => same(f, cell.field)) ? { field: cell.field } : null;
+        return cell.field && [...view.rows, ...view.cols].some((f) => same(f, cell.field)) ? { field: cell.field } : null;
     }
-    const spec = cell.kind === "colHeader" && cell.valueIndex !== undefined && !cell.colPath?.length ? view.values[cell.valueIndex] : undefined;
+    if (cell.kind !== "colHeader") {
+        return null;
+    }
+    // a value's name: over all columns (no path), or in one column (#70); with one value, the
+    // innermost column's own label stands for its column
+    const single = view.values.length === 1;
+    const column = cell.valueIndex !== undefined ? cell.colPath ?? [] : single && cell.colPath?.length === view.cols.length ? cell.colPath : null;
+    if (!column) {
+        return null;
+    }
+    const spec = view.values[cell.valueIndex ?? 0];
     if (!spec || !view.rows.length || !numericResult(spec, spec.field ? typeOf(spec.field) ?? "string" : "number")) {
         return null;
     }
-    return { field: view.rows[view.rows.length - 1], ref: { field: spec.field ?? null, agg: spec.agg } };
+    const target = { field: view.rows[view.rows.length - 1], ref: { field: spec.field ?? null, agg: spec.agg } };
+    return column.length ? { ...target, column } : target;
 }
+
+/** Whether two column paths (a sort entry's `column`, none for the whole row) are the same. */
+const sameColumn = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 
 /**
  * The sort a header shows (aria-sort): "ascending", "descending", "other" (a custom order), or null
  * when the rows are not in its order; `chosen` when a sort entry of the view puts them in it (the
  * default A to Z of a field without an entry is not chosen).
  * @param {any} view
- * @param {{ field: string, ref?: { field: string | null, agg: string } }} target  headerSortTarget's
+ * @param {{ field: string, ref?: { field: string | null, agg: string }, column?: any[] }} target  headerSortTarget's
  * @returns {{ order: "ascending" | "descending" | "other" | null, chosen: boolean }}
  */
 export function headerSortState(view, target) {
     const s = sortOf(view, target.field);
     const word = (order) => (order === "desc" ? "descending" : "ascending");
     if (target.ref) {
-        return s?.by === "value" && sameRef(s.value, target.ref) ? { order: word(s.order), chosen: true } : { order: null, chosen: false };
+        return s?.by === "value" && sameRef(s.value, target.ref) && sameColumn(s.column, target.column) ? { order: word(s.order), chosen: true } : { order: null, chosen: false };
     }
     if (!s) {
         return { order: "ascending", chosen: false };
@@ -508,14 +599,15 @@ export function headerSortState(view, target) {
  * largest first to smallest first to no sort by it (the field's default order); a row field's name
  * from A to Z to Z to A and back, and to A to Z from a sort by a value or a custom order.
  * @param {any} view
- * @param {{ field: string, ref?: { field: string | null, agg: string } }} target  headerSortTarget's
+ * @param {{ field: string, ref?: { field: string | null, agg: string }, column?: any[] }} target  headerSortTarget's
  * @param {boolean} [hostOrdered]  the field has the host's order (fieldDefaults.order)
  */
 export function nextHeaderSort(view, target, hostOrdered) {
     const s = sortOf(view, target.field);
     if (target.ref) {
-        const mine = s?.by === "value" && sameRef(s.value, target.ref);
-        return mine && s.order === "asc" ? null : { by: "value", order: mine ? "asc" : "desc", value: mine ? s.value : target.ref };
+        const mine = s?.by === "value" && sameRef(s.value, target.ref) && sameColumn(s.column, target.column);
+        const next = { by: "value", order: mine ? "asc" : "desc", value: mine ? s.value : target.ref };
+        return mine && s.order === "asc" ? null : target.column ? { ...next, column: target.column } : next;
     }
     const desc = !s || (s.by === "label" && s.order === "asc");
     return sortEntry({ by: "label", order: desc ? "desc" : "asc" }, hostOrdered);
@@ -591,9 +683,9 @@ export function rowFolding(view, outer) {
         canCollapse,
         collapsed: view.collapsed.rows.length,
         open,
-        // keys of the menus' texts (menu-labels.js): the Options menu shows them with its labels
+        // keys of the menus' texts (menu-labels.js): Table settings and Chart settings show them
         why: {
-            expand: canExpand ? null : "expandNothing",
+            expand: canExpand ? null : view.rows.length < 2 ? "collapseNeedsRows" : "expandNothing",
             collapse: canCollapse ? null : view.rows.length < 2 ? "collapseNeedsRows" : "collapseAllDone"
         }
     };
@@ -625,24 +717,39 @@ export function setDisplay(view, display) {
     return next;
 }
 
-/** Switches to the chart with a picker entry's settings (chart-types.js); its display settings stay. */
+/**
+ * Switches to the chart with a picker entry's settings (chart-types.js); its display settings stay.
+ * The table and the chart side by side (#51) stay side by side.
+ */
 export function setChart(view, name) {
     const next = clone(view);
     next.chart = { ...next.chart, ...CHART_TYPES[name].chart };
-    next.display = "chart";
+    next.display = next.display === "both" ? "both" : "chart";
     return next;
 }
 
 /**
- * Changes how the chart is drawn: { valueLabels, legend, title, smooth } (pivotkit-core's chart
+ * Changes how the chart is drawn: { valueLabels, legend, title, smooth, ... } (pivotkit-core's chart
  * settings); the chart type stays.
  * @param {any} view
- * @param {{ valueLabels?: string, legend?: string, title?: string | null, smooth?: boolean }} patch
+ * @param {Partial<import("pivotkit-core").View["chart"]>} patch
  */
 export function setChartDisplay(view, patch) {
     const next = clone(view);
     next.chart = { ...next.chart, ...patch };
     return next;
+}
+
+/**
+ * The chart's hidden legend entries (chart.hidden) after `name` is shown or hidden: a click on the
+ * legend, or a checkbox of the Display settings.
+ * @param {readonly string[] | undefined} hidden
+ * @param {string} name
+ * @param {boolean} shown
+ */
+export function hiddenAfter(hidden, name, shown) {
+    const rest = (hidden ?? []).filter((n) => n !== name);
+    return shown ? rest : [...rest, name];
 }
 
 /** Rows and Columns swapped (pivotkit-core's swapAxes): the chart's swap, the zones' Swap button. */

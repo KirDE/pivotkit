@@ -1,13 +1,37 @@
 // Runs the REST service as a program meets it: serve() on a free port, requests with fetch or raw
-// node:http (for what fetch will not send: two Authorization headers, a lying Content-Length).
-import { mkdtempSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+// node:http (for what fetch will not send: two Authorization headers, a lying Content-Length), the
+// command as an operator runs it, and a certificate for TLS on loopback.
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { request as httpRequest } from "node:http";
+import { connect } from "node:net";
+import { createServer as createHttpsServer } from "node:https";
 import { fileURLToPath } from "node:url";
-import { serve } from "pivotkit-server";
+import { tempDir as sharedTempDir } from "../../../tests/temp-dir.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { callerOf, serve } from "pivotkit-server";
+import { createGuardedFetch } from "../src/sources/fetch.js";
+import { until } from "../../../tests/until.js";
 
 export const BIN = fileURLToPath(new URL("../bin/pivotkit-server.js", import.meta.url));
+
+/** Mode bits and symbolic links are POSIX facts: tests of them are left out on Windows. */
+export const POSIX = process.platform !== "win32";
+
+/**
+ * The environment of the command as an operator runs it (the container image runs it the same way):
+ * only PATH, HOME and SystemRoot of this process's environment, plus `env`.
+ * @param {Record<string, string>} [env]
+ */
+export const binEnv = (env = {}) => ({ PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", SystemRoot: process.env.SystemRoot ?? "", ...env });
+
+/**
+ * Runs the command as an operator does, in a fresh process with binEnv(env), and waits for it.
+ * @param {string[]} args
+ * @param {{ env?: Record<string, string>, cwd?: string, node?: string[] }} [options]  node: Node's own flags before the command, such as a loader hook
+ */
+export const runBin = (args, { env = {}, cwd, node = [] } = {}) => spawnSync(process.execPath, [...node, BIN, ...args], { encoding: "utf8", cwd, env: binEnv(env), timeout: 30_000 });
 
 /** Orders of a made-up shop: a personal field (Customer), dates over two years, a one-letter field. */
 export const SALES_CSV = ["Region,Product,Customer,Sales,OrderDate,Q", "North,A,Alice Example,10,2025-11-05,1", "South,B,Bob Example,20,2026-09-01,2", "North,B,Carol Example,5,2026-10-01,3", "West,A,Dan Example,7,2026-10-20,1", ",A,Eve Example,3,2024-12-31,2"].join("\n") + "\n";
@@ -16,8 +40,8 @@ export const SALES_CSV = ["Region,Product,Customer,Sales,OrderDate,Q", "North,A,
 export const TOKEN = "a-test-token-that-is-long-enough-0123456789";
 export const OTHER_TOKEN = "another-test-token-long-enough-9876543210";
 
-/** A new empty directory (its real path). */
-export const tempDir = (prefix = "pivotkit-server-") => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+/** A new empty directory (its real path), removed when the test file ends (tests/temp-dir.js). */
+export const tempDir = (prefix = "pivotkit-server-") => sharedTempDir(prefix);
 
 /** A directory with data/sales.csv and an empty out/. */
 export function workspace(files = { "sales.csv": SALES_CSV }) {
@@ -30,10 +54,56 @@ export function workspace(files = { "sales.csv": SALES_CSV }) {
     return dir;
 }
 
+/** A directory as workspace() makes it, with the given print templates (or other files) beside data/sales.csv. */
+export const withTemplates = (files = {}) => workspace({ "sales.csv": SALES_CSV, ...files });
+
+/** A print template as an operator writes one: its own header, a typo on line 7; and the parser's message for it. */
+export const TYPO_TEMPLATE = ["<!doctype html>", "<html>", "<head>", "<title>{{title}}</title>", "</head>", "<body>", "<h1>{{titel}}</h1>", "{{table}}", "</body>", "</html>"].join("\n");
+export const TYPO = "unknown placeholder {{titel}} (line 7); did you mean {{title}}?";
+
+/** A text as a regular expression's source that matches it as it is. */
+export const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * check-config's text with each wrapped fact joined back into one line (check/format.js: a wrapped
+ * line goes on four spaces further in than the fact it continues), so a test can match a fact
+ * whatever the width cuts it at.
+ * @param {string} text
+ */
+export function factsOf(text) {
+    const out = [];
+    let indent = -1;
+    for (const line of text.split("\n")) {
+        const own = line.length - line.trimStart().length;
+        if (out.length && line.trim() && indent >= 0 && own >= indent + 4) {
+            out[out.length - 1] += ` ${line.trim()}`;
+            continue;
+        }
+        out.push(line);
+        indent = line.trim() ? own : -1;
+    }
+    return out.join("\n");
+}
+
+/**
+ * A certificate and its key for TLS on loopback, made for this run with the openssl command (it must
+ * be on the PATH), so no key is kept in the repository. The first name is the subject; every name
+ * goes into subjectAltName, an IP address as one.
+ * @param {...string} names
+ */
+export function loopbackCert(...names) {
+    const dir = tempDir();
+    const keyFile = join(dir, "key.pem");
+    const certFile = join(dir, "cert.pem");
+    const alt = names.map((n) => (/^[\d.]+$|:/.test(n) ? `IP:${n}` : `DNS:${n}`)).join(",");
+    execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", keyFile, "-out", certFile, "-days", "2", "-subj", `/CN=${names[0]}`, "-addext", `subjectAltName=${alt}`], { stdio: "ignore" });
+    return { key: readFileSync(keyFile), cert: readFileSync(certFile), certFile };
+}
+
 /** The REST service on a free port, its log kept as parsed lines. */
-export async function restServer(options, { env = {}, enable = ["rest"] } = {}) {
+export async function restServer(options, { env = {}, enable = ["rest"], viewerFiles } = {}) {
     const log = [];
-    const server = await serve({ ...options, http: { port: 0, enable, ...options.http } }, { env, stderr: { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) } });
+    const server = await serve({ ...options, http: { port: 0, enable, ...options.http } }, { env, viewerFiles, stderr: { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) } });
     return { ...server, log, api: `${server.url}/api/v1` };
 }
 
@@ -51,6 +121,24 @@ export async function call(url, { method, body, token, headers = {} } = {}) {
     const type = response.headers.get("content-type") ?? "";
     const data = type.includes("json") ? await response.json() : new Uint8Array(await response.arrayBuffer());
     return { status: response.status, headers: response.headers, data };
+}
+
+/** Sends raw bytes to a port on loopback and gives back what the server answers, until it closes or `ms` pass. */
+export function rawExchange(port, text, ms = 3000) {
+    return new Promise((resolve) => {
+        let got = "";
+        const socket = connect(port, "127.0.0.1", () => socket.write(text));
+        socket.on("data", (c) => {
+            got += c.toString("latin1");
+        });
+        const done = () => resolve(got);
+        socket.on("close", done);
+        socket.on("error", done);
+        setTimeout(() => {
+            socket.destroy();
+            done();
+        }, ms).unref();
+    });
 }
 
 /** A raw HTTP request with any headers (repeated ones as arrays) and body. */
@@ -79,8 +167,97 @@ export function raw(url, { method = "GET", headers = {}, body } = {}) {
     });
 }
 
+/**
+ * Waits until the server is ready (/readyz answers 200), such as after it loaded its OAuth issuer.
+ * Throws when it is not ready after `tries` polls 50 ms apart.
+ */
+export async function untilReady(server, tries = 50) {
+    await until(async () => (await call(`${server.url}/readyz`)).status === 200, { message: "the server did not get ready", tries, every: 50 });
+}
+
+/** An MCP initialize request's JSON body. */
+export const MCP_INITIALIZE = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+
+/**
+ * An MCP initialize request to the server's /mcp with a bearer token, sent with fetch: its Response.
+ * @param {{ url: string }} server
+ * @param {string} token
+ */
+export const mcpInitialize = (server, token) => fetch(`${server.url}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` }, body: MCP_INITIALIZE });
+
+/**
+ * An MCP tool call (describe_source of `source`) by an MCP client with a bearer token: whether it was
+ * let in. A refusal of the token (401) is false; any other failure throws.
+ * @param {{ url: string }} server
+ * @param {string} token
+ * @param {string} [source]
+ */
+export async function mcpToolWorks(server, token, source = "sales") {
+    const client = new Client({ name: "pivotkit-server-test", version: "1.0.0" });
+    try {
+        await client.connect(new StreamableHTTPClientTransport(new URL(`${server.url}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+        return !(await client.callTool({ name: "describe_source", arguments: { source } })).isError;
+    } catch (e) {
+        if (/401|invalid_token|Unauthorized/i.test(String(e?.message ?? e))) {
+            return false;
+        }
+        throw e;
+    } finally {
+        await client.close().catch(() => undefined);
+    }
+}
+
+/**
+ * A DNS lookup for createGuardedFetch: a name resolves to `addressOf(name)`, else to 127.0.0.1.
+ * @param {(host: string) => string | undefined} [addressOf]
+ */
+export const fakeLookup =
+    (addressOf = () => undefined) =>
+    (host, options, callback) => {
+        const address = addressOf(host) ?? "127.0.0.1";
+        callback(null, options?.all ? [{ address, family: 4 }] : address, 4);
+    };
+
+/**
+ * An https server on 127.0.0.1 that answers for `names` (loopbackCert), and a guardedFetch that
+ * trusts its certificate and resolves names through fakeLookup(addressOf): a test's backend, store
+ * or token endpoint.
+ * @param {string[]} names
+ * @param {import("node:http").RequestListener} handler
+ * @param {(host: string) => string | undefined} [addressOf]
+ */
+export async function loopbackHttps(names, handler, addressOf) {
+    const { key, cert } = loopbackCert(...names);
+    const server = createHttpsServer({ key, cert }, handler);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+    const port = /** @type {import("node:net").AddressInfo} */ (server.address()).port;
+    return { server, port, fetch: createGuardedFetch({ ca: cert, lookup: fakeLookup(addressOf) }) };
+}
+
+/**
+ * A route of such a server that answers JSON.
+ * @param {unknown} body  a text as it is, anything else as JSON
+ */
+export const json =
+    (body, status = 200, headers = {}) =>
+    (_request, res) => {
+        res.writeHead(status, { "content-type": "application/json", ...headers });
+        res.end(typeof body === "string" ? body : JSON.stringify(body));
+    };
+
+/** A guardedFetch that may use plain http to loopback (createGuardedFetch's test means). */
+export const plainLoopbackFetch = createGuardedFetch({ allowHttpLoopback: true });
+
+/** plainLoopbackFetch to a test's server on 127.0.0.1, by its IP address: a private address, so allowed here. */
+export const loopbackFetch = (url, request = {}) => plainLoopbackFetch(url, { allowIpLiterals: true, allowPrivate: true, ...request });
+
 /** A view of the sales data. */
 export const BY_REGION = Object.freeze({ rows: ["Region"], values: [{ field: "Sales", agg: "sum" }] });
 
 /** Every field of the sales data shown. */
 export const ALL_SHOWN = Object.freeze({ default: "show" });
+
+/** A static token's caller: an identity of its own. */
+export const token = (name) => callerOf("token", { token: "", clientId: name, scopes: [], expiresAt: 0, extra: { allScopes: true } });
+/** An OAuth caller without a usable subject: no identity. */
+export const nobody = () => callerOf("oauth", { token: "jwt", clientId: "bot", scopes: [], expiresAt: 0, extra: { subject: null, issuer: "https://issuer.example" } });

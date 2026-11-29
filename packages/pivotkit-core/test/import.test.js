@@ -8,6 +8,7 @@ import { BUILT_IN_READERS, PLUGIN_API_VERSION, csvReader, jsonReader, loadReader
 import { LIMITS, PivotkitError, computePivot, encode, toGrid } from "pivotkit-core";
 
 import { fileName } from "../src/import-table.js";
+import { cpuClock } from "../../../tests/cpu-time.js";
 
 const fixture = (name) => readFileSync(new URL(`./import-fixtures/${name}`, import.meta.url));
 const fileOf = (name, bytes = fixture(name)) => new File([bytes], name);
@@ -49,6 +50,16 @@ test("Excel's sep= line names the separator and is not the header", async () => 
     assert.equal(t.columns[0], "Wahlart");
     assert.equal(t.notes[1].params.separator, ";");
     assert.equal(t.rowCount, 110);
+});
+
+test("a separator that is a quote or a line break is not used: the reader finds one itself", async () => {
+    for (const separator of ["\n", '"', ",,"]) {
+        const t = await readFile(text("a.csv", "a,b\n1,2\n"), { separator });
+        assert.deepEqual([t.columns, t.notes.find((n) => n.code === "SEPARATOR").params.separator], [["a", "b"], ","], JSON.stringify(separator));
+    }
+    const hinted = await readFile(text("q.csv", 'sep="\na;b\n1;2\n'));
+    assert.deepEqual(hinted.columns, ["a", "b"]);
+    assert.equal((await readFile(text("t.csv", "a|b\n1|2\n"), { separator: "|" })).columns.length, 2);
 });
 
 test("charging points register: quotes with semicolons and line breaks, decimals, postcodes; UTF-8 and Windows-1252 read alike", async () => {
@@ -165,6 +176,25 @@ test("rows with more values than names get columns named Column N", async () => 
     assert.ok(t.notes.some((n) => n.code === "COLUMNS_ADDED" && n.params.rows === 1));
 });
 
+test("unnamed lists the columns the file gives no name: a blank header cell and a row longer than the header, not a renamed repeat", async () => {
+    const t = await readFile(text("x.csv", "A;;B;B\n1;2;3;4\n5;6;7;8;9\n"));
+    assert.deepEqual(t.columns, ["A", "Column 2", "B", "B (2)", "Column 5"]);
+    assert.deepEqual(t.unnamed, ["Column 2", "Column 5"]);
+    assert.deepEqual(t.longRows, [1], "the second row is longer than the header");
+    const y = await readFile(text("y.csv", "A;B\n1;2\n"));
+    assert.deepEqual([y.unnamed, y.longRows], [[], []]);
+    // a row longer only by an empty last cell, where the other rows are not, is long: its values may be shifted
+    assert.deepEqual((await readFile(text("z.csv", "A,B,C\n1,2,3\nb,12,3,\n"))).longRows, [1]);
+    // every row ending with a separator the header lacks is a trailing separator, no shift
+    assert.deepEqual((await readFile(text("t.csv", "A,B,C\n1,2,3,\n4,5,6,\n7,8,9,\n"))).longRows, []);
+    // a header that ends with one too: a uniform file keeps its rows
+    assert.deepEqual((await readFile(text("v.csv", "A,B,C,\n1,2,3,\n7,8,9,\n"))).longRows, []);
+    // where rows differ in width, every row wider than the named header counts (which one shifted cannot be told)
+    assert.deepEqual((await readFile(text("u.csv", "A,B,C,\n1,2,3,\nb,12,3,x,\n7,8,9,\n"))).longRows, [0, 1, 2]);
+    // a value beyond the named header in a file of one width is a shift
+    assert.deepEqual((await readFile(text("w.csv", "A,B,C\n1,2,3,\nSm,ith,9,x\n"))).longRows, [0, 1]);
+});
+
 test("types from text: dates before numbers, leading zeros and long numbers stay text, the notation per column", async () => {
     const t = await readFile(text("t.csv", [
         "Day;Zip;Long;De;En;Int;Flag;Mixed",
@@ -192,6 +222,111 @@ test("dates with slashes: the values decide the order, else the locale, with a n
     assert.equal(us.notes.find((n) => n.code === "DATE_ORDER").message, 'Dates in "When" were read as month/day/year; the values fit both.');
     const de = await readFile(text("c.csv", "When\n02/03/2026\n"), { locale: "de-DE" });
     assert.deepEqual(col(de, "When"), ["2026-03-02"]);
+});
+
+test("numbers that both notations read differently: the separator or locale decides, with a note", async () => {
+    // "1,234" is 1234 in English and 1.234 in German: never read as one without saying so
+    const en = await readFile(text("a.csv", 'Sales\n"1,234"\n"5,678"\n'));
+    assert.deepEqual(col(en, "Sales"), [1234, 5678]);
+    assert.equal(en.notes.find((n) => n.code === "DECIMAL_MARK").message, 'Numbers in "Sales" were read with "." as the decimal mark; some, such as "1,234", also fit the other mark.');
+    const de = await readFile(text("b.csv", 'Sales\n"1,234"\n"5,678"\n'), { locale: "de-DE" });
+    assert.deepEqual(col(de, "Sales"), [1.234, 5.678]);
+    assert.equal(de.notes.find((n) => n.code === "DECIMAL_MARK").params.decimal, ",");
+    // English groups of three are read; a value only one notation fits decides without a note
+    const grouped = await readFile(text("c.csv", 'Sales\n"1,234,567"\n"2.5"\n'));
+    assert.deepEqual(col(grouped, "Sales"), [1234567, 2.5]);
+    assert.ok(!codes(grouped).includes("DECIMAL_MARK"));
+    // whole numbers without a mark are the same in both: no note
+    const plain = await readFile(text("d.csv", "Count\n12\n345\n"));
+    assert.ok(!codes(plain).includes("DECIMAL_MARK"));
+    // a first group never starts with 0: "0,125" and "0.500" are decimals in either file
+    const zero = await readFile(text("e.csv", 'Kg\n"0,125"\n"0,250"\n'));
+    assert.deepEqual(col(zero, "Kg"), [0.125, 0.25]);
+    assert.ok(!codes(zero).includes("DECIMAL_MARK"));
+    assert.deepEqual(col(await readFile(text("f.csv", "Kg;N\n0.500;1\n")), "Kg"), [0.5]);
+    // a value only German fits decides the column, in any order of rows: "1,234" is 1.234, no note
+    for (const rows of ['"1,234"\n"5,5"', '"5,5"\n"1,234"']) {
+        const mixed = await readFile(text("g.csv", `Kg\n${rows}\n`));
+        assert.deepEqual(col(mixed, "Kg").toSorted(), [1.234, 5.5]);
+        assert.ok(!codes(mixed).includes("DECIMAL_MARK"));
+    }
+    // grouped digits beyond what a number holds stay text, as ungrouped ones do
+    const long = await readFile(text("h.csv", 'Id\n"1,234,567,890,123,456,789"\n'));
+    assert.equal(typeOf(long, "Id"), "string");
+});
+
+test("retype: a column made a number reads in its values' notation, and notes of a column follow its type", async () => {
+    const t = await readFile(text("a.csv", 'Kg,Day\n"1,234",02/03/2026\n"2,500",x\n'), { types: { Kg: "string", Day: "string" } });
+    // the column is text: no note about how it would read as a number or a date
+    assert.ok(!codes(t).includes("DECIMAL_MARK") && !codes(t).includes("DATE_ORDER"));
+    const n = retype(t, { Kg: "number" });
+    assert.deepEqual(col(n, "Kg"), [1234, 2500]);
+    assert.equal(n.notes.find((x) => x.code === "DECIMAL_MARK").params.column, "Kg");
+    assert.ok(!codes(retype(n, { Kg: "string" })).includes("DECIMAL_MARK"));
+    // a value that is no number does not decide the notation of the others
+    const junk = retype(await readFile(text("b.csv", 'Kg\n"1,234"\n"5,5"\nx\n'), { types: { Kg: "string" } }), { Kg: "number" });
+    assert.deepEqual(col(junk, "Kg"), [1.234, 5.5, null]);
+    const both = retype(await readFile(text("c.csv", 'Kg\n"1,234"\n"2,500"\nx\n'), { types: { Kg: "string" } }), { Kg: "number" });
+    assert.deepEqual(col(both, "Kg"), [1234, 2500, null]);
+    assert.deepEqual(codes(both).filter((c) => c === "DECIMAL_MARK" || c === "VALUES_NOT_CONVERTED"), ["DECIMAL_MARK", "VALUES_NOT_CONVERTED"]);
+});
+
+test("retype with decimal: a caller picks a number column's mark; the note stays, with the mark picked and the example's two numbers", async () => {
+    const t = await readFile(text("a.csv", 'Sales,Kg\n"1,234","1,5"\n"-5,678",\n'));
+    assert.deepEqual(col(t, "Sales"), [1234, -5678]);
+    assert.deepEqual(t.notes.find((n) => n.code === "DECIMAL_MARK").params, { column: "Sales", decimal: ".", example: "1,234", point: 1234, comma: 1.234 });
+    // by name, case-insensitively: the comma is the decimal mark, the sign stays, the other column keeps its values
+    const de = retype(t, {}, { decimal: { sales: "," } });
+    assert.deepEqual(col(de, "Sales"), [1.234, -5.678]);
+    assert.equal(col(de, "Kg"), col(t, "Kg"));
+    const mark = de.notes.filter((n) => n.code === "DECIMAL_MARK");
+    assert.deepEqual(mark.map((n) => n.params), [{ column: "Sales", decimal: ",", example: "1,234", point: 1234, comma: 1.234 }]);
+    assert.equal(mark[0].message, 'Numbers in "Sales" were read with "," as the decimal mark; some, such as "1,234", also fit the other mark.');
+    // and back, by position; the mark stays while the column keeps its type, a type change reads the values again
+    assert.deepEqual(col(retype(de, {}, { decimal: ["."] }), "Sales"), [1234, -5678]);
+    assert.deepEqual(col(retype(de, { Kg: "string" }), "Sales"), [1.234, -5.678]);
+    assert.deepEqual(col(retype(retype(de, { Sales: "string" }), { Sales: "number" }), "Sales"), [1234, -5678]);
+    // a column made a number and its mark in one call; a mark for a column that is no number is ignored
+    const asText = retype(t, { Sales: "string" });
+    assert.deepEqual(col(retype(asText, { Sales: "number" }, { decimal: { Sales: "," } }), "Sales"), [1.234, -5.678]);
+    assert.deepEqual(col(retype(asText, {}, { decimal: { Sales: "," } }), "Sales"), ["1,234", "-5,678"]);
+    // invalid marks are ignored, as invalid types are
+    assert.deepEqual(col(retype(t, {}, { decimal: { Sales: ";" } }), "Sales"), [1234, -5678]);
+    assert.deepEqual(col(retype(t, {}, { decimal: "," }), "Sales"), [1234, -5678]);
+});
+
+test("retype with decimal: the picked mark reads text in that mark alone; what does not fit it is empty, with a note", async () => {
+    // both notations, a sign, a leading zero, a column that mixes them, an empty value
+    const t = await readFile(text("a.csv", 'Kg,N\n"1,234",1\n"-2.500",2\n"0,125",3\n"5,5",4\n,5\n"1.234,5",6\n'), { types: { Kg: "string" } });
+    const cases = [
+        // "." alone: "1,234" groups thousands; "0,125", "5,5" and "1.234,5" are no number with a decimal point
+        [".", [1234, -2.5, null, null, null, null], 3],
+        // "," alone: "-2.500" groups thousands; "0,125" is a decimal, a first group never starts with 0
+        [",", [1.234, -2500, 0.125, 5.5, null, 1234.5], 0]
+    ];
+    for (const [mark, values, failed] of cases) {
+        const n = retype(t, { Kg: "number" }, { decimal: [mark] });
+        assert.deepEqual(col(n, "Kg"), values, mark);
+        // the empty value stays empty and is not counted
+        assert.equal(n.notes.find((x) => x.code === "VALUES_NOT_CONVERTED")?.params.count ?? 0, failed, mark);
+        // "5,5" fits only the comma: the column does not fit both, so no note about the mark
+        assert.ok(!codes(n).includes("DECIMAL_MARK"), mark);
+    }
+    // without a mark, the same column reads each value as it fits ("5,5" decides German)
+    assert.deepEqual(col(retype(t, { Kg: "number" }), "Kg"), [1.234, -2500, 0.125, 5.5, null, 1234.5]);
+});
+
+test("JSON numbers a double cannot hold are noted: too large ones are empty, long whole numbers may have lost digits", async () => {
+    const big = await readFile(text("a.json", '[{"a":1e999,"b":1},{"a":5,"b":2}]'));
+    assert.deepEqual(col(big, "a"), [null, 5]);
+    assert.deepEqual(big.notes.find((n) => n.code === "NUMBERS_TOO_LARGE").params, { column: "a", count: 1 });
+    const ids = await readFile(text("b.json", '[{"id":12345678901234567890,"n":6.02e23},{"id":9007199254740993,"n":1},{"id":1,"n":2}]'));
+    // the note names the column; a measurement written with an exponent is no identifier
+    assert.deepEqual(ids.notes.filter((n) => n.code === "NUMBERS_ROUNDED").map((n) => n.params), [{ column: "id", count: 2 }]);
+    // the same ids as strings keep every digit and need no note
+    const strings = await readFile(text("c.json", '[{"id":"12345678901234567890"}]'));
+    assert.deepEqual(col(strings, "id"), ["12345678901234567890"]);
+    assert.ok(!codes(strings).includes("NUMBERS_ROUNDED"));
 });
 
 test("retype: another type from the values as read, without reading the file again", async () => {
@@ -226,6 +361,25 @@ test("an unclosed quote names its line; files that are no text are refused with 
     const xls = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0]);
     await rejects(readFile(fileOf("old.csv", xls)), (e) => e.details.reason === "WRONG_TYPE" && /\.xls/.test(e.message));
     await rejects(readFile(fileOf("bin.txt", new Uint8Array([65, 0, 0, 0, 66, 67, 0, 1, 2]))), (e) => e.details.reason === "BINARY");
+    // a long run of zeros before a character is refused in time: each zero is looked at once
+    const cpu = cpuClock();
+    await rejects(readFile(fileOf("zeros.csv", new Uint8Array([...new Uint8Array(400_000), 120]))), (e) => e.details.reason === "BINARY");
+    assert.ok(cpu() < 2_000, `${Math.round(cpu())} ms of CPU`);
+});
+
+test("text encodings: UTF-16 big endian without a byte order mark, zeros as padding at the end, a byte order mark is final", async () => {
+    const ascii = new TextEncoder().encode("Name,Units\nNorth,3\n");
+    const be = new Uint8Array(ascii.length * 2);
+    ascii.forEach((b, i) => (be[i * 2 + 1] = b));
+    const utf16be = await readFile(fileOf("be.csv", be));
+    assert.equal(utf16be.notes[0].message, "Read as UTF-16 (big endian).");
+    // the table is columnar: one list of values per column
+    assert.deepEqual([utf16be.columns, utf16be.data], [["Name", "Units"], [["North"], [3]]]);
+    const padded = await readFile(text("pad.csv", "Name,Units\nNorth,3\n\0\0\0"));
+    assert.deepEqual(padded.data, [["North"], [3]]);
+    // after a UTF-8 byte order mark a byte that is no UTF-8 becomes U+FFFD; the file is not read as Windows-1252
+    const marked = await readFile(fileOf("bom.csv", new Uint8Array([0xef, 0xbb, 0xbf, 0x41, 0xe4, 0x0a, 0x31, 0x0a])));
+    assert.deepEqual([marked.notes[0].message, marked.columns], ["Read as UTF-8.", ["A\ufffd"]]);
 });
 
 test("limits: the file size before reading, rows, columns and cells while reading; each message names the file and the limit", async () => {
@@ -272,6 +426,27 @@ test("plugins: the contract is checked, another API version is refused with both
     const plugin = { apiVersion: 1, kind: "reader", name: "demo", label: "Demo", accept: [".demo", "application/x-demo"], load: async () => ({ read: async () => ({ columns: [] }) }) };
     assert.equal(validatePlugin(plugin).name, "demo");
     assert.ok(Object.isFrozen(validatePlugin(plugin)));
+    // a plugin that is an instance of a class: load() is called on it, so it reads its own fields
+    class ClassPlugin {
+        apiVersion = 1;
+        kind = "reader";
+        name = "class-demo";
+        label = "Class demo";
+        accept = [".cdemo"];
+        module = { read: async () => ({ columns: [] }) };
+        async load() {
+            return this.module;
+        }
+    }
+    const instance = new ClassPlugin();
+    assert.equal(await loadReader(instance), instance.module);
+    // the load() that was checked is the one that runs: one set on the plugin later is not
+    const swapped = { ...plugin, name: "swapped" };
+    const checked = validatePlugin(swapped);
+    swapped.load = () => {
+        throw new Error("not the checked load");
+    };
+    assert.equal(typeof (await checked.load()).read, "function");
     assert.throws(() => validatePlugin({ ...plugin, apiVersion: 2 }), (e) => e.code === "INVALID_ARGUMENT" && e.message === 'plugin "demo" uses plugin API version 2; this pivotkit-core supports version 1. Use a version of the plugin made for API 1, or update pivotkit.');
     assert.throws(() => validatePlugin({ ...plugin, kind: "chart" }), /kind "chart"/);
     assert.throws(() => validatePlugin({ ...plugin, name: "Bad Name" }), /name/);
@@ -284,7 +459,11 @@ test("plugins: the contract is checked, another API version is refused with both
     assert.equal(readerFor({ name: "x.demo" }, [plugin]).name, "demo");
     assert.equal(readerFor({ name: "noext", type: "application/x-demo" }, [plugin]).name, "demo");
     assert.equal(readerFor({ name: "a.xlsx" }), undefined);
-    await rejects(readFile(text("a.xlsx", "x")), (e) => e.details.reason === "NO_READER");
+    await rejects(readFile(text("a.xlsx", "x")), (e) => e.details.reason === "NO_READER" && e.message === '"a.xlsx": no reader for this kind of file.');
+    // a Blob has no name to pick a reader by; options.name only names it in messages
+    await rejects(readFile(new Blob(["a\n1\n"]), { name: "x.csv" }), (e) => e.details.reason === "NO_READER" && /read a File, or pass options\.reader/.test(e.message));
+    assert.equal((await readFile(new Blob(["a\n1\n"]), { name: "x.csv", reader: csvReader })).columns[0], "a");
+    await rejects(readFile(text("a.csv", "a\n1\n"), { plugins: null }), (e) => e.code === "INVALID_OPTION");
     // a module without read() is refused when loaded
     await assert.rejects(loadReader({ ...plugin, name: "empty", load: async () => ({}) }), /read\(file, options\)/);
     // what a plugin's read() returns is checked
@@ -306,9 +485,12 @@ test("a plugin's hand-built table (columns, types, data, notes) gets the rest fr
     assert.equal(read.rowCount, 2);
     assert.deepEqual(read.raw, MINIMAL.data);
     assert.deepEqual(read.detected, ["string", "string"]);
-    // the hints createTable takes: "." and the locale's order of day and month (month first for en-US and without a locale)
+    // the hints createTable takes: "." and the locale's order of day and month: month first for en-US
+    // and without a locale, day first for every other locale
     assert.deepEqual(read.hints, { decimal: ".", dateOrder: "mdy" });
+    assert.deepEqual((await readMini(MINIMAL, { locale: "en-us" })).hints, { decimal: ".", dateOrder: "mdy" });
     assert.deepEqual((await readMini(MINIMAL, { locale: "de-DE" })).hints, { decimal: ".", dateOrder: "dmy" });
+    assert.deepEqual((await readMini(MINIMAL, { locale: "en-GB" })).hints, { decimal: ".", dateOrder: "dmy" });
     // a hint left out is derived
     assert.deepEqual((await readMini({ ...MINIMAL, hints: { decimal: "," } }, { locale: "de-DE" })).hints, { decimal: ",", dateOrder: "dmy" });
     assert.deepEqual((await readMini({ ...MINIMAL, hints: { decimal: ",", dateOrder: "mdy", textNumbers: false } })).hints, { decimal: ",", dateOrder: "mdy", textNumbers: false });
@@ -390,13 +572,13 @@ test("encode: columnar input is checked, typed and selected like rows", () => {
     assert.equal(encode({ columns: [], data: [] }).length, 0);
 });
 
-// findings of the security review of the readers
+// what a hostile file can make a reader allocate or keep
 
 test("a wide row late in a long file is refused before a column of every row is allocated", async () => {
     const lines = "A\n" + "1\n".repeat(300_000) + Array.from({ length: 1_000 }, (_, i) => i).join(",") + "\n";
-    const started = performance.now();
+    const cpu = cpuClock();
     await rejects(readFile(text("late.csv", lines)), (e) => e.code === "LIMIT_EXCEEDED" && e.details.limit === "importCells" && e.details.file === "late.csv");
-    assert.ok(performance.now() - started < 5_000, `${performance.now() - started} ms`);
+    assert.ok(cpu() < 5_000, `${Math.round(cpu())} ms of CPU`);
     // a row of more fields than limits.columns stops while it is split
     await rejects(readFile(text("commas.csv", "A\n" + ",".repeat(5_000) + "x\n")), (e) => e.details.limit === "columns");
 });
@@ -418,10 +600,11 @@ test("a JSON key in a note is cleaned and cut", async () => {
 test("file names capped at 256 units keep complete Unicode characters", () => {
     for (const prefix of [254, 255, 256]) {
         const name = "a".repeat(prefix) + "😀.csv";
-        const expected = prefix === 254 ? "a".repeat(254) + "😀" : "a".repeat(Math.min(prefix, 256));
+        // 254 units and the emoji's two make 256; from 255 on the emoji would be cut in half, so it goes
+        const expected = prefix === 254 ? "a".repeat(254) + "😀" : "a".repeat(prefix);
         assert.equal(fileName({ name }), expected);
         assert.equal(fileName(null, { name }), expected);
-        assert.equal(new TextDecoder().decode(new TextEncoder().encode(expected)), expected);
+        assert.ok(fileName({ name }).isWellFormed(), "no lone surrogate");
     }
     assert.equal(fileName({ name: "" }), "file");
 });

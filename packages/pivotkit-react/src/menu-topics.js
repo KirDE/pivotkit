@@ -1,17 +1,20 @@
 /*
  * The topics of the menus in levels (levels.jsx) as data: one table per menu (a field's, a value's,
- * Options) drives its first level (a row with the topic's state, or the topic's few choices right
+ * Table settings, Chart settings, More) drives its first level (a row with the topic's state, or the topic's few choices right
  * there), its levels (a list of choices, or a panel with a form) and its search. A choice of a chip
  * menu says what it does as a pure change of the view (`change()`: the next view and the history's
- * note), so the menus, the search and the tests run the same code; one of Options calls the report
+ * note), so the menus, the search and the tests run the same code; one of the toolbar's menus calls the report
  * (`run()`). Also the pure parts of the levels' keys: arrow keys, type-ahead, a row's name. Loaded
  * with the menus (menus.js).
  */
 
-import { CATALOG, aggregatorsFor, fieldLabel, formatter, isFormat } from "pivotkit-core";
+import { CATALOG, COLOR_SCALES, aggregatorsFor, fieldLabel, formatter, isFormat, valueAddsUp } from "pivotkit-core";
 import { fill, plural } from "./labels.js";
-import { groupingName, refLabel, relativeText, sortText, valueLabel } from "./names.js";
-import { ZONES, dateSpan, filterZoneFields, filtersOf, groupField, groupingOf, moveField, numericResult, reorder, sameRef, setSort, sortEntry, sortOf, sourceOf } from "./view-ops.js";
+import { dateRangeText, dateDisplayLocale } from "./date-context.js";
+import { calendarDays, groupHint, groupStats } from "./group-context.js";
+import { columnText, groupingName, refLabel, relativeText, sortText, valueLabels } from "./names.js";
+import { ZONES, dateSpan, filterZoneFields, filtersOf, groupField, groupingOf, hiddenAfter, isFiltered, moveField, numericResult, reorder, sameRef, setSort, sortEntry, sortOf, sourceOf } from "./view-ops.js";
+import { CHART_TYPES, SLICE_TYPES } from "./chart-types.js";
 import { TOTALS, filterState, keepsBlanks, measureChoices, quickChoice, ruleKind, setQuickRange, setRule, setTopFilter, totalNoEffect, updateValue, withMeasure } from "./menu-ops.js";
 
 /**
@@ -20,10 +23,19 @@ import { TOTALS, filterState, keepsBlanks, measureChoices, quickChoice, ruleKind
  * away). `checkbox`: a switch (`checked` on or off) instead of one of several; `disabled` with the
  * `reason`; `info`: the id of its explanation (labels.settingInfo). `open`: the id of a topic whose
  * level it opens (after `run`; Back puts the focus on `backTo`, else on the choice), instead of applying; `actions`: an entry's own actions next to it
- * (choices themselves, drawn as icon buttons with `label`); `current`: the entry shown now.
+ * (choices themselves, drawn as icon buttons with `label`); `color`: a colour field beside it, a menu
+ * item that opens the browser's colour picker (`pick` gets #rrggbb), its dot in `shown` where the chart draws
+ * another colour than `value`; `current`: the entry shown now. A switch
+ * (`checkbox`) keeps its level open after it, so people flip several in a row.
  * @typedef {{ id: string, text: string, change?: () => { view: any, note: any } | null, run?: () => void, checked?: boolean,
  *   hint?: string, icon?: string, closes?: boolean, checkbox?: boolean, disabled?: boolean, reason?: string, info?: string,
- *   keywords?: string, open?: string, backTo?: string, actions?: Array<Choice & { label: string }>, current?: boolean, testId?: string, label?: string }} Choice
+ *   keywords?: string, open?: string, backTo?: string, actions?: Array<Choice & { label: string }>, current?: boolean, testId?: string, label?: string,
+ *   color?: { id: string, value: string, shown?: string, label: string, pick: (color: string) => void },
+ *   tags?: Array<{ icon: string, text: string }>, className?: string, note?: string, scale?: string[] }} Choice
+ * `tags`: small marks after the text (the zones a field is in), hidden from assistive technology;
+ * `scale`: the colours of a colour scale, low to high, drawn as a strip after the text;
+ * `note`: a line under the text that says what choosing it does, read with it; `className`: the
+ * item's own class (a field's type).
  */
 
 /**
@@ -33,9 +45,9 @@ import { TOTALS, filterState, keepsBlanks, measureChoices, quickChoice, ruleKind
  * `state` is what is set, in short, on the row's right; `changed` marks a setting that is not the
  * default; `info` the id of an explanation next to the level's title. `hidden`: a level a choice
  * opens, with no row of its own (`levelTitle` its title); `note`: a line under its choices.
- * @typedef {{ id: string, title: string, kind: "segmented" | "inline" | "menu" | "panel",
+ * @typedef {{ id: string, title: string, kind: "segmented" | "inline" | "menu" | "panel", testId?: string,
  *   groups?: Array<{ title?: string, choices: Choice[] }>, state?: string | null, changed?: boolean,
- *   icon?: string, titled?: boolean, info?: string, hidden?: boolean, levelTitle?: string, note?: string | null, noteId?: string,
+ *   icon?: string, titled?: boolean, info?: string, hidden?: boolean, levelTitle?: string, note?: string | null, noteId?: string, intro?: string,
  *   keywords?: string, searchExtra?: Array<{ id: string, text: string, focus?: string, choice?: Choice, keywords?: string }>,
  *   searchFor?: (query: string) => Array<{ id: string, text: string, focus?: string, choice: Choice, keywords?: string }> }} Topic
  * `keywords`: more words the search finds the topic's entries by (a choice's own `keywords` put it
@@ -45,11 +57,31 @@ import { TOTALS, filterState, keepsBlanks, measureChoices, quickChoice, ruleKind
 
 /** The formats the value menu offers first, and those under "More formats"; any other format of a view still works. */
 export const FORMAT_CHOICES = Object.freeze(["number", "number:0", "number:2", "currency", "percent"].filter(isFormat));
-export const MORE_FORMATS = Object.freeze(["integer", "compact", "bytes", "duration:h", "duration:s"].filter(isFormat));
+export const MORE_FORMATS = Object.freeze(["compact", "bytes", "duration:h", "duration:s"].filter(isFormat));
+/** A format of a view that writes a number as an offered one does, checked as that one: "integer" is "number:0". */
+const SAME_FORMAT = Object.freeze({ integer: "number:0" });
+
+/**
+ * The offered format a view's format is (SAME_FORMAT; a currency that writes the example as the
+ * offered Currency does is that one: pivotkit-core's own currency named by its code), else the
+ * format itself.
+ * @param {string | null | undefined} format
+ * @param {(f: string) => string} example  a format's example in the report's locale
+ */
+function offeredAs(format, example) {
+    if (!format) {
+        return format;
+    }
+    if (Object.hasOwn(SAME_FORMAT, format)) {
+        return SAME_FORMAT[format];
+    }
+    return /^currency:/i.test(format) && example(format) === example("currency") ? "currency" : format;
+}
+
 /** The calculations offered first; the others are under "More calculations". */
 const COMMON_SHOW_AS = CATALOG.showAs.filter((s) => ["percentOfGrandTotal", "percentOfRowTotal", "percentOfColumnTotal"].includes(s));
 /** The number a format's example shows, by the kind of number the format is for. */
-const EXAMPLE = Object.freeze({ percent: 0.256, bytes: 1536000, "duration:h": 1.5, "duration:s": 3725 });
+const EXAMPLE = Object.freeze({ percent: 0.25, bytes: 1536000, "duration:h": 1.5, "duration:s": 3725 });
 
 /** The quick choices of Top items, besides Off and a count of one's own. */
 export const TOP_COUNTS = Object.freeze([3, 5, 10]);
@@ -73,15 +105,34 @@ function moveTopic(view, zone, index, count, labels, name, type, defaults) {
 }
 
 /**
+ * Default order: back to the order of a new view from any sort, by a column too (#917), as Reset
+ * filter does for the filter. That order has no sort entry (A to Z, oldest first), or it is the
+ * host's order, which comes back without one (withHostOrders). Greyed out while the field sorts so.
+ * @param {any} view @param {string} field @param {string} name the field's name in the note
+ * @param {any} sort the field's sort entry, if any
+ * @param {boolean} hosted the host gives the field an order: `hostOrder` (fieldDefaults.order)
+ * @param {any[]} hostOrder
+ * @param {any} labels
+ * @returns {Topic}
+ */
+function defaultOrderTopic(view, field, name, sort, hosted, hostOrder, labels) {
+    // a custom order's items may have taken the field's type: compared entry by entry, as text
+    const isHostOrder = () => sort.by === "custom" && sort.order === "asc" && sort.items.length === hostOrder.length && sort.items.every((x, i) => String(x) === String(hostOrder[i]));
+    const isDefault = !sort || (hosted ? isHostOrder() : sort.by === "label" && sort.order === "asc");
+    const choice = { id: "sort-default", text: labels.sortDefault, icon: "reset", keywords: labels.sortDefaultKeywords, disabled: isDefault, reason: isDefault ? labels.sortIsDefault : undefined, change: () => ({ view: setSort(view, field, null), note: { step: "sortDefault", field: name } }) };
+    return { id: "sortDefault", title: labels.sortOrder, kind: "inline", groups: [{ choices: [choice] }] };
+}
+
+/**
  * The topics of a field's menu on Rows or Columns: sort by label (side by side), sort by a value,
- * Filter, the grouping of a date or a number, Top items, Move to.
+ * Default order, Filter, the grouping of a date or a number, Top items, Name, Move to.
  * @param {{ view: any, zone: string, index: number, field: string, types: Map<string, string>,
- *   labels: any, locale: string, state?: any, defaultsOf?: (field: string) => any, encoded?: any }} input
- *   `state`: the chip's state (zones.jsx), for the filter's "3 of 12"; `encoded`: the data, for the
+ *   labels: any, locale: string, state?: any, defaultsOf?: (field: string) => any, encoded?: any, limits?: Partial<import("pivotkit-core").Limits> }} input
+ *   `state`: the chip's state (zones.jsx), for the filter's "3 of 12"; `limits`: the host's (LimitsContext); `encoded`: the data, for the
  *   search's quick choices of a date field
  * @returns {Topic[]}
  */
-export function axisTopics({ view, zone, index, field, types, labels, locale, state, defaultsOf, encoded }) {
+export function axisTopics({ view, zone, index, field, types, labels, locale, state, defaultsOf, encoded, limits }) {
     const source = sourceOf(view, field);
     const name = fieldLabel(field, labels.core);
     const sourceType = types.get(source.toLowerCase());
@@ -96,7 +147,8 @@ export function axisTopics({ view, zone, index, field, types, labels, locale, st
     const hostOrder = source === field ? defaultsOf?.(source)?.order : undefined;
     const hosted = Array.isArray(hostOrder) && hostOrder.length > 0;
     const customItems = sort?.by === "custom" ? sort.items : hosted ? hostOrder : null;
-    const isSort = (by, order, ref) => (sort ? sort.by === by && sort.order === order && (by !== "value" || sameRef(sort.value, ref)) : by === "label" && order === "asc");
+    // the menu's choices sort by the whole row: none is checked while one column decides (#70)
+    const isSort = (by, order, ref) => (sort ? sort.by === by && sort.order === order && (by !== "value" || (sameRef(sort.value, ref) && !sort.column)) : by === "label" && order === "asc");
     /** @returns {Choice} */
     const sortChoice = (id, text, by, order, ref, icon) => ({
         id: `sort-${id}`,
@@ -115,7 +167,7 @@ export function axisTopics({ view, zone, index, field, types, labels, locale, st
     if (customItems) {
         byValue.push(sortChoice("custom", labels.sortCustom, "custom", "asc", null, "sortAsc"), sortChoice("custom-desc", labels.sortCustomDesc, "custom", "desc", null, "sortDesc"));
     }
-    const otherSort = sort && sort.by !== "label" ? sortText(view, sort, labels) : null;
+    const otherSort = sort && sort.by !== "label" ? sortText(view, sort, labels, sort.column && encoded ? columnText(view, sort.column, encoded, labels, locale, limits) : undefined) : null;
     /** @type {Topic[]} */
     const topics = [
         {
@@ -130,29 +182,11 @@ export function axisTopics({ view, zone, index, field, types, labels, locale, st
         },
         // one value: largest and smallest first right here; more: a level of their own
         { id: "sortValue", title: labels.sortByValue, kind: byValue.length <= 2 ? "inline" : "menu", icon: "sortDesc", state: otherSort, changed: Boolean(otherSort), groups: [{ choices: byValue }] },
+        defaultOrderTopic(view, field, name, sort, hosted, hostOrder, labels),
         filterTopic({ view, field, labels, locale, state, encoded })
     ];
     if (date) {
-        const regroup = (unit) => () => {
-            const sourceName = fieldLabel(source, labels.core);
-            const grouped = unit ? groupingName(sourceName, unit, labels) : null;
-            return { view: groupField(view, field, unit, { name: grouped ?? undefined }).view, note: { step: "group", field: sourceName } };
-        };
-        // the field is replaced by its grouping (another chip): the menu closes
-        const unit = (u) => ({ id: `group-${u}`, text: labels.units[u] ?? u, hint: labels.unitHints[u] || undefined, checked: grouping?.by === u, closes: true, change: regroup(u) });
-        topics.push({
-            id: "group",
-            title: labels.groupTopic,
-            kind: "menu",
-            icon: "date",
-            state: grouping ? labels.units[grouping.by] ?? grouping.by : labels.groupNoneShort,
-            changed: Boolean(grouping),
-            groups: [
-                { title: labels.groupTimeline, choices: CATALOG.timelineUnits.map(unit) },
-                { title: labels.groupCyclic, choices: CATALOG.cyclicUnits.map(unit) },
-                { choices: [{ id: "group-none", text: labels.groupNone, checked: !grouping, closes: true, change: regroup(null) }] }
-            ]
-        });
+        topics.push(groupTopic({ view, field, source, labels, locale, encoded }));
     } else if (sourceType === "number") {
         const bins = grouping?.by === "bin" ? grouping : null;
         topics.push({ id: "bins", title: labels.bins, kind: "panel", icon: "number", state: bins ? fill(labels.binsState, { size: number(bins.size), start: number(bins.origin ?? 0) }) : labels.off, changed: Boolean(bins) });
@@ -173,8 +207,19 @@ export function axisTopics({ view, zone, index, field, types, labels, locale, st
             choice: { id: `top-${n}`, text: fill(labels.topBadge, { count: n.toLocaleString(locale) }), checked: Boolean(top && !top.bottom && top.count === n), change: () => ({ view: setTopFilter(view, field, { count: n, bottom: false, by: topBy }, top), note: { step: "top", field: name } }) }
         }))
     });
+    topics.push(nameTopic(view, field, labels));
     topics.push(moveTopic(view, zone, index, view[zone].length, labels, name, sourceType, defaultsOf?.(field)));
     return topics;
+}
+
+/**
+ * Name: the field's own name in the report (#158), a level with a text field (chip-menus.jsx
+ * FieldNameLevel). Its state is the name the report shows.
+ * @returns {Topic}
+ */
+function nameTopic(view, field, labels) {
+    const own = Object.entries(view.fieldLabels ?? {}).some(([key]) => key.toLowerCase() === field.toLowerCase());
+    return { id: "name", title: labels.rename, kind: "panel", icon: "text", state: fieldLabel(field, labels.core), changed: own, keywords: labels.nameKeywords };
 }
 
 /** The search's "a number" in what is typed: "last 3 years" 3, "from 2022" 2022. */
@@ -241,21 +286,63 @@ export function filterTopic({ view, field, labels, locale, state, encoded }) {
         searchExtra: [
             { id: "open-filter-rules", text: labels.rulesTitle, focus: "conditions" },
             // the rule on the name by its operators too ("does not begin with")
-            { id: "open-filter-text", text: labels.addRuleName, focus: "conditions", keywords: Object.values(labels.labelOps).join(" ") },
-            { id: "open-filter-value", text: labels.addRuleTotal, focus: "conditions" }
+            // both add a rule: "rule" finds them under their "Filter by …" names
+            { id: "open-filter-text", text: labels.addRuleName, focus: "conditions", keywords: `${labels.rulesTitle} ${Object.values(labels.labelOps).join(" ")}` },
+            { id: "open-filter-value", text: labels.addRuleTotal, focus: "conditions", keywords: labels.rulesTitle }
         ],
         searchFor
     };
 }
 
 /**
- * The topics of a field's menu in Filters (the whole report): Filter, Move to.
+ * The Group topic of a date: its units along the time line and over the years, each with what it
+ * makes of the data (groupHint), and None. A unit replaces the field with its grouping, in Rows,
+ * Columns or Filters, in the same place (another chip: the menu closes).
+ * @param {{ view: any, field: string, source: string, labels: any, locale: string, encoded?: any }} input
+ * @returns {Topic}
+ */
+function groupTopic({ view, field, source, labels, locale, encoded }) {
+    const grouping = groupingOf(view, field);
+    const stats = groupStats(encoded, source);
+    const span = stats?.span;
+    const dateLocale = dateDisplayLocale(view.formatting?.locale || locale);
+    const regroup = (unit) => () => {
+        const sourceName = fieldLabel(source, labels.core);
+        const grouped = unit ? groupingName(sourceName, unit, labels) : null;
+        return { view: groupField(view, field, unit, { name: grouped ?? undefined }).view, note: { step: "group", field: sourceName } };
+    };
+    const unit = (u) => ({ id: `group-${u}`, text: labels.units[u] ?? u, hint: groupHint(encoded, source, u, dateLocale, labels, stats), checked: grouping?.by === u, closes: true, change: regroup(u) });
+    return {
+        id: "group",
+        // the data's range, and for a filtered field that another grouping clears the filter
+        intro: [span ? fill(plural(labels.groupDataRange, calendarDays(span), { lang: labels.lang, locale: dateLocale }), { range: dateRangeText(span, dateLocale) }) : "", isFiltered(view, field) ? labels.groupClearsFilter : ""].filter(Boolean).join(" ") || undefined,
+        title: labels.groupTopic,
+        kind: "menu",
+        icon: "date",
+        state: grouping ? labels.units[grouping.by] ?? grouping.by : labels.groupNoneShort,
+        changed: Boolean(grouping),
+        groups: [
+            { title: labels.groupTimeline, choices: CATALOG.timelineUnits.map(unit) },
+            { title: labels.groupCyclic, choices: CATALOG.cyclicUnits.map(unit) },
+            { choices: [{ id: "group-none", text: labels.groupNone, checked: !grouping, closes: true, change: regroup(null) }] }
+        ]
+    };
+}
+
+/**
+ * The topics of a field's menu in Filters (the whole report): Filter, Group for a date, Move to.
  * @param {{ view: any, index: number, field: string, types: Map<string, string>, labels: any, locale: string, state?: any, encoded?: any }} input
  * @returns {Topic[]}
  */
 export function filterZoneTopics({ view, index, field, types, labels, locale, state, encoded }) {
-    const type = types.get(sourceOf(view, field).toLowerCase());
-    return [filterTopic({ view, field, labels, locale, state, encoded }), moveTopic(view, "filters", index, filterZoneFields(view).length, labels, fieldLabel(field, labels.core), type)];
+    const source = sourceOf(view, field);
+    const type = types.get(source.toLowerCase());
+    return [
+        filterTopic({ view, field, labels, locale, state, encoded }),
+        ...(type === "date" ? [groupTopic({ view, field, source, labels, locale, encoded })] : []),
+        nameTopic(view, field, labels),
+        moveTopic(view, "filters", index, filterZoneFields(view).length, labels, fieldLabel(field, labels.core), type)
+    ];
 }
 
 /**
@@ -269,8 +356,8 @@ export function topText(view, top, labels, locale) {
 }
 
 /**
- * A format in words: its own label, a number with other decimals ("Number, 1 decimal"), else the
- * label of its kind ("Currency" for currency:USD), else its name.
+ * A format in words: its own label, a number with other decimals ("Number, 1 decimal"), a currency
+ * with its code ("Currency (USD)"), else the label of its kind, else its name.
  * @param {string} format
  */
 export function formatLabel(format, labels, locale) {
@@ -281,8 +368,37 @@ export function formatLabel(format, labels, locale) {
     if (decimals) {
         return plural(labels.formatDecimals, Number(decimals[1]), { lang: labels.lang, locale });
     }
-    const kind = format.split(":")[0];
+    const [kind, code] = format.split(":");
+    if (kind === "currency" && code && Object.hasOwn(labels.formats, kind)) {
+        // the code tells it from the offered Currency (pivotkit-core's own, the euro)
+        return `${labels.formats.currency} (${code.toUpperCase()})`;
+    }
     return Object.hasOwn(labels.formats, kind) ? labels.formats[kind] : format;
+}
+
+/** The theme's colour scale as a strip: its low, middle and high tokens (styles.css; table.jsx SCALE_MID). */
+const THEME_SCALE = Object.freeze(["var(--pk-scale-low)", "var(--pk-scale-mid, color-mix(in srgb, var(--pk-scale-low), var(--pk-scale-high)))", "var(--pk-scale-high)"]);
+
+/**
+ * The colours of a value's colour scale (Highlight › Colour scale on): the theme's, then pivotkit-core's
+ * COLOR_SCALES, each with its colours as a strip; a view's own colours (from a file or a link) stay
+ * a choice of their own while they are set. A choice writes `conditional.colors`; the theme's writes none.
+ * @param {string[]} colors  the value's own colours ([] for the theme's)
+ * @param {(colors: string[]) => () => { view: any, note: any }} write
+ * @returns {Topic}
+ */
+function scaleTopic(colors, write, labels) {
+    const same = (list) => list.length === colors.length && list.every((c, i) => c.toLowerCase() === colors[i].toLowerCase());
+    const presets = Object.entries(COLOR_SCALES).map(([key, list]) => ({ key, list: [...list] }));
+    const own = colors.length > 0 && !presets.some((p) => same(p.list));
+    /** @type {Choice[]} */
+    const choices = [
+        { id: "scale-theme", text: labels.scaleNames.theme, scale: [...THEME_SCALE], checked: colors.length === 0, change: colors.length === 0 ? () => null : write([]) },
+        ...presets.map(({ key, list }) => ({ id: `scale-${key}`, text: labels.scaleNames[key], note: key === "redGreen" ? labels.scaleRedGreenHint : undefined, scale: list, checked: same(list), change: same(list) ? () => null : write(list) })),
+        ...(own ? [{ id: "scale-own", text: labels.scaleOwn, scale: colors, checked: true, change: () => null }] : [])
+    ];
+    const current = choices.find((c) => c.checked);
+    return { id: "scaleColors", title: labels.scaleColors, kind: "menu", icon: "heatmap", state: current?.text, changed: colors.length > 0, keywords: labels.scaleKeywords, groups: [{ choices }] };
 }
 
 /**
@@ -296,7 +412,7 @@ export function valueTopics({ view, index, types, labels, locale, defaultsOf, ea
     const spec = view.values[index];
     const type = spec.field ? types.get(spec.field.toLowerCase()) ?? "string" : "number";
     const defaults = spec.field ? defaultsOf?.(spec.field) : undefined;
-    const name = valueLabel(spec, labels);
+    const name = valueLabels(view.values, labels)[index];
     const set = (patch) => () => ({ view: updateValue(view, index, patch, { defaults }), note: { step: "value", field: name } });
     const aggs = spec.field ? aggregatorsFor(type) : ["count"];
     // another aggregator is another chip (its key): the menu closes
@@ -335,10 +451,13 @@ export function valueTopics({ view, index, types, labels, locale, defaultsOf, ea
             ]
         });
         const example = (f) => formatter(f, { locale })(Object.hasOwn(EXAMPLE, f) ? EXAMPLE[f] : 1234.5);
-        const format = (f) => ({ id: `format-${f}`, text: labels.formats[f] ?? f, hint: example(f), checked: spec.format === f, change: set({ format: f }) });
-        const formatName = spec.format ? formatLabel(spec.format, labels, locale) : labels.formatAuto;
+        // Percent reads the value as a share (0.25 is 25%): its example shows both
+        const hint = (f) => (f === "percent" ? `${formatter("number", { locale })(EXAMPLE.percent)} → ${example(f)}` : example(f));
+        const own = offeredAs(spec.format, example);
+        const format = (f) => ({ id: `format-${f}`, text: labels.formats[f] ?? f, hint: hint(f), keywords: labels.formatKeywords[f], checked: own === f, change: set({ format: f }) });
+        const formatName = own ? formatLabel(own, labels, locale) : labels.formatAuto;
         // a format of the view that is not offered (number:1 from a host's defaults): checked, first
-        const offered = !spec.format || FORMAT_CHOICES.includes(spec.format) || MORE_FORMATS.includes(spec.format);
+        const offered = !own || FORMAT_CHOICES.includes(own) || MORE_FORMATS.includes(own);
         topics.push({
             id: "format",
             title: labels.format,
@@ -349,7 +468,7 @@ export function valueTopics({ view, index, types, labels, locale, defaultsOf, ea
             groups: [
                 {
                     choices: [
-                        ...(offered ? [] : [{ id: "format-current", text: formatName, checked: true, change: set({ format: spec.format }) }]),
+                        ...(offered ? [] : [{ id: "format-current", text: formatName, hint: example(spec.format), checked: true, change: set({ format: spec.format }) }]),
                         { id: "format-auto", text: labels.formatAuto, checked: !spec.format, change: set({ format: null }) },
                         ...FORMAT_CHOICES.map(format)
                     ]
@@ -395,34 +514,75 @@ export function valueTopics({ view, index, types, labels, locale, defaultsOf, ea
             ]
         });
     }
+    if (spec.conditional?.type === "colorScale") {
+        topics.push(scaleTopic(spec.conditional.colors ?? [], (colors) => set({ conditional: { type: "colorScale", colors } }), labels));
+    }
     topics.push({ id: "name", title: labels.rename, kind: "panel", icon: "text", state: name, changed: Boolean(spec.label), keywords: labels.nameKeywords });
     topics.push(moveTopic(view, "values", index, view.values.length, labels, name, type));
     return topics;
 }
 
 /**
- * The topics of the Options menu: the totals (each a switch; one that would change nothing in this
- * view is disabled and unticked, with the reason), Expand all and Collapse all (each only when it changes something,
- * else with the reason), and help: Show tips, Show explanations, Show dismissed tips again, and the
- * keyboard shortcuts (a level). What each does is the report's (`act`).
- * @param {{ view: any, labels: any, folding: { canExpand: boolean, canCollapse: boolean, why: { expand?: string | null, collapse?: string | null } },
- *   tips: { controls: boolean, on: boolean, canReset: boolean }, explanations?: { on: boolean } | null,
- *   act: { total: (key: string, on: boolean) => void, expand: () => void, collapse: () => void, tipsOn: (on: boolean) => void,
- *   resetTips: () => void, explain: (on: boolean) => void } }} input
+ * The words of folding the groups of Rows (Expand all and Collapse all), from the fields: Collapse all
+ * keeps the first field's groups ("Show Region only"), Expand all shows every item of the last field
+ * ("Show each Country"). With fewer than two fields in Rows there is nothing to name: the plain words
+ * ("Show details", "Show group totals only"), `named` false.
+ * @param {any} view
+ * @param {any} labels  with the menus' texts
+ * @returns {{ expand: string, collapse: string, named: boolean }}
+ */
+export function rowFoldTexts(view, labels) {
+    if (view.rows.length < 2) {
+        return { expand: labels.chartShowDetails, collapse: labels.chartShowTotals, named: false };
+    }
+    const name = (/** @type {string} */ f) => fieldLabel(f, labels.core);
+    return { expand: fill(labels.chartShowEach, { field: name(view.rows.at(-1)) }), collapse: fill(labels.chartShowOnly, { field: name(view.rows[0]) }), named: true };
+}
+
+/**
+ * How the groups of Rows show, in short, for a row's state: every item of the last field ("Each
+ * Country", the default), the first field's groups only ("Region only"), or some groups collapsed.
+ * @param {any} view  with two or more fields in Rows
+ * @param {{ canCollapse: boolean, collapsed: number }} folding  rowFolding() of view-ops.js
+ * @param {any} labels
+ * @returns {{ text: string, changed: boolean }}
+ */
+function foldState(view, folding, labels) {
+    const name = (/** @type {string} */ f) => fieldLabel(f, labels.core);
+    if (!folding.collapsed) {
+        return { text: fill(labels.chartFoldEach, { field: name(view.rows.at(-1)) }), changed: false };
+    }
+    return { text: folding.canCollapse ? labels.chartFoldSome : fill(labels.chartFoldOnly, { field: name(view.rows[0]) }), changed: true };
+}
+
+/**
+ * Expand all and Collapse all as choices: each closes the menu, and says why while it does nothing.
+ * @param {{ canExpand: boolean, canCollapse: boolean, why: { expand?: string | null, collapse?: string | null } }} folding  rowFolding() of view-ops.js
+ * @param {any} labels
+ * @param {{ expand: () => void, collapse: () => void }} act
+ * @param {{ expand: string, collapse: string, hint?: string }} words
+ * @param {[string, string]} ids
+ * @returns {Choice[]}
+ */
+function foldChoices(folding, labels, act, words, ids) {
+    const why = (/** @type {string | null | undefined} */ key) => (key && Object.hasOwn(labels, key) ? labels[key] : undefined);
+    return [
+        { id: ids[0], text: words.expand, icon: "plus", closes: true, disabled: !folding.canExpand, reason: why(folding.why.expand), run: act.expand },
+        { id: ids[1], text: words.collapse, icon: "chevronRight", hint: words.hint, closes: true, disabled: !folding.canCollapse, reason: why(folding.why.collapse), run: act.collapse }
+    ];
+}
+
+/**
+ * The Table settings menu: the totals as switches (off, with the reason, where the table has no such
+ * total), then Rows with Expand all and Collapse all; Collapse all says what it keeps in the chart's
+ * words ("Show Region only"). A switch applies at once and the menu stays open; Expand all and
+ * Collapse all close it.
+ * @param {{ view: any, labels: any, folding: { canExpand: boolean, canCollapse: boolean, why: any },
+ *   act: { total: (key: string, on: boolean) => void, expand: () => void, collapse: () => void } }} input
  * @returns {Topic[]}
  */
-export function optionTopics({ view, labels, folding, tips, explanations, act }) {
-    /** @type {Choice[]} */
-    const help = [];
-    if (tips.controls) {
-        help.push({ id: "show-tips", text: labels.showTips, checkbox: true, checked: tips.on, run: () => act.tipsOn(!tips.on) });
-    }
-    if (explanations) {
-        help.push({ id: "show-explanations", text: labels.showSettingInfo, checkbox: true, checked: explanations.on, run: () => act.explain(!explanations.on) });
-    }
-    if (tips.controls) {
-        help.push({ id: "reset-tips", text: labels.resetTips, icon: "reset", disabled: !tips.canReset, run: act.resetTips });
-    }
+export function tableTopics({ view, labels, folding, act }) {
+    const words = rowFoldTexts(view, labels);
     return [
         {
             id: "totals",
@@ -444,18 +604,265 @@ export function optionTopics({ view, labels, folding, tips, explanations, act })
             title: labels.zones.rows,
             kind: "inline",
             titled: true,
+            groups: [{ choices: foldChoices(folding, labels, act, { expand: labels.expandAll, collapse: labels.collapseAll, hint: words.named ? words.collapse : undefined }, ["expand-all", "collapse-all"]) }]
+        }
+    ];
+}
+
+/**
+ * The topics of "More": Help first, a level with the tips' switches (where the host leaves them to
+ * the user) and a row that opens the keyboard shortcuts (a panel, toolbar-panels.jsx). The toolbar's
+ * buttons that moved into More follow below it (toolbar.jsx).
+ * @param {{ labels: any, tips: { controls: boolean, on: boolean, canReset: boolean }, explanations: { on: boolean } | null,
+ *   act: { tipsOn: (on: boolean) => void, resetTips: () => void, explain: (on: boolean) => void } }} input
+ * @returns {Topic[]}
+ */
+export function moreTopics({ labels, tips, explanations, act }) {
+    /** @type {Choice[]} */
+    const help = [];
+    if (tips.controls) {
+        help.push({ id: "show-tips", text: labels.showTips, checkbox: true, checked: tips.on, run: () => act.tipsOn(!tips.on) });
+    }
+    if (explanations) {
+        help.push({ id: "show-explanations", text: labels.showSettingInfo, checkbox: true, checked: explanations.on, run: () => act.explain(!explanations.on) });
+    }
+    if (tips.controls) {
+        help.push({ id: "reset-tips", text: labels.resetTips, icon: "reset", disabled: !tips.canReset, run: act.resetTips });
+    }
+    help.push({ id: "shortcuts", text: labels.shortcutsTitle, icon: "info", open: "shortcuts" });
+    return [
+        { id: "help", title: labels.helpAndShortcuts, levelTitle: labels.help, kind: "menu", icon: "info", testId: "more-help", groups: [{ choices: help }] },
+        { id: "shortcuts", title: labels.shortcutsTitle, kind: "panel", hidden: true, levelTitle: `${labels.help} › ${labels.shortcutsTitle}` }
+    ];
+}
+
+/** The value labels a chart type offers: a share in percent is a pie's and a donut's. */
+const VALUE_LABELS = Object.freeze({ slices: ["auto", "off", "value", "percent", "both"], other: ["auto", "off", "value"] });
+
+/**
+ * Chart settings' Tooltip: what it covers (bars, lines, areas: the element or all series) and the
+ * share of the total in it (#54), with a line that says what the share adds (#916).
+ * @param {any} chart the view's chart settings @param {boolean} axis the chart has axes @param {any} labels
+ * @param {(key: string, value: string, text: string, id: string) => Choice} pickOf one choice of several
+ * @param {(key: string, text: string, id: string) => Choice} flip a switch
+ * @returns {Topic}
+ */
+function tooltipTopic(chart, axis, labels, pickOf, flip) {
+    const mode = chart.tooltip ?? "auto";
+    const state = [axis ? labels.tooltipNames[mode] : null, chart.tooltipShare ? labels.tooltipShare : null].filter(Boolean).join(", ");
+    return {
+        id: "tooltip",
+        title: labels.tooltip,
+        kind: "menu",
+        info: axis ? "tooltip" : undefined,
+        state: state || null,
+        changed: mode !== "auto" || Boolean(chart.tooltipShare),
+        groups: [...(axis ? [{ choices: ["auto", "axis"].map((v) => pickOf("tooltip", v, labels.tooltipNames[v], `tooltip-${v}`)) }] : []), { choices: [{ ...flip("tooltipShare", labels.tooltipShare, "chart-tooltip-share"), note: labels.chartNotes.share }] }]
+    };
+}
+
+/**
+ * The names of the Axis labels choices: horizontal bars never slant their labels, so their All is
+ * "All", not "All (slanted)" (#963).
+ * @param {string} drawn
+ * @param {any} labels
+ * @returns {Record<string, string>}
+ */
+function axisLabelNames(drawn, labels) {
+    return drawn === "horizontal" ? { ...labels.axisLabelNames, all: labels.axisLabelAllStraight } : labels.axisLabelNames;
+}
+
+/**
+ * The lines under the choices of Chart settings whose names alone do not say what they do (#916):
+ * what Automatic does on this chart, as pivotkit-core's chart.js draws it, and what Every n-th does.
+ * @param {string} drawn the type drawn @param {boolean} pie a slice type @param {boolean} legend the chart has a legend
+ * @param {any} chart the view's chart settings @param {any} labels
+ * @returns {{ valueLabels: Record<string, string>, legend: Record<string, string>, axisLabels: Record<string, string> }}
+ */
+function chartNotes(drawn, pie, legend, chart, labels) {
+    const say = labels.chartNotes;
+    // a pie's names, or its shares inside; a treemap's names and values; a heatmap's numbers
+    const autoLabels = pie ? (chart.labelPosition === "inside" ? "shares" : "names") : legend ? "none" : drawn;
+    return {
+        valueLabels: { auto: say[autoLabels] },
+        legend: { auto: say[pie ? "legendSlices" : "legend"] },
+        // horizontal bars write their labels straight: Automatic leaves some out, All lets them overlap (#963)
+        axisLabels: drawn === "horizontal" ? { auto: say.axisSide, all: say.allStraight, nth: say.nth } : { auto: say.axis, nth: say.nth }
+    };
+}
+
+/**
+ * The colour beside an entry of Chart settings › Entries: the view's colour for its name, else the
+ * one the chart draws. A treemap draws a pale colour darker for its text (pivotkit-core's tileFill):
+ * the dot shows the tile, the field keeps the colour set.
+ * @param {string} name
+ * @param {number} i  its place in the list
+ * @param {{ mine: { color: string } | undefined, drawnColors: Map<string, string>, drawn: string, labels: any, recolor: (name: string, color: string | null) => void }} how
+ * @returns {NonNullable<Choice["color"]>}
+ */
+function entryColor(name, i, { mine, drawnColors, drawn, labels, recolor }) {
+    const drawnNow = drawnColors.get(name) ?? "";
+    const value = mine?.color ?? drawnNow;
+    return { id: `series-${i}-color`, value, shown: drawn === "treemap" && drawnNow ? drawnNow : value, label: fill(labels.colorOf, { name }), pick: (color) => recolor(name, color) };
+}
+
+/**
+ * The topics of Chart settings after its types (#106, #580), each a row with what is set that opens
+ * its level: Value labels, Legend, Title (a form), Axis (axis and group labels, the zoom slider),
+ * Tooltip (and the share in it), Reference lines (a form), Entries (one switch and one colour per
+ * series or slice) and Layout (100 % stacks, smooth lines, a pie's label position, the groups of
+ * Rows folded). A topic the chart has nothing for is left out. Every choice applies `act.display(patch)`
+ * (pivotkit-core's chart settings); the type stays. Reference lines come after Tooltip: a level with
+ * a form (toolbar-panels.jsx), its row saying which lines are on.
+ * @param {{ view: any, drawn: string, labels: any, names: string[], act: { display: (patch: object) => void, expand?: () => void, collapse?: () => void }, drawnColors?: Map<string, string>,
+ *   lines?: { rules: { average: boolean, trend: boolean, target: boolean, extremes: boolean, notes?: string[] }, targetText: string },
+ *   folding?: { canExpand: boolean, canCollapse: boolean, collapsed: number, why: any } }} input
+ *   `drawn`: the picker entry drawn (chart-types.js); `names`: the legend's entries (series, a pie's slices);
+ *   `lines`: which reference lines the chart can draw (pivotkit-core's referenceLineChecks, or its
+ *   view's rules with the note "table" while the chart is not drawn yet), and the target as the locale writes it;
+ *   `drawnColors`: the colour the chart draws each name with, as #rrggbb (the colour fields start from it);
+ *   `folding`: rowFolding() of view-ops.js. With it, Layout ends with the groups of Rows folded or
+ *   not, in the words of the fields ("Show each Country", "Show Region only"; rowFoldTexts)
+ * @returns {Topic[]}
+ */
+export function chartTopics({ view, drawn, labels, names, act, lines = { rules: { average: true, trend: true, target: true, extremes: true, notes: [] }, targetText: "" }, drawnColors = new Map(), folding }) {
+    const chart = view.chart;
+    const pie = SLICE_TYPES.includes(drawn);
+    const axis = CHART_TYPES[drawn]?.axis ?? false;
+    // a treemap names each tile on it, a heatmap has its colour scale: no legend
+    const legend = drawn !== "treemap" && drawn !== "heatmap";
+    /** One choice of several: radio, its patch applied at once. @returns {Choice} */
+    const pickOf = (/** @type {string} */ key, /** @type {string} */ value, /** @type {string} */ text, /** @type {string} */ id, /** @type {string | undefined} */ info = undefined) => ({ id, text, checked: (chart[key] ?? null) === value, info, run: () => act.display({ [key]: value }) });
+    /** A switch. @returns {Choice} */
+    const flip = (/** @type {string} */ key, /** @type {string} */ text, /** @type {string} */ id, /** @type {string | undefined} */ info = undefined) => ({ id, text, checkbox: true, checked: Boolean(chart[key]), info, run: () => act.display({ [key]: !chart[key] }) });
+    // a pie's "percent" on another type draws the value: it shows as "Value" there
+    const valueLabels = !pie && (chart.valueLabels === "percent" || chart.valueLabels === "both") ? "value" : chart.valueLabels;
+    const notes = chartNotes(drawn, pie, legend, chart, labels);
+    /** @type {Topic[]} */
+    const topics = [
+        {
+            id: "valueLabels",
+            title: labels.valueLabels,
+            kind: "menu",
+            state: labels.valueLabelNames[valueLabels],
+            changed: valueLabels !== "auto",
+            groups: [{ choices: (pie ? VALUE_LABELS.slices : VALUE_LABELS.other).map((v) => ({ ...pickOf("valueLabels", v, labels.valueLabelNames[v], `labels-${v}`), checked: valueLabels === v, note: notes.valueLabels[v] })) }]
+        },
+        ...(legend ? [/** @type {Topic} */ ({ id: "legend", title: labels.legend, kind: "menu", state: labels.legendNames[chart.legend], changed: chart.legend !== "auto", groups: [{ choices: ["auto", "bottom", "right", "off"].map((v) => ({ ...pickOf("legend", v, labels.legendNames[v], `legend-${v}`), note: notes.legend[v] })) }] })] : []),
+        { id: "title", title: labels.chartTitle, kind: "panel", state: chart.title || labels.chartTitleNone, changed: Boolean(chart.title) }
+    ];
+    if (axis) {
+        const groups = view.rows.length >= 2;
+        const axisNames = axisLabelNames(drawn, labels);
+        const off = [groups && chart.groupLabels !== "auto" ? `${labels.groupLabels.toLowerCase()} ${labels.groupLabelNames[chart.groupLabels].toLowerCase()}` : null, chart.zoom !== "auto" ? `${labels.zoom.toLowerCase()} ${labels.zoomNames[chart.zoom].toLowerCase()}` : null].filter(Boolean);
+        topics.push({
+            id: "axis",
+            title: labels.chartAxis,
+            kind: "menu",
+            state: [axisNames[chart.axisLabels], ...off].join(", "),
+            changed: chart.axisLabels !== "auto" || off.length > 0,
+            groups: [
+                { title: labels.axisLabels, choices: ["auto", "all", "nth"].map((v) => ({ ...pickOf("axisLabels", v, axisNames[v], `axis-${v}`), note: notes.axisLabels[v] })) },
+                ...(groups ? [{ title: labels.groupLabels, choices: ["auto", "on", "off"].map((v) => pickOf("groupLabels", v, labels.groupLabelNames[v], `groups-${v}`, v === "auto" ? "groupLabels" : undefined)) }] : []),
+                { title: labels.zoom, choices: ["auto", "on", "off"].map((v) => pickOf("zoom", v, labels.zoomNames[v], `zoom-${v}`, v === "auto" ? "zoom" : undefined)) }
+            ]
+        });
+    }
+    if (drawn !== "heatmap") topics.push(tooltipTopic(chart, axis, labels, pickOf, flip));
+    if (axis && CHART_TYPES[drawn]?.lines !== false) {
+        // Reference lines: a level of switches (Average, Trend, High and low points), the target's row that opens its form
+        // (the hidden topic "linesTarget", toolbar-panels.jsx), and why a line is off as a reason
+        const now = chart.referenceLines ?? { average: false, trend: false, target: null, extremes: false };
+        const words = labels.core.referenceLines;
+        const { rules, targetText } = lines;
+        const notes = Array.isArray(rules.notes) ? rules.notes : [];
+        const say = (/** @type {string[]} */ keys) => {
+            const note = notes.find((n) => keys.includes(n));
+            return note && Object.hasOwn(labels.linesNotes, note) ? labels.linesNotes[note] : undefined;
+        };
+        const total = ["noTotal", "percentStack", "negative"];
+        const set = (/** @type {object} */ patch) => act.display({ referenceLines: { ...now, ...patch } });
+        /** @type {Choice[]} */
+        const choices = [
+            { id: "line-average", text: words.average, checkbox: true, checked: now.average, disabled: !rules.average, reason: rules.average ? undefined : say(total), run: () => set({ average: !now.average }) },
+            { id: "line-trend", text: words.trend, checkbox: true, checked: now.trend, disabled: !rules.trend, note: labels.chartNotes.trend, reason: rules.trend ? undefined : say([...total, "noTime"]), run: () => set({ trend: !now.trend }) },
+            // the high and low points (#574): where an average is drawn, with its reason where not
+            { id: "line-extremes", text: labels.linesExtremes, checkbox: true, checked: Boolean(now.extremes), disabled: !rules.extremes, reason: rules.extremes ? undefined : say(total), run: () => set({ extremes: !now.extremes }) },
+            { id: "line-target", text: words.target, hint: now.target !== null ? targetText : labels.targetNone, open: "linesTarget", disabled: !rules.target, reason: rules.target ? undefined : say(["noTotal", "percentStack", "mixedUnits"]) },
+            // a target the chart cannot draw stays removable
+            ...(!rules.target && now.target !== null ? [{ id: "target-remove", text: labels.targetRemove, run: () => set({ target: null }) }] : [])
+        ];
+        const on = [now.average ? words.average : null, now.trend ? words.trend : null, now.extremes ? labels.linesExtremes : null, now.target !== null ? words.target : null].filter(Boolean);
+        // a note under the choices: the chart not drawn yet (the note "table"), or a trend over the categories' order
+        const note = notes.includes("table") ? labels.linesNotes.table : notes.includes("byIndex") && rules.trend ? labels.linesNotes.byIndex : null;
+        topics.push({ id: "lines", title: labels.referenceLines, kind: "menu", state: on.length ? on.join(", ") : labels.linesOff, changed: on.length > 0, groups: [{ choices }], note, noteId: "lines-note" });
+        topics.push({ id: "linesTarget", title: words.target, kind: "panel", hidden: true, levelTitle: `${labels.referenceLines} › ${words.target}` });
+    }
+    // one series too: its colour; its switch only says it is always shown
+    if (names.length > 0) {
+        const only = names.length === 1;
+        const hidden = (chart.hidden ?? []).filter((/** @type {string} */ n) => names.includes(n)).length;
+        const now = chart.hidden ?? [];
+        // a fixed colour per name (chart.colors, #54): the view's, else the colour the chart draws
+        /** @type {Array<{ name: string, color: string }>} */
+        const own = chart.colors ?? [];
+        const same = (/** @type {string} */ a, /** @type {string} */ b) => a.toLowerCase() === b.toLowerCase();
+        const recolor = (/** @type {string} */ name, /** @type {string | null} */ color) => act.display({ colors: [...own.filter((c) => !same(c.name, name)), ...(color ? [{ name, color }] : [])] });
+        const stale = own.filter((c) => !names.some((n) => same(n, c.name)));
+        topics.push({
+            id: "series",
+            title: labels.shownSeries,
+            kind: "menu",
+            keywords: labels.shownSeriesKeywords,
+            info: "chartColors",
+            state: fill(labels.seriesShownOf, { shown: String(names.length - hidden), count: String(names.length) }),
+            changed: hidden > 0 || own.length > 0,
+            // every series or slice, the level scrolls; a switch keeps the level open for the next one;
+            // beside each its colour, and Default where the view fixes one
             groups: [
                 {
-                    choices: [
-                        { id: "expand-all", text: labels.expandAll, icon: "plus", closes: true, disabled: !folding.canExpand, reason: folding.why.expand ? labels[folding.why.expand] : undefined, run: act.expand },
-                        { id: "collapse-all", text: labels.collapseAll, icon: "chevronRight", closes: true, disabled: !folding.canCollapse, reason: folding.why.collapse ? labels[folding.why.collapse] : undefined, run: act.collapse }
-                    ]
-                }
+                    choices: names.map((name, i) => {
+                        const mine = own.find((c) => same(c.name, name));
+                        return {
+                            id: `series-${i}`,
+                            text: name,
+                            checkbox: true,
+                            checked: only || !now.includes(name),
+                            ...(only ? { disabled: true, reason: labels.seriesOnly } : {}),
+                            run: () => act.display({ hidden: hiddenAfter(now, name, now.includes(name)) }),
+                            color: entryColor(name, i, { mine, drawnColors, drawn, labels, recolor }),
+                            ...(mine ? { actions: [{ id: `series-${i}-default`, text: labels.colorDefault, label: `${labels.colorDefault}: ${name}`, icon: "reset", run: () => recolor(name, null) }] } : {})
+                        };
+                    })
+                },
+                // a view's colour for a name the chart does not show: Remove
+                ...(stale.length ? [{ title: labels.colorsNotShown, choices: stale.map((c, i) => ({ id: `color-stale-${i}`, text: c.name, label: `${labels.colorRemove}: ${c.name}`, icon: "x", run: () => recolor(c.name, null) })) }] : [])
             ]
-        },
-        { id: "help", title: labels.help, kind: "inline", titled: true, groups: [{ choices: help }] },
-        { id: "shortcuts", title: labels.shortcutsTitle, kind: "panel", icon: "info" }
-    ];
+        });
+    }
+    /** @type {Choice[]} */
+    const layout = [];
+    if ((drawn === "stacked" || drawn === "area") && view.values.length > 0 && view.values.every(valueAddsUp)) {
+        layout.push(flip("stackPercent", labels.stackPercent, "chart-stack-percent", "stackPercent"));
+    }
+    if (drawn === "line" || drawn === "area") {
+        layout.push(flip("smooth", labels.smoothLines, "chart-smooth"));
+    }
+    if (pie) {
+        layout.push(...["outside", "inside"].map((v) => ({ ...pickOf("labelPosition", v, labels.labelPositionNames[v], `label-position-${v}`, v === "outside" ? "labelPosition" : undefined), checked: (chart.labelPosition ?? "outside") === v, disabled: chart.valueLabels === "off" })));
+    }
+    const on = layout.filter((c) => c.checked && (c.checkbox || c.id === "label-position-inside")).map((c) => c.text);
+    if (folding && act.expand && act.collapse) {
+        // a collapsed group is one category of the chart: Expand all and Collapse all in its words
+        layout.push(...foldChoices(folding, labels, { expand: act.expand, collapse: act.collapse }, rowFoldTexts(view, labels), ["chart-show-each", "chart-show-only"]));
+    }
+    // how the groups of Rows show, named by the fields (the default: each item of the last field)
+    const fold = folding && view.rows.length >= 2 ? foldState(view, folding, labels) : null;
+    if (layout.length) {
+        const state = [...on, ...(fold ? [fold.text] : [])].join(", ");
+        topics.push({ id: "layout", title: labels.chartLayout, kind: "menu", state: state || null, changed: on.length > 0 || Boolean(fold?.changed), groups: [{ choices: layout }] });
+    }
+    return topics;
 }
 
 /**
@@ -514,17 +921,17 @@ export const SEARCH_HITS = 8;
 
 /**
  * The entries every word of `query` is found in (its text or its path), at most SEARCH_HITS; those
- * whose text starts with the query first.
+ * whose text starts with the query first. `hasMore`: more entries match than `hits` holds.
  * @param {SearchEntry[]} entries
  * @param {string} query
  * @param {string} [locale]
- * @returns {SearchEntry[]}
+ * @returns {{ hits: SearchEntry[], hasMore: boolean }}
  */
 export function searchHits(entries, query, locale) {
     const lower = (s) => s.toLocaleLowerCase(locale);
     const words = lower(query).split(/\s+/).filter(Boolean);
     if (!words.length) {
-        return [];
+        return { hits: [], hasMore: false };
     }
     const found = entries.filter((e) => {
         const text = lower(`${e.text} ${e.path} ${e.topic.keywords ?? ""} ${e.choice?.keywords ?? e.keywords ?? ""}`);
@@ -534,7 +941,8 @@ export function searchHits(entries, query, locale) {
     // of Show as), then those whose text starts with it, in their order, then the rest
     const own = (/** @type {SearchEntry} */ e) => lower(e.choice?.keywords ?? "").split(/\s+/).includes(words[0]);
     const rank = (/** @type {SearchEntry} */ e) => (own(e) ? 0 : lower(e.text).startsWith(words[0]) ? 1 : 2);
-    return [0, 1, 2].flatMap((r) => found.filter((e) => rank(e) === r)).slice(0, SEARCH_HITS);
+    const ranked = [0, 1, 2].flatMap((r) => found.filter((e) => rank(e) === r));
+    return { hits: ranked.slice(0, SEARCH_HITS), hasMore: ranked.length > SEARCH_HITS };
 }
 
 /**

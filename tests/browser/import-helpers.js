@@ -1,6 +1,6 @@
 // Loading files in the browser tests: a file as the page gets it, a drop of files onto the report,
 // the Data menu and its file chooser, the field list's names. Shared by the specs that load data.
-import { expect } from "./fixtures.js";
+import { expect, twoFrames } from "./fixtures.js";
 
 /** A file for the page: its name, type and content (text, or bytes as base64). */
 export const fileOf = (name, type, content) => ({ name, type, ...(typeof content === "string" ? { text: content } : { base64: Buffer.from(content).toString("base64") }) });
@@ -33,8 +33,14 @@ export async function dropFiles(page, target, files, { drop = true, expectOverla
 /** The field names of the field list. */
 export const fieldNames = (scope) => scope.locator(".pk-field-list [data-field]").evaluateAll((els) => els.map((e) => e.getAttribute("data-field")));
 
-/** Opens the Data menu: its own button, or its entry in "More". */
+/**
+ * Opens the Data menu: its own button, or its entry in "More", looked for once the toolbar has
+ * settled (twoFrames). `scope` is the page or one report on it.
+ */
 export async function dataMenu(scope) {
+    await scope.getByRole("toolbar").first().waitFor();
+    // a Locator has page(), a Page has not
+    await twoFrames("page" in scope ? scope.page() : scope);
     const own = scope.getByTestId("data");
     if (await own.count()) {
         await own.click();
@@ -45,10 +51,28 @@ export async function dataMenu(scope) {
     await expect(scope.getByTestId("data-menu")).toBeVisible();
 }
 
+/** The pages that keep a file chooser listener for their whole life (nextFileChooser). */
+const choosing = new WeakSet();
+
+/**
+ * The page's next file chooser. Call it before the action that opens one, as `waitForEvent`.
+ * Playwright intercepts file choosers only while the page has a listener. With Firefox in Playwright
+ * 1.65, removing the listener after one chooser can turn the interception off too late: the next
+ * pick opens the native picker and no event comes (microsoft/playwright#44143). So the page keeps
+ * one listener that does nothing, and the interception stays on. Remove it once Playwright fixes that.
+ */
+export function nextFileChooser(page) {
+    if (!choosing.has(page)) {
+        choosing.add(page);
+        page.on("filechooser", () => {});
+    }
+    return page.waitForEvent("filechooser");
+}
+
 /** Picks a file through the Data menu's "Load data…" and the browser's file chooser. */
 export async function pickThroughMenu(page, scope, file) {
     await dataMenu(scope);
-    const chooser = page.waitForEvent("filechooser");
+    const chooser = nextFileChooser(page);
     await scope.getByTestId("load-file").click();
     await (await chooser).setFiles({ name: file.name, mimeType: file.type, buffer: file.base64 ? Buffer.from(file.base64, "base64") : Buffer.from(file.text) });
 }

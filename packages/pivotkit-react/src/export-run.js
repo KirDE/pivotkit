@@ -12,9 +12,10 @@
 
 import { chartThemeFrom, toGrid } from "pivotkit-core";
 import { dataExportFor } from "./export-scope.js";
-import { copyText, dataUrlToBlob, safeFileName, saveBlob } from "./files.js";
-import { printHtml } from "./print-frame.js";
-import { lightTokens } from "./light-tokens.js";
+import { copyImage, copyText, dataUrlToBlob, safeFileName, saveBlob } from "./files.js";
+import { dropPrintFrame, preparePrintFrame, printHtml, releasePrintFrame, takePrintFrame } from "./print-frame.js";
+import { lazy } from "./lazy.js";
+import { themeTokens } from "./theme-tokens.js";
 import { fill, messageOf } from "./labels.js";
 import { menuLabels } from "./menu-labels.js";
 
@@ -22,32 +23,17 @@ export const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsh
 
 /** @typedef {import("./index.js").ExportFile} ExportFile */
 
-/** @type {typeof import("pivotkit-core/export") | null} */
-let exporters = null;
-/** @type {Promise<typeof import("pivotkit-core/export")> | null} */
-let pending = null;
-
 /**
- * pivotkit-core/export, imported once; a failed import is forgotten, so the next call tries again. A
- * menu that copies calls it when it opens: a copy right in the click (no import to wait for) is
- * allowed in every browser.
+ * pivotkit-core/export, imported once (lazy.js). A menu that copies calls it when it opens: a copy
+ * right in the click (no import to wait for) is allowed in every browser.
  */
-export function loadExporters() {
-    pending ??= import("pivotkit-core/export").then(
-        (m) => {
-            exporters = m;
-            return m;
-        },
-        (error) => {
-            pending = null;
-            throw error;
-        }
-    );
-    return pending;
-}
+const exportModule = lazy(() => import("pivotkit-core/export"));
+export const loadExporters = exportModule.load;
 
 /** @type {Promise<[typeof import("./report-run.js"), any]> | null} */
 let reportPending = null;
+/** @type {[typeof import("./report-run.js"), any] | null} */
+let reportModules = null;
 
 /**
  * pivotkit-report with ECharts (the report's chart parts, through the first load's loader, and the SVG
@@ -55,18 +41,48 @@ let reportPending = null;
  * @param {() => Promise<any>} loadECharts  chart.jsx's: dist/echarts.js is a file next to dist/index.js
  */
 function loadReport(loadECharts) {
-    reportPending ??= Promise.all([import("./report-run.js"), loadECharts()]).catch((error) => {
-        reportPending = null;
-        throw error;
-    });
+    reportPending ??= Promise.all([import("./report-run.js"), loadECharts()]).then(
+        (modules) => (reportModules = modules),
+        (error) => {
+            reportPending = null;
+            throw error;
+        }
+    );
     return reportPending;
 }
 
 /** The export module, at once when it is loaded. */
-export const exportersNow = () => exporters;
+export const exportersNow = exportModule.now;
 
 /** Starts loading the export module (a menu that copies, when it opens); a failure waits for the click. */
 export const prepareExporters = () => void loadExporters().catch(() => undefined);
+
+/**
+ * Makes the Export menu's exports ready to happen in the click (use-export.js). When the menu opens
+ * ("menu"): the export module (a copy) and an empty print frame (print-frame.js); the function it
+ * returns removes the frame when the menu closes without a print. When Print is pointed at or focused
+ * ("print"): the report's modules, ECharts with them (a chunk too large to load whenever the menu
+ * opens). A failure waits for the click.
+ * @param {"menu" | "print"} what
+ * @param {React.RefObject<HTMLElement | null>} root  the report's root
+ * @param {(() => Promise<any>) | undefined} loadECharts  chart.jsx's
+ * @returns {(() => void) | undefined}
+ */
+export function prepareExport(what, root, loadECharts) {
+    if (what === "print") {
+        if (loadECharts) {
+            void loadReport(loadECharts).catch(() => undefined);
+        }
+        return undefined;
+    }
+    prepareExporters();
+    const container = root.current;
+    if (!container) {
+        return undefined;
+    }
+    preparePrintFrame(container);
+    return () => releasePrintFrame(container);
+}
 
 /**
  * Hands the file to the host's onExport, then downloads it unless onExport returned false.
@@ -148,57 +164,98 @@ function xlsxTheme(root) {
     if (!root) {
         return undefined;
     }
-    const tokens = lightTokens(root, XLSX_TOKENS);
+    const tokens = themeTokens(root, "light", XLSX_TOKENS);
     const ctx = root.ownerDocument.createElement("canvas").getContext("2d");
     return xlsxThemeOf({ getPropertyValue: (name) => tokens[name] ?? "" }, (text) => hexColor(text, ctx));
 }
 
 /**
- * The tokens of an HTML report and an SVG from the report's root: the light theme's (report-run.js's
- * REPORT_TOKENS) in either theme, and the chart's lengths and the report's font sizes in px (the
- * chart's module resolves them: LENGTH_TOKENS, report-run.js's REPORT_LENGTHS).
+ * The tokens of an HTML report and an SVG from the report's root, in either theme it shows: the light
+ * theme's (report-run.js's REPORT_TOKENS) with the chart's lengths and the report's font sizes in px
+ * (the chart's module resolves them: LENGTH_TOKENS, report-run.js's REPORT_LENGTHS) as `tokens`, and
+ * for an HTML report the dark theme's colours (REPORT_DARK_TOKENS) as `darkTokens`, for a reader
+ * whose screen is dark (paper, a print and the SVG are light).
  * @param {HTMLElement | null} root
- * @param {{ REPORT_TOKENS: readonly string[], REPORT_LENGTHS: readonly string[] }} report
- * @param {{ LENGTH_TOKENS: readonly string[], tokenLengths: (root: HTMLElement, names: readonly string[]) => Record<string, string> }} chart
- * @returns {Record<string, string> | undefined}
+ * @param {{ REPORT_TOKENS: readonly string[], REPORT_DARK_TOKENS: readonly string[], REPORT_LENGTHS: readonly string[] }} report
+ * @param {{ LENGTH_TOKENS: readonly string[], tokenLengths: (root: HTMLElement, names: readonly string[]) => Record<string, string>,
+ *   screenColor: (doc: Document, parse: (color: string) => unknown) => (color: string) => string | null }} chart
+ *   the chart's module (echarts.js); the heatmap's colours go as the screen draws them (screenColor)
+ * @param {boolean} dark  whether the file is shown on a screen (the HTML report)
+ * @returns {{ tokens?: Record<string, string>, darkTokens?: Record<string, string> }}
  */
-function reportTokens(root, report, chart) {
+function reportTokens(root, report, chart, dark) {
     if (!root) {
-        return undefined;
+        return {};
     }
-    const tokens = lightTokens(root, report.REPORT_TOKENS, () => chart.tokenLengths(root, [...chart.LENGTH_TOKENS, ...report.REPORT_LENGTHS]));
-    return Object.keys(tokens).length ? tokens : undefined;
+    // a mixed colour in a form the file cannot mix (oklch()) as the screen draws it, so the file shows it too
+    // (as #rrggbb: what both ECharts and the report's table take)
+    const mix = chart.screenColor(root.ownerDocument, (c) => /^#[\da-f]{6}$/i.test(c));
+    const mixable = (/** @type {Record<string, string>} */ found) => Object.fromEntries(Object.entries(found).map(([name, value]) => [name, MIXED_TOKENS.includes(name) ? (mix(value) ?? value) : value]));
+    const tokens = mixable(themeTokens(root, "light", report.REPORT_TOKENS, () => chart.tokenLengths(root, [...chart.LENGTH_TOKENS, ...report.REPORT_LENGTHS])));
+    const darkTokens = dark ? mixable(themeTokens(root, "dark", report.REPORT_DARK_TOKENS)) : {};
+    return { ...(Object.keys(tokens).length ? { tokens } : {}), ...(Object.keys(darkTokens).length ? { darkTokens } : {}) };
 }
 
 /**
  * @typedef {{ fileName: string, result: import("pivotkit-core").PivotResult | null, encoded?: import("pivotkit-core").Encoded | null, exportData?: unknown, locale: string,
  *   labels: import("./labels.js").UiLabels, limits: object | undefined, root: React.RefObject<HTMLElement | null>,
- *   chartRef: React.RefObject<any>, announce: (text: string, extra?: { tone?: "error" }) => void,
- *   onExport?: (file: ExportFile) => unknown, title?: string | null, source?: string | null, loadECharts?: () => Promise<any> }} ExportContext
+ *   chartRef: React.RefObject<any>, announce: (text: string, extra?: { tone?: "error", action?: { label: string, run: () => void } }) => void,
+ *   onExport?: (file: ExportFile) => unknown, title?: string | null, source?: string | null, loadECharts?: () => Promise<any>, colorMap?: unknown }} ExportContext
  *   `title`: the report's title in an HTML report (the loaded view's name); `source`: the data's name;
  *   `encoded`: the data shown (the host's or a loaded file's), which the source data exports, only
  *   with the host's `exportData` (read by export-scope.js: the menu hides it otherwise, and no other
  *   way reaches it; `{ columns }`: only those);
  *   `loadECharts`: chart.jsx's loader of dist/echarts.js (passed in: a module of the menus that
- *   imported chart.jsx would move it out of the first load into a shared chunk)
+ *   imported chart.jsx would move it out of the first load into a shared chunk);
+ *   `colorMap`: the host's colour per series or slice name; the SVG and the HTML report take its light colours
  */
 
 /**
+ * The colours that are mixed rather than written as they are: a heatmap's (ECharts mixes them) and a
+ * colour scale's in the HTML report's table (pivotkit-report takes #rgb and #rrggbb only).
+ */
+const MIXED_TOKENS = Object.freeze(["--pk-heat-low", "--pk-heat-high", "--pk-scale-low", "--pk-scale-mid", "--pk-scale-high"]);
+
+/**
  * One export of the Export menu.
- * @param {"xlsx" | "csv" | "png" | "html" | "svg" | "print" | "copy-table" | "copy-json" | "data-csv" | "data-json"} kind
+ * @param {"xlsx" | "csv" | "png" | "html" | "svg" | "print" | "copy-table" | "copy-json" | "copy-chart" | "data-csv" | "data-json"} kind
  * @param {ExportContext} context
  */
-export async function runExport(kind, { fileName, result, encoded, exportData, locale, labels, limits, root, chartRef, announce, onExport, title, source, loadECharts }) {
+export async function runExport(kind, { fileName, result, encoded, exportData, locale, labels, limits, root, chartRef, announce, onExport, title, source, loadECharts, colorMap }) {
     // the menus' texts (the copies' notes) over the report's
     labels = menuLabels(labels);
     const base = safeFileName(fileName);
     // the page of the report (a download in a shadow root, a frame); the global one by default
     const doc = root.current?.ownerDocument;
     try {
-        if (kind === "png") {
+        if (kind === "png" || kind === "copy-chart") {
             const surface = root.current ? getComputedStyle(root.current).getPropertyValue("--pk-surface").trim() : "";
-            const url = chartRef.current?.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: surface || undefined });
+            // the picture of what is drawn, without the zoom slider (a control, not part of the chart)
+            const url = chartRef.current?.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: surface || undefined, excludeComponents: ["dataZoom"] });
             const file = `${base}.png`;
+            if (kind === "copy-chart") {
+                if (!url) {
+                    announce(labels.toastChartNotDrawn, { tone: "error" });
+                    return;
+                }
+                // the image is made in the click (getDataURL is synchronous), so the clipboard takes it
+                const blob = dataUrlToBlob(url);
+                if (onExport?.({ kind, fileName: file, blob }) === false) {
+                    return;
+                }
+                if (await copyImage(blob)) {
+                    announce(labels.toastChartCopied);
+                    return;
+                }
+                // refused: the same picture as a download, one click away
+                const download = () => {
+                    if (deliver(blob, { kind: "png", fileName: file, doc, onExport })) {
+                        announce(fill(labels.toastExported, { file }));
+                    }
+                };
+                announce(labels.toastImageCopyBlocked, { tone: "error", action: { label: labels.downloadPng, run: download } });
+                return;
+            }
             // the host that kept the file says itself what became of it
             if (url && deliver(dataUrlToBlob(url), { kind, fileName: file, doc, onExport })) {
                 announce(fill(labels.toastExported, { file }));
@@ -215,7 +272,7 @@ export async function runExport(kind, { fileName, result, encoded, exportData, l
             if (!scope.source) {
                 return;
             }
-            const m = exporters ?? (await loadExporters());
+            const m = exportModule.now() ?? (await loadExporters());
             const csv = kind === "data-csv";
             const file = `${base}-data.${csv ? "csv" : "json"}`;
             const options = { ...(limits ? { limits } : {}), ...(scope.columns ? { columns: scope.columns } : {}) };
@@ -230,42 +287,58 @@ export async function runExport(kind, { fileName, result, encoded, exportData, l
             return;
         }
         if (kind === "html" || kind === "svg" || kind === "print") {
-            const [report, echarts] = await loadReport(/** @type {() => Promise<any>} */ (loadECharts));
-            const chart = chartRef.current;
-            // the chart's size on the screen, when it is drawn
-            const size = chart ? { width: clampSize(chart.getWidth()), height: clampSize(chart.getHeight()) } : undefined;
-            const rendered = await report.render(result.view, result.encoded, {
-                format: kind === "svg" ? "svg" : "html",
-                echarts,
-                locale,
-                trusted: true,
-                labels: labels.core,
-                ...(limits ? { limits } : {}),
-                timeZone: result.timeZone,
-                ...(title ? { title } : {}),
-                ...(source ? { source } : {}),
-                ...(size ? { size } : {}),
-                tokens: reportTokens(root.current, report, echarts),
-                chartEmbed: kind === "print" ? "inline" : "image"
-            });
-            const file = `${base}.${kind === "svg" ? "svg" : "html"}`;
-            const blob = new Blob([/** @type {BlobPart} */ (rendered.body)], { type: rendered.mediaType });
-            if (kind !== "print") {
-                if (deliver(blob, { kind, fileName: file, doc, onExport })) {
-                    announce(fill(labels.toastExported, { file }));
+            // the print's frame, taken in the click before anything is awaited (print-frame.js). With
+            // the modules loaded, what is awaited is resolved already (render() is async, its work is
+            // not), so print() comes in the microtasks right after the click's listener, still inside
+            // the click's dispatch; a click before the modules have loaded prints after it
+            const slot = kind === "print" && root.current ? takePrintFrame(root.current) : null;
+            let printing = false;
+            try {
+                const [report, echarts] = reportModules ?? (await loadReport(/** @type {() => Promise<any>} */ (loadECharts)));
+                const chart = chartRef.current;
+                // the chart's size on the screen, when it is drawn
+                const size = chart ? { width: clampSize(chart.getWidth()), height: clampSize(chart.getHeight()) } : undefined;
+                const rendered = await report.render(result.view, result.encoded, {
+                    format: kind === "svg" ? "svg" : "html",
+                    echarts,
+                    locale,
+                    trusted: true,
+                    labels: labels.core,
+                    ...(limits ? { limits } : {}),
+                    timeZone: result.timeZone,
+                    ...(title ? { title } : {}),
+                    ...(source ? { source } : {}),
+                    ...(size ? { size } : {}),
+                    ...reportTokens(root.current, report, echarts, kind === "html"),
+                    // the host's fixed colours, as the light chart draws them (a file is light)
+                    ...(echarts.colorMapFor(colorMap, "light") ? { colorMap: echarts.colorMapFor(colorMap, "light") } : {}),
+                    chartEmbed: kind === "print" ? "inline" : "image"
+                });
+                const file = `${base}.${kind === "svg" ? "svg" : "html"}`;
+                const blob = new Blob([/** @type {BlobPart} */ (rendered.body)], { type: rendered.mediaType });
+                if (kind !== "print") {
+                    if (deliver(blob, { kind, fileName: file, doc, onExport })) {
+                        announce(fill(labels.toastExported, { file }));
+                    }
+                    return;
+                }
+                // the host may print itself (a PDF on its server): it gets the report first
+                if (onExport?.({ kind, fileName: file, blob }) === false) {
+                    return;
+                }
+                printing = true;
+                if (!slot || !(await printHtml(/** @type {string} */ (rendered.text), slot))) {
+                    announce(labels.toastPrintBlocked, { tone: "error" });
                 }
                 return;
+            } finally {
+                // no print came of it (the host took the report, or it failed): its frame goes
+                if (slot && !printing) {
+                    dropPrintFrame(slot);
+                }
             }
-            // the host may print itself (a PDF on its server): it gets the report first
-            if (onExport?.({ kind, fileName: file, blob }) === false) {
-                return;
-            }
-            if (!root.current || !(await printHtml(/** @type {string} */ (rendered.text), root.current))) {
-                announce(labels.toastPrintBlocked, { tone: "error" });
-            }
-            return;
         }
-        const m = exporters ?? (await loadExporters());
+        const m = exportModule.now() ?? (await loadExporters());
         const grid = toGrid(result, { locale, labels: labels.core, limits });
         if (kind === "copy-table" || kind === "copy-json") {
             const json = kind === "copy-json";

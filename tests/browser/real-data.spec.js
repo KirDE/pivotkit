@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { readSheet } from "read-excel-file/node";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, chips, expect, openLevel, tableRows, test } from "./fixtures.js";
+import { chipMenu, chips, expect, expectChartType, openLevel, tableRows, test } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
@@ -36,9 +36,15 @@ async function row(page, label) {
     return rows.find((r) => r.includes(label));
 }
 
+/**
+ * Opens the playground on `query` and waits until the data set is loaded: a real data set's snapshot
+ * is a chunk of its own, and until it arrives the report is only its skeleton (a .pk-root too). A
+ * test that read the table then, or opened the next page, saw no table or aborted the chunk's import.
+ */
 async function open(page, query) {
     await page.goto(`?${query}`);
     await expect(page.locator(".pk-root")).toBeVisible();
+    await expect(page.getByTestId("skeleton")).toHaveCount(0);
 }
 
 test.describe("weather", () => {
@@ -56,6 +62,8 @@ test.describe("weather", () => {
         const ranked = Object.entries(Object.groupBy(weather, (x) => x.City))
             .map(([city, list]) => [city, avg(list.map((x) => x["Sunshine h"]))])
             .sort((a, b) => b[1] - a[1]);
+        // the third and the fourth differ: a tie at the cut would make the top 3 depend on the order
+        expect(ranked[2][1]).not.toBe(ranked[3][1]);
         const rows = await tableRows(page);
         expect(rows.map((r) => r[0])).toEqual([...ranked.slice(0, 3).map(([c]) => c), "Grand Total"]);
         expect(rows[0][1]).toBe(one(ranked[0][1]));
@@ -114,12 +122,11 @@ test.describe("countries", () => {
     });
 
     test("population per income group: chart and its table", async ({ page }) => {
-        // a window wide enough for the chart type's button (narrower, or with the Data button, it is in
-        // "More", after Views): the report without the Data button (import=off)
+        // the report without the Data button (import=off), as before the chart's settings moved to the tabs
         await page.setViewportSize({ width: 1440, height: 900 });
         await open(page, "data=countries&preset=3&import=off");
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
-        await expect(page.getByTestId("chart-type")).toContainText("Stacked bars");
+        await expectChartType(page, "Stacked bars", "stacked");
         await page.getByTestId("show-table").click();
         const r = await row(page, "2024");
         const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -139,6 +146,9 @@ test.describe("earthquakes", () => {
     test("the regions that shook most often, top 10", async ({ page }) => {
         await open(page, "data=earthquakes&preset=1");
         const ranked = Object.entries(Object.groupBy(quakes, (x) => x.Region)).sort((a, b) => b[1].length - a[1].length);
+        // the first is alone at the top, and no tie at the cut of the top 10
+        expect(ranked[0][1].length).toBeGreaterThan(ranked[1][1].length);
+        expect(ranked[9][1].length).toBeGreaterThan(ranked[10][1].length);
         const rows = await tableRows(page);
         expect(rows).toHaveLength(11);
         expect(rows[0]).toEqual([ranked[0][0], int(ranked[0][1].length), one(Math.max(...ranked[0][1].map((x) => x.Magnitude)))]);
@@ -368,6 +378,8 @@ test.describe("learning tasks", () => {
         await page.getByTestId("top-5").check();
         await expect.poll(async () => (await tableRows(page)).length).toBe(6);
         const ranked = Object.entries(Object.groupBy(weather, (x) => x.City)).map(([c, l]) => [c, avg(l.map((x) => x["Sunshine h"]))]).sort((a, b) => b[1] - a[1]);
+        // no tie at the cut
+        expect(ranked[4][1]).not.toBe(ranked[5][1]);
         expect((await tableRows(page)).map((r) => r[0])).toEqual([...ranked.slice(0, 5).map(([c]) => c), "Grand Total"]);
     });
 
@@ -425,15 +437,16 @@ test.describe("learning tasks", () => {
     });
 
     test("end of life: category as a heatmap; the median instead of the average", async ({ page }) => {
-        // a window wide enough for the chart type's button (narrower, or with the Data button, it is in
-        // "More", after Views): the report without the Data button (import=off)
+        // the report without the Data button (import=off), as before the chart's settings moved to the tabs
         await page.setViewportSize({ width: 1440, height: 900 });
         await open(page, "data=endoflife&preset=0&import=off");
         await page.getByTestId("field-menu-Category").click();
         await page.getByRole("menuitem", { name: "Add to Columns" }).click();
-        await page.getByTestId("chart-type").click();
+        // the chart's settings: on the tab Chart
+        await page.getByTestId("show-chart").click();
+        await page.getByTestId("view-settings").click();
         await page.getByTestId("chart-heatmap").click();
-        await expect(page.getByTestId("chart-type")).toHaveAccessibleName("Chart type: Heatmap");
+        await expectChartType(page, "Heatmap", "heatmap");
         // ECharts draws a heatmap with a slider on more than one canvas
         await expect(page.locator('[data-testid="pivot-chart"] canvas').first()).toBeVisible();
         await page.getByTestId("show-table").click();

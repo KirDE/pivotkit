@@ -53,39 +53,6 @@ export async function labelsOnTop(page, popover) {
     return out;
 }
 
-/**
- * Opens the zones of one report of several when they are folded, once the report has settled (as
- * openZones does for a page of one: the layout read twice, apart, before).
- */
-export async function openZonesIn(report) {
-    const root = report.locator(".pk-root");
-    let last = "";
-    await expect
-        .poll(async () => {
-            const now = String(await root.getAttribute("data-pk-layout"));
-            const same = now === last;
-            last = now;
-            return same;
-        }, { intervals: [250, 250, 250, 500] })
-        .toBe(true);
-    if (last === "compact") {
-        await report.getByTestId("layout-summary").click();
-    }
-    await expect(report.locator(".pk-zone").first()).toBeVisible();
-}
-
-/** Opens a toolbar menu of one report of several: its button, or its entry in "More" (toolbar() for a page of one). */
-export async function toolbarIn(report, testId) {
-    const own = report.getByTestId(testId);
-    if (await own.count()) {
-        await own.click();
-    } else {
-        await report.getByTestId("more").click();
-        await report.getByTestId(`more-${testId}`).click();
-    }
-    await expect(report.locator(".pk-popover")).toHaveCount(1);
-}
-
 /** Every form field of a report: its name, id and whether it has a label. */
 export const formFields = (report) =>
     report.locator("input, select, textarea").evaluateAll((els) =>
@@ -113,7 +80,8 @@ export async function everyTopic(page, report, open, seen) {
             continue;
         }
         await row.click();
-        await page.waitForTimeout(150);
+        // the topic's level is shown (openLevel in fixtures.js)
+        await expect(report.getByTestId(topic.replace(/^topic-/, "level-"))).toBeVisible();
         seen.push(...(await formFields(report)));
         while (await report.locator(".pk-popover").count()) {
             await page.keyboard.press("Escape");

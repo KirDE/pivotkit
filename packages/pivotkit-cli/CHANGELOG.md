@@ -6,11 +6,197 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.12.0`, `pivotkit-node` `^0.3.0`, `pivotkit-report` `^0.8.0` and
+  `pivotkit-xlsx` `^0.9.0`.
+- The Corporate template of `pivotkit example templates` sets `--pk-chart-tile-text`, the text on a
+  treemap's tiles ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+
+## [0.7.0] - 2026-11-26
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.11.0`, `pivotkit-node` `^0.2.0`, `pivotkit-report` `^0.7.0` and
+  `pivotkit-xlsx` `^0.8.0`.
+- The README says that a minor release of 0.x can break things, with links to Versioning and Upgrading.
+- The view of `pivotkit example weather` names its month grouping "Month" (`fieldLabels`), as the
+  live demo's start view does. The table's corner no longer reads "Date by month of year ·
+  2023–2025 combined", and the table's own CSV has the column "Month".
+
+## [0.6.0] - 2026-11-24
+
+### Fixed
+
+- `pivotkit example` and `writeNew` of `pivotkit-cli/files` write to file systems without hard
+  links, such as FAT, exFAT and some SMB mounts. They failed there.
+- With `--strict` and warnings only, the note says that `--strict` counts the warnings as errors. It
+  said "the view has errors", which the view did not have.
+- The help lists exit code 3, the sign-in has ended.
+- After `pivotkit help`, the completions for fish and PowerShell offer the command names too.
+- A usage error from Node's option parser has no full stop in front of the way to the help.
+- In remote mode, the `next:` line of `describe --suggest` quotes a filename with a space. Local mode
+  did that already. The line pastes as it is.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.10.0`, `pivotkit-report` `^0.6.0` and `pivotkit-xlsx` `^0.7.0`.
+- The command line's code moved from one file into modules of one concept each. Commands, options,
+  messages, exit codes and output stay the same.
+- **Breaking:** `--strict` refuses a view with a setting that pivotkit-core now reports as a warning:
+  a switch that is not `true` or `false` (`grandTotalRow: "no"`), a section that is not an object, or
+  a sort's `by` or `order` and a "show values as" `axis` of an unknown kind. It wrote the result
+  before, because pivotkit-core dropped these settings without a word. Fix the setting, or leave out
+  `--strict`.
+- **Breaking:** `render <view> --link <url>` and `describe <data> --data <other data>` are usage
+  errors (exit 2). One of the two inputs was left out without a word.
+- pivotkit-server no longer brings pivotkit-cli. To run `pivotkit-server cli` from an npm install,
+  install pivotkit-cli beside pivotkit-server (`npm install --global pivotkit-cli` for a global
+  install). The container image has it.
+- Depends on `pivotkit-node` `^0.1.0`, the new internal package that holds the file handling and the
+  REST contract. `pivotkit-cli/files` and `pivotkit-cli/rest` export the same names as before.
+- Remote mode reads Retry-After and the code of a failed connection through `pivotkit-node/net`,
+  shared with pivotkit-server. The messages and codes stay the same.
+- The words for a failed connection come from `NETWORK_FAILURES` of `pivotkit-node/net`. They stay the same.
+
+## [0.5.0] - 2026-11-22
+
+### Added
+
+- `--chart-type` takes `combo` and `treemap`, and the completions list them
+  ([chart types](https://pivotkit.eize.dev/use/charts/#chart-types), [#518](https://github.com/eizedev/pivotkit/issues/518)).
+- `pivotkit render --numbers full|shown` and `--flat-header`: csv and json numbers rounded to the
+  decimals the view shows, and a csv with one header row, as the services write them. They work on
+  local data and with a server. Without them, the output stays as it was: full precision and a
+  header row per column field ([#553](https://github.com/eizedev/pivotkit/issues/553)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.9.0`, `pivotkit-report` `^0.5.0` and `pivotkit-xlsx` `^0.6.0`.
+- **Breaking:** needs Node 24 or later. Node 22 is no longer supported
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+- A network error with a proxy variable set names `NODE_USE_ENV_PROXY=1`, or `--use-env-proxy` from
+  Node 24.5.0.
+
+### Fixed
+
+- Two runs that sign in at once never hold the refresh lock together. A run that read a crashed
+  run's lock as stale moved it aside to take it over, also when another run had just taken it over.
+  A third run could then get in beside that run. Now one run at a time takes a lock over, and only
+  while it is still stale ([#717](https://github.com/eizedev/pivotkit/issues/717)).
+- `pivotkit login`, `token` and `logout` send the user agent `pivotkit-cli/<version>` to the server
+  and its issuer, as the REST calls do. They sent Node's default `node`, or none to a loopback
+  address ([#628](https://github.com/eizedev/pivotkit/issues/628)).
+
+## [0.4.0] - 2026-11-18
+
+### Added
+
+- `pivotkit login` takes the client ID the server publishes (`rest.signIn.clientId`) when neither
+  `--client-id` nor `PIVOTKIT_CLIENT_ID` gives one, and says so. `pivotkit-cli/rest` exports
+  `SIGN_IN_CLIENT_FIELD` and `CLIENT_ID_SYNTAX` ([#486](https://github.com/eizedev/pivotkit/issues/486)).
+- The example views leave out the chart settings newer than 0.7 while they hold their default
+  (`tooltip`), so a 0.7 reader takes them without a warning ([#36](https://github.com/eizedev/pivotkit/issues/36), [#54](https://github.com/eizedev/pivotkit/issues/54)).
+- `pivotkit login --url <server> --client-id <id>` signs in at the server's sign-in provider with
+  the OAuth 2.0 device code flow. It keeps the refresh token in the system's keychain, else in a
+  file only you read. `pivotkit token` prints a fresh access token, and `pivotkit logout` removes
+  the sign-in, revoking the refresh token where the provider offers that
+  ([sign in](https://pivotkit.eize.dev/reference/cli/#sign-in), [#486](https://github.com/eizedev/pivotkit/issues/486)).
+- Exit code 3: `pivotkit token` says the sign-in has ended and `pivotkit login` is needed again.
+- `pivotkit-cli/rest` exports `resourceMetadataUrlOf`, the address of a server's sign-in metadata.
+- `--filter Field=Item` keeps the rows of one item: `--filter Country=Germany`. Given again for
+  the same field, it keeps each item. JSON and `@file.json` work as before ([#508](https://github.com/eizedev/pivotkit/issues/508)).
+- With layout flags and local data, an item of a text field that is none of its values is a
+  warning `itemUnknown` with the item meant. Number fields and server mode get only
+  `noRowsKept` ([#508](https://github.com/eizedev/pivotkit/issues/508)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.8.0`, `pivotkit-report` `^0.4.0` and `pivotkit-xlsx` `^0.5.0`.
+- `render --help` says the workbook holds the table and the chart is in html or svg. A chart view
+  rendered as xlsx warns `chartNotInXlsx` ([#360](https://github.com/eizedev/pivotkit/issues/360)).
+- The example views (`pivotkit example`) name the chart's `tooltip` setting, `"auto"`.
+
+- `--filter Revenue>1000`, `Country!=Germany` or `Country<>Germany` is a usage error that gives
+  the JSON filter it means. A value in neither form gets an example of each ([#508](https://github.com/eizedev/pivotkit/issues/508)).
+- `--values avg:Revenue` asks "did you mean average?", as do `mean`, `cnt`, `total`, `distinct`
+  and `stddev` ([#508](https://github.com/eizedev/pivotkit/issues/508)).
+- `itemCase` says "did you mean" once: pivotkit-core's message no longer names the item meant ([#508](https://github.com/eizedev/pivotkit/issues/508)).
+- pivotkit-core's internal limit helper words a file over its limit. The text stays the same
+  ([#509](https://github.com/eizedev/pivotkit/issues/509)).
+
+### Fixed
+
+- `--locale` that the runtime has no data for, such as `xx-XX`, is a usage error. Before, the
+  report took the machine's locale for it ([#552](https://github.com/eizedev/pivotkit/issues/552)).
+- `render --url` against a server without sign-in no longer says "with this token" when the
+  server refuses the file ([#512](https://github.com/eizedev/pivotkit/issues/512)).
+- `--url`: a 403 `NOT_ALLOWED` blames `results: true` only when the server refuses results. A
+  refusal of sent data or of a source shows the server's words without that hint
+  ([#562](https://github.com/eizedev/pivotkit/issues/562)).
+- `--format csv` in a locale whose own decimal mark is `٫` (`ar-EG`, `ar-SA`, `fa-IR`, `ur-IN`,
+  `ps-AF` and others) writes the decimal mark the locale uses with Latin digits, from pivotkit-core:
+  `9.6`, not `9٫6`, which parsers misread ([#478](https://github.com/eizedev/pivotkit/issues/478)).
+
+## [0.3.0] - 2026-11-16
+
+### Upgrading from 0.2
+
+What a script that runs `pivotkit` checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1316) has the details.
+
+- Usage errors end with `run "pivotkit <command> --help"` (was `see "pivotkit help <command>"`),
+  and unknown options and commands read `unknown option "--bogus"`. Scripts read the exit code or
+  `--json`, not the text.
+- `--json` errors may have the new `kind` `remote`, with `status` and `retryAfter`.
+- `writeNew` (`pivotkit-cli/files`) keeps parentheses in file names
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1309)).
+
+### Added
+
+- `pivotkit example templates` writes two print templates for the HTML report, Corporate (a company
+  header with a logo slot, your colours as `--pk-*` tokens, a footer with the details, always light)
+  and Minimal (title, chart, table and details, light or dark after the system), and says how to
+  render them over the `sales` example ([#368](https://github.com/eizedev/pivotkit/issues/368)).
+- `render`, `validate` and `describe` run on a pivotkit-server's source with `--url` (or
+  `PIVOTKIT_URL`) and `--source`; `pivotkit sources [id]` lists a server's sources or describes one.
+  The token comes from `--token-file` or `PIVOTKIT_TOKEN` and is never printed; https only (http for
+  loopback), no redirects, a time limit (`--timeout`) and size caps; a rendered file is written with
+  mode 0600. Options that act on local files are a usage error with a server, and `pivotkit help`
+  marks them "local only" ([#306](https://github.com/eizedev/pivotkit/issues/306)).
+- `--json`: a new error `kind`, `remote` (a server's problem, an answer that is none of a
+  pivotkit-server's, or a network error), with `status` and `retryAfter`.
+- `pivotkit-cli/rest`: what the REST service and its client agree on (`REST_BASE`, `SOURCE_ID`,
+  `TOKEN_SYNTAX`, `REST_ERRORS`, `PROBLEM_CODES`, `isLoopback`); `writeSafe` takes `mode`.
+- `pivotkit serve` says to use `pivotkit-server serve`.
+- `--param name=value` gives a server's source its parameters (render, validate, describe and
+  `pivotkit sources <id>`, which then asks `POST /sources/describe`); `pivotkit sources` marks a
+  source with required parameters `(needs: customer)`. A 401 is one line that says whether a token
+  was sent and from where; "render needs data" and the layout flags' message name `--source` too. A
+  missing parameter ends with "re-run with --param customer=acme", a refused value with "fix it with
+  --param customer=<value>"; a server's hints follow its words after a semicolon
+  ([#424](https://github.com/eizedev/pivotkit/issues/424)).
+
+### Changed
+
+- Usage errors end with `run "pivotkit <command> --help"` (was `see "pivotkit help <command>"`);
+  unknown options and commands read `unknown option "--bogus"`, quoted, as in pivotkit-server and
+  pivotkit-mcp. An option before the command says where it goes and `--json` names the command, not
+  the option. Run as `pivotkit-server cli`, the pointers name that. `--token-file` that is not there
+  says `--token-file missing.txt: not found`.
+- `writeNew`'s file names keep parentheses: a report pivotkit-server writes into `output.dir` under
+  the name "Orders (fake backend)" is `Orders (fake backend).pivotkit-out.xlsx`, not
+  `Orders -fake backend.pivotkit-out.xlsx`; `pivotkit render -o` writes the name it is given, as
+  before
+  ([#448](https://github.com/eizedev/pivotkit/issues/448)).
+- Depends on `pivotkit-core` `^0.7.0`, `pivotkit-report` `^0.3.0` and `pivotkit-xlsx` `^0.4.0`.
+
 ## [0.2.1] - 2026-11-14
 
 ### Upgrading from 0.2.0
 
-What a script that runs `pivotkit` checks; the [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#cli-0-6-1) has the details.
+What a script that runs `pivotkit` checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1476) has the details.
 
 - `--sheet` for data that is no workbook is a warning `ignoredOption` (exit 1 with `--strict`).
 - `-o` naming the data or the view file, `--save-view` naming the data file, `-o -` and, on Windows,
@@ -54,7 +240,7 @@ What a script that runs `pivotkit` checks; the [upgrade page](https://pivotkit.e
 
 ### Upgrading from 0.1
 
-What a script that runs `pivotkit` checks; the [upgrade page](https://pivotkit.eize.dev/getting-started/upgrading/#cli-0-6) has the details.
+What a script that runs `pivotkit` checks; the [upgrade page](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md?plain=1#L1539) has the details.
 
 - A view file or link that names a workbook's sheet the data lacks is exit 2 `NO_SHEET`, not a run on
   the first sheet.
@@ -164,7 +350,13 @@ First release.
   usage error instead of HTML in a `.pdf`.
 - An option that does nothing in the chosen format (`--width` with `csv`) is a warning `ignoredOption`.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.2.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.8.0...HEAD
+[0.8.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.7.0...pivotkit-cli@0.8.0
+[0.7.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.6.0...pivotkit-cli@0.7.0
+[0.6.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.5.0...pivotkit-cli@0.6.0
+[0.5.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.4.0...pivotkit-cli@0.5.0
+[0.4.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.3.0...pivotkit-cli@0.4.0
+[0.3.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.2.1...pivotkit-cli@0.3.0
 [0.2.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.2.0...pivotkit-cli@0.2.1
 [0.2.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.1.0...pivotkit-cli@0.2.0
 [0.1.0]: https://github.com/eizedev/pivotkit/releases/tag/pivotkit-cli@0.1.0

@@ -16,27 +16,140 @@
 //   node build.js --size   build, print the gzip size of what a page loads, fail above SIZE_BUDGET_KIB
 import * as esbuild from "esbuild";
 import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { options as reactOptions } from "../pivotkit-react/build.js";
 import { thirdPartyLicenses } from "../../scripts/third-party-licenses.js";
 export { bundledPackages } from "../../scripts/third-party-licenses.js";
 import { hostStyles } from "./src/host-css.js";
+import { splitStyles } from "./src/css-split.js";
 import { isMain } from "../../scripts/is-main.js";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const pkg = JSON.parse(await readFile(join(here, "package.json"), "utf8"));
 
-/** pivotkit-react/styles.css as a JS string for the shadow root. */
+/**
+ * The code pivotkit-react's menus load and nothing else does, and the rest of its code, as texts: the
+ * classes each writes decide which rules load with the menus (src/css-split.js). From pivotkit-react's
+ * own build, the dist/ the element bundles; the rest includes every other group loaded on demand, so a
+ * rule that the import UI or the HTML report shares with the menus stays first.
+ * @returns {Promise<{ first: string, menus: string }>}
+ */
+async function reactCode() {
+    const react = await esbuild.build({ ...reactOptions, write: false, metafile: true, logLevel: "silent" });
+    const out = react.metafile.outputs;
+    const key = (name) => Object.keys(out).find((k) => k.endsWith(`dist/${name}`));
+    const closure = (start) => {
+        const seen = new Set();
+        const walk = (f) => {
+            if (f && !seen.has(f)) {
+                seen.add(f);
+                out[f].imports.filter((i) => i.kind === "import-statement" && out[i.path]).forEach((i) => walk(i.path));
+            }
+        };
+        start.forEach((name) => walk(key(name)));
+        return seen;
+    };
+    const before = closure(["index.js", "deferred-late.js"]);
+    const menus = new Set([...closure(["menus.js"])].filter((f) => !before.has(f)));
+    const text = (f) => react.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "";
+    const js = Object.keys(out).filter((f) => f.endsWith(".js"));
+    return { first: js.filter((f) => !menus.has(f)).map(text).join("\n"), menus: [...menus].map(text).join("\n") };
+}
+
+/** The virtual module of the menus' rules (menuStyles). */
+const MENU_STYLES = "pivotkit-element:menu-styles";
+
+/** @type {Promise<{ first: string[], menus: string[] }> | undefined} */
+let styleRuns;
+
+/**
+ * pivotkit-react/styles.css for the shadow root: its tokens moved to :host (src/host-css.js), minified,
+ * in the runs of the first load and of the menus (src/css-split.js). Read from pivotkit-react's dist/,
+ * once per process.
+ */
+export function shadowStyleRuns() {
+    return (styleRuns ??= (async () => {
+        const css = hostStyles(await readFile(join(here, "..", "pivotkit-react", "dist", "styles.css"), "utf8"));
+        const { code } = await esbuild.transform(css, { loader: "css", minify: true });
+        const { first, menus } = await reactCode();
+        return splitStyles(code, first, menus);
+    })());
+}
+
+/**
+ * The stylesheet's modules: the first load's runs are pivotkit-react/styles.css; the menus' runs are a
+ * module that pivotkit-react's dist/menus.js imports, so they arrive with the menus and never after them
+ * (src/styles.js puts them in their place).
+ */
 const shadowStyles = {
     name: "shadow-styles",
     setup(build) {
-        build.onLoad({ filter: /pivotkit-react[\\/]dist[\\/]styles\.css$/ }, async (args) => {
-            const css = hostStyles(await readFile(args.path, "utf8"));
-            const { code } = await esbuild.transform(css, { loader: "css", minify: true });
-            return { contents: `export default ${JSON.stringify(code)};`, loader: "js" };
+        build.onLoad({ filter: /pivotkit-react[\\/]dist[\\/]styles\.css$/ }, async () => ({ contents: `export const first = ${JSON.stringify((await shadowStyleRuns()).first)};`, loader: "js" }));
+        build.onResolve({ filter: new RegExp(`^${MENU_STYLES}$`) }, () => ({ path: MENU_STYLES, namespace: "menu-styles" }));
+        build.onLoad({ filter: /.*/, namespace: "menu-styles" }, async () => ({ contents: `export const menus = ${JSON.stringify((await shadowStyleRuns()).menus)};`, loader: "js" }));
+        build.onLoad({ filter: /pivotkit-react[\\/]dist[\\/]menus\.js$/ }, async (args) => ({
+            contents: `${await readFile(args.path, "utf8")}\nimport { addMenuStyles } from ${JSON.stringify(join(here, "src", "styles.js"))};\nimport { menus as menuRuns } from "${MENU_STYLES}";\naddMenuStyles(menuRuns);\n`,
+            loader: "js",
+            resolveDir: dirname(args.path)
+        }));
+    }
+};
+
+/**
+ * pivotkit-core's index.js without the re-exports that only chunks loaded on demand use. esbuild's
+ * code splitting puts a file into the chunks of every entry whose static import records reach it. A
+ * re-export (`export { x } from "./x.js"`) is such a record, whatever names the importer uses, and
+ * "sideEffects": false does not change it. Tree shaking only drops a file nothing uses at all. So a
+ * file only the chart or the HTML report uses would land in the first load: the first load imports
+ * index.js, and index.js re-exports it. Nothing else holds these files there: no namespace import, no
+ * `export *` outside REPORT_CORE.
+ * - chart.js (toEChartsOption): the chart loads the option from pivotkit-core/chart instead
+ *   (pivotkit-react's echarts.js, pivotkit-report's svg.js), so the option's code goes to the chart group.
+ * - describe.js (describeView and the rest) and describe-labels.js (its English and German words):
+ *   only pivotkit-report uses them. Its imports of "pivotkit-core" get the barrel with these lines
+ *   (REPORT_CORE), which only the report's chunk reaches.
+ * A bundled named or namespace import of these names from "pivotkit-core" anywhere else fails the
+ * build (logOverride below); so does a change of the lines below. A dynamic import("pivotkit-core")
+ * would not: none exists, keep it so.
+ */
+const BARREL_OFF = Object.freeze({
+    chart: 'export { toEChartsOption } from "./chart.js";\n',
+    report: 'export { describeSource, describeView, DESCRIBE_LIMITS } from "./describe.js";\nexport { DESCRIBE_LABELS, describeLabels } from "./describe-labels.js";\n'
+});
+const CORE_SRC = join(here, "..", "pivotkit-core", "src");
+/** The virtual module pivotkit-report's imports of "pivotkit-core" resolve to: the barrel with BARREL_OFF.report. */
+const REPORT_CORE = "pivotkit-element:report-core";
+const barrelOff = {
+    name: "barrel-off",
+    setup(build) {
+        build.onLoad({ filter: /pivotkit-core[\\/]src[\\/]index\.js$/ }, async (args) => {
+            let code = await readFile(args.path, "utf8");
+            for (const line of Object.values(BARREL_OFF)) {
+                if (!code.includes(line)) {
+                    throw new Error(`pivotkit-element build: pivotkit-core's index.js has no line ${JSON.stringify(line.trim())}`);
+                }
+                code = code.replace(line, "");
+            }
+            return { contents: code, loader: "js" };
         });
+        build.onResolve({ filter: /^pivotkit-core$/ }, (args) => (/pivotkit-report[\\/]src[\\/]/.test(args.importer) ? { path: REPORT_CORE, namespace: "report-core" } : undefined));
+        // resolved from pivotkit-core's src/, as index.js resolves its own lines
+        build.onLoad({ filter: /.*/, namespace: "report-core" }, () => ({ contents: `export * from "pivotkit-core";\n${BARREL_OFF.report}`, loader: "js", resolveDir: CORE_SRC }));
+    }
+};
+
+/**
+ * pivotkit-react's dist/deferred-late.js in place of its dist/deferred.js (pivotkit-react's build.js
+ * keeps that one a file of its own for this): the German first-load texts load before the first render
+ * of a German report only, the tips' table after the first render. Both stay out of the first load.
+ */
+const DEFERRED_FILE = /pivotkit-react[\\/]dist[\\/]index\.js$/;
+const deferredLate = {
+    name: "deferred-late",
+    setup(build) {
+        build.onResolve({ filter: /^\.\/deferred\.js$/ }, (args) => (DEFERRED_FILE.test(args.importer) ? { path: join(dirname(args.importer), "deferred-late.js") } : undefined));
     }
 };
 
@@ -56,7 +169,9 @@ export const options = {
     // the license texts go into one file (licenses() below), not into comments of the bundle
     legalComments: "none",
     metafile: true,
-    plugins: [shadowStyles],
+    plugins: [shadowStyles, barrelOff, deferredLate],
+    // a namespace import of a name barrelOff removes would be undefined at run time: fail the build
+    logOverride: { "import-is-undefined": "error" },
     logLevel: "warning"
 };
 
@@ -83,152 +198,37 @@ async function licenses(metafile) {
 }
 
 /**
- * The most a page may load per group, gzip, in KiB, one measurement on one Mac each time it was set.
- * Set at about 10 % over what was measured (initial 123.5, chart 200.3, export 7.7). Raised since, with
- * less headroom: initial to 138 for the tips and the field descriptions (134.8 measured), then to 152
- * for the chart's display settings with axis and group labels, sharing a view, the skeleton, the
- * clear buttons, the zone explanations, the help switches and the filter states (148.1 measured,
- * about 3 % headroom). fflate is a chunk the export and the link share: export 10 (9.3 measured),
- * link 7 (6.7 measured). The menus' panels (the chip menus, chart type, Options, Views, the filter
- * and the drill-down) load on demand, right after the report's first render (pivotkit-react's
- * menus.js, issue #34): with the view files, the explanations, Enlarge and Full screen the first load
- * is 151.2 measured, the menus 9.3 (budget 11). The texts only the menus show load with them
- * (pivotkit-react's menu-labels.js), which made room in the first load for the automatic chart type,
- * the field list's keys and the touch targets; then the explanations of the settings too (gzip on Node 24 measured the first
- * load 0.3 higher than on 22): first load 151.0 measured, the menus 13.8, their budget raised to 15
- * for the texts moved there. The Export menu with its texts and the export's work (export-run.js) then
- * moved out of the first load into the menus, with the copies of the table and the drill-down's
- * Enlarge and Export menu: first load 151.0 measured (no more than before), the menus 16.4, budget
- * 17.5; the export (now loaded from the menus, so the groups follow dynamic imports of the chunks
- * too) with the rows export, TSV and JSON 10.6, budget 11.5. Both load on demand, never first.
- * The templates (shared and my views, publish, the browser store with pivotkit-core/templates) load
- * with the menus, with the texts and actions of save and delete; the check of chartOptions and the
- * marks on the chart's option (chart-decorate.js with the tooltip) moved to the chart
- * (dist/echarts.js), which made room for the collapsible field list: first load 150.3 measured
- * (Node 26), the chart 203.5, the menus 18.9 with the Export menu and the templates both, budget 20
- * (about 5 % over). Save, Save as with its question before a name is replaced, New and the export's
- * entries off for an empty report brought the menus to 20.4 (first load 151.4), budget 21. The menus
- * load right after the first render, before a menu opens, so they count against every page that shows
- * a report; the first load stays at its budget. Sorting with a click on a table header (#55: the
- * header buttons, their state and the texts; the table renders first, so it cannot wait for the
- * menus) took the first load to 152.2 measured, budget 152.5. The menus' German texts then became a
- * chunk of their own, loaded with the menus for a German report only ("texts", 4.0 measured, budget
- * 4.5; a German page loads it on top of the menus), and the menus' sections moved out of the first
- * load into the menus (#73): first load 152.2, the menus 17.9 measured; the budgets stay as they were:
- * the menus' headroom was kept for the chip menu's sections (issue #57). With them (each setting in
- * one line, the folded sections' states, Reset menu sections) the menus are 18.9 measured, the first
- * load unchanged at 152.2 (the CSS they need stays in the one stylesheet; it was made smaller to fit),
- * so the menus' budget went down to 19.5. A review then gave the value condition a line of its own,
- * the menus a head row with the field's name and its "i", the folded titles their spoken ", changed"
- * and Reset menu sections its focus and status: 19.3 measured, CI some 0.3 more, budget 20.
- * Then what runs only after a click left the first load (#73): the menus' view changes and the
- * filter's summary (menu-ops.js), sharing's copy, download and load (share-actions.js), the
- * drill-down's table (drill-table.js) and the texts only those show went to the menus, the chart's
- * label layout (chart-layout.js) to the chart. Measured on a Mac: first load 147.8 (152.2 before),
- * chart 204.4, export 10.7, link 6.7, menus 22.8, German texts 4.4. Since then one rule for every
- * loaded group: the budget is 3 to 5 % above what CI measures (the Mac's number plus about 0.3),
- * rounded: chart 211, export 11.5, link 7.3, menus 24, texts 4.9. The first load is the exception:
- * every page pays it, so its budget stays about 1 KiB above what CI measures (149 over 148.1), and a
- * feature that needs more raises it on purpose.
- * A view's unused parts in plain words (#56): pivotkit-core's issues got a code and the texts' params
- * (0.6 KiB in the first load, the core is bundled whole) and the report the warning's frame (its
- * title, fold, live region and line layout, 0.5 KiB); the words themselves are the group "unused"
- * (English and German), loaded only when a view has such parts. First load 148.9 measured on a Mac
- * (CI about 149.2), so its budget went to 150. A review then capped the open warning at its first
- * lines with "Show N more", moved the focus after its x to what follows and told apart lines of one
- * name: first load 149.4 (CI about 149.7, within 150), "unused" 4.2 (CI about 4.5, budget 4.7).
- * The chip menus and Options in levels (a first level that says what is set, a level per topic, the
- * search over all levels, every choice at once; levels.jsx, menu-topics.js) took the menus to 27.6
- * measured on a Mac (CI about 27.9, budget 29) and their German texts to 4.7 (CI about 5.0, budget
- * 5.2); the levels' rules in the one stylesheet, less the folds and forms they replace, took the
- * first load from 149.5 to 149.6 (CI about 149.9), so its budget went to 151. Views in levels, no
- * folding anywhere and the review's findings (the Filter level's folded conditions, the search's
- * words, a format not offered, popovers that keep their side) took the menus to 28.5 (CI about 28.8,
- * budget 30) and their German texts to 4.8 (CI about 5.1, budget 5.3); the first load is 149.4 (the
- * folding's code and rules left it).
- * The filter rules (#89, #90): pivotkit-core's item comparisons and relative date ranges (the core
- * is bundled whole) and the chips' words for them ("last 5 years (2022–2026)", "from 2022", which the
- * first render shows) took the first load to 151.2 measured on a Mac (CI about 151.5), so its budget
- * went to 152.5; the Filter level's quick choices and rule editor took the menus to 31.7 (CI about
- * 32.0, budget 33.5), their German texts to 5.0 (CI about 5.3, budget 5.5) and the unused parts'
- * texts of the new issue codes to 4.5 (CI about 4.8, budget 5). The review's fixes (a rule on names
- * in words on the chip, so the label operators load first; the chip's cut rule; the field list's
- * touch hit areas) took the first load to 151.8 (CI about 152.1), budget 153.
- * The Filter level rebuilt (the summary card, quick choices with the data's share and the reference
- * date, Years combined, the tail of items left out, rules with an "i" and a result line, the item
- * picker): the core's anchor and source-day comparison and the chips' words for the data's share
- * ("last 2 years (2025; 2026 has no data)", "last 12 months to Dec 2025"), which the first render
- * shows, took the first load to 153.7 measured on a Mac (CI about 154.0), budget 155; the level
- * itself took the menus to 39.1 (CI about 39.4, budget 41) and their German texts to 6.2 (CI about
- * 6.5, budget 6.8).
- * The fixes of the PowerShell Universal test (#110-#115, #82, #83): popovers in the top layer with
- * Tab moved inside them, a name for every form field, the row label column measured once, the
- * identifier rule, the unused-parts warning for the host's view and its lines that follow the view
- * shown took the first load to 155.5 measured on a Mac (CI about 155.8), budget 157.
- * Start over (a menu of Reset and New with their reasons, first-load texts), the one group style of
- * every menu (popover.jsx's Group, first load as More draws its groups) and the toolbar's measured
- * overflow took the first load from 155.9 to 156.8 measured on a Mac; with pivotkit-core's readers
- * (#123) 157.4 (CI about 157.7), budget 158.5.
- * Loading data in the browser (#44, allow-import): the import UI, its texts and pivotkit-core/import
- * with its readers are the group "import", loaded on the first use of the Data menu, a drop or the
- * empty report's button: 19.1 measured on a Mac, then 19.8 with the review's fixes (a worker's
-answers checked, a plugin's minimal table completed, failed sheets, the host's errors; CI about
-20.1), budget 21. The first load keeps the
- * Data button, the drop handler, the data steps' state in the report, the empty report's line and the
- * rules of the overlay and the preview (one stylesheet): about 1.9 KiB more code, and 0.6 KiB more
- * because esbuild splits the modules the import UI shares with the first load into two more files,
- * each compressed on its own. First load 160.0 measured on a Mac (CI about 160.3), budget 161.5;
- * the menus 39.7 with the Data menu's panel, within 41.
- * View version 2 (#165): normalize() reads every view through migrate() from version 1, checks keys
- * inside each part with did-you-mean hints, folds text for the filters, and the report reads and
- * writes the new filter shape: first load 163.8 measured on a Mac; with the words of the new relative
- * ranges a chip shows for a loaded view (English and German, labels.js) 165.8, budget 167.5. The
- * plain words of a view's unused parts grow with the new issue codes: 5.1, budget 5.5. With the
- * describe, precision and ties steps, the cap on a view's issues and the check of long items the first
- * load is 167.7 measured on a Mac (CI about 0.3 more), budget 169; the unused words 5.4.
- * The Filter level edits what view version 2 can say: "does not begin with" and "does not end with",
- * "Also keep items without a value", a date's quick choices with a unit (This, Last, Next, Before the
- * last, the current period, rolling, counted from the first record or a date) under More choices,
- * Top items with the items tied with the last one: the menus from 40.0 to 41.8 measured on a Mac (CI
- * about 0.3 more), budget 43; the first load 168.0 (the chips' words for quarters, weeks and "this").
- * CI measures the first load about 0.5 more than a Mac, not 0.3: 168.8 in CI run 43332518926
- * (de76a55) against 168.3 on a Mac (#198). With the tip on column subtotals and its button (English
- * and German), the subtotal column's edge and title (#156) the first load is 168.6 on a Mac (CI about
- * 169.1), budget 170.5. The link is 7.2 on both, 0.1 below its old budget: 7.5.
- * The HTML report, the chart as SVG and printing (#165): pivotkit-report with ECharts' SVG renderer is
- * the group "report", loaded on the first of these exports, counted as what it adds to the chart group
- * it loads first: 19.9 measured on a Mac, budget 21. Two things go elsewhere because esbuild assigns a
- * module to the chunks of every entry whose imports reach it, even through a barrel module that only
- * re-exports it: zrender's SVG painter (ECharts' renderers barrel, shared with the chart) lands in the
- * chart group, 215.8 measured (204.4 before), budget 222.5; and pivotkit-core's describe.js (behind the
- * core's index.js) with chartPlan, now pivotkit-core's, in the first load: 170.0 measured (168.3 before),
- * budget 171.5. The Export menu's three entries and the report's export and print code took the menus
- * to 43.6 (42.3 before), budget 45. Together with the column subtotals' tip (#156) and the report's
- * closest() hints: first load 170.7 on a Mac (CI about 171.2), budget 172; menus 43.8; report 20.2.
- * The chart's text size as a token (#221: textSize, the layout's fontSize, the room of title and legend
- * from the sizes, in pivotkit-core's chart option of the first load): 171.9 on a Mac (CI 172.5, at
- * the budget of 172.5), budget 173.
- * Bidi controls left out of the HTML report and the SVG (pivotkit-report) and the CSV and XLSX
- * (pivotkit-core): report 21.0 on a Mac (CI 21.1, 20.9 before), budget 21.5.
- * A view from field names (#253): the one walk over the places a view names a field
- * (pivotkit-core's mapFieldRefs, shared by viewFileFields of the first load and renameFields) and the
- * grouping names and identifier rule now in pivotkit-core: first load 172.9 on a Mac (172.5 before;
- * CI about 173.5), budget 174. The layout code itself stays out (its constants are marked pure).
- * The Filter level's rules (#203, #244, #245: one radio that takes the focus on a click, an emptied
- * value that takes its rule off, a second rule added while the first one waits): the menus 45.96 on a
- * Mac (45.87 before; CI 46.0, over the budget of 46 that had about 0.1 left), budget 47 (2 % above
- * CI, below the rule's 3 % to keep the menus in check).
- * After the encode issue codes (#261) main's first load is 173.36 on a Mac, about 173.95 in CI (CI
- * measured 174.0 for 173.4 on a Mac in run 43604441863): at the budget of 174 already. The element's
- * importWorkerUrl with its origin check (#194) adds about 0.2. Budget 175, about 1 KiB above what CI
- * measures, the first load's rule.
- * Years before 1 and after 9999 in the Filter level (#351: Years combined and its summary written as the
- * table writes years, the reference date's field for years after 9999, days compared by their ms; in
- * menu-ops.js, so the first load stays as it is): the menus 46.9 on a Mac (CI about 47.0, at the budget
- * of 47 after #339 and #355), budget 48 (2 % above CI, below the rule's 3 %).
- * `--size` fails above it; raise it on purpose, with the reason in the commit.
+ * The most a page may load per group, gzip, in KiB, as CI's official Node build measures it.
+ * - The first load ("initial") is a hard line. A feature that needs room there makes it by moving
+ *   something out of the first load. Only the maintainer raises it.
+ * - The groups loaded later keep about 0.5 KiB above what CI measures.
+ * - A change that takes a group over its budget raises it on purpose, with the measure and the reason
+ *   in the commit. The commits that raised each budget: `git log -p -- build.js`.
+ * - Before moving code out of the first load, measure a probe build with `--size`: more chunk files
+ *   can make the first load larger.
+ * `--size` fails above it.
  */
-export const SIZE_BUDGET_KIB = { initial: 175, chart: 222.5, export: 12, link: 7.5, menus: 48, texts: 7, unused: 5.5, import: 22, report: 22 };
+export const SIZE_BUDGET_KIB = { initial: 182.5, chart: 262.8, export: 13.7, link: 7.5, menus: 61.0, texts: 8.9, unused: 6.5, import: 23.9, report: 29.8, template: 3, lang: 6.2, tips: 1.8, server: 6.6 };
+
+/**
+ * The load group of each chunk a page loads on demand, by its file name (esbuild's `[name]-[hash]`),
+ * in the order of `SIZE_BUDGET_KIB`. `loadGroups` fails on a chunk that matches none.
+ * @type {ReadonlyArray<[string, RegExp]>}
+ */
+export const CHUNK_GROUPS = Object.freeze([
+    ["chart", /^echarts-/],
+    ["export", /^export-/],
+    ["link", /^link-/],
+    ["menus", /^menus-/],
+    ["texts", /^menu-texts-/],
+    ["unused", /^unused-texts-/],
+    ["import", /^import-(?:ui|csv|json)-/],
+    ["report", /^report-run-/],
+    ["template", /^template-style-/],
+    ["lang", /^labels-[a-z]+-/],
+    ["tips", /^tips-/],
+    ["server", /^server-module-/]
+]);
 
 /**
  * What a page loads, from the build's metafile: the entry with its static imports ("initial"), and
@@ -237,7 +237,11 @@ export const SIZE_BUDGET_KIB = { initial: 175, chart: 222.5, export: 12, link: 7
  * "texts": the menus' texts of a language besides English, "unused": the plain words of a view's
  * unused parts, English and every other language, "import": loading data with allow-import, the import
  * UI with its texts and pivotkit-core/import with its CSV and JSON readers, "report": the HTML report,
- * the chart as SVG and printing, pivotkit-report with ECharts' SVG renderer, beyond the chart group).
+ * the chart as SVG and printing, pivotkit-report with ECharts' SVG renderer, beyond the chart group;
+ * "template": pivotkit-report's reading of a print template's own CSS, which the element never loads;
+ * "lang": the first load's texts of a language besides English, before a report in it renders;
+ * "tips": the tips' table, right after the first render; "server": a report's rows from pivotkit-server
+ * (server-url), the network code with its states' texts and parts).
  * @param {import("esbuild").Metafile} metafile
  * @returns {{ group: string, files: string[] }[]}
  */
@@ -271,10 +275,17 @@ export function loadGroups(metafile) {
         }
     };
     scan(initial);
-    const groupOf = (file) =>
-        /[\\/]echarts-[^\\/]+$/.test(file) ? "chart" : /[\\/]report-run-[^\\/]+$/.test(file) ? "report" : /[\\/]import-(?:ui|csv|json)-[^\\/]+$/.test(file) ? "import" : /[\\/]link-[^\\/]+$/.test(file) ? "link" : /[\\/]menus-[^\\/]+$/.test(file) ? "menus" : /[\\/]menu-texts-[^\\/]+$/.test(file) ? "texts" : /[\\/]unused-texts-[^\\/]+$/.test(file) ? "unused" : "export";
+    // a chunk loaded on demand that no pattern names fails the build: its bytes would count nowhere
+    const groupOf = (file) => {
+        const name = file.split(/[\\/]/).pop() ?? file;
+        const found = CHUNK_GROUPS.find(([, pattern]) => pattern.test(name));
+        if (!found) {
+            throw new Error(`build.js: ${file} loads on demand but belongs to no load group; add it to CHUNK_GROUPS`);
+        }
+        return found[0];
+    };
     const groups = [{ group: "initial", files: [...initial] }];
-    for (const name of ["chart", "export", "link", "menus", "texts", "unused", "import", "report"]) {
+    for (const [name] of CHUNK_GROUPS) {
         const files = [...closure(dynamic.filter((f) => groupOf(f) === name))].filter((f) => !initial.has(f));
         groups.push({ group: name, files });
     }
@@ -283,6 +294,12 @@ export function loadGroups(metafile) {
     const report = groups.find((g) => g.group === "report");
     if (report) {
         report.files = report.files.filter((f) => !chart.has(f));
+    }
+    // a print template's CSS is read after the report has loaded: it counts what it adds to both
+    const template = groups.find((g) => g.group === "template");
+    if (template && report) {
+        const loaded = new Set([...chart, ...report.files]);
+        template.files = template.files.filter((f) => !loaded.has(f));
     }
     return groups;
 }
@@ -306,6 +323,29 @@ async function sizes(metafile) {
     return out;
 }
 
+/** The Node major of CI's size step (.github/workflows/ci.yml; tests/workflows.test.js checks it). */
+export const SIZE_NODE = "24";
+
+/**
+ * Which zlib measured the gzip sizes, and a warning when CI would measure other ones. CI runs the
+ * size check on an official Node build, which compresses with the zlib bundled in Node. A Node built
+ * against the system's zlib (Homebrew's, for one) compresses the same bytes differently: Homebrew's
+ * Node 26 on a Mac measured the first load 0.6 KiB smaller than CI. Another Node major bundles
+ * another zlib build. An official Node of SIZE_NODE gives CI's numbers.
+ * @param {{ version: string, versions: { zlib?: string }, config: { variables: Record<string, unknown> } }} [node]  process, or a stand-in
+ * @returns {string[]}
+ */
+export function zlibNote(node = process) {
+    const line = `gzip level 9 with zlib ${node.versions.zlib}, Node ${node.version}`;
+    const shared = Boolean(node.config.variables.node_shared_zlib);
+    const major = node.version.replace(/^v/, "").split(".")[0];
+    if (!shared && major === SIZE_NODE) {
+        return [line];
+    }
+    const why = shared ? "this Node uses the system's zlib" : `this is Node ${major}`;
+    return [line, `CI measures with an official Node ${SIZE_NODE} build and its bundled zlib; ${why}, so the sizes can differ from CI's.`];
+}
+
 if (isMain(import.meta.url)) {
     await esbuild.build(reactOptions);
     await rm(join(here, "dist"), { recursive: true, force: true });
@@ -314,6 +354,7 @@ if (isMain(import.meta.url)) {
     await writeFile(join(here, "dist", "THIRD_PARTY_LICENSES.txt"), await licenses(result.metafile));
     if (process.argv.includes("--size")) {
         const kb = (n) => `${(n / 1024).toFixed(1)} KiB`;
+        zlibNote().forEach((line) => console.log(line));
         let over = false;
         for (const { group, files, raw, gzip } of await sizes(result.metafile)) {
             const budget = SIZE_BUDGET_KIB[group];

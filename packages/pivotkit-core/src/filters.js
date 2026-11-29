@@ -1,6 +1,6 @@
 /*
  * Filters, one table entry per type: the field types it works on, its keys, how normalize() reads it
- * from a view and how the pivot applies it. A new filter type is one entry here (see CONTRIBUTING.md,
+ * from a view and how the pivot applies it. A new filter type is one entry here (see packages/pivotkit-core/AGENTS.md,
  * "Adding a view feature").
  *
  * Every filter has one shape: { field, type, ..., not?, blanks? }. `not` inverts which items with a
@@ -25,8 +25,9 @@
  *   it); a field off the axes is grouped on its own. They run outer levels first, each on the rows
  *   the previous one left.
  *
- * Top N keeps exactly N groups per parent. Ties are broken by the order of first appearance in the
- * data, so a tie at the cut keeps the group seen first (Excel may keep all tied items).
+ * Top N keeps exactly N groups per parent, unless `ties` is "all". Ties are broken by the order of
+ * first appearance in the data, so a tie at the cut keeps the group seen first (Excel may keep all
+ * tied items).
  */
 
 import { labelOf } from "./labels.js";
@@ -163,7 +164,7 @@ export function relativeDateRange(unit, count, options) {
     if (whole(from) && whole(to)) {
         return { from: Number.isFinite(from) ? isoDay(from) : null, to: isoDay(to - MS_PER_DAY) };
     }
-    const minute = (ms) => new Date(ms).toISOString().slice(0, 16);
+    const minute = (ms) => new Date(ms).toISOString().slice(0, -8);
     return { from: Number.isFinite(from) ? minute(from) : null, to: minute(to - 1) };
 }
 
@@ -191,7 +192,7 @@ function anchorText(anchor) {
     if (!isDateMs(ms)) {
         return null;
     }
-    return ms % MS_PER_DAY === 0 ? isoDay(ms) : new Date(ms).toISOString().slice(0, 19);
+    return ms % MS_PER_DAY === 0 ? isoDay(ms) : new Date(ms).toISOString().slice(0, -5);
 }
 
 /**
@@ -256,16 +257,22 @@ export function readItem(f, item, path, ctx) {
 
 // ---- normalizers: (raw entry, spec so far, field, path, ctx, view) -> spec or undefined ----
 
+/** A filter's `not`: true or false (default false); anything else is an error, and false is used. */
+function readNot(flt, path, ctx) {
+    const not = get(flt, "not");
+    if (not !== undefined && typeof not !== "boolean") {
+        ctx.issue(`${path}.not`, "not must be true or false", "filterNot", { value: shown(not) });
+    }
+    return not === true;
+}
+
 /**
  * `not` and `blanks` of an item filter into its spec: `not` a boolean (default false), `blanks` of
  * FILTER_BLANKS (default "exclude"; validate() warns when a filter leaves it out). Each that is not
  * one of them is an error and its default is used.
  */
 function notAndBlanks(flt, spec, path, ctx) {
-    const not = get(flt, "not");
-    if (not !== undefined && typeof not !== "boolean") {
-        ctx.issue(`${path}.not`, "not must be true or false", "filterNot", { value: shown(not) });
-    }
+    const not = readNot(flt, path, ctx);
     const blanks = get(flt, "blanks");
     if (blanks === undefined) {
         if (ctx.strict) {
@@ -274,7 +281,7 @@ function notAndBlanks(flt, spec, path, ctx) {
     } else if (!FILTER_BLANKS.includes(/** @type {string} */ (blanks))) {
         ctx.issue(`${path}.blanks`, `unknown blanks ${JSON.stringify(blanks)}`, "filterBlanks", { value: shown(blanks), ...ctx.suggest(blanks, FILTER_BLANKS) });
     }
-    return Object.assign(spec, { not: not === true, blanks: FILTER_BLANKS.includes(/** @type {string} */ (blanks)) ? blanks : "exclude" });
+    return Object.assign(spec, { not, blanks: FILTER_BLANKS.includes(/** @type {string} */ (blanks)) ? blanks : "exclude" });
 }
 
 /** `in`: the items to keep (with `not`, to drop); a blank is `blanks`, never an item. */
@@ -305,11 +312,7 @@ function normalizeIn(flt, spec, f, path, ctx) {
 
 /** `blank`: the blank items (with `not`, every other). */
 function normalizeBlank(flt, spec, _f, path, ctx) {
-    const not = get(flt, "not");
-    if (not !== undefined && typeof not !== "boolean") {
-        ctx.issue(`${path}.not`, "not must be true or false", "filterNot", { value: shown(not) });
-    }
-    return Object.assign(spec, { not: not === true });
+    return Object.assign(spec, { not: readNot(flt, path, ctx) });
 }
 
 /**
@@ -360,6 +363,12 @@ const unitOfField = (f, view) => (f.derived ? view.derived.find((d) => d.name ==
 /** Whether a filter's value is a calendar day (text), so a date grouping is compared by its source dates. */
 const byDay = (f) => typeof f.value === "string";
 
+/** A comparison written out, for the message of one that lacks its operator or value. */
+function compareExample(twin, dated) {
+    const [from, to] = dated ? ['"2025-01-01"', '"2025-12-31"'] : ["1000", "2000"];
+    return twin ? `"op": "between", "value": ${from}, "value2": ${to}` : `"op": ">=", "value": ${from}`;
+}
+
 /**
  * A comparison of the item itself: a number (also a grouping's key, year 2022, month 202503) or a
  * date, kept as its calendar day "2022-03-01". A date grouping takes a day too: then the source
@@ -397,7 +406,7 @@ function normalizeCompare(flt, spec, f, path, ctx, view) {
     const value2 = twin ? read(get(flt, "value2")) : null;
     if (!op || value === null || (twin && value2 === null)) {
         const hint = op || opIn === undefined ? {} : { value: shown(opIn), ...ctx.suggest(opIn, COMPARE_OPS) };
-        return ctx.issue(path, `needs an operator and ${twin ? "two values" : "a value"} of the ${f.type} field`, "filterCompareValue", { type: f.type, ...hint });
+        return ctx.issue(path, `needs an operator and ${twin ? "two values" : "a value"} of the ${f.type} field; the operators: ${COMPARE_OPS.join(", ")}; e.g. ${compareExample(twin, dated)}`, "filterCompareValue", { type: f.type, ...hint });
     }
     Object.assign(spec, { op, value }, twin ? { value2 } : {}, dated ? { precision } : {});
     return notAndBlanks(flt, spec, path, ctx);
@@ -512,11 +521,8 @@ function normalizeValue(flt, spec, _f, path, ctx, view) {
         const hint = op || opIn === undefined ? {} : { value: shown(opIn), ...ctx.suggest(opIn, COMPARE_OPS) };
         return ctx.issue(path, "needs an operator and a number", "filterValue", hint);
     }
-    const not = get(flt, "not");
-    if (not !== undefined && typeof not !== "boolean") {
-        ctx.issue(`${path}.not`, "not must be true or false", "filterNot", { value: shown(not) });
-    }
-    Object.assign(spec, { by, op, value, not: not === true });
+    const not = readNot(flt, path, ctx);
+    Object.assign(spec, { by, op, value, not });
     if (op === "between") {
         const value2 = finite(get(flt, "value2"));
         if (value2 === null) {

@@ -48,6 +48,8 @@
  * @typedef {import("./format.js").Formatter} Formatter
  * @typedef {import("./limits.js").Limits} Limits
  * @typedef {import("./labels.js").Labels} Labels
+ * @typedef {import("./describe-labels.js").DescribeLabels} DescribeLabels
+ * @typedef {import("./describe-labels.js").DescribeLabelsInput} DescribeLabelsInput
  * @typedef {import("./schema.js").SchemaFieldDefaults} SchemaFieldDefaults
  * @typedef {import("./errors.js").PivotkitErrorCode} PivotkitErrorCode
  * @typedef {import("./view-file.js").ViewFileMeta} ViewFileMeta
@@ -63,22 +65,24 @@ export { normalize, validate, migrate, emptyView, viewFields, VIEW_VERSION, VIEW
 export { computePivot } from "./pivot.js";
 export { findNode, cellRows } from "./tree.js";
 export { fieldItems } from "./items.js";
-export { dateUnitFor, suggestDateUnit } from "./derive.js";
+export { dateUnitFor, monthName, suggestDateUnit } from "./derive.js";
 export { relativeDateRange } from "./filters.js";
 export { MAX_DATE_MS, isDateMs } from "./time.js";
 export { foldText, MATCH_DEFAULTS } from "./text-match.js";
 export { closest, HINT_LIMITS } from "./hints.js";
-export { toGrid } from "./grid.js";
-export { autoChartType, toSeries, toEChartsOption } from "./chart.js";
-export { chartPlan, swapAxes, chartThemeFrom, CHART_COLORS } from "./chart-plan.js";
+export { numberRepeats, toGrid } from "./grid.js";
+export { autoChartType, toSeries } from "./chart-series.js";
+export { toEChartsOption } from "./chart.js";
+export { chartPlan, swapAxes, chartThemeFrom, CHART_COLORS, referenceLineRules, stacksToPercent, valueAddsUp } from "./chart-plan.js";
 export { createHistory } from "./history.js";
 export { formatter, isFormat } from "./format.js";
-export { aggregatorsFor } from "./aggregators.js";
+export { aggregatorsFor, AGGREGATOR_ALIASES } from "./aggregators.js";
 export { CATALOG } from "./catalog.js";
 export { describeSource, describeView, DESCRIBE_LIMITS } from "./describe.js";
-export { DEFAULT_LABELS, GROUPING_NAMES, REPORT_LABELS, fieldLabel, groupingName, reportLabels } from "./labels.js";
+export { DESCRIBE_LABELS, describeLabels } from "./describe-labels.js";
+export { DEFAULT_LABELS, GROUPING_NAMES, PLURAL_CATEGORIES, REPORT_LABELS, ROW_COUNT_TEXTS, fieldLabel, groupingName, pluralForm, reportLabels, withFieldLabels } from "./labels.js";
 export { fieldDefaultsFromSchema } from "./schema.js";
-export { DEFAULT_THEME } from "./defaults.js";
+export { COLOR_SCALES, DEFAULT_THEME } from "./defaults.js";
 export { ISSUE_CAP, LIMITS, OUTSIDE_LIMITS, outsideLimits } from "./limits.js";
 export { PivotkitError } from "./errors.js";
 export { linkFragment, linkParam, withLinkFragment } from "./link-fragment.js";

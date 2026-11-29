@@ -10,22 +10,33 @@
  *   const { result } = await present(context, "describe_source", { source: "sales" }, callerOf("none"));
  */
 
-export { createContext, callerOf, VERSION, TOKEN_ENV } from "./context.js";
-export { present, presentedInput, presentedOutput, renderFile, findingsText } from "./present.js";
-export { ConfigError, loadConfig, validateOptions, pathOf, restResourceOf, OPTION_KEYS, SERVER_LIMITS, COMPUTE_DEFAULTS, DEFAULT_ALGORITHMS, ENDPOINTS, REST_BASE, SOURCE_ID } from "./config.js";
+export { createContext, callerOf, VERSION } from "./context.js";
+export { present } from "./present.js";
+export { ConfigError, loadConfig, validateOptions, OPTION_KEYS, SERVER_LIMITS, COMPUTE_DEFAULTS, DEFAULT_ALGORITHMS } from "./config.js";
 export { POLICY_LEVELS, POLICY_DEFAULTS } from "./policy.js";
-export { createAuthCore, AuthRefusal, bearerOf, discover, scopesOf, profileOf, resourceMetadataUrlOf, TOKEN_MIN } from "./auth.js";
-export { allowedHosts, hostRefusal, clientAddress, LOCAL_HOSTS } from "./checks.js";
-export { createLimits, REQUEST_LIMITS } from "./limits.js";
-export { serveFetch, isLoopback, connectionLimitsOf, refusedText, GRACE_MS, CONNECTION_LIMITS, BODY_BYTES, SIGNED_IN, takeSignIn } from "./listen.js";
+export { groupRefusal } from "./auth.js";
+export { bodyBytesOf } from "./limits.js";
+export { serveFetch, BODY_BYTES, MAX_BODY_BYTES, peekSignIn, bodyCapOf } from "./listen.js";
+export { callerFields } from "./log.js";
+export { withRequestId, requestId, errorDetails, requestScopeFor } from "./request-id.js";
+export { offeredScopes } from "./scopes.js";
+export { readSecret, SecretError } from "./secrets.js";
+export { SECRET_REF } from "./options/shared.js";
 export { checkConfig } from "./check.js";
 export { OperationError } from "pivotkit-report/operations";
-export { optionsFrom, flagLines, httpFlags, SERVER_FLAGS, SHARED_FLAGS } from "./flags.js";
+export { SourceError, SOURCE_ERROR_CODES } from "./sources/run.js";
+export { CODE_DEFAULTS } from "./options/code.js";
 export { serve, createServerHandler, DEFAULT_PORT } from "./serve.js";
 
 /**
  * @typedef {import("./config.js").ServerOptions} ServerOptions
  * @typedef {import("./config.js").SourceOptions} SourceOptions
+ * @typedef {import("./sources/code.js").SourceCaller} SourceCaller
+ * @typedef {import("./sources/code.js").SourceLoad} SourceLoad
+ * @typedef {import("./sources/code.js").SharedSourceLoad} SharedSourceLoad
+ * @typedef {import("./sources/code.js").SourceVersion} SourceVersion
+ * @typedef {import("./sources/code.js").LoadResult} LoadResult
+ * @typedef {import("./sources/code.js").SourceParams} SourceParams
  * @typedef {import("./config.js").PolicyOptions} PolicyOptions
  * @typedef {import("./config.js").AuthOptions} AuthOptions
  * @typedef {import("./config.js").RestOptions} RestOptions
@@ -34,4 +45,5 @@ export { serve, createServerHandler, DEFAULT_PORT } from "./serve.js";
  * @typedef {import("./context.js").ServerContext} ServerContext
  * @typedef {import("./present.js").PresentOptions} PresentOptions
  * @typedef {import("./listen.js").FetchHandler} FetchHandler
+ * @typedef {import("./branding.js").Branding} Branding
  */

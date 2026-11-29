@@ -6,15 +6,23 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
+/** The colour tokens of a block: a #rrggbb, or another token's name for a var() of it. */
 function tokens(selector) {
     const start = css.indexOf(`${selector} {`);
     assert.ok(start !== -1, `no block ${selector}`);
     const block = css.slice(start, css.indexOf("}", start));
-    return Object.fromEntries([...block.matchAll(/(--pk-[\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
+    return Object.fromEntries([...block.matchAll(/(--pk-[\w-]+):\s*(?:(#[0-9a-fA-F]{6})\b|var\((--pk-[\w-]+)\);)/g)].map((m) => [m[1], m[2] ?? m[3]]));
 }
 
-const light = tokens(":where(.pk-root)");
-const dark = { ...light, ...tokens(':where(.pk-root[data-pk-theme="dark"])') };
+/** Each token's colour in a theme: a var() is read in that theme, as the browser resolves it. */
+function resolved(theme) {
+    const colour = (name, seen = 0) => (theme[name]?.startsWith("--") && seen < 10 ? colour(theme[name], seen + 1) : theme[name]);
+    return Object.fromEntries(Object.keys(theme).map((name) => [name, colour(name)]));
+}
+
+const lightTokens = tokens(":where(.pk-root)");
+const light = resolved(lightTokens);
+const dark = resolved({ ...lightTokens, ...tokens(':where(.pk-root[data-pk-theme="dark"])') });
 
 function luminance(hex) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -40,9 +48,49 @@ const UI = [["--pk-focus", "--pk-surface"], ["--pk-focus", "--pk-surface-2"], ["
     // the edge of a menu's text fields and selects
     ["--pk-input-border", "--pk-surface"], ["--pk-input-border", "--pk-surface-raised"], ["--pk-input-border", "--pk-surface-2"],
     // the rule between a menu's groups: More's groups have no titles, the rule is all that tells them apart (#128)
-    ["--pk-rule", "--pk-surface-raised"], ["--pk-rule", "--pk-surface"], ["--pk-rule", "--pk-surface-2"]];
+    ["--pk-rule", "--pk-surface-raised"], ["--pk-rule", "--pk-surface"], ["--pk-rule", "--pk-surface-2"],
+    // the sort marks of a header (#920), the sorted arrow and the up-down mark of any other: on the
+    // header, on a header pointed at, on a subtotal column's header and on the Grand Total's
+    ["--pk-sort-arrow", "--pk-surface-2"], ["--pk-sort-arrow", "--pk-surface-3"], ["--pk-sort-arrow", "--pk-total"], ["--pk-sort-arrow", "--pk-total-strong"],
+    ["--pk-sort-arrow-rest", "--pk-surface-2"], ["--pk-sort-arrow-rest", "--pk-surface-3"], ["--pk-sort-arrow-rest", "--pk-total"], ["--pk-sort-arrow-rest", "--pk-total-strong"]];
+
+const ZONES = ["--pk-zone-rows", "--pk-zone-columns", "--pk-zone-values", "--pk-zone-filters"];
+const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const hexOf = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+/** A zone's fill as styles.css mixes it (.pk-zone-fill): --pk-zone-tint of its colour in --pk-zone-tint-base. */
+function fillOf(theme, zone) {
+    const tint = Number(/--pk-zone-tint:\s*(\d+)%/.exec(css)?.[1]) / 100;
+    assert.ok(tint > 0, "no --pk-zone-tint");
+    const [colour, base] = [rgbOf(theme[zone]), rgbOf(theme["--pk-zone-tint-base"])];
+    return hexOf(colour.map((v, i) => v * tint + base[i] * (1 - tint)));
+}
 
 for (const [name, theme] of [["light", light], ["dark", dark]]) {
+    // the zones' colours are for icons only (#920): 4.6:1 on the table's header, 3:1 on their own fill;
+    // a field's name on the fill is text, the chip's controls and the sort arrow interface colours
+    test(`${name} theme: the zones' colours on the header and their fills; text, controls and the sort arrow on each fill`, () => {
+        for (const zone of ZONES) {
+            const fill = fillOf(theme, zone);
+            const pairs = [
+                [zone, theme["--pk-surface-2"], 4.6],
+                [zone, fill, 3],
+                ["--pk-text", fill, 4.5],
+                ["--pk-control-icon", fill, 3],
+                ["--pk-sort-arrow", fill, 3],
+                // the up-down mark of a header that sorts stands at the fill's end (#920)
+                ["--pk-sort-arrow-rest", fill, 3],
+                // the focus ring around a filled chip or header name
+                ["--pk-focus", fill, 3]
+            ];
+            // a value's name repeats over the Grand Total column, whose header is darker
+            if (zone === "--pk-zone-values") pairs.push([zone, theme["--pk-total-strong"], 4.6]);
+            for (const [fg, bg, least] of pairs) {
+                const ratio = contrast(theme[fg], bg);
+                assert.ok(ratio >= least, `${fg} on ${bg === fill ? `the fill of ${zone}` : bg}: ${ratio.toFixed(2)}`);
+            }
+        }
+    });
+
     test(`${name} theme: text 4.5:1 and interface colours 3:1`, () => {
         for (const [fg, bg] of TEXT) {
             const ratio = contrast(theme[fg], theme[bg]);
@@ -55,9 +103,9 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
     });
 }
 
-// the rules that tell a menu's groups and their subgroups apart (the chart's Display: Value labels,
-// Legend, Title) are drawn in a colour of 3:1 on the menu's surface, as the rule between groups (#128, #205)
-for (const selector of [".pk-section:not(:first-child)", ".pk-subsection + .pk-subsection"]) {
+// the rule that tells a menu's groups apart is drawn in a colour of 3:1 on the menu's surface (#128,
+// #205); the chart's Display settings are groups and levels too (#106), so they have no rule of their own
+for (const selector of [".pk-section:not(:first-child)"]) {
     test(`${selector}: its rule 3:1 on the menu in both themes`, () => {
         const start = css.indexOf(`${selector} {`);
         assert.ok(start !== -1, `no block ${selector}`);
@@ -70,3 +118,30 @@ for (const selector of [".pk-section:not(:first-child)", ".pk-subsection + .pk-s
         }
     });
 }
+
+// the colour scales the Highlight menu offers (pivotkit-core's COLOR_SCALES): a cell's text reads on
+// every step of each, in both themes. A cell mixes its colour into the surface (styles.css
+// .pk-td.pk-has-scale, its shares read from there), every step between the scale's colours too.
+test("the colour scales of the Highlight menu keep a cell's text 4.5:1 on every step, light and dark", async () => {
+    const { COLOR_SCALES } = await import("pivotkit-core");
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+    const mix = (a, b, t) => rgb(a).map((v, i) => v * t + rgb(b)[i] * (1 - t));
+    // the light rule first, then the dark one
+    const shares = [...css.matchAll(/\.pk-td\.pk-has-scale \{\s*background: color-mix\(in srgb, var\(--pk-cell-bg\) (\d+)%, var\(--pk-surface\)\)/g)].map((m) => Number(m[1]) / 100);
+    assert.equal(shares.length, 2, "the cells' mix rules were not found");
+    const keys = Object.keys(COLOR_SCALES);
+    assert.deepEqual(keys, ["blueOrange", "blueRed", "redGreen"]);
+    for (const key of keys) {
+        const colors = COLOR_SCALES[key];
+        for (const [theme, share] of [[light, shares[0]], [dark, shares[1]]]) {
+            for (let step = 0; step <= 20; step++) {
+                const t = (step / 20) * (colors.length - 1);
+                const i = Math.min(Math.floor(t), colors.length - 2);
+                const cell = hex(mix(hex(mix(colors[i + 1], colors[i], t - i)), theme["--pk-surface"], share));
+                const ratio = contrast(theme["--pk-text"], cell);
+                assert.ok(ratio >= 4.5, `${key} at ${step / 20} in ${theme === light ? "light" : "dark"}: ${ratio.toFixed(2)}`);
+            }
+        }
+    }
+});

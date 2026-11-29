@@ -30,6 +30,10 @@ export const en = {
         drillCopy: "The rows as the panel shows them, with a header row: tab-separated, pastes into Excel or Google Sheets as columns.",
         drillJson: "The rows as JSON objects, with the data's field names and raw values, for a program.",
         groupLabels: "With two or more fields in Rows: the outer field's items written once under the axis, below their categories.",
+        chartColors: "A switch shows or hides each series or slice. The colour beside it fixes its colour by name, in the view and in every chart that shows that name.",
+        tooltip: "Automatic: a bar, segment or point shows only itself. Between them, every series shows. Stacked sums and counts also show the total. All series: always every series of that category. Share in the tooltip adds the share of sums and counts: of the series' total with one series, of the category's total with several. Not for averages, values below zero or a category with one value left.",
+        stackPercent: "Each stack fills the axis; each part shows its share. Value labels show the share too. Only for sums and counts. A stack with parts below zero does not fill the axis, and one that adds up to nothing is left out.",
+        zoom: "A slider under the axis shows a part of the categories. Automatic: with more than 20 categories, or when the axis would leave out 3 names or more between two. The arrow keys move it once it has the focus. Off shows every category. Files and prints show every category.",
         labelPosition: "Outside: each slice's name and number next to it. Inside: the number on the slice, the names in the legend; outside when a donut's ring is too thin for it.",
         sharedView: "Only admins can change shared views.",
         valuesFilter: "Values are not filtered here: filter a field on Rows or Columns through its menu, or move a field to Filters."
@@ -42,10 +46,20 @@ export const en = {
     searchMenuShort: "Search in this menu (key /)",
     searchResults: "Results",
     searchNothing: "Nothing found. Try another word, or clear the search.",
+    searchMore: "Only the first {count} results are shown. Type more to narrow the search.",
+    // the menu of "+ Add" in a zone: a field there already, one that moves, a second value
+    addAlready: "Already in {zone}.",
+    addMoves: "Moves it from {zone}.",
+    addSecond: "Adds a second value of it.",
     // the topics of a field's menu and what they show when nothing is set
     sortByValue: "Sort by value",
     sortOldestShort: "Oldest",
     sortNewestShort: "Newest",
+    // back to the order of a new view (#917), and why it is greyed out
+    sortOrder: "Sort order",
+    sortDefault: "Default order",
+    sortIsDefault: "Already the default order.",
+    sortDefaultKeywords: "reset unsorted",
     filterTopic: "Filter",
     filterAll: "All",
     groupTopic: "Group",
@@ -60,6 +74,9 @@ export const en = {
     // more words the search of a menu finds an entry by
     showAsKeywords: "percent % share",
     nameKeywords: "rename label title",
+    // a field's own name in the report (#158)
+    fieldNameHint: "The table, the chart and the exports show this name.",
+    fieldNameReset: "Use the field's name",
     filterKeywords: "values pick choose rule rules condition range dates",
     formatDecimals: { one: "Number, {count} decimal", other: "Number, {count} decimals" },
     // the Filter level: what it keeps in words, what its buttons take away, its folded part
@@ -135,8 +152,8 @@ export const en = {
     pickItems: "Pick items",
     picksState: "{picked} of {total} picked",
     picksAll: "all {total} picked",
-    clear: "Clear",
-    clearPicks: "Clear picks",
+    clear: "Pick all again",
+    clearPicks: "Pick all again",
     rulesState: { one: "{count} rule", other: "{count} rules" },
     rulesNoneState: "No rules",
     removeAll: "Remove",
@@ -168,9 +185,9 @@ export const en = {
     rulesTitle: "Rules",
     ruleAnd: "and",
     addRule: "Add a rule",
-    addRuleItem: "Compare {field}",
-    addRuleTotal: "Compare its total",
-    addRuleName: "Rule on the name",
+    addRuleItem: "Filter by {field}",
+    addRuleTotal: "Filter by total",
+    addRuleName: "Filter by name",
     removeRule: "Remove this rule",
     rulesFull: "At most {max} rules per field.",
     ruleName: "The name",
@@ -192,6 +209,8 @@ export const en = {
     remove: "Remove field",
     // the hint of "Automatic" in the chart type menu: the type it draws for this view
     chartAutoNow: "Now: {type}",
+    // a chart type that needs more values than the report has (bars and lines need two)
+    chartNeedsValues: "Needs two values.",
     // the Views menu: the host's shared views, the user's own ("My views") and the browser store
     sharedViews: "Shared views",
     myViews: "My views",
@@ -270,16 +289,33 @@ export const en = {
         "duration:h": "Duration from hours",
         "duration:s": "Duration from seconds"
     },
+    // more words the search finds a format by
+    formatKeywords: { "number:0": "whole integer" },
     conditional: "Highlight",
     conditionalNone: "None",
+    // Highlight › Colour scale: its colours, low to high
+    scaleColors: "Colours",
+    scaleKeywords: "colour color scale palette",
+    scaleNames: { theme: "Theme colours, light to dark", blueOrange: "Low blue, high orange", blueRed: "Low blue, high red", redGreen: "Low red, high green" },
+    scaleRedGreenHint: "Some people cannot tell red and green apart. Blue and orange are easier.",
+    scaleOwn: "The view's own colours",
+    // the small menu at a clicked bar, point or slice of the chart (#53)
+    pointMenu: "Filter or open {name}",
+    pointRows: "Show the rows",
+    pointOnly: "Only {item}",
+    pointWithout: "Without {item}",
     colorScale: "Colour scale",
     dataBar: "Data bars",
     rename: "Name",
     sortOldest: "Oldest first",
     sortNewest: "Newest first",
     groupNone: "No grouping (every date and time)",
-    groupTimeline: "Along the time line",
-    groupCyclic: "Same period every year",
+    groupTimeline: "One item per period",
+    groupCyclic: "Same period, years combined",
+    // under the range when the field is filtered: what a new grouping does to the filter
+    groupClearsFilter: "Another grouping starts with every item; Undo brings the filter back.",
+    groupDataRange: {one: "Data before filters: {range} ({count} day)", other: "Data before filters: {range} ({count} days)"},
+    groupYearsTogether: {one: "{count} year together", other: "{count} years together"},
     unitHints: {
         year: "2025", yearQuarter: "Q1 2025", yearMonth: "Jan 2025", yearWeek: "2025-W03", day: "Jan 15, 2025",
         quarter: "Q1 of every year", month: "Jan of every year", week: "W03 of every year", weekday: "Mon to Sun", hour: "00:00 to 23:00",
@@ -303,12 +339,16 @@ export const en = {
     searchValues: "Search values",
     selectAll: "Select all",
     selectNone: "Select none",
+    // beside Select all and Select none in a field's Filter level, whose every tick applies at once
+    appliesAtOnce: "Applies at once",
     onlyThis: "Only",
     valuesShown: "{shown} of {total} values; search to find more",
-    conditionNumber: "Condition on the label",
-    conditionNone: "No condition",
+    conditionNumber: "Only if the name…",
+    conditionNone: "(any name)",
     conditionValue: "Text",
     selected: "{count} selected",
+    // every value ticked and no condition: the filter keeps everything
+    selectedAll: "All {count} selected · nothing filtered yet",
     // the Export menu
     exportDownload: "Download",
     exportCopy: "Copy",
@@ -321,10 +361,16 @@ export const en = {
     exportPrint: "Print or save as PDF…",
     exportPngNeedsChart: "Switch to Chart first.",
     exportNeedsField: "Add a field first.",
+    exportNeedsRows: "The data has no rows yet.",
     exportDataGroup: "Source data",
     exportDataCsv: "All rows as CSV (.csv)",
     exportDataJson: "All rows as JSON (.json)",
     copyTable: "Copy table",
+    copyChart: "Copy chart image",
+    toastChartCopied: "Chart copied as an image",
+    toastImageCopyBlocked: "This page does not allow copying the image.",
+    toastChartNotDrawn: "The chart is not drawn yet. Try again in a moment.",
+    downloadPng: "Download PNG",
     copyDataJson: "Copy data as JSON",
     toastTableCopied: "Table copied: tab-separated, pastes into Excel or Google Sheets as columns",
     toastDataCopied: "Data copied as JSON",
@@ -351,6 +397,8 @@ export const en = {
     // read after the state of a menu row when it is not the default (its dot)
     sectionChanged: ", changed",
     help: "Help",
+    // More's first entry: it opens Help
+    helpAndShortcuts: "Help and keyboard shortcuts",
     shortcutsTitle: "Keyboard shortcuts",
     // the keys of the shortcuts; "Mod" is Ctrl, or ⌘ on a Mac
     keys: { Mod: "Ctrl", Shift: "Shift", "Arrow keys": "Arrow keys", Enter: "Enter", Space: "Space", Escape: "Escape", F10: "F10" },
@@ -371,12 +419,71 @@ export const en = {
     chartTitle: "Title",
     chartTitleNone: "No title",
     smoothLines: "Smooth lines",
+    // the chart's reference lines (Average, Trend and Target are pivotkit-core's words, labels.core)
+    referenceLines: "Reference lines",
+    targetNone: "No target",
+    // the Reference lines row when none is on
+    linesOff: "Off",
+    // the switch for a dot with ▲ or ▼ at each series' highest and lowest value
+    linesExtremes: "High and low points",
+    targetPercent: "A percentage: type 25% or 0.25.",
+    targetPercent100: "A percentage: type 25 or 25%.",
+    // a bare number above 1 for a value shown as a share: {typed} as typed, {shown} what it means
+    targetPercentHigh: "{typed} is {shown}. Type {typed}% for {share}.",
+    targetRemove: "Remove the target",
+    // why a reference line is not offered (pivotkit-core's referenceLineRules notes)
+    linesNotes: {
+        noTotal: "These lines need a total. Switch to Bars, not stacked, to draw them.",
+        negative: "A stack with values below zero has no single total, so it gets no average and no trend.",
+        percentStack: "Every stack to 100 % is the same height, so it gets no lines.",
+        noTime: "A trend needs dates on Rows, in date order.",
+        byIndex: "Some categories have no date, so the trend counts them as evenly spaced.",
+        mixedUnits: "The values have different units, so one target does not fit them.",
+        table: "The lines show here once the chart is drawn."
+    },
     labelPosition: "Labels",
     labelPositionNames: { outside: "Outside", inside: "Inside" },
     axisLabels: "Axis labels",
     axisLabelNames: { auto: "Automatic", all: "All (slanted)", nth: "Every n-th" },
+    // horizontal bars write every name straight (#963)
+    axisLabelAllStraight: "All",
     groupLabels: "Group labels under the axis",
     groupLabelNames: { auto: "Automatic", on: "On", off: "Off" },
+    tooltip: "Tooltip",
+    tooltipNames: { auto: "Automatic", axis: "All series" },
+    zoom: "Zoom slider",
+    zoomNames: { auto: "Automatic", on: "On", off: "Off" },
+    stackPercent: "Stacked to 100 %",
+    shownSeries: "Entries",
+    // the search still finds Entries by its former name
+    shownSeriesKeywords: "series",
+    seriesShownOf: "{shown} of {count} shown",
+    chartAxis: "Axis",
+    chartLayout: "Layout",
+    tooltipShare: "Share in the tooltip",
+    // the line under a choice of Chart settings that says what it does (#916): what Automatic
+    // writes or where it puts the legend, by chart, Every n-th, All on horizontal bars, the trend
+    // and the share in the tooltip
+    chartNotes: {
+        none: "None; the tooltip shows the numbers.",
+        names: "Each slice's name.",
+        shares: "Each slice's share.",
+        treemap: "Each tile's name and value.",
+        heatmap: "The numbers, up to 200 filled cells, when the cells are large enough.",
+        legend: "Above, with two or more series.",
+        legendSlices: "Above.",
+        axis: "Straight if they fit, else slanted; every n-th if still too many.",
+        axisSide: "All if they fit, else every n-th.",
+        nth: "Straight, with gaps so none overlap.",
+        allStraight: "Every name, straight, even where they overlap.",
+        trend: "A straight line that best fits the values.",
+        share: "Sums and counts with their share of the total, such as 25%. Not for averages."
+    },
+    colorOf: "Colour of {name}",
+    colorDefault: "Default",
+    colorRemove: "Remove",
+    colorsNotShown: "Colours of names not shown",
+    seriesOnly: "The only series is always shown",
     defaultName: "Use the default name",
     // sharing a view (the Views menu): the group's title
     shareThisView: "Share this view",
@@ -385,6 +492,8 @@ export const en = {
     downloadView: "Download view (.pivotkit.json)",
     // said where a view leaves the report as a file, as JSON or as a link
     sharePrivacy: "A view holds the names of fields and, in its filters, the values chosen there: share it only where those may be seen.",
+    // before sharePrivacy, on a report with a server whose link keeps parameters
+    shareKeeps: "The link keeps {params}. Whoever opens it sees the data their own account may see.",
     loadView: "Open view file…",
     loadViewHint: "Paste a view file, a view as JSON or a link, or choose a .pivotkit.json file.",
     loadViewText: "View as JSON or link",
@@ -423,11 +532,21 @@ export const en = {
     collapseAllDone: "Every group is collapsed already.",
     groupsCollapsed: { one: "{count} group collapsed", other: "{count} groups collapsed" },
     groupsExpanded: { one: "{count} group expanded", other: "{count} groups expanded" },
-    // the chart type menu: how the chart is drawn
-    chartDisplay: "Display",
+    // Expand all and Collapse all in Chart settings › Layout, named by the fields of Rows (the table's
+    // Collapse all shows chartShowOnly as its hint); the plain words with one field in Rows
+    chartShowEach: "Show each {field}",
+    chartShowOnly: "Show {field} only",
+    chartShowDetails: "Show details",
+    chartShowTotals: "Show group totals only",
+    // Layout's row: how the groups of Rows show now
+    chartFoldEach: "Each {field}",
+    chartFoldOnly: "{field} only",
+    chartFoldSome: "Some groups collapsed",
     // what sharing and the exports said (share-actions.js, export-run.js)
     toastExported: "Exported {file}",
     toastLinkCopied: "Link copied",
+    // a report with a server: the parameters the copied link keeps in its address
+    toastLinkCopiedWith: "Link copied, with {params}",
     toastJsonCopied: "View copied as JSON",
     toastCopyFailed: "This page does not allow copying. Use “Download view” instead.",
     toastLinkTooLong: "This view is too large for a link. Use “Download view” instead."

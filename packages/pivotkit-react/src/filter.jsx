@@ -7,14 +7,15 @@
  * the report as it was.
  */
 
-import React, { useMemo, useState } from "react";
-import { LIMITS, fieldItems, fieldLabel } from "pivotkit-core";
+import React, { useContext, useMemo, useState } from "react";
+import { LIMITS, fieldLabel } from "pivotkit-core";
+import { LimitsContext, itemsOf } from "./limits-context.js";
 import { ClearInput } from "./clear-input.jsx";
 import { useFormName } from "./dom.js";
 import { Icon } from "./icons.jsx";
 import { fill } from "./labels.js";
 import { Popover } from "./popover.jsx";
-import { RULE_OPS, filtersOf, ruleOp, searchItems, selectedItems } from "./view-ops.js";
+import { RULE_OPS, filtersOf, isFiltered, ruleOp, searchItems, selectedItems } from "./view-ops.js";
 import { conditionKind, setItemFilter, setLabelFilter, textOn } from "./menu-ops.js";
 
 /** Values listed at once; the search finds the others. */
@@ -27,14 +28,15 @@ export const keyOf = (v) => JSON.stringify(v);
  * The values of a field to pick from: a search, Select all and Select none (of what the search
  * shows), and, in a part that scrolls (`children` after them), each value with its row count and
  * "Only". `selected` holds the keys (keyOf) of the values picked; `onChange` gets the next set. The
- * filter popover keeps it as a draft until Apply, the Filter level of a chip menu applies it at once.
+ * filter popover keeps it as a draft until Apply, the Filter level of a chip menu applies it at once
+ * and says so in `note`, beside Select all and Select none.
  * With `tail`, the items a rule leaves out (`isOut`) are taken out of the list and handed to `render`
  * with the row function, for a folded group at the end of the list (the Filter level; `searching`
  * says whether a search is on, which shows them); the group's markup is the caller's.
  * @param {{ items: Array<{ value: unknown, label: string, count: number, kept?: boolean }>, selected: Set<string>, onChange: (next: Set<string>) => void,
- *   labels: any, locale: string, autoFocus?: boolean, tail?: { isOut: (item: any) => boolean, render: (out: any[], row: (item: any) => React.ReactNode, searching: boolean) => React.ReactNode }, children?: React.ReactNode }} props
+ *   labels: any, locale: string, autoFocus?: boolean, note?: string, tail?: { isOut: (item: any) => boolean, render: (out: any[], row: (item: any) => React.ReactNode, searching: boolean) => React.ReactNode }, children?: React.ReactNode }} props
  */
-export function ValueList({ items, selected, onChange, labels, locale, autoFocus = false, tail, children }) {
+export function ValueList({ items, selected, onChange, labels, locale, autoFocus = false, note, tail, children }) {
     const [query, setQuery] = useState("");
     // one name for the list's checkboxes, as a form's list of choices has
     const name = useFormName();
@@ -92,6 +94,11 @@ export function ValueList({ items, selected, onChange, labels, locale, autoFocus
                 <button type="button" className="pk-action" onClick={() => setAll(false)} data-testid="select-none">
                     {labels.selectNone}
                 </button>
+                {note ? (
+                    <span className="pk-values-note" data-testid="values-note">
+                        {note}
+                    </span>
+                ) : null}
             </div>
             {/* the middle scrolls when the window is low; what is above and below it stays in view */}
             <div className="pk-filter-body">
@@ -108,11 +115,18 @@ export function ValueList({ items, selected, onChange, labels, locale, autoFocus
     );
 }
 
-function FilterBody({ view: current, base, field, encoded, locale, labels, commit, close }) {
+/**
+ * The filter's form: its values, its condition, Cancel and Apply. `onCancel`: what Cancel does (else
+ * `close`); `titled` false: no heading of its own (a menu's level has its title above it).
+ * @param {{ view: any, base?: any, field: string, encoded: import("pivotkit-core").Encoded, locale: string,
+ *   labels: any, commit: (v: object, note?: any) => void, close: () => void, onCancel?: () => void, titled?: boolean }} props
+ */
+export function FilterBody({ view: current, base, field, encoded, locale, labels, commit, close, onCancel, titled = true }) {
     // the view the filter applies to: the report's, or a draft with the field placed in Filters
     const view = base ?? current;
     const formName = useFormName();
-    const info = useMemo(() => fieldItems(encoded, field, { view, locale, labels: labels.core }), [encoded, field, view, locale, labels]);
+    const limits = useContext(LimitsContext);
+    const info = useMemo(() => itemsOf(encoded, field, { view, locale, labels: labels.core, limits }), [encoded, field, view, locale, labels, limits]);
     const all = useMemo(() => (info ? info.items.map((i) => i.value) : []), [info]);
     const [selected, setSelected] = useState(() => new Set(selectedItems(view, field, all).map(keyOf)));
     const label = filtersOf(view, field, ["text"])[0];
@@ -122,12 +136,15 @@ function FilterBody({ view: current, base, field, encoded, locale, labels, commi
         return null;
     }
     const name = fieldLabel(field, labels.core);
+    // the view Apply makes: the values ticked and the condition
+    const applied = () => setLabelFilter(setItemFilter(view, field, all.filter((v) => selected.has(keyOf(v))), all), field, op ? { op, value: text, on: textOn(encoded, field) } : null);
     const apply = () => {
-        let next = setItemFilter(view, field, all.filter((v) => selected.has(keyOf(v))), all);
-        next = setLabelFilter(next, field, op ? { op, value: text, on: textOn(encoded, field) } : null);
+        const next = applied();
         close();
         commit(next, { step: "filter", field: name });
     };
+    // the count says when Apply keeps every value of the field (no pick, no condition, no other rule)
+    const keepsAll = !isFiltered(applied(), field);
     // a condition the type has none for (a loaded view's) still shows, so it can be taken off
     const kind = conditionKind(encoded, view, field) ?? (label ? "text" : null);
     return (
@@ -139,8 +156,10 @@ function FilterBody({ view: current, base, field, encoded, locale, labels, commi
             }}
         >
             <div className="pk-popover-head">
-                <h3>{fill(labels.filterTitle, { field: name })}</h3>
-                <span className="pk-muted">{fill(labels.selected, { count: selected.size.toLocaleString(locale) })}</span>
+                {titled ? <h3>{fill(labels.filterTitle, { field: name })}</h3> : null}
+                <span className="pk-muted" data-testid="filter-selected">
+                    {fill(keepsAll ? labels.selectedAll : labels.selected, { count: selected.size.toLocaleString(locale) })}
+                </span>
             </div>
             <ValueList items={info.items} selected={selected} onChange={setSelected} labels={labels} locale={locale} autoFocus>
             {kind ? (
@@ -176,7 +195,7 @@ function FilterBody({ view: current, base, field, encoded, locale, labels, commi
             ) : null}
             </ValueList>
             <div className="pk-popover-foot">
-                <button type="button" className="pk-btn" onClick={close}>
+                <button type="button" className="pk-btn" onClick={onCancel ?? close} data-testid="filter-cancel">
                     {labels.cancel}
                 </button>
                 <button type="submit" className="pk-btn pk-primary" data-testid="filter-apply">

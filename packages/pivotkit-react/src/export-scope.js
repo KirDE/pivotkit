@@ -1,8 +1,11 @@
 /*
- * What the host's `exportData` lets out of the report: Source data in the Export menu, and which
- * columns the drill-down panel's exports hold (#259). Loaded with the menus: the Export menu, the
- * drill-down panel and the export read it when they are used, so the first load does not carry it.
+ * What the host's `exportData` lets out of the report: Source data in the Export menu, whether the
+ * drill-down panel copies and downloads its rows (#263), and which columns those hold (#259).
+ * Loaded with the menus: the Export menu, the drill-down panel and the export read it when they are
+ * used, so the first load does not carry it.
  */
+
+import { warnOnce } from "./warn-once.js";
 
 /**
  * @typedef {boolean | { columns?: string[] }} ExportDataOption
@@ -14,8 +17,8 @@
 
 /**
  * The host's `exportData` against the data's own columns (not the derived fields a view adds):
- * - off (false, absent, or a shape it does not know): no Source data; the drill-down's exports as
- *   they are, every column;
+ * - off (false, absent, or a shape it does not know): no Source data; the drill-down's exports
+ *   only with the host's `drillDownExport` (drillExportOn), every column;
  * - `{ columns }` that is no list (`"Region"`, a function): both off, as an empty list, so a mistake
  *   hands out nothing;
  * - true or `{}`: Source data with every column;
@@ -48,6 +51,21 @@ export function dataExportOf(exportData, names) {
 }
 
 /**
+ * Whether the drill-down panel offers its copies and downloads: with `exportData` on and a column
+ * left, or with `drillDownExport` while `exportData` is off (#263). `drillDownExport` never widens
+ * the host's columns: none left stays off.
+ * @param {DataExport} scope  dataExportOf's answer
+ * @param {{ drillDownExport?: boolean }} [options]
+ * @returns {boolean}
+ */
+export function drillExportOn(scope, { drillDownExport = false } = {}) {
+    if (scope.columns) {
+        return scope.columns.length > 0;
+    }
+    return scope.source || drillDownExport === true;
+}
+
+/**
  * The places of the wanted columns among `names`, in the wanted order, matched case-insensitively as
  * pivotkit-core's exporters match them; a name not there is left out, each column once.
  * @param {string[]} names
@@ -67,9 +85,6 @@ export function pickColumns(names, wanted) {
     }
     return picked;
 }
-
-/** What the console was told already, so a host's mistake is said once per page. */
-const warned = new Set();
 
 /**
  * dataExportOf against the data shown (its columns without derived fields), with the host's names
@@ -92,12 +107,4 @@ export function dataExportFor(exportData, encoded) {
         }
     }
     return scope;
-}
-
-/** @param {string} text */
-function warnOnce(text) {
-    if (!warned.has(text)) {
-        warned.add(text);
-        console.warn(text);
-    }
 }

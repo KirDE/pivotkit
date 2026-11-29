@@ -6,8 +6,9 @@
  * nothing is trusted to the renderer's escaping alone.
  */
 
-import { PivotkitError, chartPlan, chartThemeFrom, computePivot, swapAxes, toEChartsOption, toSeries } from "pivotkit-core";
-import { decorateOption } from "pivotkit-core/chart";
+import { PivotkitError, chartPlan, chartThemeFrom, computePivot, swapAxes, toSeries } from "pivotkit-core";
+// the option from the chart's entry point: a bundle with pivotkit-report keeps it off its first load
+import { decorateOption, drawnTiles, toEChartsOption } from "pivotkit-core/chart";
 import { BIDI_CONTROLS } from "./texts.js";
 import { LIGHT_TOKENS } from "./tokens.js";
 
@@ -22,6 +23,14 @@ const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
 /** Whether XML 1.0 allows a character (Char): a numeric reference to any other makes the SVG unreadable. */
 const xmlChar = (code) => code === 0x9 || code === 0xa || code === 0xd || (code >= 0x20 && code <= 0xd7ff && code !== 0x7f) || (code >= 0xe000 && code <= 0xfffd) || (code >= 0x10000 && code <= 0x10ffff);
+
+/** Where the end tag of the <style> element that starts at `lt` begins: the first one after it; -1 for none. */
+function styleEnd(svg, lt) {
+    const close = /<\/style\s*>/gi;
+    close.lastIndex = lt;
+    const found = close.exec(svg);
+    return found ? found.index : -1;
+}
 
 /** Whether a numeric reference stays: a character XML allows that is no bidi control. */
 const keptReference = (code) => xmlChar(code) && !Number.isNaN(code) && !String.fromCodePoint(code).match(BIDI_CONTROLS);
@@ -66,8 +75,8 @@ export function cleanSvg(svg) {
         // ECharts writes the hover states of its marks as a <style> of CSS classes: a static image has
         // no hover, and an SVG shown under a strict Content-Security-Policy may hold no <style>
         if (/^<style[\s>]/i.test(svg.slice(lt, lt + 7))) {
-            const end = svg.search(/<\/style\s*>/i);
-            if (end === -1 || end < lt) {
+            const end = styleEnd(svg, lt);
+            if (end === -1) {
                 throw unsafe("a <style> element that is not closed");
             }
             i = svg.indexOf(">", end) + 1;
@@ -143,25 +152,40 @@ export function cleanSvg(svg) {
  * "auto" picks; rows and columns swapped for the chart where it says so), the theme's colours from
  * `style`, the axis labels laid out for the size, at most `maxCategories` categories.
  * @param {import("pivotkit-core").PivotResult} result
- * @param {{ echarts: { init: Function }, style: { getPropertyValue(name: string): string }, width: number, height: number,
- *   locale: string, labels?: object, limits?: object, now?: any, maxCategories: number }} options
+ * @param {{ echarts: { init: Function, color?: { parse?: (color: string) => unknown } }, style: { getPropertyValue(name: string): string }, width: number, height: number,
+ *   locale: string, labels?: object, limits?: object, now?: any, maxCategories: number, colorMap?: Record<string, string> }} options
  * @returns {{ svg: string, categories: number, of: number }}
  */
-export function chartSvg(result, { echarts, style, width, height, locale, labels, limits, now, maxCategories }) {
+export function chartSvg(result, { echarts, style, width, height, locale, labels, limits, now, maxCategories, colorMap }) {
     const view = result.view;
     const plan = chartPlan(view, result.encoded);
     const drawn = plan.swap ? computePivot(result.encoded, swapAxes(view), { locale, limits, ...(now !== undefined ? { now } : {}) }) : result;
     const series = toSeries(drawn, { labels, limits, maxCategories });
-    const option = toEChartsOption(drawn, { theme: chartThemeFrom(style), locale, labels, limits, maxCategories, series, chart: plan.chart });
-    const decorated = decorateOption(option, style, { width, height, categoryNames: series.categories, axisLabels: view.chart.axisLabels });
+    const option = toEChartsOption(drawn, { theme: chartThemeFrom(style), locale, labels, limits, maxCategories, series, chart: plan.chart, ...(colorMap ? { colorMap } : {}) });
+    // a heatmap colour ECharts' parser does not read (oklch(), rgb() with spaces) would turn the cells
+    // black: the light default stands in for it. Every other colour is written into the SVG as it is
+    const parse = echarts.color?.parse;
+    const readColor = typeof parse === "function" ? (/** @type {string} */ c) => (parse(c.trim()) ? c : null) : undefined;
+    const marked = (/** @type {((v: number) => number) | undefined} */ pixelOf, /** @type {ReturnType<typeof drawnTiles>} */ tileOf = undefined) => {
+        // axisEvery is the report's own note, not ECharts'
+        const decorated = decorateOption(option, style, { width, height, categoryNames: series.categories, axisLabels: view.chart.axisLabels, readColor, parseColor: parse, pixelOf, tileOf });
+        delete decorated.axisEvery;
+        return decorated;
+    };
     const surface = style.getPropertyValue("--pk-surface").trim() || LIGHT_TOKENS["--pk-surface"];
     const chart = echarts.init(null, null, { renderer: "svg", ssr: true, width, height });
     let svg;
     try {
-        // axisEvery is the report's own note, not ECharts'
-        const { axisEvery, ...option2 } = decorated;
-        void axisEvery;
-        chart.setOption({ ...option2, backgroundColor: surface, animation: false });
+        const first = marked(undefined);
+        chart.setOption({ ...first, backgroundColor: surface, animation: false });
+        // the labels of lying reference lines at their lines' real heights, and the high and low
+        // points' labels apart at theirs, as on the screen
+        if (!Array.isArray(first.yAxis) && first.yAxis?.type === "value" && (first.series ?? []).some((/** @type {any} */ s) => s.markLine || s.markPoint)) {
+            chart.setOption({ series: marked((v) => chart.convertToPixel({ yAxisIndex: 0 }, v)).series });
+        }
+        // a treemap's labels fitted to the tiles it drew, as on the screen
+        const tileOf = drawnTiles(chart);
+        if (tileOf) chart.setOption({ series: marked(undefined, tileOf).series });
         svg = chart.renderToSVGString();
     } finally {
         chart.dispose();

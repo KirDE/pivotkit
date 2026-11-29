@@ -1,8 +1,8 @@
-// One view per issue code of VIEW_ISSUE_CODES, against encode(SALES): issuesOf() gives what
-// normalize() reports for it (computePivot() for "timeZoneMismatch"; "noMigration", which no view of
-// this version can reach yet, from the migration pipeline with a step missing). Strict-only warnings
-// come from validate(). view.test.js checks
-// the codes; pivotkit-react's tests use the same cases for the texts that say them in plain words.
+// One view per issue code of VIEW_ISSUE_CODES, against encode(SALES). issuesOf() gives what
+// normalize() reports for it, with three exceptions: computePivot() for "timeZoneMismatch", the
+// migration pipeline with a step missing for "noMigration" (no view of this version can reach it yet)
+// and validate() for the warnings that only strict reading gives. view.test.js checks the codes;
+// pivotkit-react's tests use the same cases for the texts that say them in plain words.
 import { computePivot, normalize, validate } from "../src/index.js";
 import { runMigrations } from "../src/view.js";
 
@@ -20,6 +20,8 @@ export const ISSUE_CASES = Object.freeze({
     itemType: { filters: [{ field: "Units", type: "include", items: ["many"] }] },
     itemTooLong: { filters: [{ field: "Region", type: "include", items: ["x".repeat(10_001)] }] },
     itemCase: { filters: [{ field: "Region", type: "include", items: ["north"] }] },
+    labelTwice: { rows: ["Region"], fieldLabels: { Region: "Area", region: "Zone" } },
+    labelTaken: { rows: ["Region", "Product"], fieldLabels: { Region: "Product" } },
     unknownField: { rows: ["Planet"] },
     placedTwice: { rows: ["Region"], cols: ["region"] },
     groupingNoName: { derived: [{ field: "Date", by: "year" }] },
@@ -65,9 +67,12 @@ export const ISSUE_CASES = Object.freeze({
     filterRelativeAnchor: { filters: [{ field: "Date", type: "relative", unit: "year", count: 1, anchor: "yesterday" }] },
     sortNoItems: { sort: [{ field: "Region", by: "custom" }] },
     sortedTwice: { sort: [{ field: "Region" }, { field: "region", order: "desc" }] },
+    sortColumn: { rows: ["Region"], values: [{ field: "Units", agg: "sum" }], sort: [{ field: "Region", by: "label", column: ["x"] }] },
     badTotals: { totals: true },
     collapsedPath: { rows: ["Region"], collapsed: { rows: [["North"]] } },
     unknownSetting: { chart: { type: "radar" } },
+    notSwitch: { chart: { stacked: "yes" } },
+    notSection: { formatting: "de-DE" },
     badTitle: { chart: { title: 7 } },
     unknownLocale: { formatting: { locale: "not a locale" } },
     unknownTimeZone: { formatting: { timeZone: "Mars/Olympus" } },
