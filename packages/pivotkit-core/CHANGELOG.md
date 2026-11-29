@@ -6,6 +6,10 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve signed expanded-year days and minutes in descriptions, relative anchors and ranges.
+
 ## [0.12.0] - 2026-11-29
 
 ### Changed

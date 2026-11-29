@@ -53,6 +53,16 @@ test("suggestLayout: rows the first text field with few values, columns its date
     assert.deepEqual(s.notes, []);
 });
 
+test("#358: suggestLayout rejects a negative-zero year instead of grouping a local 2001 date", () => {
+    const { layout } = suggestLayout({ fields: [
+        { name: "D", type: "date", min: "-000000-01-01", max: "2001-01-03" },
+        { name: "N", type: "number" }
+    ] });
+    assert.deepEqual(layout.rows, []);
+    assert.equal(layout.groups, undefined);
+    assert.deepEqual(layout.values, [{ field: "N", agg: "sum" }]);
+});
+
 test("suggestLayout: the date's grouping follows its span as suggestDateUnit does, at each boundary", () => {
     for (const [days, unit] of [[0, null], [30, "day"], [62, "day"], [63, "yearMonth"], [732, "yearMonth"], [733, "yearQuarter"], [2196, "yearQuarter"], [2197, "year"]]) {
         const rows = [{ D: day(0), T: "a", N: 1 }, { D: day(days), T: "b", N: 2 }, { D: day(0), T: "a", N: 3 }];
