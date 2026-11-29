@@ -51,8 +51,9 @@ For another port, use one of these and use that port in the calls below:
 
 The flag wins over the file, and the file wins over the variable.
 
-`npx -y` takes the newest release at each start. For a service others use, install a version you
-name. Update it as [Update an installation](upgrading.md#update) describes.
+`npx -y` takes the newest release at each start, unless pivotkit-server is installed globally or in a
+parent folder: then it runs that copy. For a service others use, install a version you name. Update
+it as [Update an installation](upgrading.md#update) describes.
 
 ## 2. Look at the data { #describe }
 
@@ -344,6 +345,8 @@ try {
 - The OpenAPI document of your service, at the server's root, not under `/api/v1`:
   `GET http://127.0.0.1:3333/openapi.json`, with a token where the server needs one
   ([The OpenAPI document](../reference/rest.md#openapi)).
+- [Live rows](../reference/live-rows.md): a report in the browser that reads its rows from this service,
+  and the [viewer page](../reference/records.md#records-viewer) that opens a live link.
 - [Container image](../reference/container.md): the same service in Docker.
 - [Kubernetes](kubernetes.md): the service with the MCP server, an Ingress and sign-in.
 - [Update an installation](upgrading.md#update): a new release of the service, the image or the CLI.

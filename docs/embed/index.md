@@ -1,6 +1,6 @@
 ---
 title: Embed pivotkit
-description: For developers and the people who run applications with pivotkit - which of the pivotkit packages fits, a first report in a few lines for React, the web component, the engine, reports in code, the command line, the REST service and the MCP server, what a host switches on or off, and where to go next.
+description: For developers and the people who run applications with pivotkit - which of the pivotkit packages fits, a first report in a few lines for React, the web component, the engine, reports in code, the command line, the REST service and the MCP server, the report opened filtered from your own dashboard, what a host switches on or off, and where to go next.
 ---
 
 # Embed pivotkit
@@ -114,6 +114,31 @@ Coming from an earlier release? [Upgrading](../getting-started/upgrading.md) lis
 getting-started pages have complete projects to copy and run. The engine's project is an ES module:
 `"type": "module"` in `package.json`, or a `.mjs` file.
 
+## Open the report from your dashboard { #open-the-report-from-your-dashboard }
+
+A click on a bar in your own chart opens the report already filtered, and people drag on from there.
+Keep the view in your app and set its filter in the chart's click handler. The report takes the new
+view as one undo step ([controlled `view`](../reference/react.md#controlled-and-uncontrolled)).
+
+![A click on a bar in your own dashboard sets the filter Region = North in the view, and the pivot report shows North only, ready for people to drag on](../assets/readme/dashboard-click-light.svg#only-light)
+![A click on a bar in your own dashboard sets the filter Region = North in the view, and the pivot report shows North only, ready for people to drag on](../assets/readme/dashboard-click-dark.svg#only-dark)
+
+```jsx
+const [view, setView] = useState({ rows: ["Product"], values: [{ field: "Sales", agg: "sum" }] });
+
+<PivotReport data={rows} view={view} onViewChange={setView} />
+
+// in your chart's click handler: replace the filter on Region, keep the others
+setView((view) => ({
+    ...view,
+    filters: [...(view.filters ?? []).filter((f) => f.field !== "Region"), { field: "Region", type: "in", items: ["North"], blanks: "exclude" }],
+}));
+```
+
+A page that only links to the report puts the view into the link instead:
+[links](../concepts/sharing.md#links-for-developers). The filter's shape is in
+[filters](../concepts/filters.md).
+
 ## What a host switches on
 
 These features are off by default, so a host decides:
@@ -125,6 +150,7 @@ These features are off by default, so a host decides:
 | `drillDownExport` | The drill-down's copy and download without Source data. | [The rows behind a number](../use/drill-down.md#copy-or-download-the-rows) |
 | `shareLink`, `persistView` | Links, and the tab's view. | [Sharing](../concepts/sharing.md) |
 | `templateStore` | Views in the browser. | [Templates and shared views](../concepts/templates.md) |
+| `server` | The report reads its rows from pivotkit-server with a short-lived token. | [Live rows](../reference/live-rows.md) |
 
 These are on by default, and a prop switches them off: `drillDown`, the rows behind a value, and the
 tips (`tips`). Every file and copy passes `onExport` first. See

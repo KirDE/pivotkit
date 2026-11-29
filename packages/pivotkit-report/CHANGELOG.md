@@ -6,6 +6,25 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
+### Added
+
+- `create_link` takes `access`: the access level of a live link (`me`, `signedIn`, or `group` with
+  `group`). pivotkit-server signs it into the link. `group` may be the group's title where the
+  operator gives one, and the answer's `access` names the level and the group by its title or as
+  the sign-in carries it ([#1038](https://github.com/eizedev/pivotkit/issues/1038)).
+- `list_sources` gives a parameter's `title` where the source declares one
+  ([#1019](https://github.com/eizedev/pivotkit/issues/1019)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.12.0` (was `^0.11.0`).
+- The SVG and the HTML report draw a treemap's labels as the screen does: white at each tile's top
+  left, a tile too light for them darker. `LIGHT_TOKENS` and `DARK_TOKENS` hold
+  `--pk-chart-tile-text` and `--pk-chart-tile-contrast`, `WEIGHT_TOKENS` `--pk-chart-tile-weight`.
+  A host's `--pk-chart-tile-size` and `--pk-chart-tile-padding` in `tokens` apply as well ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+
 ## [0.7.0] - 2026-11-26
 
 ### Added
@@ -302,7 +321,8 @@ First release.
   (`chart`, `chartEmbed`, `bom`, `strict`, `trusted`) takes only those, and `chart: true` without
   `echarts` is an error. `bom: false` writes CSV without a byte order mark.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.7.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.8.0...HEAD
+[0.8.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.7.0...pivotkit-report@0.8.0
 [0.7.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.6.0...pivotkit-report@0.7.0
 [0.6.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.5.0...pivotkit-report@0.6.0
 [0.5.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.4.0...pivotkit-report@0.5.0

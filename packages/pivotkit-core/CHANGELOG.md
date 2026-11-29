@@ -10,14 +10,40 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 - Preserve signed expanded-year days and minutes in descriptions, relative anchors and ranges.
 
-- **Breaking:** `describeSource` with an array takes it as fields only when every entry has a string
-  `name` and a `type` of `string`, `number`, `date`, `boolean` or `null`. Anything else throws
-  `INVALID_ARGUMENT` and says to `encode()` the rows. Before, rows with a `name` column were read as
-  fields ("1 field: Alice (string)"), and an entry without a `type` became a `string` field.
-  Affected: a host that passes such an array itself; give each entry its type, or pass the encoded
-  data. Nothing in pivotkit passed one
-  ([#900](https://github.com/eizedev/pivotkit/issues/900),
-  [#990](https://github.com/eizedev/pivotkit/pull/990), thanks @harshita-jangra).
+## [0.12.0] - 2026-11-29
+
+### Changed
+
+- A treemap writes its labels as ECharts does: the name in bold and the value below it, at each
+  tile's top left, in `--pk-chart-tile-text` (white) on every tile. A tile too light for the text is
+  mixed with black just far enough for `--pk-chart-tile-contrast` (4.6:1) with `tileFill`; a host's
+  own colours too. The labels no longer stand on a plate in `--pk-surface`. New tokens set the
+  text's size, weight and padding (`--pk-chart-tile-size`, `--pk-chart-tile-weight`,
+  `--pk-chart-tile-padding`); `--pk-chart-tile-contrast: 0` keeps every tile's colour.
+  `decorateOption` takes `parseColor` (ECharts' `color.parse`), so a tile in a colour name or
+  `hsl()` is darkened too ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+- The README's table of docs links is shorter: one row per topic, plus the live demo and the FAQ
+  ([#1030](https://github.com/eizedev/pivotkit/pull/1030), thanks @ItsHardikSoni).
+
+### Fixed
+
+- **Breaking:** `describeSource` takes a fields array, a schema `{ fields }` or `{ schema: { fields } }`
+  only when every entry has a string `name` and a `type` of `string`, `number`, `date`, `boolean` or
+  `null`. Anything else throws `INVALID_ARGUMENT`, naming the first wrong entry and the allowed
+  types; only raw rows are told to `encode()` them first. Before, rows with a `name` column were read
+  as fields ("1 field: Alice (string)"), and an entry without a `type` became a `string` field.
+  Affected: a host that passes such a list itself; give each entry its type, or pass the encoded
+  data ([#900](https://github.com/eizedev/pivotkit/issues/900),
+  [#990](https://github.com/eizedev/pivotkit/pull/990),
+  [#994](https://github.com/eizedev/pivotkit/issues/994),
+  [#1006](https://github.com/eizedev/pivotkit/pull/1006), thanks @harshita-jangra).
+- `describeSource` writes field names in its `text`s and error messages without control, invisible
+  and direction characters, as other messages do. Each field's `name` stays as the data has it
+  ([#1029](https://github.com/eizedev/pivotkit/issues/1029)).
+- `labelColorOn` measures a translucent ink as it is drawn, mixed with the fill under it: a theme's
+  `rgba(0, 0, 0, 0.87)` counted as black before. It reads colours with alpha as `#rgba`,
+  `#rrggbbaa` and `rgb(r g b / a)` too
+  ([#1000](https://github.com/eizedev/pivotkit/issues/1000)).
 
 ## [0.11.0] - 2026-11-26
 
@@ -820,7 +846,8 @@ First release.
   a cell, so a UI can leave a blank cell without rows unclickable.
 - `grid.showAs`: per value its "show values as" type, or null.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.11.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.12.0...HEAD
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.11.0...pivotkit-core@0.12.0
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.10.0...pivotkit-core@0.11.0
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.9.0...pivotkit-core@0.10.0
 [0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.8.0...pivotkit-core@0.9.0

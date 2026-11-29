@@ -319,6 +319,33 @@ test("a parameter bound to a claim, sent by the caller, answers INVALID_INPUT", 
     }
 });
 
+test("paramTitles names only the parameters the caller sent, by the operator's title, never one bound to a claim", async () => {
+    const load = async (params) => [{ Region: `${params.customer ?? "all"}-${params.who}`, Sales: 1 }];
+    const dir = workspace({ "sales.csv": CSV });
+    const params = {
+        // an operator's title is text for a page to show as text, whatever it looks like
+        customer: { type: "string", title: "Kunde <img src=x onerror=alert(1)>" },
+        year: { type: "integer", title: "Year" },
+        region: { type: "string" },
+        who: { type: "string", claim: "sub", title: "Signed-in person", pattern: "^[a-z]+$" }
+    };
+    const server = await restServer({ sources: { mine: { load, params, policy: { default: "show" } } }, policy: { profiles: { staff: { records: ["mine"] } } }, auth: { mode: "oauth", issuer, resource: "https://pk.example.com/mcp", allowInsecureIssuer: true, requiredScopes: ["pivotkit"], defaultProfile: "staff" }, http: { publicUrl: "https://pk.example.com/" }, baseDir: dir });
+    try {
+        await untilReady(server, 100);
+        const named = await rows(server, await oauthToken("ana"), { source: "mine", params: { customer: "acme", region: "north" } });
+        assert.equal(named.status, 200, named.text);
+        assert.deepEqual(named.data.paramTitles, { customer: "Kunde <img src=x onerror=alert(1)>" });
+        assert.doesNotMatch(named.text, /Signed-in person/);
+        // nothing sent with a title: no paramTitles at all
+        const bare = await rows(server, await oauthToken("ana"), { source: "mine" });
+        assert.equal(bare.status, 200, bare.text);
+        assert.equal("paramTitles" in bare.data, false);
+        assert.doesNotMatch(bare.text, /Signed-in person/);
+    } finally {
+        await server.close();
+    }
+});
+
 test("LIMIT_EXCEEDED for the server's rows, with its message", async () => {
     const { server, person } = await serverOf({ rest: { records: { maxRows: 4 } } });
     try {
@@ -326,6 +353,9 @@ test("LIMIT_EXCEEDED for the server's rows, with its message", async () => {
         assert.equal(answer.status, 413, answer.text);
         assert.equal(answer.data.code, "LIMIT_EXCEEDED");
         assert.equal(answer.data.detail, "this source has too many rows to open here (5, the limit is 4); ask the operator");
+        // the limit as a number, for a page's own words
+        assert.equal(answer.data.maxRows, 4);
+        assert.equal(answer.data.maxCells, undefined);
     } finally {
         await server.close();
     }
@@ -339,6 +369,7 @@ test("LIMIT_EXCEEDED for the server's cells, with its message", async () => {
         assert.equal(answer.status, 413, answer.text);
         assert.equal(answer.data.code, "LIMIT_EXCEEDED");
         assert.equal(answer.data.detail, "this answer has too many values to open here (15 cells, the limit is 10); ask for fewer fields or ask the operator");
+        assert.equal(answer.data.maxCells, 10);
         // fewer fields fit
         assert.equal((await rows(server, token, { source: "sales", fields: ["Region", "Sales"] })).status, 200);
     } finally {

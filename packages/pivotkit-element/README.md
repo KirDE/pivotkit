@@ -3,7 +3,9 @@
 The pivot report builder of [pivotkit](https://pivotkit.eize.dev/) as one web component,
 `<pivot-report>`, for pages without React: Angular apps, PHP and other server-rendered pages, plain
 HTML. Everything the React component does works the same: field list, drag and drop, table and
-chart, filters, drill-down, undo, saved and shared views, export.
+chart side by side, filters, drill-down, undo, saved and shared views, export, a file people drop
+onto the report where you allow it, and rows read live from
+[pivotkit-server](https://pivotkit.eize.dev/reference/live-rows/#element).
 
 ![A line chart of monthly revenue per category](https://pivotkit.eize.dev/assets/screenshots/chart-light.png)
 
@@ -60,27 +62,12 @@ report.addEventListener("pivot-view-change", (e) =>
 
 | Topic | Page |
 | --- | --- |
-| Getting started: install, first report, saving views on a server | [Getting started with the web component](https://pivotkit.eize.dev/getting-started/web-component/) |
-| Loading files and the source data | [Load your own data](https://pivotkit.eize.dev/use/load-data/), [the table or the rows](https://pivotkit.eize.dev/use/export/#the-table-or-the-rows-behind-it) |
-| PHP and server-rendered pages | [PHP and other server-rendered pages](https://pivotkit.eize.dev/getting-started/web-component/#php-and-other-server-rendered-pages) |
-| Angular | [Angular](https://pivotkit.eize.dev/getting-started/web-component/#angular), [Angular and zone.js](https://pivotkit.eize.dev/reference/element/#angular-and-zonejs) |
-| A page with React of its own | [React on the page](https://pivotkit.eize.dev/reference/element/#react-on-the-page) |
-| Entries, loading from a CDN | [Entries](https://pivotkit.eize.dev/reference/element/#entries), [Loading](https://pivotkit.eize.dev/reference/element/#loading) |
-| Every property and attribute | [Properties and attributes](https://pivotkit.eize.dev/reference/element/#properties-and-attributes) |
-| Controlled and uncontrolled | [Controlled and uncontrolled](https://pivotkit.eize.dev/reference/element/#controlled-and-uncontrolled) |
-| Events | [Events](https://pivotkit.eize.dev/reference/element/#events) |
-| Styles and theming | [Styles](https://pivotkit.eize.dev/reference/element/#styles), [Theming](https://pivotkit.eize.dev/reference/theming/#on-the-web-component) |
-| Languages and labels | [Localisation](https://pivotkit.eize.dev/reference/localisation/) |
-| The view, saved and shared views | [Views and saved views](https://pivotkit.eize.dev/concepts/views/), [Templates and shared views](https://pivotkit.eize.dev/concepts/templates/), [View file format](https://pivotkit.eize.dev/reference/view-file/) |
-| TypeScript | [Types](https://pivotkit.eize.dev/reference/element/#types) |
-| Bundle size | [Bundle size](https://pivotkit.eize.dev/reference/element/#bundle-size) |
-| Content-Security-Policy | [Security](https://pivotkit.eize.dev/security/#content-security-policy) |
-| Limits | [Locale, time zones, limits and errors](https://pivotkit.eize.dev/concepts/limits/#limits) |
-| Browser support | [Browser support](https://pivotkit.eize.dev/browser-support/) |
-| Recipes | [Recipes](https://pivotkit.eize.dev/embed/recipes/) |
-| What the people using the report can do | [Use a report](https://pivotkit.eize.dev/use/) |
-| Try it | [Live demo and the element example](https://pivotkit.eize.dev/demo/#the-web-component-example), [feature list](https://pivotkit.eize.dev/features/), [FAQ](https://pivotkit.eize.dev/faq/) |
-| Changes | [CHANGELOG](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-element/CHANGELOG.md) |
+| Getting started | [Web component guide](https://pivotkit.eize.dev/getting-started/web-component/), [Embed pivotkit](https://pivotkit.eize.dev/embed/) |
+| Reference | [Element API](https://pivotkit.eize.dev/reference/element/), [Theming](https://pivotkit.eize.dev/reference/theming/), [Localisation](https://pivotkit.eize.dev/reference/localisation/) |
+| Integration and usage | [Angular](https://pivotkit.eize.dev/getting-started/web-component/#angular), [PHP and server-rendered pages](https://pivotkit.eize.dev/getting-started/web-component/#php-and-other-server-rendered-pages), [Views](https://pivotkit.eize.dev/concepts/views/), [Recipes](https://pivotkit.eize.dev/embed/recipes/) |
+| Security and compatibility | [Security](https://pivotkit.eize.dev/security/), [Browser support](https://pivotkit.eize.dev/browser-support/), [Limits](https://pivotkit.eize.dev/concepts/limits/) |
+| Try it | [Live demo](https://pivotkit.eize.dev/demo/#the-web-component-example), [FAQ](https://pivotkit.eize.dev/faq/) |
+| Changelog | [CHANGELOG](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-element/CHANGELOG.md) |
 
 ## License
 

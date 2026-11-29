@@ -4,6 +4,7 @@ import { DESCRIBE_LABELS, DESCRIBE_LIMITS, PivotkitError, describeLabels, descri
 import { COMPARE_OPS, COMPARE_PRECISIONS, TEXT_OPS } from "../src/filters.js";
 import { RELATIVE_DIRECTIONS, RELATIVE_UNITS } from "../src/relative.js";
 import { CHART_TYPES } from "../src/view.js";
+import { FIELD_TYPES } from "../src/view-file.js";
 import { SALES } from "./fixtures.js";
 
 const data = encode(SALES);
@@ -30,19 +31,46 @@ test("describeSource: each field's type, items, blanks, range, and what works on
     assert.equal(describeSource([{ name: "A", type: "number" }]).rows, null);
     assert.equal(DESCRIBE_LIMITS.items, 20);
     // rows that are not encoded are no fields: an error that says so, not "0 fields"
-    assert.throws(() => describeSource([{ Region: "North" }]), (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT" && /encode\(\)/.test(e.message));
-    for (const raw of [
-        [{ name: "Alice", age: 3 }],
-        [{ name: "Alice", type: 3 }],
-        [{ name: "Alice", type: "customer" }],
-        [{ name: "A", type: "number" }, { name: "Alice", age: 3 }]
+    assert.throws(() => describeSource([{ Region: "North" }]), (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT" && /data\[0\]/.test(e.message) && /encode\(\)/.test(e.message));
+    const allowedText = FIELD_TYPES.join(", ");
+    // non-string names, missing type, or non-field entries in direct arrays keep encode() hint and name first wrong entry + allowed types
+    for (const [input, where] of [
+        [[1], /data\[0\]/],
+        [[{ name: 123, type: "string" }], /data\[0\]/],
+        [[{ name: "Alice", age: 3 }], /data\[0\] \("Alice"\)/],
+        [[{ name: "A", type: "number" }, { name: "Alice", age: 3 }], /data\[1\] \("Alice"\)/]
     ]) {
-        assert.throws(() => describeSource(raw), (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT" && /encode\(\)/.test(e.message));
+        assert.throws(() => describeSource(input), (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT" && where.test(e.message) && e.message.includes(allowedText) && /encode\(\)/.test(e.message));
     }
-    // encoded rows with a `name` column work; encoded.schema.fields and field objects with extra keys pass
+    // schema/unknown/non-string type errors name the first wrong entry + allowed types and never suggest encode()
+    for (const [input, where] of [
+        [[{ name: "Alice", type: 3 }], /data\[0\] \("Alice"\)/],
+        [[{ name: "Alice", type: "customer" }], /data\[0\] \("Alice"\)/],
+        [[{ name: "A", type: "Number" }], /data\[0\] \("A"\)/],
+        [[{ name: "A", type: "number" }, { name: "Bad1", type: "Number" }, { name: "Bad2" }], /data\[1\] \("Bad1"\)/],
+        [{ fields: [{ name: "A" }] }, /fields\[0\] \("A"\)/],
+        [{ fields: [{ name: "A", type: "number" }, { name: "B", type: "Number" }] }, /fields\[1\] \("B"\)/],
+        [{ fields: [{ name: "A", type: "number" }, { name: "Bad1", type: "bogus" }, { name: "Bad2" }] }, /fields\[1\] \("Bad1"\)/],
+        [{ fields: [{ Region: "North" }] }, /fields\[0\]/],
+        [{ fields: [null] }, /fields\[0\]/],
+        [{ schema: { fields: [{ name: "A" }] } }, /schema\.fields\[0\] \("A"\)/],
+        [{ schema: { fields: [{ name: "A", type: "number" }, { name: "B", type: "Number" }] } }, /schema\.fields\[1\] \("B"\)/]
+    ]) {
+        assert.throws(
+            () => describeSource(input),
+            (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT" && where.test(e.message) && e.message.includes(allowedText) && !/encode\(\)/.test(e.message),
+            JSON.stringify(input)
+        );
+    }
+    // encoded rows with a `name` column work; { fields }, { schema: { fields } }, encoded.schema.fields and field objects with extra keys pass
     const namedRows = encode([{ name: "Alice", age: 3 }]);
     assert.deepEqual(describeSource(namedRows).fields.map((f) => [f.name, f.type]), [["name", "string"], ["age", "number"]]);
     assert.equal(describeSource(data.schema.fields).fields.length, data.schema.fields.length);
+    assert.equal(describeSource({ fields: [{ name: "A", type: "number", extra: true }] }).fields.length, 1);
+    assert.equal(describeSource({ fields: [] }).fields.length, 0);
+    const nestedSchema = describeSource({ schema: { fields: [{ name: "A", type: "number" }] } });
+    assert.equal(nestedSchema.rows, null);
+    assert.deepEqual(nestedSchema.fields.map((f) => [f.name, f.type]), [["A", "number"]]);
     const extraFields = describeSource([
         { name: "Region", type: "string", detected: "string", label: "Area" },
         { name: "Flag", type: "boolean", extra: true },
@@ -54,6 +82,41 @@ test("describeSource: each field's type, items, blanks, range, and what works on
     const long = describeSource(encode([{ ["N".repeat(500)]: 1 }]));
     assert.equal(long.fields[0].name.length, 500);
     assert.ok(long.text.length < 200 && long.fields[0].text.length < 200, long.text);
+});
+
+test("describeSource: field names in its messages and texts lose control, invisible and direction characters", () => {
+    // direction marks, a zero-width space, a soft hyphen, a bell, NUL and DEL; a line break becomes a space
+    const name = "Re\u202Egion\u200B\u00AD\u2066\u0007\u0000\u007F\nEast";
+    const hidden = (text) => [...text].some((c) => /** @type {number} */ (c.codePointAt(0)) < 0x20 || "\u007F\u0085\u00AD\u200B\u2028\u202E\u2066".includes(c));
+    const messageOf = (input) => {
+        try {
+            describeSource(input);
+        } catch (e) {
+            return /** @type {Error} */ (e).message;
+        }
+        assert.fail(`no error for ${JSON.stringify(input)}`);
+    };
+    for (const input of [[{ name }], [{ name, type: "Number" }], [{ name, type: 3 }], { fields: [{ name }] }, { schema: { fields: [{ name, type: "bogus" }] } }]) {
+        const message = messageOf(input);
+        assert.ok(message.includes('("Region East")'), message);
+        assert.equal(hidden(message), false, message);
+    }
+    for (const d of [describeSource(encode([{ [name]: 1 }])), describeSource({ fields: [{ name, type: "number" }] })]) {
+        assert.equal(d.fields[0].name, name, "the structured name stays as the data has it");
+        assert.equal(d.fields[0].text.startsWith("Region East: number"), true, d.fields[0].text);
+        assert.ok(d.text.includes("Region East (number)"), d.text);
+        assert.equal(hidden(d.text) || hidden(d.fields[0].text), false, d.text);
+    }
+});
+
+test("describeSource: a type that is no string is named as such, not as the allowed type null", () => {
+    for (const input of [[{ name: "A", type: null }], { fields: [{ name: "A", type: null }] }]) {
+        assert.throws(
+            () => describeSource(input),
+            (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT" && e.message.includes('("A") has a type that is not a string (') && e.message.match(/null/g)?.length === 1,
+            JSON.stringify(input)
+        );
+    }
 });
 
 test("describeView: an invalid view says so in its words, and an empty list of items is named", () => {

@@ -19,7 +19,7 @@ import { ClearInput } from "./clear-input.jsx";
 import { HelpContext } from "./help.js";
 import { Group, menuItemRole } from "./popover.jsx";
 import { SettingInfo } from "./section.jsx";
-import { rowName, searchEntries, searchHits, stepIndex, typeAheadIndex } from "./menu-topics.js";
+import { rowName, searchEntries, searchHits, SEARCH_HITS, stepIndex, typeAheadIndex } from "./menu-topics.js";
 
 /**
  * A scrolling part of a menu (the first level's list, a topic's level), marked while more of it lies
@@ -303,9 +303,10 @@ function ChoiceItem({ choice: c, onPick, start }) {
  * browser's colour picker, a hidden colour field. The colour applies once it is picked (the field's
  * "change" event), not on every step while the picker is open: one step to undo per colour. The focus
  * comes back to the item. A new colour from outside (the chart drawn again, Undo) is set on the field.
- * @param {{ id: string, value: string, label: string, pick: (color: string) => void }} props
+ * The dot shows `shown`, the colour drawn, where it differs from the field's (a treemap's pale tile).
+ * @param {{ id: string, value: string, shown?: string, label: string, pick: (color: string) => void }} props
  */
-function ColorPick({ id, value, label, pick }) {
+function ColorPick({ id, value, shown, label, pick }) {
     const field = useRef(/** @type {HTMLInputElement | null} */ (null));
     const button = useRef(/** @type {HTMLButtonElement | null} */ (null));
     const latest = useRef(pick);
@@ -332,7 +333,7 @@ function ColorPick({ id, value, label, pick }) {
         <>
             <button ref={button} type="button" role="menuitem" tabIndex={-1} className="pk-icon-btn pk-color-pick" aria-label={value ? `${label}, ${value}` : label} aria-haspopup="dialog" title={label} data-pk-item={id} data-pk-text={label} data-testid={id} onClick={() => field.current?.click()}>
                 {/* a dot in the colour (as the legend's and the tooltip's markers), set through the CSSOM, which a strict Content-Security-Policy allows */}
-                <span className="pk-dot" aria-hidden="true" ref={(el) => el?.style.setProperty("background-color", value || "transparent")} />
+                <span className="pk-dot" aria-hidden="true" ref={(el) => el?.style.setProperty("background-color", shown || value || "transparent")} />
             </button>
             <input ref={field} type="color" className="pk-sr" tabIndex={-1} aria-hidden="true" defaultValue={value || undefined} data-testid={`${id}-field`} />
         </>
@@ -458,9 +459,9 @@ function TopicFirst({ topic, labels, onPick, onOpen }) {
 
 /**
  * The search of a menu: every choice of every level, by its text and its path. Enter runs only a hit
- * the arrow keys moved to; nothing found says so.
+ * the arrow keys moved to; nothing found says so, and so do more hits than show (`hasMore`).
  */
-function SearchHits({ hits, labels, onPick, onOpen, close }) {
+function SearchHits({ hits, hasMore, labels, onPick, onOpen, close }) {
     if (!hits.length) {
         return (
             <p className="pk-hint pk-level-nothing" role="status" data-testid="menu-search-nothing">
@@ -469,11 +470,18 @@ function SearchHits({ hits, labels, onPick, onOpen, close }) {
         );
     }
     return (
-        <MenuList label={labels.searchResults} close={close} testId="menu-search-hits" lang={labels.lang}>
-            {hits.map((h) => (
-                <MenuItem key={h.id} id={`hit-${h.id}`} text={h.choice ? h.text : `${h.text}…`} plain={h.text} checked={h.choice?.checked} icon={h.choice ? h.topic.icon : "chevronRight"} hint={h.path || undefined} haspopup={h.choice ? undefined : "dialog"} disabled={h.choice?.disabled} reason={h.choice?.reason} note={h.choice?.note} onSelect={() => (h.choice ? onPick(h.choice) : onOpen(h.topic.id, undefined, h.focus))} />
-            ))}
-        </MenuList>
+        <>
+            <MenuList label={labels.searchResults} close={close} testId="menu-search-hits" lang={labels.lang}>
+                {hits.map((h) => (
+                    <MenuItem key={h.id} id={`hit-${h.id}`} text={h.choice ? h.text : `${h.text}…`} plain={h.text} checked={h.choice?.checked} icon={h.choice ? h.topic.icon : "chevronRight"} hint={h.path || undefined} haspopup={h.choice ? undefined : "dialog"} disabled={h.choice?.disabled} reason={h.choice?.reason} note={h.choice?.note} onSelect={() => (h.choice ? onPick(h.choice) : onOpen(h.topic.id, undefined, h.focus))} />
+                ))}
+            </MenuList>
+            {hasMore ? (
+                <p className="pk-hint" role="status" data-testid="menu-search-more">
+                    {fill(labels.searchMore, { count: SEARCH_HITS })}
+                </p>
+            ) : null}
+        </>
     );
 }
 
@@ -576,7 +584,7 @@ export function LevelMenu({ name, labels, topics, close, onPick, panel, head, fo
     const first = () => {
         const typed = search && query.trim() ? query : "";
         const shown = typed && filter ? filter(typed) : topics;
-        const hits = typed && !filter ? searchHits(searchEntries(topics, query), query, labels.lang) : null;
+        const found = typed && !filter ? searchHits(searchEntries(topics, query), query, labels.lang) : null;
         const none = typed && filter && !shown.some((t) => !t.hidden && (t.groups ?? []).some((g) => g.choices.length));
         return (
             <>
@@ -609,8 +617,8 @@ export function LevelMenu({ name, labels, topics, close, onPick, panel, head, fo
                     </label>
                 ) : null}
                 <Scroller className="pk-level-first">
-                    {hits || none ? (
-                        <SearchHits hits={hits ?? []} labels={labels} onPick={pick} onOpen={open} close={close} />
+                    {found || none ? (
+                        <SearchHits hits={found?.hits ?? []} hasMore={found?.hasMore} labels={labels} onPick={pick} onOpen={open} close={close} />
                     ) : (
                         <MenuList label={name} close={close} testId="level-first" lang={labels.lang}>
                             {shown.map((t) => (

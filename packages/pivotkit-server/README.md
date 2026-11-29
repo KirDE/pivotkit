@@ -15,6 +15,8 @@ pivotkit-server serve --source sales=/path/to/sales.csv --output /path/to/report
 
 Node 24 or later. It brings pivotkit-report, pivotkit-xlsx, ECharts 6.1.0 and jose. It does not bring
 the MCP SDK. For `pivotkit-server cli`, install [pivotkit-cli](https://www.npmjs.com/package/pivotkit-cli) beside it.
+For the [viewer page](https://pivotkit.eize.dev/reference/records/#records-viewer) of live links, install
+[pivotkit-element](https://www.npmjs.com/package/pivotkit-element) beside it.
 
 pivotkit is 0.x: a minor release can break things. [Versioning](https://pivotkit.eize.dev/versioning/)
 says how each break is marked, [Upgrading](https://pivotkit.eize.dev/getting-started/upgrading/) what to do.
@@ -35,6 +37,10 @@ curl -s -H "Content-Type: application/json" \
 - Signs callers in with static tokens, tokens it issues itself that expire, or OAuth 2.1.
 - Hands the rows of a source to a person who signed in, where a profile allows it, so a host
   application's page can show a live report. It is off by default and sends only fields at `show`.
+  The report can read them itself with a short-lived browser token, and an optional viewer page
+  opens a live link and signs the person in ([live rows](https://pivotkit.eize.dev/reference/live-rows/)).
+- Shows your name, icon and documentation links instead of pivotkit's
+  ([your own name and links](https://pivotkit.eize.dev/reference/branding/)).
 - Is the shared core of [pivotkit-mcp](https://www.npmjs.com/package/pivotkit-mcp).
   `pivotkit-server serve` runs the REST service. With pivotkit-mcp installed, the command also runs
   the MCP endpoint on the same port.

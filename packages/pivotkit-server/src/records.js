@@ -18,7 +18,7 @@
  *    A view's filters are no permission: every row leaves;
  * 6. the limits: rest.records.maxRows (or the source's lower records.maxRows) and .maxCells, 413
  *    LIMIT_EXCEEDED before the first byte;
- * 7. the answer, written in pieces: { columns, types, rowCount, dataAsOf, withheld, requestId, data }.
+ * 7. the answer, written in pieces: { columns, types, rowCount, paramTitles, dataAsOf, withheld, requestId, data }.
  *    The worker writes `data` one piece per read of the answer; a reader idle for rest.records.idleMs
  *    loses its place and its answer is cut, and so does one that has not read it all within
  *    rest.records.writeMs. The whole job is bounded by compute.timeMs.
@@ -40,8 +40,10 @@ import { PIECE_CHARS } from "./records-writer.js";
 import { requestId } from "./request-id.js";
 import { SAFE_HEADERS, problemOf as plainProblemOf, problemsFor } from "./rest/problem.js";
 import { brandingOfContext } from "./branding.js";
+import { browserBindingOf, sameParams } from "./browser-tokens.js";
 import { asOfMembers } from "./sources/as-of.js";
 import { isPerson } from "./sources/auth.js";
+import { normalizeParams } from "./sources/params.js";
 import { runResolved } from "./sources/index.js";
 import { PARAMS_INPUT } from "./sources/input.js";
 import { checkViewText, findNamedView, isViewName } from "./views.js";
@@ -70,6 +72,7 @@ export const RECORDS_OUTPUT = Object.freeze({
         columns: { type: "array", items: { type: "string" }, description: "The fields, as the data spells them." },
         types: { type: "array", items: { type: ["string", "null"], enum: ["string", "number", "boolean", "date", null] }, description: "Each column's type; null for a column without any value." },
         rowCount: { type: "integer", description: "The rows: every row of the source." },
+        paramTitles: { type: "object", additionalProperties: { type: "string" }, description: "The names to show for the parameters you sent, by parameter: their title in the source's declaration, where it has one." },
         dataAsOf: { type: "string", description: "When the data is from: ISO 8601 in UTC, to the second." },
         stale: { type: "object", properties: { since: { type: "string" } }, required: ["since"], description: "The source could not be refreshed: this is the last good data, kept since then." },
         withheld: { type: "array", items: { type: "string" }, description: "The fields at values or summary for you: they are left out. A hidden field is never named." },
@@ -78,6 +81,19 @@ export const RECORDS_OUTPUT = Object.freeze({
     },
     additionalProperties: true
 });
+
+/**
+ * The titles of the parameters a caller sent (record 0022): what a live report shows for their names,
+ * as the answer's paramTitles. A parameter bound to a claim is never named; nothing when none has a title.
+ * @param {import("./config.js").ServerOptions} options
+ * @param {Record<string, any>} input  the request (its source and params)
+ */
+function paramTitlesOf(options, input) {
+    const declared = /** @type {Record<string, any>} */ (options.sources?.[input.source]?.params ?? {});
+    const sent = input.params ?? {};
+    const titles = Object.entries(declared).filter(([name, p]) => p?.title && p.claim === undefined && Object.hasOwn(sent, name));
+    return titles.length ? { paramTitles: Object.fromEntries(titles.map(([name, p]) => [name, p.title])) } : {};
+}
 
 /** How long a caller refused for want of a place waits before it tries again, in seconds. */
 const BUSY_RETRY = "5";
@@ -92,6 +108,54 @@ const RECORDS_WAITING = 32;
  * @param {string} id
  */
 export const mayReadRecords = (options, caller, id) => isPerson(caller) && recordsOfProfile(options, caller.profile).includes(id);
+
+/**
+ * Why a caller may not read the rows of a source, or null: no person, or a profile that does not
+ * name the source. A source that is not there answers alike, so nobody probes for ids. The exchange
+ * route (browser.js) refuses with the same words.
+ * @param {import("./config.js").ServerOptions} options
+ * @param {import("./registry.js").Caller} caller
+ * @param {string} id
+ * @returns {OperationError | null}
+ */
+export function recordsRefusal(options, caller, id) {
+    if (!isPerson(caller)) {
+        return new OperationError("NOT_ALLOWED", identityBasisOf(caller)?.[0] === "local" ? "this server has no sign-in, and rows go only to a person who signed in (auth.mode oauth, or auth.externalIssuers)" : "rows go only to a person who signed in: an OAuth token with a subject, or a host application's token for its person (auth.externalIssuers); static and signed tokens get none");
+    }
+    if (!Object.hasOwn(options.sources ?? {}, id) || !recordsOfProfile(options, caller.profile).includes(id)) {
+        // the caller's own profile by name: a placeholder in angle brackets would reach a caller as "policy.profiles..records"
+        const where = caller.profile ? `in your profile (policy.profiles.${caller.profile}.records)` : "per profile (policy.profiles), and your sign-in has no profile";
+        return new OperationError("NOT_ALLOWED", `your sign-in may not read the rows of this source; the operator grants it ${where}`);
+    }
+    return null;
+}
+
+/**
+ * A rows request as a browser token lets it through: the token's source only, and its parameters
+ * (the token's where the request names none). A caller without a browser token sends what it likes.
+ * @param {import("./registry.js").Caller} caller
+ * @param {Record<string, any>} input
+ * @param {Record<string, unknown> | undefined} sources  options.sources
+ */
+function boundInput(caller, input, sources) {
+    const bound = browserBindingOf(caller);
+    if (!bound) {
+        return input;
+    }
+    if (input.source !== bound.source) {
+        throw new OperationError("NOT_ALLOWED", "this browser token reads the rows of another source; get a token for this one");
+    }
+    if (input.params === undefined) {
+        return { ...input, params: { ...bound.params } };
+    }
+    // compared as the source's rules take them: "5" and 5 for a number are the same parameter
+    const declared = /** @type {any} */ (sources?.[input.source])?.params;
+    const taken = (params) => normalizeParams(declared, params, caller, input.source);
+    if (!sameParams(taken(input.params), taken(bound.params))) {
+        throw new OperationError("NOT_ALLOWED", "this browser token was made for other params; get a token for these");
+    }
+    return input;
+}
 
 /** A field's name in a message: cleaned and capped, as other messages name fields. */
 const nameText = (name) => findingText(String(name)).slice(0, 80);
@@ -138,15 +202,11 @@ export function createRecords(context) {
         if (input.fields !== undefined && input.view !== undefined) {
             throw new OperationError("INVALID_INPUT", "give fields or a view, not both");
         }
-        if (!isPerson(caller)) {
-            throw new OperationError("NOT_ALLOWED", identityBasisOf(caller)?.[0] === "local" ? "this server has no sign-in, and rows go only to a person who signed in (auth.mode oauth, or auth.externalIssuers)" : "rows go only to a person who signed in: an OAuth token with a subject, or a host application's token for its person (auth.externalIssuers); static and signed tokens get none");
+        const refused = recordsRefusal(options, caller, input.source);
+        if (refused) {
+            throw refused;
         }
-        if (!Object.hasOwn(options.sources ?? {}, input.source) || !recordsOfProfile(options, caller.profile).includes(input.source)) {
-            // a source that is not there answers alike: no probing for ids
-            // the caller's own profile by name: a placeholder in angle brackets would reach a caller as "policy.profiles..records"
-            const where = caller.profile ? `in your profile (policy.profiles.${caller.profile}.records)` : "per profile (policy.profiles), and your sign-in has no profile";
-            throw new OperationError("NOT_ALLOWED", `your sign-in may not read the rows of this source; the operator grants it ${where}`);
-        }
+        input = boundInput(caller, input, options.sources);
         const person = /** @type {string} */ (identityKey(caller));
         const release = await placeFor(person, how.signal);
         if (!release) {
@@ -178,20 +238,24 @@ export function createRecords(context) {
             const rowsShown = resolved.policy.rows !== false;
             // a parameter is a way out only where the source takes one the caller sends (not bound to a claim)
             const sendsParams = Object.values(options.sources?.[input.source]?.params ?? {}).some((p) => p?.claim === undefined);
+            // the limit goes into the problem too (maxRows, maxCells), so a page can say it in its own words
             if (head.rows > maxRows) {
-                throw new OperationError("LIMIT_EXCEEDED", `this source has too many rows to open here (${rowsShown ? `${count(head.rows)}, ` : ""}the limit is ${count(maxRows)}); ${sendsParams ? "filter it with a parameter or " : ""}ask the operator`);
+                await writer.stop();
+                return problemOf(new OperationError("LIMIT_EXCEEDED", `this source has too many rows to open here (${rowsShown ? `${count(head.rows)}, ` : ""}the limit is ${count(maxRows)}); ${sendsParams ? "filter it with a parameter or " : ""}ask the operator`), { extra: { maxRows } });
             }
             const cells = head.rows * chosen.columns.length;
             if (cells > bounds.maxCells) {
-                throw new OperationError("LIMIT_EXCEEDED", `this answer has too many values to open here (${rowsShown ? `${count(cells)} cells, ` : ""}the limit is ${count(bounds.maxCells)}); ask for fewer fields${sendsParams ? ", filter with a parameter" : ""} or ask the operator`);
+                await writer.stop();
+                return problemOf(new OperationError("LIMIT_EXCEEDED", `this answer has too many values to open here (${rowsShown ? `${count(cells)} cells, ` : ""}the limit is ${count(bounds.maxCells)}); ask for fewer fields${sendsParams ? ", filter with a parameter" : ""} or ask the operator`), { extra: { maxCells: bounds.maxCells } });
             }
             const id = requestId();
             const columns = chosen.columns.map((i) => head.columns[i]);
-            const members = { columns: columns.map((c) => c.name), types: columns.map((c) => c.type), rowCount: head.rows, ...asOfMembers(ran), withheld: chosen.withheld, ...(id ? { requestId: id } : {}) };
+            const members = { columns: columns.map((c) => c.name), types: columns.map((c) => c.type), rowCount: head.rows, ...paramTitlesOf(options, input), ...asOfMembers(ran), withheld: chosen.withheld, ...(id ? { requestId: id } : {}) };
             const prefix = `${JSON.stringify(members).slice(0, -1)},"data":[`;
             writer.write(chosen.columns, PIECE_CHARS);
             const started = Date.now();
-            const line = { ...callerFields(caller), ...(id ? { requestId: id } : {}), source: input.source, profile: caller.profile, rows: head.rows, columns: columns.length };
+            const token = browserBindingOf(caller)?.id;
+            const line = { ...callerFields(caller), ...(id ? { requestId: id } : {}), ...(token ? { token } : {}), source: input.source, profile: caller.profile, rows: head.rows, columns: columns.length };
             const stream = answerStream(prefix, writer, bounds, (outcome) => {
                 release();
                 // a cut answer went out as 200 already: its line has no status, so it is a warning

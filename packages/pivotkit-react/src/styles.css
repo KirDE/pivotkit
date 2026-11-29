@@ -47,6 +47,11 @@
        legend, labels): secondary text, at least 14 px (chart-decorate.js resolves both to px) */
     --pk-chart-title-size: max(16px, var(--pk-font-size));
     --pk-chart-text-size: var(--pk-small);
+    /* a treemap tile's text: its size, the weight of its name and the room around it
+       (chart-decorate.js resolves the lengths to px) */
+    --pk-chart-tile-size: var(--pk-chart-text-size);
+    --pk-chart-tile-weight: var(--pk-weight-strong);
+    --pk-chart-tile-padding: 8px;
     /* the focus ring: its width and its gap to the control (inside a list, a cell or a segmented
        button it sits inside the control, as wide); the soft ring around a focused text field and a zone
        a field is dragged over */
@@ -188,6 +193,10 @@
     --pk-chart-reference: var(--pk-muted);
     /* the slice "Other (n)" that holds a pie's smallest slices when their labels have no room */
     --pk-chart-other: var(--pk-muted);
+    /* the text on a treemap's tiles, in both themes, and the contrast it keeps: a tile too light for
+       it is darkened just that far (0 keeps every tile's colour) */
+    --pk-chart-tile-text: #ffffff;
+    --pk-chart-tile-contrast: 4.6;
 }
 
 :where(.pk-root[data-pk-theme="dark"]) {
@@ -3403,6 +3412,148 @@
 
 /* empty state */
 
+/* a report with a server (server-ui.jsx, #621): a message in place of the report while it shows no
+   rows (a .pk-empty in a frame), a banner above it while it shows rows already, a line over the
+   skeleton when loading takes a while. In --pk-* tokens only. */
+.pk-server-full {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    padding: 32px 20px;
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface);
+}
+
+.pk-server-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--pk-surface-3);
+    color: var(--pk-muted);
+}
+
+.pk-server-accent {
+    background: var(--pk-accent-soft);
+    color: var(--pk-accent);
+}
+
+.pk-server-warn {
+    background: color-mix(in srgb, var(--pk-warn) 14%, var(--pk-surface));
+    color: var(--pk-warn);
+}
+
+.pk-server-words {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* in the message, .pk-empty h2 sizes it */
+.pk-server-title {
+    margin: 0;
+    font-size: 1em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-server-text {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.pk-server-support {
+    margin: 0;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+.pk-server-banner {
+    display: flex;
+    gap: 12px;
+    margin: 12px 12px 0;
+    padding: 12px 14px;
+    border: 1px solid var(--pk-border-strong);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface-2);
+}
+
+.pk-server-banner-accent {
+    border-color: color-mix(in srgb, var(--pk-accent) 35%, var(--pk-border));
+    background: var(--pk-note);
+}
+
+.pk-server-banner-warn {
+    border-color: color-mix(in srgb, var(--pk-warn) 45%, var(--pk-border));
+    background: color-mix(in srgb, var(--pk-warn) 8%, var(--pk-surface));
+}
+
+.pk-server-banner .pk-server-mark {
+    width: 32px;
+    height: 32px;
+    background: transparent;
+}
+
+.pk-server-banner .pk-server-words {
+    flex: 1;
+    gap: 4px;
+}
+
+.pk-server-banner .pk-empty-actions {
+    justify-content: flex-start;
+}
+
+.pk-server-slow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    gap: 12px;
+    width: min(30em, calc(100% - 32px));
+    box-sizing: border-box;
+    padding: 14px 16px;
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface-raised);
+    box-shadow: var(--pk-shadow);
+    line-height: 1.5;
+    animation: pk-fade-in var(--pk-duration) var(--pk-ease);
+}
+
+.pk-server-slow strong {
+    display: block;
+}
+
+.pk-server-spinner {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    box-sizing: border-box;
+    border: 2px solid var(--pk-border-strong);
+    border-top-color: var(--pk-accent);
+    border-radius: 50%;
+    animation: pk-spin calc(var(--pk-duration) * 6) linear infinite;
+}
+
+/* a phone: the message starts at the top, the banner stacks */
+@media (max-width: 560px) {
+    .pk-server-full {
+        align-items: flex-start;
+    }
+
+    .pk-server-banner {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .pk-server-banner .pk-server-mark {
+        display: none;
+    }
+}
+
 .pk-empty {
     display: flex;
     flex-direction: column;
@@ -4170,6 +4321,12 @@
 @keyframes pk-fade-in {
     from {
         opacity: 0;
+    }
+}
+
+@keyframes pk-spin {
+    to {
+        transform: rotate(360deg);
     }
 }
 

@@ -81,15 +81,16 @@ report: the report itself, field list included, is at least 1,024 pixels wide.
 ![A treemap of 20 countries by population, each tile named with its value](../assets/screenshots/chart-treemap-light.png#only-light)
 ![A treemap of 20 countries by population, each tile named with its value](../assets/screenshots/chart-treemap-dark.png#only-dark)
 
-- Each tile shows its name and value in its middle, on a plate in the background's colour. The
-  plate looks the same on every tile, whatever the tile's colour.
+- Each tile shows its name in bold and its value below it, at its top left, in one text colour.
+- A tile too light for that text is drawn darker, just enough for it to read.
 - A name wider than its tile ends in "…" after at least 4 characters; a value that does not fit is
-  left out. A tile with less room, or lower than a line, shows no text. Point at or tap a tile for both.
+  left out. A tile with less room, or lower than a line, shows no text; on a phone that is most small
+  tiles. Point at or tap a tile for both.
 - A row with a total of 0 or less gets no tile.
 - The colours only tell the tiles apart. They do not stand for a value.
-- Without a background colour the chart can draw, the text has no plate. It then takes the text or
-  background colour, else black or white, that reads on its tile ([Theming](../reference/theming.md#chart-colours)).
-- It has no legend. **Chart settings › Entries** hides a tile or sets its colour.
+- The text's colour, size and weight, its padding and the contrast are tokens ([Theming](../reference/theming.md#chart-colours)).
+- It has no legend. **Chart settings › Entries** hides a tile or sets its colour. A pale colour is
+  drawn darker: the dot in Entries and the tooltip show the tile, the picker opens on your colour.
 - With a field on Columns, a tile adds up every column, as a pie does.
 - A click on a tile opens no rows.
 
@@ -455,7 +456,7 @@ Click a bar, a point, a slice or a heatmap cell, and a small menu opens at it:
     - Only sums and counts get a share, on a pie too, and only when no part is below zero.
 
 ??? info "Fixed colours"
-    In Chart settings › Entries, the swatch beside each series or slice shows the colour the chart draws.
+    In Chart settings › Entries, the dot beside each series, slice or tile shows the colour the chart draws.
     Pick another colour there. A chart of one series lists it too, for its colour. The series keeps
     the colour in every chart of the view, whatever else the chart shows. **Default** gives back the
     colour it had. A colour for a name the chart no longer shows is listed at the end with

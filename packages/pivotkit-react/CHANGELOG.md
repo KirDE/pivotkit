@@ -10,6 +10,63 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 - Count complete expanded-year days in relative quick choices.
 
+## [0.12.0] - 2026-11-29
+
+### Added
+
+- `server={{ url, source, getToken, allowParams, refreshKey }}`: the report reads its rows from
+  pivotkit-server with a short-lived browser token from `getToken()`
+  ([live rows](https://pivotkit.eize.dev/reference/live-rows/)). The address and the source come
+  from the page's code, never from a link. The parameters come from the query string, only the names
+  in `allowParams`. The token goes into the `Authorization` header only and is renewed before it
+  expires or after a 401 ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- Its states: a message in place of the report while it shows no rows (no access, the link not
+  shared with this account or no longer working, a link that does not fit, the sign-in ended, failed
+  or too large, too much data, the server busy or not reachable), a banner above the report when
+  reading rows again fails, and after 3 seconds a line over the skeleton. A line for IT support
+  names the server's code and request id where there is one. `onServerState` gets every state,
+  never the token. The texts are `labels.server`, English and German
+  ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- A busy server's `Retry-After` of up to 60 seconds is counted down, and the report then reads
+  again on its own, once; **Try again** stays. A host with its own language adds the new texts
+  `labels.server.busy.textAuto` and `saidAuto`
+  ([#1018](https://github.com/eizedev/pivotkit/issues/1018)).
+- Copy link of a report with a server keeps the parameters it read and `pk-access`. The toast and
+  the share note name the parameters ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- The rows' state, the network code, the states and their texts load on first use
+  (`dist/chunks/server-module-*.js`). A report without `server` loads none of it; a report with one
+  shows its skeleton until it is here.
+- A report with a server names its parameters in the toast and the share note by the server's
+  `title` for them, else by their name in the link
+  ([#1019](https://github.com/eizedev/pivotkit/issues/1019)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.12.0` (was `^0.11.0`) and `pivotkit-report` `^0.8.0` (was
+  `^0.7.0`): a host that also lists pivotkit-core updates both together, or it gets two copies.
+- A treemap's labels are white at each tile's top left, as in ECharts, and a tile too light for
+  them is drawn darker, just enough for 4.6:1. See pivotkit-core's changelog. New tokens:
+  `--pk-chart-tile-text`, `--pk-chart-tile-contrast`, `--pk-chart-tile-size`,
+  `--pk-chart-tile-weight` and `--pk-chart-tile-padding` ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+- The README names the table and chart side by side, the drill-down from a chart point, the
+  `--pk-*` tokens, a file people drop onto the report, and `server` among the features a host turns
+  on.
+- The README's table of docs links is shorter: one row per topic, plus the live demo and the FAQ
+  ([#1030](https://github.com/eizedev/pivotkit/pull/1030), thanks @ItsHardikSoni).
+
+### Fixed
+
+- The chart draws again when the `--pk-*` tokens it was drawn with change without a theme switch: a
+  stylesheet that loads or is removed after the first draw, or a `<style>` added or written into
+  later. Before, it kept the old colours until the next theme switch
+  ([#1000](https://github.com/eizedev/pivotkit/issues/1000)).
+- Chart settings › Entries of a treemap shows each tile's colour beside it. Before, a tile in the
+  palette's colour had an empty swatch and its colour field started at black, and a pale colour set
+  there showed lighter than its tile. The picker opens on the colour set, and a hidden tile keeps
+  its colour in the list ([#1009](https://github.com/eizedev/pivotkit/issues/1009)).
+- The menu search says when it shows only the first 8 results
+  ([#851](https://github.com/eizedev/pivotkit/issues/851), [#941](https://github.com/eizedev/pivotkit/pull/941), thanks @harshita-jangra).
+
 ## [0.11.0] - 2026-11-26
 
 ### Added
@@ -1560,7 +1617,8 @@ First release.
   weather (Open-Meteo), countries (World Bank), earthquakes (USGS), Nobel laureates and the release
   cycles of software products (endoflife.date).
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.11.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.12.0...HEAD
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.11.0...pivotkit-react@0.12.0
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.10.0...pivotkit-react@0.11.0
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.9.0...pivotkit-react@0.10.0
 [0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.8.2...pivotkit-react@0.9.0

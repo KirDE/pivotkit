@@ -6,6 +6,50 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-29
+
+### Added
+
+- `server-url`, `server-source` and `server-params` with the property `getToken`: the report reads
+  its rows from pivotkit-server, as pivotkit-react's `server` does. `refresh()` reads them again.
+  Each state is a `pivot-server-state` event. See pivotkit-react's changelog
+  ([#621](https://github.com/eizedev/pivotkit/issues/621)).
+- A load group `server`: the rows' state, the network code and the states load once `server-url`
+  is set. A page without it loads none of them. The states' style rules reuse the empty report's,
+  and their icons load with them.
+- A live report tries again on its own after a busy server's `Retry-After`, and names its
+  parameters by the server's `title` for them. See pivotkit-react's changelog
+  ([#1018](https://github.com/eizedev/pivotkit/issues/1018),
+  [#1019](https://github.com/eizedev/pivotkit/issues/1019)).
+
+### Changed
+
+- Bundles pivotkit-core 0.12.0, pivotkit-react 0.12.0 and pivotkit-report 0.8.0.
+- With all changes in this release, the first load is 181.8 KiB gzip on an official Node 24 build,
+  in 16 files (was 180.0 KiB in 13), within its budget of 182.5 KiB. On the first chart, 262.8 KiB
+  load with ECharts. The menus grow to 60.6 KiB (the share note's parameters), and the new group
+  `server` loads 6.6 KiB. The budgets of chart, menus, texts and report rise to 262.8, 61, 8.9 and
+  29.8 KiB; `server` has 6.6 KiB.
+- A treemap's labels are white at each tile's top left, and a tile too light for them is drawn
+  darker, just enough for 4.6:1. New tokens `--pk-chart-tile-text`, `--pk-chart-tile-contrast`,
+  `--pk-chart-tile-size`, `--pk-chart-tile-weight` and `--pk-chart-tile-padding`. See
+  pivotkit-react's changelog ([#984](https://github.com/eizedev/pivotkit/issues/984)).
+- The README names the table and chart side by side, a file people drop onto the report where you
+  allow it, and rows read live from pivotkit-server.
+- The README's table of docs links is shorter: one row per topic, plus the live demo and the FAQ
+  ([#1030](https://github.com/eizedev/pivotkit/pull/1030), thanks @ItsHardikSoni).
+
+### Fixed
+
+- The chart draws again when its `--pk-*` tokens change without a theme switch, and measures a
+  translucent text colour as drawn. See pivotkit-react's and pivotkit-core's changelogs
+  ([#1000](https://github.com/eizedev/pivotkit/issues/1000)).
+- Chart settings › Entries of a treemap shows each tile's colour. See pivotkit-react's changelog
+  ([#1009](https://github.com/eizedev/pivotkit/issues/1009)).
+- The menu search says when it shows only the first 8 results. See pivotkit-react's changelog
+  ([#851](https://github.com/eizedev/pivotkit/issues/851), [#941](https://github.com/eizedev/pivotkit/pull/941), thanks @harshita-jangra).
+  Its German text is why the `texts` budget rises.
+
 ## [0.11.0] - 2026-11-26
 
 ### Added
@@ -667,7 +711,8 @@ First release.
   thousands separators, CSV percentages and calculations as the table shows them, heatmaps without
   grey empty cells.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.11.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.12.0...HEAD
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.11.0...pivotkit-element@0.12.0
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.10.0...pivotkit-element@0.11.0
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.9.0...pivotkit-element@0.10.0
 [0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.8.2...pivotkit-element@0.9.0

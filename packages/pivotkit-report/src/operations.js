@@ -72,7 +72,7 @@ export { FINDING_TEXT, LAYOUT_NOTE_SEVERITY, OPERATION_ERRORS, OperationError, V
  * @property {boolean} link  create_link works for it
  * @property {string[]} [linkParams]  the params a link to it may carry, in the page's query string
  * @property {boolean} schedulable
- * @property {Array<{ name: string, type: string, required: boolean, description?: string, example?: string | number | boolean, enum?: Array<string | number>, pattern?: string, format?: string, minLength?: number, maxLength?: number, minimum?: number, maximum?: number }>} [params]  the values the source takes (params)
+ * @property {Array<{ name: string, type: string, required: boolean, title?: string, description?: string, example?: string | number | boolean, enum?: Array<string | number>, pattern?: string, format?: string, minLength?: number, maxLength?: number, minimum?: number, maximum?: number }>} [params]  the values the source takes (params)
  */
 
 /**
@@ -128,7 +128,7 @@ export const OPERATIONS = Object.freeze({
                             params: {
                                 type: "array",
                                 description: "The values the source takes: pass them as params with its id.",
-                                items: { type: "object", required: ["name", "type", "required"], properties: { name: { type: "string" }, type: { type: "string" }, required: { type: "boolean" }, description: { type: "string" }, example: { type: ["string", "number", "boolean"] }, enum: { type: "array", items: { type: ["string", "number"] } }, pattern: { type: "string" }, format: { type: "string" }, minLength: { type: "integer" }, maxLength: { type: "integer" }, minimum: { type: "number" }, maximum: { type: "number" } } }
+                                items: { type: "object", required: ["name", "type", "required"], properties: { name: { type: "string" }, type: { type: "string" }, required: { type: "boolean" }, title: { type: "string" }, description: { type: "string" }, example: { type: ["string", "number", "boolean"] }, enum: { type: "array", items: { type: ["string", "number"] } }, pattern: { type: "string" }, format: { type: "string" }, minLength: { type: "integer" }, maxLength: { type: "integer" }, minimum: { type: "number" }, maximum: { type: "number" } } }
                             }
                         }
                     }
@@ -380,13 +380,22 @@ export const OPERATIONS = Object.freeze({
     create_link: {
         name: "create_link",
         title: "Create a link to a view",
-        description: "Makes a link that opens the view (or a layout: a view by field names) in the source's report page, where the person sees the data with their own rights. Works only for sources whose list_sources entry says link: true. The view is checked first; a view with errors gets no link. Where the entry names linkParams, the link carries those params (such as a customer) in the page's query string, and create_link takes no others.",
+        description: "Makes a link that opens the view (or a layout: a view by field names) in the source's report page, where the person sees the data with their own rights. Works only for sources whose list_sources entry says link: true. The view is checked first; a view with errors gets no link. Where the entry names linkParams, the link carries those params (such as a customer) in the page's query string, and create_link takes no others. access narrows who may open a live link: only the person who makes it (me), every signed-in person (signedIn) or a group of the sign-in (group). It is advisory, not a data boundary: where the server offers signedIn, the link without its access part opens for every signed-in person, and each reader still sees only what their own rights allow.",
         cli: null,
         http: { method: "POST", path: "/views/link" },
         needs: ["data", "link"],
         annotations: { readOnly: true, idempotent: true, writesFile: false },
-        input: object({ source: SOURCE, view: VIEW, layout: LAYOUT, name: { type: "string", maxLength: 200, description: "The view's name, shown on the page." } }, ["source"]),
-        output: object({ ok: { type: "boolean" }, url: { type: "string" }, findings: FINDINGS, uses: USES }, ["ok", "findings"]),
+        input: object(
+            {
+                source: SOURCE,
+                view: VIEW,
+                layout: LAYOUT,
+                name: { type: "string", maxLength: 200, description: "The view's name, shown on the page." },
+                access: object({ level: { type: "string", enum: ["me", "signedIn", "group"], description: "Advisory, not a data boundary: me: only you; signedIn: every person who signs in; group: the members of one of your groups. Rows stay limited to what each reader may see." }, group: { type: "string", minLength: 1, maxLength: 200, description: "With level group: one of your own groups, as your sign-in carries it or by its title where the operator gives one." } }, ["level"])
+            },
+            ["source"]
+        ),
+        output: object({ ok: { type: "boolean" }, url: { type: "string" }, access: object({ level: { type: "string", enum: ["me", "signedIn", "group"] }, group: { type: "string", description: "The group as your sign-in carries it, where the operator gives it no title." }, title: { type: "string", description: "The group's title, where the operator gives one." } }, ["level"]), findings: FINDINGS, uses: USES }, ["ok", "findings"]),
         run: async (input, env) => {
             checkViewOrLayout(input);
             const target = env.link ? await env.link(input.source) : null;

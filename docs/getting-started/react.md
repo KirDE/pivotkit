@@ -48,7 +48,7 @@ to `Report.jsx`.
     npm install pivotkit-react react react-dom echarts
     npm install --save-dev vite @vitejs/plugin-react
     # create the files of the other tabs, then:
-    npx vite            # opens on http://localhost:5173
+    npx vite            # serves on http://localhost:5173
     ```
 
 === "index.html"
@@ -192,7 +192,9 @@ from `onViewChange`. The undo history stays inside the report however often your
     ```
 
 In TypeScript, type the state as `PivotView`. Without it, TypeScript infers the preset's own type,
-and `tsc` refuses `onViewChange={setView}`. The web component's type has the same name.
+and `tsc` refuses `onViewChange={setView}`. The web component's type has the same name. A
+TypeScript project also needs `npm install --save-dev typescript @types/react @types/react-dom` and
+a `tsconfig.json`.
 
 The steps below add props to this `<PivotReport>` inside `Report`.
 
@@ -338,4 +340,5 @@ ECharts. It leaves React and ReactDOM to PowerShell Universal.
   Content-Security-Policy.
 - [Views and saved views](../concepts/views.md): the JSON behind every report.
 - [Theming](../reference/theming.md) and [Localisation](../reference/localisation.md).
+- [Live rows](../reference/live-rows.md): the report reads its rows from pivotkit-server itself.
 - [Use a report](../use/index.md): what the people using it can do; point them there.
