@@ -33,6 +33,13 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- In a narrow host card on a phone, the table's first value column shows whole next to one or two
+  levels of row labels. When the labels' least width (5.5em) pushes that column out of the report,
+  the label columns share what it leaves, and the value's name wraps under its icon, as a field's
+  name in the corner does. The labels keep their least width when they would get less than 2em, and
+  with three levels or more. A field's name in the header, such as "Customer", still breaks inside
+  the word, as it does in every capped table. Before, in a card about 307 px wide, the first value
+  column was cut at the table's edge ([#1223](https://github.com/eizedev/pivotkit/issues/1223)).
 - A sort by a value of a field in Rows outside the innermost one, or of a field in Columns, shows on
   the field's name in the table's header, with `aria-sort="other"` (its labels are not in that
   order) and the order in words for a screen reader. Before, every name stayed grey and only the

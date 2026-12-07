@@ -57,10 +57,15 @@ layout that fits:
 3. The labels are capped. The row label columns share the room the value columns leave. Each gets
    at least an equal part of 40 % of the main area. A value's name wraps beyond 30 %. So a phone
    still shows values next to two levels of row labels.
+4. In a host's narrow card, the least width of the row labels (5.5em, below) can push the first
+   value column out of the report. Then one or two levels of row labels share what that column
+   leaves, and the value's name wraps under its icon. The labels keep their least width when they
+   would get less than 2em, and with three levels or more. The table then scrolls sideways.
 
 Under the cap:
 
-- Each row label column is at least 5.5em wide, so a common word such as "Central" never breaks.
+- Each row label column is at least 5.5em wide, so a common word such as "Central" never breaks
+  (except in a narrow card, step 4).
 - A word with a hyphen of its own can break there.
 - A row label column widens to its labels' longest word while the first value column still fits
   beside the labels, so "Applications" stays whole on a phone. A virtual table keeps its cut instead.

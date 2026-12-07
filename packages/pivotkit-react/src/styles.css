@@ -3034,6 +3034,12 @@
     --pk-row-share: 85cqi;
 }
 
+/* the first value column would not fit beside the row labels at their least width (above), as in a
+   host's narrow card: they share what it leaves (table.jsx: fitLabels, #1223) */
+.pk-table[data-pk-tight] :is(tbody th.pk-rowHeader, thead th.pk-corner) .pk-th-content {
+    max-width: var(--pk-row-room);
+}
+
 .pk-table thead tr:last-child th.pk-colHeader .pk-th-content {
     width: var(--pk-label-w, max-content);
     max-width: var(--pk-label-max, max(calc(6em + var(--pk-th-extra, 0px)), 30cqi));
@@ -3218,8 +3224,10 @@
 
 /* on a narrow report a row label column's 5.5em must do without the icon's room, or no value stays
    in view (#584): there a field's name in the corner takes the whole width under its icon once it
-   wraps, so no word breaks */
-.pk-root[data-pk-size="narrow"] .pk-table thead th.pk-corner .pk-th-field {
+   wraps, so no word breaks. So does a value's name where the row labels gave up their least width
+   for the first value column (data-pk-tight, a host's narrow card, #1223) */
+.pk-root[data-pk-size="narrow"] .pk-table thead th.pk-corner .pk-th-field,
+.pk-table[data-pk-tight] thead tr:last-child th.pk-colHeader .pk-th-field {
     --pk-th-extra: 0px;
     --pk-th-zone-shift: 0px;
     flex-wrap: wrap;
