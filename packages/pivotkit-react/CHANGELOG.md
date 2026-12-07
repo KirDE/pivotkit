@@ -26,6 +26,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   gave none as well: a function that returns nothing for the questions it has no page for now links
   them to the pivotkit docs, so return `null` there to keep them without a link
   ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#next), [#1181](https://github.com/eizedev/pivotkit/issues/1181)).
+- A row label keeps its words whole while the first value column still fits beside the labels:
+  "Applications" stays on one line on a phone instead of breaking inside the word. Where a whole
+  word would push the first value column out of view, it breaks as before. A virtual table (300
+  rows and more) still cuts a label with "…" ([#1088](https://github.com/eizedev/pivotkit/issues/1088)).
 
 ### Fixed
 
