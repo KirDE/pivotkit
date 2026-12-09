@@ -19,6 +19,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - The loading skeleton on a phone lays out as the report will: no field list beside it, the toolbar
   wrapping, the zones in one column or folded to one line where the report starts them folded.
   Before, it kept the desktop layout ([#683](https://github.com/eizedev/pivotkit/issues/683)).
+- A view whose `fieldLabels` give a field a name another field has too shows that warning once, and
+  the warning's heading counts it once. The report listed it for the view as given and again for the
+  view shown ([#729](https://github.com/eizedev/pivotkit/issues/729)).
 
 ## [0.14.0] - 2026-12-07
 
