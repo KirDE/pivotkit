@@ -29,6 +29,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - A view whose `fieldLabels` give a field a name another field has too shows that warning once, and
   the warning's heading counts it once. The report listed it for the view as given and again for the
   view shown ([#729](https://github.com/eizedev/pivotkit/issues/729)).
+- The innermost field in Rows shows its sort by a value on its own name in the table's header, as
+  every other field does since 0.14.0: the value sort's mark in the sort colour, `aria-sort="other"`
+  and the order in words. The value's name still shows the sort as well. Before, only the value's
+  name showed it. No header showed the sort when a filter hid the sorted column, when two values
+  had no Grand Total column, or when the value gives no number
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#next), [#1219](https://github.com/eizedev/pivotkit/issues/1219)).
 - The field list's note that no field matches the search ends in "…" after three lines. A long
   search, such as a pasted JSON array, printed the whole text and ran past the bottom of the panel
   ([#1271](https://github.com/eizedev/pivotkit/issues/1271)).
