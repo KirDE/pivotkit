@@ -6,8 +6,24 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- With `allowImport`, people load data by pasting: Ctrl+V or Cmd+V on the report, or **Data**,
+  **Paste data…**. Cells copied in Excel, Google Sheets or LibreOffice, lines of a CSV or text file,
+  and a JSON list open the same preview as a file, as "Pasted data". Cells are read with a tab
+  between them, so German numbers such as `1,5` stay one value. A view or a link pasted on the
+  report loads nothing and says to open it under Views. `onDataLoad` gets `file.pasted: true` for
+  it. The empty report, the keyboard shortcuts of the help and the Data menu say so: **Paste data…**
+  shows Ctrl+V or ⌘V on its right. New label `ctrlKey` for the Ctrl key in the shortcuts the
+  report writes: German shows "Strg+V" and "Strg+Z", also on Undo and in the help. The first paste shows the result's skeleton while the import
+  UI loads, and another paste then does nothing ([#753](https://github.com/eizedev/pivotkit/issues/753)).
+
 ### Changed
 
+- The Data button's dot reads "Your own data" ("Eigene Daten"), not "Data from a file", as it also
+  marks pasted data ([#753](https://github.com/eizedev/pivotkit/issues/753)).
+- The keyboard shortcuts' table loads with the help, no longer with the first render
+  ([#753](https://github.com/eizedev/pivotkit/issues/753)).
 - The folded line beside **Fields in the report** shows how many fields are placed ("4 fields",
   "4 Felder") where the list of zones and fields would be cut, such as on a phone. Where the list
   fits, it shows as before. The whole list is the line's tooltip and what a screen reader reads.
