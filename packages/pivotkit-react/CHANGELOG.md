@@ -15,6 +15,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- The import preview has English and German texts for pivotkit-core's new note `JSON_KEYS_MERGED`:
+  a key with a dot and a nested key in a JSON file give the same column
+  ([#899](https://github.com/eizedev/pivotkit/issues/899)).
 - The number format menu's **Compact** shows an example in the millions, such as "1.2M", in German
   "1,2 Mio.". German does not shorten thousands, so the old example showed "1234,5", like a plain
   number. The entry is now called **Compact**, in German **Kompakt**, without an example in its name:
