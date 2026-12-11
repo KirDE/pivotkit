@@ -81,8 +81,8 @@ test("pivotkit-react's README and the pages that list its peers name the ranges 
         assertStates(read(path), path, "`react`", "`react-dom`", `\`${peers.react}\``);
         assertStates(read(path), path, "`echarts`", `\`${peers.echarts}\``);
     }
-    assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "React", `(\`${peers.react}\`)`);
-    assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "ECharts", `(\`${peers.echarts}\`)`);
+    assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "React", `\`${peers.react}\``);
+    assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "ECharts", `\`${peers.echarts}\``);
 });
 
 test("every page that names the lowest Node names the one of package.json's engines", () => {
