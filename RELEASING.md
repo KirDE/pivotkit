@@ -139,6 +139,17 @@ After the merge:
   The pack needs them.
 - Lint, the tests and their dependencies run after the pack. They cannot change the tarball.
 - It records the tarball's integrity right after the pack. `publish` refuses a tarball with another one.
+- Between the install and the pack, the job runs `scripts/audit-signatures.js`, which runs
+  `npm audit signatures`: the registry signatures and attestations of every installed package. CI
+  runs it too. A signature that does not verify fails at once.
+- When npm cannot read the registry's answer (`FETCH_ERROR`), the script tries again, up to five times.
+  After five unread answers it checks once more against `https://registry.npmjs.com/`, the same
+  registry under another name: a CDN edge can keep an unreadable answer for `registry.npmjs.org`
+  ([#814](https://github.com/eizedev/pivotkit/issues/814), [npm/cli#10368](https://github.com/npm/cli/issues/10368)).
+  The log then says "checking once more against https://registry.npmjs.com/".
+- That last run verifies the same signatures and attestations. It reads the signing keys from that
+  registry directly, not through TUF. If it passes, every signature verified, against keys read that way.
+- Remove the fallback from the script once npm/cli#10368 is fixed.
 - The `publish` job waits for an environment reviewer.
 - Before approving, read `.github/workflows/release.yml` at the tag. That version runs.
 - `publish` stages the tarball with provenance (`npm stage publish`).
