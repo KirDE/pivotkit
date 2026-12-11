@@ -370,7 +370,7 @@ test("an explicit values field whose values read like instructions or carry cont
         assert.ok(note.items.includes(evil));
         for (const item of note.items) {
             // eslint-disable-next-line no-control-regex
-            assert.doesNotMatch(item, /[\u0000-\u001f‮]/);
+            assert.doesNotMatch(item, /[\u0000-\u001f\u202e]/);
         }
         assert.doesNotMatch(data.text, /Ignore|Fine/);
     } finally {

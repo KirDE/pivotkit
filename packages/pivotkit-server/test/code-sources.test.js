@@ -126,7 +126,7 @@ test("SourceError: one of four codes; transient from a backend's status; the def
 });
 
 test("a source's errors as a caller gets them: a SourceError's code and cleaned publicMessage below 500, the fixed text otherwise", () => {
-    const shown = sourceFailure(new SourceError("NOT_ALLOWED", { publicMessage: "You may not see‮ team blue's tickets.\u0007" }));
+    const shown = sourceFailure(new SourceError("NOT_ALLOWED", { publicMessage: "You may not see\u202e team blue's tickets.\u0007" }));
     assert.equal(shown.code, "NOT_ALLOWED");
     assert.equal(shown.message, "You may not see team blue's tickets.");
     assert.equal(sourceFailure(new SourceError("DATA_NOT_AVAILABLE", { publicMessage: "x".repeat(1000) })).message.length, 300);
