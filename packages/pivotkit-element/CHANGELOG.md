@@ -6,15 +6,28 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-11
+
 ### Changed
 
+- Bundles pivotkit-react 0.16.0. pivotkit-core 0.14.0 and pivotkit-report 0.10.0 stay. The element
+  brings drag and drop's library with it. A page that copies `dist/` file by file, not as a whole,
+  adds `dist/chunks/dnd-run-*.js`; without it, fields do not drag.
 - Bundles `@dnd-kit/dom` 0.5.3 instead of `@dnd-kit/core` 6.3.1 and `@dnd-kit/sortable` 10.0.0, as
-  pivotkit-react does. It is the new load group "drag" (32.0 KiB gzip, budget 32.1 KiB), loaded on
+  pivotkit-react does. It is the new load group "drag" (32.1 KiB gzip, budget 32.1 KiB), loaded on
   the first pointer over, press on or focus of a field, chip or header. The first load is 13.4 KiB
   gzip smaller, 170.4 KiB instead of 183.8 KiB, and its budget falls from 183.9 to 170.5 KiB. A page
   that drags loads about 16 KiB gzip more in all: @dnd-kit/core and @dnd-kit/sortable were about
   15.7 KiB ([#1228](https://github.com/eizedev/pivotkit/issues/1228),
   [#927](https://github.com/eizedev/pivotkit/issues/927)).
+
+### Fixed
+
+- Ctrl+Shift+Z, Ctrl+Y and Ctrl+Z (Cmd on a Mac) work again after a click on **Undo** or **Redo**
+  that takes its last step, and after a click on a status note's **Undo** or **×**. See
+  pivotkit-react's changelog ([#1274](https://github.com/eizedev/pivotkit/issues/1274)).
+- A screen reader finds the drag instructions of a grip inside the element's shadow root. See
+  pivotkit-react's changelog ([#1228](https://github.com/eizedev/pivotkit/issues/1228)).
 
 ## [0.15.0] - 2026-12-10
 
@@ -874,7 +887,8 @@ First release.
   thousands separators, CSV percentages and calculations as the table shows them, heatmaps without
   grey empty cells.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.15.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.16.0...HEAD
+[0.16.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.15.0...pivotkit-element@0.16.0
 [0.15.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.14.0...pivotkit-element@0.15.0
 [0.14.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.13.1...pivotkit-element@0.14.0
 [0.13.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-element@0.13.0...pivotkit-element@0.13.1
