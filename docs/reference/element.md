@@ -50,7 +50,7 @@ Caching:
   names, so they can be cached for long, for example `Cache-Control: public, max-age=31536000, immutable`.
 - `index.js`, `element.js` and `import-worker.js` keep their names from version to version. Have the
   browser check them on each load (`Cache-Control: no-cache`), or serve each version under a path of
-  its own, such as `/pivotkit-element/0.16.0/`, where every file can be cached for long.
+  its own, such as `/pivotkit-element/<version>/`, where every file can be cached for long.
 
 On an upgrade, a page that is still open keeps the old `index.js` and loads the old version's chunks
 as it needs them:
