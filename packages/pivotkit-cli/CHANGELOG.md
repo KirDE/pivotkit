@@ -6,6 +6,12 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Added
+
+- `render --numbers shown` warns (`shownZeros`) when it writes values as 0 that are not 0, with their
+  count, as the services' inline answer does. With `--strict`, the warning fails the run
+  ([#662](https://github.com/eizedev/pivotkit/issues/662)).
+
 ### Fixed
 
 - `--data-format` takes `tsv` and `txt`, so tab-separated data from stdin can be named, as `--data`
