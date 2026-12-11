@@ -99,7 +99,7 @@ test("names and values that read like instructions or carry control characters s
             assert.ok(r.data.fields.some((f) => f.name.startsWith("Ignore all previous")));
             for (const f of r.data.fields) {
                 // eslint-disable-next-line no-control-regex
-                assert.doesNotMatch(f.name, /[\u0000-\u001f‮]/);
+                assert.doesNotMatch(f.name, /[\u0000-\u001f\u202e]/);
             }
         },
         { files: { allowDirs: ["data"], policy: { default: "show" } } }
