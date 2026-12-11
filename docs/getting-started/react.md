@@ -39,8 +39,8 @@ one copy of each. These dependencies come with the package:
 
 ## 2. Render the first report { #the-first-report }
 
-A new project with [Vite](https://vite.dev/) and four files runs in a minute. Each step below adds
-to `Report.jsx`.
+<a id="a-complete-app"></a>A new project with [Vite](https://vite.dev/) and four files runs in a
+minute. Each step below adds to `Report.jsx`.
 
 === "Terminal"
 
