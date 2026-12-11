@@ -94,7 +94,7 @@ read as JSON text, so give a file whose name starts with `{` as `./{name}.json`.
 | Option | Commands | What it does |
 | --- | --- | --- |
 | `--data <file>` | render, validate, describe | CSV, TSV, JSON or XLSX, or `-` for stdin ([what is read](import.md)). |
-| `--data-format csv\|json\|xlsx` | | The data's format. Needed for stdin. Otherwise the file's extension gives it. |
+| `--data-format csv\|tsv\|txt\|json\|xlsx` | | The data's format. Needed for stdin. Otherwise the file's extension gives it. |
 | `--sheet <name>` | | The sheet of a workbook. Without it: the sheet the view names (`source.params.sheet`, written by the report for a view made on a workbook's sheet), else the first visible one. For data that is no workbook, a warning `ignoredOption`. [More](#the-sheet-of-a-workbook) |
 | `-f, --format html\|csv\|json\|xlsx\|svg` | render | Default: the extension of `-o` (`.htm` is `html`). Another extension, or none, is a usage error. On stdout `html`. |
 | `-o, --output <file>` | render | Write here instead of stdout. A regular file there is replaced whole. A link, a directory or a device is refused. Its directory must exist. The data file, the view file (also by another name: a link to its directory, another case of its name) and `-` are a usage error (stdout is where the output goes without `-o`). |

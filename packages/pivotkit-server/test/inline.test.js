@@ -147,7 +147,7 @@ test("rowCount and the table's shape: a cut table, ragged rows and repeated or h
         await refused({ ...TICKETS, rows: [["North", { a: 1 }, "Alice Example"], ...TICKETS.rows.slice(1)] }, "INVALID_INPUT", /^data\.rows\[0\]\[1\] is a text/);
         await refused({ ...TICKETS, columns: ["Region", "region", "Owner"] }, "INVALID_INPUT", /^data\.columns\[1\] repeats the name of data\.columns\[0\]/);
         await refused({ ...TICKETS, columns: ["Region", "Sales  ", "Sales"] }, "INVALID_INPUT", /repeats the name/);
-        await refused({ ...TICKETS, columns: ["Region", "Sa‮les", "Owner"] }, "INVALID_INPUT", /^data\.columns\[1\] holds a control or direction character$/);
+        await refused({ ...TICKETS, columns: ["Region", "Sa\u202eles", "Owner"] }, "INVALID_INPUT", /^data\.columns\[1\] holds a control or direction character$/);
         await refused({ ...TICKETS, columns: ["Region", "Sa\nles", "Owner"] }, "INVALID_INPUT", /control or direction/);
         await refused({ ...TICKETS, columns: ["Region", "  ", "Owner"] }, "INVALID_INPUT", /^data\.columns\[1\] is a name/);
         // data goes with inline: only, and inline: only with data; inline: takes no params
