@@ -12,6 +12,7 @@ import { CliError, DATA_FORMATS, INFO_NOTES, asCliError, printable, shortName } 
 
 /** The extensions of a data file besides JSON (JSON may be a view as well). */
 export const DATA_EXTENSIONS = Object.freeze(DATA_FORMATS.filter((f) => f !== "json"));
+const FORMAT_NAMES = `${DATA_FORMATS.slice(0, -1).join(", ")} or ${DATA_FORMATS.at(-1)}`;
 
 /**
  * @typedef {object} Data  the data of a command
@@ -96,7 +97,7 @@ export async function readData(values, ctx, viewSheet = null) {
 function dataFormat(path, given) {
     const format = given ?? (path === "-" ? null : extname(path).slice(1).toLowerCase());
     if (!format || !DATA_FORMATS.includes(format)) {
-        throw new CliError("usage", "DATA_FORMAT", path === "-" ? "--data - needs --data-format csv, json or xlsx" : `${shortName(path)}: unknown kind of data file; give --data-format csv, json or xlsx`);
+        throw new CliError("usage", "DATA_FORMAT", path === "-" ? `--data - needs --data-format ${FORMAT_NAMES}` : `${shortName(path)}: unknown kind of data file; give --data-format ${FORMAT_NAMES}`);
     }
     return format;
 }
