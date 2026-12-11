@@ -158,7 +158,7 @@ const CLIPS = [
         }
     },
     {
-        // for docs/use/charts.md: a click on a bar opens its menu, Show the rows lists the rows behind it
+        // for docs/use/drill-down.md: a click on a bar opens its menu, Show the rows lists the rows behind it
         name: "chart-rows",
         query: "data=sales&empty",
         hash: BARS,
