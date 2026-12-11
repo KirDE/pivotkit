@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { utimesSync } from "node:fs";
 import { join } from "node:path";
-import { BY_REGION, call, httpClient, httpServer, workspace } from "./helpers.js";
+import { createMcpContext } from "pivotkit-mcp";
+import { BY_REGION, call, httpClient, httpServer, mcpSession, workspace } from "./helpers.js";
 
 /** Every text a client got, joined: results, structured content and errors. */
 const seen = (results) => results.map((r) => `${r.text}\n${JSON.stringify(r.data ?? null)}`).join("\n");
@@ -114,5 +115,75 @@ test("without an output directory: a withheld result is refused, not shown; a sh
         await close();
     } finally {
         await server.close();
+    }
+});
+
+/** 60 customers with salaries: more chart categories than a chart draws. */
+const PEOPLE = ["Name,Dept,Salary", ...Array.from({ length: 60 }, (_, i) => `Person ${i},${i % 3 ? "Sales" : "HR"},${1000 + i}`)].join("\n") + "\n";
+
+test("a padded or differently cased field name is the same field for the policy: no item hint for a summary field", () => {
+    const dir = workspace();
+    return mcpSession({ sources: { sales: { file: "data/sales.csv", policy: { default: "show", fields: { Customer: "summary" } } } }, baseDir: dir }, async (client) => {
+        for (const field of [" Customer", "Customer ", "CUSTOMER"]) {
+            const r = await call(client, "validate_view", { source: "sales", view: { rows: ["Region"], filters: [{ field, type: "in", items: ["alice example"], blanks: "exclude" }] } });
+            assert.deepEqual(r.data.findings.filter((f) => f.code === "itemCase"), [], field);
+            assert.doesNotMatch(r.text, /Alice Example/, field);
+        }
+    });
+});
+
+test("a cut chart and a limit say no count for a view over a summary field", () => {
+    const dir = workspace({ "people.csv": PEOPLE });
+    return mcpSession({ sources: { people: { file: "data/people.csv", policy: { fields: { Dept: "show" } } } }, output: { dir: "out" }, limits: { groups: 20 }, baseDir: dir }, async (client) => {
+        const chart = await call(client, "render_view", { source: "people", view: { rows: ["Dept"], values: [{ field: "Salary", agg: "sum" }], display: "chart" }, format: "svg" });
+        assert.equal(chart.isError, false);
+        const many = await call(client, "render_view", { source: "people", view: { rows: ["Name"] }, format: "csv" });
+        assert.match(many.text, /^LIMIT_EXCEEDED: the report is over a limit of the server \(limits\.groups\)/);
+        // the message ends with the call's id (random letters and digits, no count): the rest holds no count
+        const [message, id] = many.text.split(/ \(request id ([A-Za-z0-9_-]{11})\)$/);
+        assert.match(id ?? "", /^[A-Za-z0-9_-]{11}$/, many.text);
+        assert.doesNotMatch(message, /\d{2}/);
+    });
+});
+
+test("chartCut and tableCut findings are left out for a view over a summary field", () => {
+    const dir = workspace({ "people.csv": PEOPLE });
+    return mcpSession({ sources: { people: { file: "data/people.csv", policy: { fields: { Dept: "show" } } } }, output: { dir: "out" }, baseDir: dir }, async (client) => {
+        const r = await call(client, "render_view", { source: "people", view: { rows: ["Name"], values: [{ field: "Salary", agg: "sum" }], display: "chart" }, format: "svg" });
+        assert.equal(r.data.ok, true);
+        assert.deepEqual(r.data.findings.filter((f) => f.code === "chartCut"), []);
+        assert.doesNotMatch(r.text, /\b(60|50) of\b/);
+    });
+});
+
+test("a file: path to an operator source's file is that source: its scopes and its hidden fields hold", () => {
+    const dir = workspace();
+    const options = { sources: { pay: { file: "data/sales.csv", scopes: ["payroll"], policy: { fields: { Customer: "hide" } } } }, files: { allowDirs: ["data"] }, auth: { mode: "token", tokens: [{ name: "other", env: "T1", scopes: [] }, { name: "payroll", env: "T2", scopes: ["payroll"] }] }, baseDir: dir };
+    const token = "a-test-token-that-is-long-enough-0123456789";
+    return mcpSession(
+        options,
+        async (client, server) => {
+            const denied = await call(client, "describe_source", { source: "file:sales.csv" });
+            assert.match(denied.text, /^FILE_NOT_AVAILABLE/);
+            const payroll = await httpClient(server.url, { token: `${token}2` });
+            const allowed = await call(payroll.client, "describe_source", { source: "file:sales.csv" });
+            assert.equal(allowed.data.hiddenFields, 1);
+            assert.ok(!allowed.data.fields.some((f) => f.name === "Customer"));
+            await payroll.close();
+        },
+        { PIVOTKIT_MCP_TOKEN: `${token}1`, T1: `${token}1`, T2: `${token}2` }
+    );
+});
+
+test("a code source counts its hidden fields", async () => {
+    const dir = workspace();
+    const context = await createMcpContext({ sources: { hr: { load: async () => [{ Name: "A", Dept: "X", Salary: 1 }], policy: { fields: { Name: "hide" } } } }, baseDir: dir }, { stderr: { write() {} } });
+    try {
+        const { computer, registry } = context;
+        const resolved = await registry.resolve("hr", { scopes: null, client: "t" });
+        const { hidden } = await computer.run("describe_source", { source: "hr" }, { spec: resolved.spec }, resolved.source);
+        assert.equal(hidden, 1);
+    } finally {
+        await context.close();
     }
 });

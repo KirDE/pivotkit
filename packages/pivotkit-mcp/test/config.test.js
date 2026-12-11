@@ -7,7 +7,7 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OPERATION_NAMES } from "pivotkit-report/operations";
-import { ConfigError, SKILLS_DIR, loadConfig, validateOptions } from "pivotkit-mcp";
+import { ConfigError, SKILLS_DIR, createMcpContext, loadConfig, validateOptions } from "pivotkit-mcp";
 import { FILE_FLAGS, SERVER_FLAGS } from "pivotkit-server/internal";
 import { FLAGS } from "../src/runner.js";
 import { BIN, httpServer, workspace } from "./helpers.js";
@@ -164,4 +164,10 @@ test("the file flags are pivotkit-server's FILE_FLAGS: in pivotkit-mcp's table, 
         assert.equal(FLAGS[name], flag, name);
         assert.equal(SERVER_FLAGS[name], undefined, name);
     }
+});
+
+test("the output directory may not lie inside an allowed directory (the model would read what it was not shown)", async () => {
+    const dir = workspace();
+    await assert.rejects(createMcpContext({ files: { allowDirs: ["data"] }, output: { dir: "data" }, baseDir: dir }), /output.dir: lies inside a directory of files.allowDirs/);
+    await assert.rejects(createMcpContext({ files: { allowDirs: ["."] }, output: { dir: "out" }, baseDir: dir }), /output.dir: lies inside/);
 });

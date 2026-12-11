@@ -99,7 +99,7 @@ Lines of calls, requests, downloads and refusals add:
 | `operation`, `route` | `request`, `download` | The REST operation and its route (`POST /sources/describe`) |
 | `tool` | `call` | The MCP tool |
 | `client` | `call`, `request`, `download`, `records` | The static token's name or the OAuth client id |
-| `subject` | `call`, `request`, `download`, `records` | The person, only with [`audit.subject`](mcp.md#logging) |
+| `subject` | `call`, `request`, `download`, `records` | The person, only with [`audit.subject`](#audit-subject) |
 | `source` | `call`, `request`, `download`, `records` | A configured id, `inline:`, `file:` (any file by path) or `unknown` (anything else a caller typed). At most 64 characters |
 | `status` | `call`, `request`, `download`, `records`, `refused` | The HTTP status. On a `call` line, the status REST answers the same error with |
 | `outcome` | `call`, `request`, `download`, `records`, `refused` | `ok` or `error`. `ok` stays beside it on `call` lines |
@@ -201,6 +201,37 @@ An example request line in each format:
 ```text
 time=2026-11-15T11:12:45.066Z level=warn event=request msg="describe_source failed" requestId=F0iFBi9CZjQ operation=describe_source route="POST /sources/describe" client=reports address=192.0.2.10 source=web status=404 outcome=error code=DATA_NOT_AVAILABLE ms=15
 ```
+
+## The person on a line { #audit-subject }
+
+`audit.subject` names the person of an OAuth token (its `auth.subjectClaim`) or of an external
+issuer's token (its `sub`) on `call`, `request`, `download` and `records` lines. A refused request
+never names one. A static token's caller is named by the token's `client` already.
+
+| `audit.subject` | `subject` on the line |
+| --- | --- |
+| `off` (default) | none |
+| `hash` | the first 16 hex characters of `HMAC-SHA256(audit.key, JSON.stringify([issuer, subject]))`, hex-encoded. The same person gets the same value, and without the key it cannot be turned back into a name. Without `audit.key`, the key is random per start (a warning), so the values change with every restart |
+| `plain` | the subject as the token carries it, without control characters, at most 128 characters |
+
+With `plain`, and with `hash` while you keep the key, the log holds personal data. Say so where the
+log goes, and keep it no longer than you need it.
+
+Keep `audit.key` as a secret: a file only the server's user reads.
+`pivotkit-server key new --for audit --file <path>` makes one. The key is read at start, and only
+with OAuth or an external issuer, since a static token's caller is named by its token. A key that
+cannot be read, or one shorter than 16 characters, stops the start. A rotated key takes effect at
+the next restart and changes every person's value, so lines from before and after no longer match.
+
+To find a person's lines, compute their value with the key, for example in Node:
+
+```js
+import { createHmac } from "node:crypto";
+createHmac("sha256", key).update(JSON.stringify([issuer, subject])).digest("hex").slice(0, 16);
+```
+
+`issuer` is the token's `iss` exactly as the server checks it (`auth.issuer` or an `auth.issuers` entry), `subject` the value
+of `auth.subjectClaim`.
 
 ## Events { #events }
 
