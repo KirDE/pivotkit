@@ -6,6 +6,12 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- Remote mode passes on a failed connection's code of up to 64 characters (was 41) as `--json`'s
+  error code, so OpenSSL's longer ones, such as `ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC`, are
+  no longer `NETWORK` ([#738](https://github.com/eizedev/pivotkit/issues/738)).
+
 ## [0.10.0] - 2026-12-10
 
 ### Changed
