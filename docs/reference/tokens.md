@@ -46,7 +46,7 @@ random bytes and a key 48, both in base64url (letters, digits, `-` and `_`).
 | `--add` | `token new`: add the token to `auth.tokens` of `--config`. `key new`: name the key as `output.downloads.key`, `audit.key` or `rest.browser.key`. Both need `--file`. [Below](#credentials-add) |
 | `--name`, `--profile`, `--scope` | The token's name (default: the file's name without extension), its [profile](rest.md#profiles) and its scopes (`--scope` once per scope) |
 | `--expires <when>` | `token new`: when the token stops working, written as `auth.tokens[].expires`. A date (`2027-01-31` means 00:00 UTC that day), a date-time with a zone (`2027-01-31T08:00:00Z`), or a time from now (`90d`, `12h`, `30m`). [Expiry](#token-expires) |
-| `--for downloads\|audit\|browser` | `key new`: the key of the [download links](delivery.md) (`output.downloads.key`, at least 32 bytes), of the [audit](mcp.md#logging) hash (`audit.key`) or of the [browser tokens](records.md#records-browser) (`rest.browser.key`, at least 32 bytes) |
+| `--for downloads\|audit\|browser` | `key new`: the key of the [download links](delivery.md) (`output.downloads.key`, at least 32 bytes), of the [audit](operations.md#audit-subject) hash (`audit.key`) or of the [browser tokens](records.md#records-browser) (`rest.browser.key`, at least 32 bytes) |
 | `--json` | One object on stdout, as [pivotkit's](cli.md): `{ "ok", "exitCode", "command", "name", "file", "created", "replaced", "config", "configured", "backup", "token" or "key", "warnings", "error": { "kind", "code", "message" } }`. It holds the value only where it would be printed |
 
 ### What `--if-missing` does { #credentials-if-missing }
@@ -307,7 +307,7 @@ A token the server takes is at most 2048 characters long:
 | `scope` | optional: scopes separated by spaces, cut to the entry's `scopes` |
 
 - The log names the issuer as the client. It names the person only as `audit.subject` says, as for
-  OAuth ([audit](mcp.md#logging)).
+  OAuth ([audit](operations.md#audit-subject)).
 - A refused token gets an `info` line with the issuer and the reason, at most once a minute per
   reason. The line never holds the token.
 - Each person is an identity of their own for caches and limits: the issuer and `sub` together.
@@ -377,7 +377,7 @@ that survive a restart:
 | `auth.mode` `"token"` | | `auth.mode` is not set, the address is not loopback and `auth.allowUnauthenticated` is not set (such a start is refused without a state directory) |
 | The token `admin` (every scope, no profile) | `<dir>/secrets/admin.token` | `auth.mode` is not written, so the row above sets `"token"`, `auth.tokens` is empty and `$PIVOTKIT_TOKEN` (pivotkit-mcp: `$PIVOTKIT_MCP_TOKEN`) is not set. A written `auth.mode` `"token"` without a token is refused (below) |
 | The key of the [download links](delivery.md) | `<dir>/secrets/downloads.key` | Links are on and `output.downloads.key` is not set |
-| The [audit](mcp.md#logging) key | `<dir>/secrets/audit.key` | `audit.subject` is `"hash"` and `audit.key` is not set |
+| The [audit](operations.md#audit-subject) key | `<dir>/secrets/audit.key` | `audit.subject` is `"hash"` and `audit.key` is not set |
 | The key of the [browser tokens](records.md#records-browser) | `<dir>/secrets/browser.key` | A profile reads rows (`records`) and `rest.browser.key` is not set |
 | The [signed tokens'](#signed-tokens) directory | `<dir>/secrets/signed/` | The first `token issue`, not the start |
 

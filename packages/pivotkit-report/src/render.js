@@ -250,6 +250,15 @@ function checkKinds(options) {
 }
 
 /**
+ * An options key of this package's own: the view as fromViewFile read it, where the render operation
+ * read it already, so render() does not write it to JSON and read it again. Not exported to hosts.
+ */
+export const VIEW_READ = Symbol("viewRead");
+
+/** The view as fromViewFile reads it, or the read the caller made of it already. */
+const viewRead = (view, read) => read ?? fromViewFile(typeof view === "string" ? view : viewText(view));
+
+/**
  * Renders a view over data as a file.
  * @param {unknown} view  a view, a view file or a template { name, view }, as an object or JSON text
  * @param {unknown} data  rows, columnar data ({ columns, types, data }) or encode()'s result
@@ -267,7 +276,7 @@ export async function render(view, data, options = {}) {
     const template = format === "html" ? parseTemplate(options.template ?? DEFAULT_TEMPLATE) : null;
     const size = format === "svg" || format === "html" ? sizeOf(options.size) : null;
     const issues = [];
-    const read = fromViewFile(typeof view === "string" ? view : viewText(view));
+    const read = viewRead(view, /** @type {any} */ (options)[VIEW_READ]);
     if (read.failed) {
         issues.push({ path: "", code: "viewFile", message: `not a view: ${read.issues.at(-1)?.message ?? read.failed}`, severity: "error", params: { value: read.failed } });
     }
