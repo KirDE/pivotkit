@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { linkSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BY_REGION, SALES_CSV, call, httpClient, httpServer, workspace } from "./helpers.js";
+import { BY_REGION, SALES_CSV, call, httpClient, httpServer, mcpSession, workspace } from "./helpers.js";
 
 async function withFiles(setup, run, extra = {}) {
     const dir = workspace();
@@ -178,4 +178,22 @@ test("more calls than workers: a call that waits longer than queueMs is BUSY, an
     } finally {
         await server.close();
     }
+});
+
+test("an operator source's file is never named to the model: a missing one is the source not available", () => {
+    const dir = workspace();
+    return mcpSession({ sources: { sales: { file: "data/secret-name-2027.csv", title: "Sales" } }, baseDir: dir }, async (client) => {
+        const r = await call(client, "describe_source", { source: "sales" });
+        assert.match(r.text, /^FILE_NOT_AVAILABLE: the source Sales is not available now/);
+        assert.doesNotMatch(r.text, /secret-name/);
+    });
+});
+
+test("a file a reader cannot parse is named with its reason, never quoted", () => {
+    const dir = workspace({ "sales.csv": SALES_CSV, "bad.json": '[{"Name":"Alice","Salary":secret42}]' });
+    return mcpSession({ files: { allowDirs: ["data"] }, baseDir: dir }, async (client) => {
+        const r = await call(client, "describe_source", { source: "file:bad.json" });
+        assert.match(r.text, /^INVALID_FILE: bad\.json: cannot be read/);
+        assert.doesNotMatch(r.text, /secret42|Alice/);
+    });
 });
