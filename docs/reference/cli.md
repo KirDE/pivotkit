@@ -102,7 +102,7 @@ read as JSON text, so give a file whose name starts with `{` as `./{name}.json`.
 | `--title <text>` | render | `html`, `xlsx`: the report's title (default the view file's name). |
 | `--chart auto\|on\|off` | render | `html`: the chart above the table (`auto`: when the view shows the chart). |
 | `--width`, `--height <px>` | render | `svg`, `html`: the chart's size (800 x 480). |
-| `--numbers full\|shown` | render | `csv`, `json`: how numbers are written. `full`, the default, keeps 15 significant digits, as the server's saved file and download do. `shown` rounds each number to the decimals the view shows, as the services' inline text does. A value `shown` writes as 0 gets no warning here. Works with a server too. |
+| `--numbers full\|shown` | render | `csv`, `json`: how numbers are written. `full`, the default, keeps 15 significant digits, as the server's saved file and download do. `shown` rounds each number to the decimals the view shows, as the services' inline text does. A value that is not 0 but `shown` writes as 0 gives the warning `shownZeros` (not with a server). Works with a server too. |
 | `--flat-header` | render | `csv`: one header row instead of one per column field. Each column says its labels joined with ` / `, without the value's name when the view has one value. Works with a server too. |
 | `--bom auto\|on\|off` | render | `csv`: a byte order mark first, so Excel reads the file as UTF-8. `auto`: in a file of `-o`, not on stdout, where a program would read it as part of the first header. |
 | `--suggest` | render, describe | A draft view from the data's fields ([below](#a-view-from-the-datas-fields)). |
@@ -175,6 +175,7 @@ Commands accept every common option, and `pivotkit help <command>` lists the one
 | an HTML report to the terminal (no `-o`) | the report on stdout, and `an HTML report was written to the terminal: add -o report.html to save it` |
 | title lines above the header were skipped | `warning LINES_SKIPPED: ...` (they may be data; a finding with `--strict`) |
 | the filters keep no row | `warning noRowsKept: the filters keep none of the 2,000 rows of sales.csv` (a table of zeros otherwise; with `--strict` a finding); a view with a date filter adds `(a date filter counts from --now or today)` |
+| `--numbers shown` wrote values as 0 that are not 0 | `warning shownZeros: 2 values are written as 0 though they are not 0, at the decimals the view shows: --numbers full writes all digits` (with `--strict` a finding) |
 | data or a view from stdin on a terminal | `reading the data from stdin: type or paste it, then Ctrl-D (Ctrl-Z, Enter on Windows)` |
 | a view that is not JSON | `not a view: not valid JSON at line 2, column 30` |
 | a data file where the view belongs (`validate sales.csv`) | `error viewFile: not a view: not valid JSON`, then `sales.csv looks like data, not a view: give it with --data (pivotkit validate <view> --data sales.csv), or describe it: pivotkit describe sales.csv` |
