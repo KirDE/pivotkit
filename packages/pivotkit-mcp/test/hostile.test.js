@@ -180,6 +180,7 @@ test("more calls than workers: a call that waits longer than queueMs is BUSY, an
     }
 });
 
+// Holes one review found (they lived in findings.test.js): each test from here on failed before its fix.
 test("an operator source's file is never named to the model: a missing one is the source not available", () => {
     const dir = workspace();
     return mcpSession({ sources: { sales: { file: "data/secret-name-2027.csv", title: "Sales" } }, baseDir: dir }, async (client) => {

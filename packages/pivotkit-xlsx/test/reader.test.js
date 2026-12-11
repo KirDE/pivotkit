@@ -796,7 +796,6 @@ test("a sheet named as the shared strings or the styles of its workbook is refus
     }
 });
 
-
 // #324: the end of a row tag was found by its first ">", so a quoted ">" or "/>" in it cut the tag
 test("a quoted '>' or '/>' in a row tag does not end the tag: the row is read and checked", async () => {
     const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';

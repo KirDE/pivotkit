@@ -121,6 +121,7 @@ test("without an output directory: a withheld result is refused, not shown; a sh
 /** 60 customers with salaries: more chart categories than a chart draws. */
 const PEOPLE = ["Name,Dept,Salary", ...Array.from({ length: 60 }, (_, i) => `Person ${i},${i % 3 ? "Sales" : "HR"},${1000 + i}`)].join("\n") + "\n";
 
+// Holes one review found (they lived in findings.test.js): each test from here on failed before its fix.
 test("a padded or differently cased field name is the same field for the policy: no item hint for a summary field", () => {
     const dir = workspace();
     return mcpSession({ sources: { sales: { file: "data/sales.csv", policy: { default: "show", fields: { Customer: "summary" } } } }, baseDir: dir }, async (client) => {
