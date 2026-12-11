@@ -116,7 +116,9 @@ Visual values come from `--pk-*` tokens. A host can then match its design withou
 ### Checks and consumers
 
 - Document each token in `docs/reference/theming.md`.
-- `test/tokens.test.js` fails on literals. `test/contrast.test.js` checks both themes.
+- `test/tokens.test.js` fails on literals in the stylesheet, the root's `tests/code-tokens.test.js` on
+  those set from the code of pivotkit-react, -element, -report and -core.
+- `test/contrast.test.js` checks both themes.
 - The chart reads tokens through pivotkit-core's `chartThemeFrom` and `decorateOption`.
 - Exports read the light tokens. The HTML report also takes the dark ones (`theme-tokens.js`).
 
