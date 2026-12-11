@@ -1,5 +1,6 @@
 // The day the playground's data snapshots were fetched, at noon UTC: one place for the browser specs
-// (tests/browser/fixtures.js) and the docs' screenshots (scripts/docs-screenshots.js). A page that
+// (tests/browser/fixtures.js), the docs' screenshots (scripts/docs-screenshots.js) and clips
+// (scripts/docs-clips.js). A page that
 // compares the data with "today" (This year, Last N months) sets the browser's clock to it, so it
 // gives the same answer and the same picture in any year; every snapshot of
 // examples/playground/data/ names the same day.
