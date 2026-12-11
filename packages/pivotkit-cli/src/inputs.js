@@ -7,7 +7,7 @@
 import { stat } from "node:fs/promises";
 import { resolve as resolvePath } from "node:path";
 import { LIMITS, OUTSIDE_LIMITS } from "pivotkit-core";
-import { CliError, allowedDirs, asCliError, readSafe, readStdin } from "pivotkit-node/files";
+import { CliError, allowedDirs, asCliError, readSafe, readStdin, shortName } from "pivotkit-node/files";
 import { limitsOf } from "./options.js";
 
 /** The most bytes a view or a template file may have (a view file's characters as UTF-8). */
@@ -76,4 +76,21 @@ export async function checkNotInput(ctx, flag, output, inputs, written) {
             throw new CliError("usage", "SAME_FILE", `${flag} names the ${what} file: the ${written} would replace the ${what}; give it another name`);
         }
     }
+}
+
+/**
+ * -o of a draft (describe --suggest, local or remote), checked before anything is read: a view file,
+ * not stdout, not one of the inputs.
+ * @param {any} ctx
+ * @param {string} output
+ * @param {Array<[string | undefined, string]>} inputs  each input's path and what it is ("data", "token")
+ */
+export async function checkDraftOutput(ctx, output, inputs) {
+    if (output === "-") {
+        throw new CliError("usage", "BAD_VALUE", "-o -: the draft goes to stdout when -o is left out");
+    }
+    if (!/\.json$/i.test(output)) {
+        throw new CliError("usage", "UNKNOWN_EXTENSION", `-o ${shortName(output)}: a view file is JSON: name it <name>.pivotkit.json`);
+    }
+    await checkNotInput(ctx, "-o", output, inputs, "draft");
 }
