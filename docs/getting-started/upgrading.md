@@ -64,6 +64,12 @@ A running process keeps the version it started with.
 - Restart `pivotkit-server serve` and `pivotkit-mcp --http`, for example
   `nssm restart pivotkit` for [the Windows service](powershell-universal.md#psu-service).
 
+### A page that serves pivotkit-element { #update-element }
+
+Pages that are open keep the version they loaded. Put the new `dist/` beside the old one, or replace
+it in place without deleting the old chunks first, as [Serving `dist/`](../reference/element.md#serving)
+says. A page loads the new version when it is reloaded.
+
 ### The container image { #update-image }
 
 Each release of pivotkit-server builds the image. It holds pivotkit-mcp and pivotkit-cli of
