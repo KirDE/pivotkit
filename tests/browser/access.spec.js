@@ -362,7 +362,7 @@ test.describe("notes", () => {
     test("a note with the focus stays when the pointer passes over it; it goes once the focus left it (#1284)", async ({ page }) => {
         await page.clock.install();
         await page.goto("?data=sales");
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         const toast = page.locator(".pk-toast");
         const undo = toast.locator(".pk-toast-action");
