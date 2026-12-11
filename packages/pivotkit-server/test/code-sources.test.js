@@ -1587,20 +1587,24 @@ test("data too large to keep: one warning per source an hour naming sourceCache.
 });
 
 test("the pool: a CSV read whose callers all went away stops, its worker replaced", async () => {
-    const computer = createComputer({ workers: 1, timeMs: 30_000 });
+    const computer = /** @type {any} */ (createComputer({ workers: 1, timeMs: 30_000 }, { hooks: true }));
     const rows = ["a,b,c"];
     for (let i = 0; i < 400_000; i++) {
         rows.push(`x${i},${i},y${i % 7}`);
     }
     const bytes = new TextEncoder().encode(`${rows.join("\n")}\n`);
     try {
+        // the one worker keeps a data set; only a new one starts without it
+        await computer.read(JOB_SPEC, { bytes: new TextEncoder().encode("a,b\nkept-text,2\n"), format: "csv" }, "kept", null);
+        assert.ok((await computer.keptDataSets()).texts.includes("kept-text"), "the first worker keeps the data set");
         const leave = new AbortController();
         const reading = computer.read(JOB_SPEC, { bytes, format: "csv" }, null, null, leave.signal);
         setTimeout(() => leave.abort(new DOMException("every caller went away", "AbortError")), 30);
         await assert.rejects(reading, { name: "AbortError" });
-        // the next job gets a new worker
+        // the next job gets a new worker: it works, and it holds nothing of the first one's
         const read = await computer.read(JOB_SPEC, { bytes: new TextEncoder().encode("a,b\n1,2\n"), format: "csv" }, null, null);
         assert.equal(read.table.length, 1);
+        assert.deepEqual((await computer.keptDataSets()).texts, [], "a new worker");
     } finally {
         await computer.close();
     }
