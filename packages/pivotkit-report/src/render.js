@@ -249,7 +249,13 @@ function checkKinds(options) {
     }
 }
 
-/** The view as fromViewFile reads it, or the read a caller has made of it already. */
+/**
+ * An options key of this package's own: the view as fromViewFile read it, where the render operation
+ * read it already, so render() does not write it to JSON and read it again. Not exported to hosts.
+ */
+export const VIEW_READ = Symbol("viewRead");
+
+/** The view as fromViewFile reads it, or the read the caller made of it already. */
 const viewRead = (view, read) => read ?? fromViewFile(typeof view === "string" ? view : viewText(view));
 
 /**
@@ -257,11 +263,9 @@ const viewRead = (view, read) => read ?? fromViewFile(typeof view === "string" ?
  * @param {unknown} view  a view, a view file or a template { name, view }, as an object or JSON text
  * @param {unknown} data  rows, columnar data ({ columns, types, data }) or encode()'s result
  * @param {RenderOptions} [options]
- * @param {import("pivotkit-core").ViewFileRead} [read]  the view as fromViewFile read it, where the caller
- *   read it already (the render operation), so it is not written to JSON and read again
  * @returns {Promise<RenderResult>}
  */
-export async function render(view, data, options = {}, read) {
+export async function render(view, data, options = {}) {
     if (options === null || typeof options !== "object" || Array.isArray(options)) {
         throw badOption("options", "options must be an object");
     }
@@ -272,7 +276,7 @@ export async function render(view, data, options = {}, read) {
     const template = format === "html" ? parseTemplate(options.template ?? DEFAULT_TEMPLATE) : null;
     const size = format === "svg" || format === "html" ? sizeOf(options.size) : null;
     const issues = [];
-    read = viewRead(view, read);
+    const read = viewRead(view, /** @type {any} */ (options)[VIEW_READ]);
     if (read.failed) {
         issues.push({ path: "", code: "viewFile", message: `not a view: ${read.issues.at(-1)?.message ?? read.failed}`, severity: "error", params: { value: read.failed } });
     }
