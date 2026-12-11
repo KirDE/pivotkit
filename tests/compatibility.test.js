@@ -76,11 +76,10 @@ test("the compatibility page names pivotkit-react's React and ECharts ranges as 
 
 test("pivotkit-react's README and the pages that list its peers name the ranges of package.json (#855)", () => {
     const peers = json("packages/pivotkit-react/package.json").peerDependencies;
-    assert.equal(peers["react-dom"], peers.react, "one range for react and react-dom, as the tables have one row for both");
-    const escaped = (/** @type {string} */ range) => range.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.equal(peers["react-dom"], peers.react, "one range for react and react-dom, as the pages name one for both");
     for (const path of ["packages/pivotkit-react/README.md", "docs/getting-started/react.md"]) {
-        assert.match(read(path), new RegExp(`^\\| \`react\`, \`react-dom\` \\| \`${escaped(peers.react)}\` \\|`, "m"), `${path}: the react row`);
-        assert.match(read(path), new RegExp(`^\\| \`echarts\` \\| \`${escaped(peers.echarts)}\` \\|`, "m"), `${path}: the echarts row`);
+        assertStates(read(path), path, "`react`", "`react-dom`", `\`${peers.react}\``);
+        assertStates(read(path), path, "`echarts`", `\`${peers.echarts}\``);
     }
     assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "React", `(\`${peers.react}\`)`);
     assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "ECharts", `(\`${peers.echarts}\`)`);
