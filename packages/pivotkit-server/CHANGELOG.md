@@ -12,6 +12,11 @@ All notable changes to `pivotkit-server` are documented in this file. The format
   that bundles pivotkit-react 0.16.0. With pivotkit-element 0.15 installed, the viewer page still
   serves it, and the start's log line and `check-config` warn and print the command that installs 0.16.0.
 
+### Fixed
+
+- The OpenAPI document no longer lists 422 and 504 for `GET /sources/{id}/views/{name}`: the route
+  reads no data and computes nothing, and answers a view file it cannot read as an unknown name (400).
+
 ## [0.10.0] - 2026-12-10
 
 ### Changed
