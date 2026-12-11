@@ -4,11 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { releaseProblems, unreleasedEntries } from "../scripts/check-release.js";
 import { agentsFiles, currentStateDocs } from "./markdown-files.js";
+import { filesUnder } from "./source-files.js";
 import { tempDir } from "./temp-dir.js";
 
 const root = new URL("../", import.meta.url);
@@ -308,9 +309,40 @@ test("server-in-5-minutes.md, kubernetes.md, the README and the container exampl
 
 // A merge that left its conflict markers in a file (a CHANGELOG is the usual one) is refused: the
 // markers are lines of their own, so no text of the repository has them otherwise.
-test("no tracked text file holds a merge conflict marker", () => {
-    const found = spawnSync("git", ["grep", "-n", "-I", "-E", "^(<<<<<<<|>>>>>>>)( |$)|^=======$"], { cwd: fileURLToPath(root), encoding: "utf8" });
+const CONFLICT_MARKER = /^(<<<<<<<|>>>>>>>)( |$)|^=======$/;
+
+/**
+ * Each conflict marker in the text files of `dir`, as "path:line:text": the tracked files in a clone
+ * (git grep), every file a walk finds in a copy without .git (a source archive, a build context).
+ * A file with a NUL byte is binary and skipped, as git grep -I does.
+ * @param {string} dir
+ * @returns {string[]}
+ */
+function conflictMarkers(dir) {
+    if (!existsSync(join(dir, ".git"))) {
+        return filesUnder(dir, () => true).flatMap((path) => {
+            const bytes = readFileSync(path);
+            if (bytes.includes(0)) return [];
+            const name = relative(dir, path).replaceAll("\\", "/");
+            return bytes.toString("utf8").split(/\r?\n/).flatMap((line, i) => (CONFLICT_MARKER.test(line) ? [`${name}:${i + 1}:${line}`] : []));
+        });
+    }
+    const found = spawnSync("git", ["grep", "-n", "-I", "-E", CONFLICT_MARKER.source], { cwd: dir, encoding: "utf8" });
     // git grep: 0 found, 1 nothing found, more an error
     assert.ok(found.status === 0 || found.status === 1, `git grep failed: ${found.stderr}`);
-    assert.equal(found.stdout, "", `conflict markers left by a merge:\n${found.stdout}`);
+    return found.stdout.split("\n").filter(Boolean);
+}
+
+test("no tracked text file holds a merge conflict marker", () => {
+    const found = conflictMarkers(fileURLToPath(root));
+    assert.deepEqual(found, [], `conflict markers left by a merge:\n${found.join("\n")}`);
+});
+
+test("a copy without .git is searched for conflict markers file by file", () => {
+    const dir = tempDir("conflict-markers");
+    mkdirSync(join(dir, "docs"));
+    writeFileSync(join(dir, "CHANGELOG.md"), "## [Unreleased]\r\n<<<<<<< HEAD\r\n- a\r\n=======\r\n- b\r\n>>>>>>> main\r\n");
+    writeFileSync(join(dir, "docs", "page.md"), "Text\n\n======= is no marker inside a line\n");
+    writeFileSync(join(dir, "picture.png"), Buffer.from("\0PNG\n=======\n"));
+    assert.deepEqual(conflictMarkers(dir), ["CHANGELOG.md:2:<<<<<<< HEAD", "CHANGELOG.md:4:=======", "CHANGELOG.md:6:>>>>>>> main"]);
 });
