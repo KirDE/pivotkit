@@ -20,6 +20,7 @@ export { CALLER_LOG_FIELDS, flushed, LOG_DEFAULTS, LOG_LEVELS, LOG_FORMATS, REFU
 export { newRequestId, isRequestId, REQUEST_ID, requestScope, withRequestScope, withRequestIdHeader, traceIdOf, upstreamRequestIdOf } from "./request-id.js";
 export { hostProblem, serverTextOf } from "./rest/problem.js";
 export { INLINE_ID, MCP_DATA_CAP, REST_DATA_BYTES, inlineLogFields } from "./sources/inline.js";
+export { NO_PARAMS_TOOL_TEXT, checkParamsOffered } from "./sources/input.js";
 export { secretFileWarning } from "./secrets.js";
 export { everyIssuerScoped, firstIssuerOf } from "./issuer.js";
 export { CREATABLE_SECRET_REF } from "./options/shared.js";

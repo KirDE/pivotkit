@@ -476,8 +476,8 @@ Their names are letters, digits and `_`.
 - A string without `pattern` or `enum` takes letters, digits and `. _ ~ -` only. No string value may
   hold `..` or a control character.
 - `list_sources` lists a source's parameters with their type, description, example, list of values,
-  pattern, format, lengths and range. The tools that take a source take `params` only when a
-  configured source declares any.
+  pattern, format, lengths and range. The tools that take a source declare `params` on every
+  server; where no source declares any, `params` answers `INVALID_INPUT`, as on [REST](rest.md#routes).
 - A missing required value, an unknown name or a value of the wrong form is `INVALID_INPUT` naming
   the parameter, with its description, example and (when short) pattern.
 - A value must have the parameter's type: a number for a `string` parameter is refused. A text with
