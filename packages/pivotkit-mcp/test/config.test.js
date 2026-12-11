@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OPERATION_NAMES } from "pivotkit-report/operations";
 import { ConfigError, SKILLS_DIR, loadConfig, validateOptions } from "pivotkit-mcp";
+import { FILE_FLAGS, SERVER_FLAGS } from "pivotkit-server/internal";
+import { FLAGS } from "../src/runner.js";
 import { BIN, httpServer, workspace } from "./helpers.js";
 // check-config's wrapped lines joined back, as pivotkit-server's tests read them
 import { factsOf } from "../../pivotkit-server/test/helpers.js";
@@ -154,4 +156,12 @@ test("what the package tells people and the model: it reads only what the policy
     }
     // the model is not told it cannot read files: allow-dir lets it name files by path
     assert.doesNotMatch(INSTRUCTIONS, /cannot read|no files?\b/i);
+});
+
+test("the file flags are pivotkit-server's FILE_FLAGS: in pivotkit-mcp's table, not in the server's", () => {
+    assert.deepEqual(Object.keys(FILE_FLAGS), ["allow-dir", "list-files"]);
+    for (const [name, flag] of Object.entries(FILE_FLAGS)) {
+        assert.equal(FLAGS[name], flag, name);
+        assert.equal(SERVER_FLAGS[name], undefined, name);
+    }
 });
