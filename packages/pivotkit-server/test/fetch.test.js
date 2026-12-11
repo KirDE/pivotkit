@@ -377,3 +377,9 @@ test("an IP address as the host needs allowIpLiterals; a name does not; 304 is a
         await new Promise((resolve) => notModified.close(resolve));
     }
 });
+
+test("a failed connection's code is named whole, as long as OpenSSL's longest", async () => {
+    const code = "ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC";
+    const lookup = (hostname, options, callback) => callback(Object.assign(new Error("failed"), { code }));
+    await assert.rejects(createGuardedFetch({ lookup })("https://long-code.example.test/", { timeMs: 2000 }), (e) => e instanceof GuardedFetchError && e.code === "NETWORK" && e.message === `the connection failed (${code})`);
+});
