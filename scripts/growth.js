@@ -318,6 +318,20 @@ export function formatBaseline(baseline) {
     return `${JSON.stringify(sortKeys(baseline), null, 4).replace(/\[\s+([\d,\s]+?)\s+\]/g, (_, numbers) => `[${numbers.split(/,\s*/).join(", ")}]`)}\n`;
 }
 
+/**
+ * The baseline --update writes: what was measured, the guards not run kept as they were. The docs
+ * total may grow within its margin without failing, so --update only lowers it; raising it is
+ * --accept-growth, as for every other entry.
+ * @param {any} baseline
+ * @param {any} measured
+ * @param {boolean} acceptGrowth
+ */
+export function nextBaseline(baseline, measured, acceptGrowth) {
+    const next = { ...baseline, ...measured };
+    if (measured.docs && !acceptGrowth) next.docs = { ...measured.docs, totalLines: Math.min(measured.docs.totalLines, baseline.docs.totalLines) };
+    return next;
+}
+
 async function main(argv) {
     const update = argv.includes("--update");
     const acceptGrowth = argv.includes("--accept-growth");
@@ -328,12 +342,12 @@ async function main(argv) {
     const chosen = names.length > 0 ? names : Object.keys(GUARDS);
     const baseline = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, "utf8")) : EMPTY;
     for (const key of Object.keys(EMPTY)) if (!(key in baseline)) throw new Error(`growth: scripts/growth-baseline.json has no "${key}": write it with ${UPDATE} --accept-growth`);
-    const next = { ...baseline };
+    const measured = {};
     let failed = false;
     for (const name of chosen) {
         const now = await GUARDS[name].measure();
         const { grew, stale } = GUARDS[name].compare(baseline, now);
-        Object.assign(next, now);
+        Object.assign(measured, now);
         if (grew.length > 0) {
             if (!(update && acceptGrowth) || GUARDS[name].fixed) failed = true;
             console.error(`\n${name}: grew\n  ${grew.join("\n  ")}\n${ADVICE[name]}`);
@@ -345,7 +359,7 @@ async function main(argv) {
         if (grew.length === 0 && stale.length === 0) console.log(`${name}: ok`);
     }
     if (update && !failed) {
-        writeFileSync(BASELINE, formatBaseline(next));
+        writeFileSync(BASELINE, formatBaseline(nextBaseline(baseline, measured, acceptGrowth)));
         console.log(`wrote ${posix(fileURLToPath(BASELINE))}`);
     } else if (update) {
         console.error(`\nThe baseline was not written: something grew. Reshape it, or raise the baseline with ${UPDATE} --accept-growth and give the reason in the pull request's whole-change check.`);

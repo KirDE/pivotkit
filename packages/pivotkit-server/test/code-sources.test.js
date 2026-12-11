@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OperationError } from "pivotkit-report/operations";
 import { CODE_DEFAULTS, ConfigError, SourceError, callerOf, checkConfig, createContext, present, validateOptions } from "pivotkit-server";
@@ -126,7 +127,7 @@ test("SourceError: one of four codes; transient from a backend's status; the def
 });
 
 test("a source's errors as a caller gets them: a SourceError's code and cleaned publicMessage below 500, the fixed text otherwise", () => {
-    const shown = sourceFailure(new SourceError("NOT_ALLOWED", { publicMessage: "You may not see‮ team blue's tickets.\u0007" }));
+    const shown = sourceFailure(new SourceError("NOT_ALLOWED", { publicMessage: "You may not see\u202e team blue's tickets.\u0007" }));
     assert.equal(shown.code, "NOT_ALLOWED");
     assert.equal(shown.message, "You may not see team blue's tickets.");
     assert.equal(sourceFailure(new SourceError("DATA_NOT_AVAILABLE", { publicMessage: "x".repeat(1000) })).message.length, 300);
@@ -1587,20 +1588,24 @@ test("data too large to keep: one warning per source an hour naming sourceCache.
 });
 
 test("the pool: a CSV read whose callers all went away stops, its worker replaced", async () => {
-    const computer = createComputer({ workers: 1, timeMs: 30_000 });
+    const computer = /** @type {any} */ (createComputer({ workers: 1, timeMs: 30_000 }, { hooks: true }));
     const rows = ["a,b,c"];
     for (let i = 0; i < 400_000; i++) {
         rows.push(`x${i},${i},y${i % 7}`);
     }
     const bytes = new TextEncoder().encode(`${rows.join("\n")}\n`);
     try {
+        // the one worker keeps a data set; only a new one starts without it
+        await computer.read(JOB_SPEC, { bytes: new TextEncoder().encode("a,b\nkept-text,2\n"), format: "csv" }, "kept", null);
+        assert.ok((await computer.keptDataSets()).texts.includes("kept-text"), "the first worker keeps the data set");
         const leave = new AbortController();
         const reading = computer.read(JOB_SPEC, { bytes, format: "csv" }, null, null, leave.signal);
         setTimeout(() => leave.abort(new DOMException("every caller went away", "AbortError")), 30);
         await assert.rejects(reading, { name: "AbortError" });
-        // the next job gets a new worker
+        // the next job gets a new worker: it works, and it holds nothing of the first one's
         const read = await computer.read(JOB_SPEC, { bytes: new TextEncoder().encode("a,b\n1,2\n"), format: "csv" }, null, null);
         assert.equal(read.table.length, 1);
+        assert.deepEqual((await computer.keptDataSets()).texts, [], "a new worker");
     } finally {
         await computer.close();
     }
@@ -1628,4 +1633,15 @@ test("an async prepare that ignores the signal: when every caller left before it
     await watched.until("the prepare to end", () => watched.count("settled", { key: "k" }) === 1);
     assert.deepEqual(runner.size(), { entries: 0, bytes: 0 });
     assert.equal((await runner.runLoad("k", async () => "fresh", unitHow({ ttl: 60 }).how)).value, "fresh");
+});
+
+// test/types/sources-example.ts compiles the example of docs/reference/code-sources.md under strict
+// TypeScript (npm run test:types); it says to keep the two the same, and this holds it to that
+test("the code source example of the docs is the one the types test compiles", () => {
+    const page = readFileSync(new URL("../../../docs/reference/code-sources.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const shown = [...page.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]).find((code) => code.includes("createContext("));
+    const compiled = readFileSync(new URL("types/sources-example.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    // the file's own lines: its header comment, and the close that ends the program
+    const example = compiled.replace(/^(\/\/.*\n)+/, "").replace(/\nawait context\.close\(\);\n$/, "");
+    assert.equal(example, shown);
 });

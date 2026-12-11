@@ -489,7 +489,7 @@ A tool call's log line holds:
 At the default level, a log line never holds a view, a value, a parameter's value, a token or a
 person's groups. `--log debug` is for setting a server up. Its lines can hold an error's own
 message, which may quote a value or a request's body. A log line names the person only with
-`audit.subject`. Details: [privacy: logs](privacy.md#logs), [logging](reference/mcp.md#logging).
+`audit.subject`. Details: [privacy: logs](privacy.md#logs), [logging](reference/operations.md#audit-subject).
 
 ## Switches and defaults { #switches }
 

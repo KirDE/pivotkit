@@ -14,6 +14,10 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ### Fixed
 
+- An HTTP source's `Retry-After` of more than ten digits is a number of seconds, capped at an hour,
+  as RFC 9110 reads it. Before, it was read as a date: `00000000001` became a wait of 0 s, and
+  `99999999999` none. A failed connection's code is named up to 64 characters (was 40), so OpenSSL's
+  longer ones are named whole ([#738](https://github.com/eizedev/pivotkit/issues/738)).
 - The OpenAPI document no longer lists 422 and 504 for `GET /sources/{id}/views/{name}`: the route
   reads no data and computes nothing, and answers a view file it cannot read as an unknown name (400).
 

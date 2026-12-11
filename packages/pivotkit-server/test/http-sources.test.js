@@ -288,6 +288,12 @@ test("a backend's answers as a caller gets them, alike on REST and MCP; a backen
         rest = await restOf("all");
         assert.deepEqual([rest.status, rest.data.detail, rest.data.retryable, rest.headers.get("retry-after")], [502, serverTextOf("SOURCE_UNAVAILABLE"), true, "30"]);
         assert.match(await mcpOf("all"), /^SOURCE_UNAVAILABLE: the source is not available right now; .*\(source all; trying again later may work; request id [A-Za-z0-9_-]{11}\)$/);
+        // digits are seconds however many there are (RFC 9110), a long wait passed on as the cap
+        for (const [header, passed] of [["00000000001", "1"], ["99999999999", "3600"]]) {
+            set(503, { "retry-after": header });
+            rest = await restOf("all");
+            assert.equal(rest.headers.get("retry-after"), passed, header);
+        }
         set(500);
         rest = await restOf("all");
         assert.deepEqual([rest.data.detail, rest.data.retryable], [serverTextOf("SOURCE_UNAVAILABLE"), false]);

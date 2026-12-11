@@ -441,7 +441,7 @@ is why plain links go only to reports over open sources. Keep proxy logs of `/do
 leave the path out of them.
 
 The server's own log names a download's binding, outcome and request id, never its token. With
-[`audit.subject`](mcp.md#logging) on, a sign-in link's line also names the person who signed in, as
+[`audit.subject`](operations.md#audit-subject) on, a sign-in link's line also names the person who signed in, as
 a call's line does. That is who got the file, or who was refused with `LINK_NOT_YOURS`. A link that
 does not exist is on the debug log only (`--log debug`), so a scan does not fill the log.
 
