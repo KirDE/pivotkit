@@ -3502,6 +3502,13 @@
     color: var(--pk-muted);
 }
 
+/* the chart whose code could not be loaded: what happened and "Try again" */
+.pk-chart-failed {
+    align-content: center;
+    gap: 8px;
+    color: var(--pk-danger);
+}
+
 /* empty state */
 
 /* a report with a server (server-ui.jsx, #621): a message in place of the report while it shows no
