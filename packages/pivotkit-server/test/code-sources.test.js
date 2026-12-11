@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OperationError } from "pivotkit-report/operations";
 import { CODE_DEFAULTS, ConfigError, SourceError, callerOf, checkConfig, createContext, present, validateOptions } from "pivotkit-server";
@@ -1632,4 +1633,15 @@ test("an async prepare that ignores the signal: when every caller left before it
     await watched.until("the prepare to end", () => watched.count("settled", { key: "k" }) === 1);
     assert.deepEqual(runner.size(), { entries: 0, bytes: 0 });
     assert.equal((await runner.runLoad("k", async () => "fresh", unitHow({ ttl: 60 }).how)).value, "fresh");
+});
+
+// test/types/sources-example.ts compiles the example of docs/reference/code-sources.md under strict
+// TypeScript (npm run test:types); it says to keep the two the same, and this holds it to that
+test("the code source example of the docs is the one the types test compiles", () => {
+    const page = readFileSync(new URL("../../../docs/reference/code-sources.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const shown = [...page.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]).find((code) => code.includes("createContext("));
+    const compiled = readFileSync(new URL("types/sources-example.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    // the file's own lines: its header comment, and the close that ends the program
+    const example = compiled.replace(/^(\/\/.*\n)+/, "").replace(/\nawait context\.close\(\);\n$/, "");
+    assert.equal(example, shown);
 });
