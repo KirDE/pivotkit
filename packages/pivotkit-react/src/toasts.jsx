@@ -67,11 +67,19 @@ export function useToasts() {
 
 /** @param {{ toasts: Toast[], dismiss: (id: number) => void, pause: (on: boolean, list: Toast[]) => void, closeLabel: string }} props */
 export function Toasts({ toasts, dismiss, pause, closeLabel }) {
+    const pointer = useRef(false);
     const hold = () => pause(true, toasts);
-    const release = (e) => {
-        if (!e || !e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget))) {
+    // the pointer and the focus each hold the notes: leaving with one starts the timers only when the
+    // other is gone too, so a note never times out under the focus and takes it along
+    const release = (/** @type {React.MouseEvent | React.FocusEvent} */ e) => {
+        const focused = e.type === "blur" ? e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget)) : e.currentTarget.matches(":focus-within");
+        if (!pointer.current && !focused) {
             pause(false, toasts);
         }
+    };
+    const pointerOn = (/** @type {React.MouseEvent} */ e, on) => {
+        pointer.current = on;
+        on ? hold() : release(e);
     };
     // its button goes with the note: the focus moves to the report first, so its keys keep working
     const close = (/** @type {React.MouseEvent} */ e, id) => {
@@ -79,7 +87,7 @@ export function Toasts({ toasts, dismiss, pause, closeLabel }) {
         dismiss(id);
     };
     return (
-        <div className="pk-toasts" role="status" aria-live="polite" aria-atomic="false" onMouseEnter={hold} onMouseLeave={() => release(null)} onFocus={hold} onBlur={release}>
+        <div className="pk-toasts" role="status" aria-live="polite" aria-atomic="false" onMouseEnter={(e) => pointerOn(e, true)} onMouseLeave={(e) => pointerOn(e, false)} onFocus={hold} onBlur={release}>
             {toasts.map((t) => (
                 <div key={t.id} className={`pk-toast${t.tone === "error" ? " pk-error" : ""}`} role={t.tone === "error" ? "alert" : undefined}>
                     {t.tone === "error" ? <Icon name="info" size={14} /> : null}
