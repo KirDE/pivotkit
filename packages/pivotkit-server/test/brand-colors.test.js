@@ -33,7 +33,7 @@ test("branding.colors and branding.support: only #rrggbb, both colours of a sche
         [{ support: { name: "IT", url: "/help" } }, /branding\.support\.url/],
         [{ support: { name: "IT", url: 'https://intranet.example/"><b>' } }, /branding\.support\.url/],
         [{ support: { name: "", url: "https://intranet.example/help" } }, /branding\.support\.name/],
-        [{ support: { name: "IT‮Desk", url: "https://intranet.example/help" } }, /branding\.support\.name/]
+        [{ support: { name: "IT\u202eDesk", url: "https://intranet.example/help" } }, /branding\.support\.name/]
     ];
     for (const [branding, message] of refused) {
         assert.throws(() => validateOptions({ ...base, branding }), message, JSON.stringify(branding));
