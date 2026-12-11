@@ -41,6 +41,15 @@ export const SHARED_FLAGS = Object.freeze({
 });
 
 /**
+ * The flags of the data files a model may read by path: pivotkit-mcp's runner takes them, the
+ * server's does not; optionsFrom reads them into `files` when a runner's table has them.
+ * @type {FlagTable} */
+export const FILE_FLAGS = Object.freeze({
+    "allow-dir": { type: "string", multiple: true, value: "dir", text: 'Let the model read data files in this directory by path ("file:..."); may be given more than once.' },
+    "list-files": { type: "boolean", text: "List the data files of the allowed directories in list_sources." }
+});
+
+/**
  * The shared HTTP flags with a prefix before each text ("HTTP: ").
  * @param {string} prefix
  * @returns {Record<string, Flag>}
@@ -166,8 +175,6 @@ export async function optionsFrom(argv, env, { flags, configEnv, program = "pivo
         }
         options.sources = { ...options.sources, [entry.slice(0, at)]: { file: entry.slice(at + 1) } };
     }
-    // --allow-dir and --list-files are flags of pivotkit-mcp's runner only (its own table); the
-    // server's table has none, so they are undefined here when the server's runner parses
     if (values["allow-dir"] || values["list-files"]) {
         options.files = { ...options.files, allowDirs: [...(options.files?.allowDirs ?? []), ...(values["allow-dir"] ?? [])], ...(values["list-files"] ? { list: true } : {}) };
     }

@@ -208,7 +208,6 @@
         "packages/pivotkit-mcp/src/http.js exports DEFAULT_PORT",
         "packages/pivotkit-mcp/src/http.js exports ENDPOINT",
         "packages/pivotkit-mcp/src/http.js exports isLoopback",
-        "packages/pivotkit-mcp/src/runner.js exports FLAGS",
         "packages/pivotkit-mcp/src/runner.js exports helpText",
         "packages/pivotkit-mcp/src/runner.js exports optionsFrom",
         "packages/pivotkit-mcp/src/tools.js exports RESOURCE_LINK_SINCE",
