@@ -249,14 +249,19 @@ function checkKinds(options) {
     }
 }
 
+/** The view as fromViewFile reads it, or the read a caller has made of it already. */
+const viewRead = (view, read) => read ?? fromViewFile(typeof view === "string" ? view : viewText(view));
+
 /**
  * Renders a view over data as a file.
  * @param {unknown} view  a view, a view file or a template { name, view }, as an object or JSON text
  * @param {unknown} data  rows, columnar data ({ columns, types, data }) or encode()'s result
  * @param {RenderOptions} [options]
+ * @param {import("pivotkit-core").ViewFileRead} [read]  the view as fromViewFile read it, where the caller
+ *   read it already (the render operation), so it is not written to JSON and read again
  * @returns {Promise<RenderResult>}
  */
-export async function render(view, data, options = {}) {
+export async function render(view, data, options = {}, read) {
     if (options === null || typeof options !== "object" || Array.isArray(options)) {
         throw badOption("options", "options must be an object");
     }
@@ -267,7 +272,7 @@ export async function render(view, data, options = {}) {
     const template = format === "html" ? parseTemplate(options.template ?? DEFAULT_TEMPLATE) : null;
     const size = format === "svg" || format === "html" ? sizeOf(options.size) : null;
     const issues = [];
-    const read = fromViewFile(typeof view === "string" ? view : viewText(view));
+    read = viewRead(view, read);
     if (read.failed) {
         issues.push({ path: "", code: "viewFile", message: `not a view: ${read.issues.at(-1)?.message ?? read.failed}`, severity: "error", params: { value: read.failed } });
     }

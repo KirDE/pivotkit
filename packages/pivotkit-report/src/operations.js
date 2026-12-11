@@ -364,7 +364,7 @@ export const OPERATIONS = Object.freeze({
                 ...(input.numbers ? { numbers: input.numbers } : {}),
                 ...(input.flatHeader !== undefined ? { flatHeader: input.flatHeader } : {}),
                 ...extra
-            });
+            }, read);
             const findings = [...(source.notes ?? []), ...given.notes, ...result.issues.map(findingOf), ...(read.failed ? [] : unknownItems(read.view, source.data, env))];
             const kind = RENDER_FORMATS[format];
             // the file's name: the one asked for, else the title, the view's name, the data's name
