@@ -1,14 +1,16 @@
 // pivotkit-server's viewer page against what it repeats of other places: the element's texts it
 // writes its own words over (labels.server, merged by key, so a renamed key would drop the page's
-// words without an error), the element's entry of the view shown in sessionStorage, and what
-// docs/privacy.md says the tab keeps.
+// words without an error), the element's entry of the view shown in sessionStorage, what
+// docs/privacy.md says the tab keeps, and the docs site the element links when the page names none.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DOCS_SITE } from "../packages/pivotkit-server/src/options/branding.js";
 import { TEXTS } from "../packages/pivotkit-server/src/viewer/pages.js";
 import { de, en, stateWords } from "../packages/pivotkit-react/src/server-labels.js";
 import { mergeLabels } from "../packages/pivotkit-react/src/labels.js";
 import { viewStorageName } from "../packages/pivotkit-react/src/share.js";
+import { siteUrl } from "../scripts/site-url.js";
 import { assertStates } from "./docs-facts.js";
 
 const SCRIPT = readFileSync(new URL("../packages/pivotkit-server/viewer/viewer.js", import.meta.url), "utf8");
@@ -65,4 +67,10 @@ test("docs/privacy.md names each entry the viewer page keeps in the tab, and how
     // what the page holds while the person signs in, the report deletes
     assert.match(SCRIPT, /session\.drop\(\s*["'`]link["'`]/, "the report keeps the link");
     assertStates(privacy, "docs/privacy.md", "report deletes it when it opens", "after a failed sign-in it stays until the next start or the tab closes");
+});
+
+// the page leaves docs out when the operator's docs are pivotkit's own (DOCS_SITE, from the server's
+// homepage), so the element links its built-in site (__PIVOTKIT_DOCS__, zensical.toml's site_url)
+test("the server's docs site is the one the element links when the viewer page names none", () => {
+    assert.equal(DOCS_SITE, `${siteUrl()}/`);
 });
