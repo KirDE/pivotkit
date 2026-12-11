@@ -6,6 +6,12 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- `--data-format` takes `tsv` and `txt`, so tab-separated data from stdin can be named, as `--data`
+  reads `.tsv` and `.txt` files. The help and the messages list the same formats
+  ([#870](https://github.com/eizedev/pivotkit/issues/870)).
+
 ## [0.10.0] - 2026-12-10
 
 ### Changed
