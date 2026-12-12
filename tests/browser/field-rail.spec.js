@@ -1,6 +1,7 @@
 // The field list collapsed to a rail on a wide report: the « button, the rail's "Fields" and search
 // buttons, the choice remembered with the tips, a chip dropped on the rail, Enlarge, the phone's
-// drawer, and the host's fieldList (field-list on the element).
+// drawer, and the host's fieldList (field-list on the element). The list as a drop target: observed
+// once for a drag.
 import { test as plain } from "@playwright/test";
 import { chips, drag, expect, test, watchConsole } from "./fixtures.js";
 
@@ -103,4 +104,24 @@ test("in German; the host's field-list decides over the stored choice, the user 
     await expect(tickets.getByTestId("field-list")).toBeVisible();
     // not stored: the host's value is the start again on the next load
     expect(await page.evaluate(() => Object.keys(localStorage).length)).toBe(0);
+});
+
+test("a drag from the field list observes the list once, not again on every render (#1224)", async ({ page }) => {
+    await page.addInitScript(() => {
+        window.__listObserved = 0;
+        const observe = ResizeObserver.prototype.observe;
+        ResizeObserver.prototype.observe = function (target, ...rest) {
+            if (target instanceof Element && target.matches("aside.pk-panel")) window.__listObserved++;
+            return observe.call(this, target, ...rest);
+        };
+    });
+    await page.goto("?data=sales");
+    await expect(page.locator(".pk-root")).toBeVisible();
+    await page.evaluate(() => {
+        window.__listObserved = 0;
+    });
+    await drag(page, page.locator('.pk-field[data-field="Channel"]'), page.locator('[data-zone="cols"]'));
+    await expect.poll(() => chips(page, "cols")).toContain("Channel");
+    // a new ref on every render made the drag's manager drop the list and observe it again
+    expect(await page.evaluate(() => window.__listObserved)).toBeLessThanOrEqual(1);
 });

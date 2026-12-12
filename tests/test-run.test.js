@@ -98,6 +98,19 @@ test("a test run fails when it leaves a directory of its own behind, names and r
     }
 });
 
+test("a nested test run of the same id leaves the directory of a process that still runs alone (#1077)", () => {
+    const run = newRun();
+    // made by this test's process, which runs on while the nested run ends
+    const live = mkdtempSync(join(tmpdir(), `pivotkit-${run}-live-h${HOST}p${process.pid}-`));
+    try {
+        const nested = spawnSync(process.execPath, [TEST_RUN, "node", "-e", ""], { encoding: "utf8", env: { ...process.env, [RUN_ENV]: run } });
+        assert.equal(nested.status, 0, nested.stderr);
+        assert.equal(existsSync(live), true);
+    } finally {
+        rmSync(live, { recursive: true, force: true });
+    }
+});
+
 test("a test run passes the command's exit code on, and its run id to the command, kept from an outer run", () => {
     const run = newRun();
     const clean = spawnSync(process.execPath, [TEST_RUN, "node", "--input-type=module", "-e", maker("")], { encoding: "utf8", env: { ...process.env, [RUN_ENV]: run } });

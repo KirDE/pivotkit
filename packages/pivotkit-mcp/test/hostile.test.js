@@ -20,19 +20,24 @@ async function withFiles(setup, run, extra = {}) {
     }
 }
 
+/** Whether this test may make symbolic links: they need rights on Windows. */
+const LINKS = process.platform !== "win32";
+
 test("a file: path outside the allowed directories, through .. or a link, is not available - the same answer as a missing file", () =>
     withFiles(
         (dir) => {
             writeFileSync(join(dir, "secret.csv"), "Secret\nTOPSECRET\n");
-            symlinkSync(join(dir, "secret.csv"), join(dir, "data", "link.csv"));
             mkdirSync(join(dir, "data", "sub"));
-            symlinkSync(dir, join(dir, "data", "sub", "up"));
+            if (LINKS) {
+                symlinkSync(join(dir, "secret.csv"), join(dir, "data", "link.csv"));
+                symlinkSync(dir, join(dir, "data", "sub", "up"));
+            }
         },
         async (client, dir) => {
-            for (const path of ["../secret.csv", join(dir, "secret.csv"), "link.csv", "sub/up/secret.csv", "nope.csv", "/etc/passwd", "sub/../../secret.csv"]) {
+            for (const path of ["../secret.csv", join(dir, "secret.csv"), ...(LINKS ? ["link.csv", "sub/up/secret.csv"] : []), "nope.csv", "/etc/passwd", "sub/../../secret.csv"]) {
                 const r = await call(client, "describe_source", { source: `file:${path}` });
                 assert.equal(r.isError, true, path);
-                assert.match(r.text, /^FILE_NOT_AVAILABLE: [^/]*: not available/, path);
+                assert.match(r.text, /^FILE_NOT_AVAILABLE: [^/\\]*: not available/, path);
                 assert.doesNotMatch(r.text, /TOPSECRET|Secret\b/);
             }
             const ok = await call(client, "describe_source", { source: "file:sales.csv" });
