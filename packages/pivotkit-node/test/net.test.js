@@ -2,11 +2,11 @@
 // front end reads, with the options that tell the two apart.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NETWORK_FAILURES, isLoopback, networkCodeOf, networkFailureOf, retryAfterSeconds } from "pivotkit-node/net";
+import { NETWORK_CODE_LENGTH, NETWORK_FAILURES, isLoopback, networkCodeOf, networkFailureOf, retryAfterSeconds } from "pivotkit-node/net";
 import * as rest from "pivotkit-node/rest";
 
 test("pivotkit-node/net exports the shared readings, and pivotkit-node/rest the same isLoopback", async () => {
-    assert.deepEqual(Object.keys(await import("pivotkit-node/net")).sort(), ["NETWORK_FAILURES", "ipBytes", "isLoopback", "networkCodeOf", "networkFailureOf", "retryAfterSeconds"]);
+    assert.deepEqual(Object.keys(await import("pivotkit-node/net")).sort(), ["NETWORK_CODE_LENGTH", "NETWORK_FAILURES", "ipBytes", "isLoopback", "networkCodeOf", "networkFailureOf", "retryAfterSeconds"]);
     assert.equal(rest.isLoopback, isLoopback);
 });
 
@@ -38,13 +38,15 @@ test("retryAfterSeconds reads seconds or an HTTP date, a past date as 0; nothing
     assert.equal(retryAfterSeconds("-5"), 0);
 });
 
-test("retryAfterSeconds with maxDigits (pivotkit-server's reading) reads a longer number as a date", () => {
-    assert.equal(retryAfterSeconds("9999999999", { maxDigits: 10 }), 9_999_999_999);
-    assert.equal(retryAfterSeconds("99999999999", { maxDigits: 10 }), null);
+test("retryAfterSeconds reads digits as seconds however many there are, never as a date", () => {
     assert.equal(retryAfterSeconds("99999999999"), 99_999_999_999);
-    // V8's Date.parse reads eleven digits with leading zeros as a date of the past: 0, not 1
-    assert.equal(retryAfterSeconds("00000000001", { maxDigits: 10 }), 0);
+    // V8's Date.parse would read these eleven digits as a date of the past, a wait of 0
     assert.equal(retryAfterSeconds("00000000001"), 1);
+    assert.equal(retryAfterSeconds("0000000000000000000030"), 30);
+});
+
+test("NETWORK_CODE_LENGTH fits OpenSSL's long codes", () => {
+    assert.ok("ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC".length <= NETWORK_CODE_LENGTH);
 });
 
 test("networkCodeOf looks where each client puts the code; accept narrows what counts", () => {
