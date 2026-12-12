@@ -511,6 +511,14 @@ test("each real data set names its source and licence next to the data", async (
     await expect(page.getByTestId("pg-credit")).toContainText("Contains modified Copernicus Climate Change Service information");
 });
 
+test("the report fills the window below the header, with a credit line or controls that wrap, and the page does not scroll (#838)", async ({ page }) => {
+    for (const [width, data] of [[1280, "weather"], [1280, "sales"], [760, "weather"]]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await open(page, `data=${data}`);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${width} px, ${data}`).toBe(0);
+    }
+});
+
 test("at 390 px the page does not scroll sideways with a real data set", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const data of ["weather", "countries", "earthquakes", "nobel", "endoflife"]) {

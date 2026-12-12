@@ -47,7 +47,7 @@ test("a configuration file: paths relative to it, flags add to it, --check-confi
     assert.equal(check.status, 1, "a missing file is a problem: exit 1");
     const said = factsOf(check.stdout);
     assert.match(said, /^pivotkit-mcp: the server starts, but not everything will work\.\n1 problem, 0 warnings\./);
-    assert.match(said, /\n {2}sales: a file\n {4}\S+data\/sales\.csv\n {4}policy: summary by default; Region show, Customer hide\n/);
+    assert.match(said, /\n {2}sales: a file\n {4}\S+data[\\/]sales\.csv\n {4}policy: summary by default; Region show, Customer hide\n/);
     assert.match(said, /PROBLEM: sources\.more\.file: data\/none\.csv is not there -> the server starts; more answers FILE_NOT_AVAILABLE/);
     assert.match(said, /Files by path: allowed in .*data/);
     assert.match(said, /\nOutput: out\n/);
@@ -166,6 +166,7 @@ test("the file flags are pivotkit-server's FILE_FLAGS: in pivotkit-mcp's table, 
     }
 });
 
+// Holes one review found (they lived in findings.test.js): each test from here on failed before its fix.
 test("the output directory may not lie inside an allowed directory (the model would read what it was not shown)", async () => {
     const dir = workspace();
     await assert.rejects(createMcpContext({ files: { allowDirs: ["data"] }, output: { dir: "data" }, baseDir: dir }), /output.dir: lies inside a directory of files.allowDirs/);
