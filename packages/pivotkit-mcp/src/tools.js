@@ -9,7 +9,7 @@
 import { fromJsonSchema } from "@modelcontextprotocol/server";
 import { OPERATIONS, OPERATION_ERRORS, OperationError } from "pivotkit-report/operations";
 import { callerFields, present, requestId, withRequestId } from "pivotkit-server";
-import { inlineLogFields, isRequestId, newRequestId, presentedInput, presentedOutput, saveLogFields, serverTextOf } from "pivotkit-server/internal";
+import { NO_PARAMS_TOOL_TEXT, checkParamsOffered, inlineLogFields, isRequestId, newRequestId, presentedInput, presentedOutput, saveLogFields, serverTextOf } from "pivotkit-server/internal";
 
 /** The tool's description: the operation's, plus what the model must know about this server. */
 function descriptionOf(name) {
@@ -24,11 +24,13 @@ function descriptionOf(name) {
 }
 
 /**
- * The tool's input schema: presentedInput.
+ * The tool's input schema: presentedInput, with `params` on every tool that takes a source. Where no
+ * source takes params, a call with them gets the server's answer (NO_PARAMS_TOOL_TEXT), not the SDK's
+ * "must NOT have additional properties"; the schema stays the same whatever the sources declare.
  * @param {string} name
  * @param {any} [offers]  the extra inputs the server offers on MCP (context.offers.mcp)
  */
-const inputSchemaOf = (name, offers) => /** @type {any} */ (presentedInput(name, { offers }));
+const inputSchemaOf = (name, offers) => /** @type {any} */ (presentedInput(name, { offers: { ...offers, params: true } }));
 
 /** The annotations of a tool from the table's. */
 const annotationsOf = (op) => ({ title: op.title, readOnlyHint: op.annotations.readOnly, destructiveHint: false, idempotentHint: op.annotations.idempotent, openWorldHint: false });
@@ -124,6 +126,7 @@ export function registerTools(server, context, caller) {
                         if (caller.scopes !== null && !scopes.every((s) => caller.scopes?.has(s))) {
                             throw new OperationError("NOT_ALLOWED", `your token may not use ${name}`);
                         }
+                        checkParamsOffered(name, args ?? {}, context.offers?.mcp, { text: NO_PARAMS_TOOL_TEXT });
                         const { text, result, link } = await present(context, name, args ?? {}, caller, { signal: ctx?.mcpReq?.signal });
                         context.log.call({ ...entry, ok: true, status: 200, ms: Date.now() - started });
                         return /** @type {any} */ (okResult(text, result, takesResourceLink(ctx) ? link : undefined));
