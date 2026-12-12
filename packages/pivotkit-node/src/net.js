@@ -79,21 +79,25 @@ export function isLoopback(host, how) {
 
 /**
  * A Retry-After header in seconds: a number of seconds, or an HTTP date (one that has passed is 0).
- * Null without one and for one that is neither. Each caller caps the result by its own rule.
- *
- * `maxDigits` is the longest text read as a number of seconds; a longer one is read as a date.
+ * Null without one and for one that is neither. Each caller caps the result by its own rule. Digits
+ * are seconds however many there are (RFC 9110 delay-seconds is 1*DIGIT).
  * @param {unknown} value
- * @param {{ maxDigits?: number }} [how]
  * @returns {number | null}
  */
-export function retryAfterSeconds(value, { maxDigits = Infinity } = {}) {
+export function retryAfterSeconds(value) {
     if (typeof value !== "string" || !value.trim()) {
         return null;
     }
     const text = value.trim();
-    const seconds = /^\d+$/.test(text) && text.length <= maxDigits ? Number(text) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
+    const seconds = /^\d+$/.test(text) ? Number(text) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
     return Number.isFinite(seconds) ? Math.max(seconds, 0) : null;
 }
+
+/**
+ * The most characters of a connection's code a front end passes on: OpenSSL's longest, such as
+ * ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC (43), fit.
+ */
+export const NETWORK_CODE_LENGTH = 64;
 
 /**
  * Where each kind of client puts the code of a failed connection, in the order it is looked for.
