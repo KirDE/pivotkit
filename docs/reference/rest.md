@@ -934,7 +934,7 @@ first start.
 The server writes one line per event on stderr: a `request` line per REST request, a `download` line
 per file handed out. [Operations and logs](operations.md) has the settings, every event and field,
 the levels and how to ship the log. The person who called is on a line only with
-[`audit.subject`](mcp.md#logging).
+[`audit.subject`](operations.md#audit-subject).
 
 ## In your own server { #embed }
 

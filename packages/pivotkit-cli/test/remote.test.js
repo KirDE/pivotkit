@@ -692,6 +692,23 @@ test("the next: line of a remote draft quotes a file name with a space, as the l
     }
 });
 
+test("a remote draft's -o is checked as a local one's, before the server is asked", async () => {
+    let asked = 0;
+    const server = await fakeServer((req, res) => { asked++; json(res, { ok: true, findings: [], view: {}, picks: [] }); });
+    try {
+        const cwd = workdir();
+        const named = await remote(server, ["describe", "--source", "sales", "--suggest", "-o", "draft.txt"], { cwd });
+        assert.equal(named.code, 2);
+        assert.match(named.stderr, /-o draft\.txt: a view file is JSON: name it <name>\.pivotkit\.json/);
+        const dash = await remote(server, ["describe", "--source", "sales", "--suggest", "-o", "-"], { cwd });
+        assert.equal(dash.code, 2);
+        assert.match(dash.stderr, /-o -: the draft goes to stdout when -o is left out/);
+        assert.equal(asked, 0);
+    } finally {
+        await server.close();
+    }
+});
+
 test("render with a token that may not validate (auth.toolScopes): the file still comes, with a note", async () => {
     const server = await fakeServer((req, res) => {
         if (req.url.endsWith("/views/validate")) return problem(res, req, 403, "INSUFFICIENT_SCOPE", { detail: "validate_view needs the scopes reports:check" });
