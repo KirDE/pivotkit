@@ -259,10 +259,10 @@ test("a pull request runs the browser matrix unless it changes only docs, Markdo
 // make a change there untested. It looks for such strings, so a path built another way escapes it.
 // Comment lines are skipped; a URL ("https://host/docs/") is not a repository path. A package.json
 // names its README and CHANGELOG for npm pack, which ci.yml's test job checks, not the browser jobs
-const IGNORED_PATH = /["'`}](?:\.{1,2}\/)*(?:docs\/|examples\/angular\/)|["'`][^"'`\s]*\.md["'`]|\b(?:join|resolve)\([^)]*["'`](?:docs|angular)["'`]\s*[,)]/;
+const IGNORED_PATH = /["'`}](?:\.{1,2}\/)*(?:docs\/|examples\/angular\/)|["'`][^"'`\s]*\.md["'`]|\b(?:join|resolve)\((?:[^()]|\([^()]*\))*["'`](?:docs|angular)["'`]\s*[,)]/;
 
 test("the ignored-path pattern takes a bare docs or angular segment only inside a path call", () => {
-    for (const line of ['join(root, "docs")', "resolve(here, 'examples', 'angular', 'src')", 'readFile("docs/index.md")', 'see("../README.md")'])
+    for (const line of ['join(root, "docs")', 'join(fileURLToPath(x), "docs")', "resolve(here, 'examples', 'angular', 'src')", 'readFile("docs/index.md")', 'see("../README.md")'])
         assert.ok(IGNORED_PATH.test(line), line);
     for (const line of ['const RESERVED = ["docs", "help"];', 'ids.has("angular")', 'topic === "docs"'])
         assert.ok(!IGNORED_PATH.test(line), line);
