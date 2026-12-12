@@ -2,7 +2,7 @@
 // README) points at a page and heading anchor, or a file, that exist in a built site. Published npm
 // READMEs cannot be changed, so these paths and anchors are a contract: a page, heading or image they
 // name keeps its address. A link counts in Markdown, [text](url) and ![alt](url), and in HTML,
-// href="url" and src="url".
+// href="url" and src="url", also in single quotes.
 //
 //   node scripts/check-readme-links.js site      # the directory `zensical build` wrote
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -19,8 +19,8 @@ import { siteUrl as readSiteUrl } from "./site-url.js";
 export function siteLinks(text, siteUrl) {
     const escaped = siteUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // the site's address, then a path or an anchor: never a longer host name that starts the same
-    const pattern = new RegExp(`\\]\\((${escaped}(?:[/#][^)\\s]*)?)\\)|(?<![\\w-])(?:href|src)="(${escaped}(?:[/#][^"\\s]*)?)"`, "g");
-    return [...new Set([...text.matchAll(pattern)].map((m) => m[1] ?? m[2]))];
+    const pattern = new RegExp(`\\]\\((${escaped}(?:[/#][^)\\s]*)?)\\)|(?<![\\w-])(?:href|src)=(["'])(${escaped}(?:[/#][^"'\\s]*)?)\\2`, "g");
+    return [...new Set([...text.matchAll(pattern)].map((m) => m[1] ?? m[3]))];
 }
 
 if (isMain(import.meta.url)) {

@@ -73,4 +73,4 @@ the switches and **Keyboard shortcuts**.
 - **Show dismissed tips again** is greyed out until you dismiss a tip. It keeps the switches.
 
 !!! note "For developers"
-    `help`, `docsUrl`, `helpLink` and `helpTopics`: [the help](../reference/react-layout.md#help).
+    `help`, `docsUrl`, `helpLink` and `helpTopics`: [the help](../reference/help.md).

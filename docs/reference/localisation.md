@@ -53,7 +53,7 @@ them in lower case. A host's `labels` without one of these keys keep the text of
 picks, English or German, as any key left out does.
 
 The help's button is `helpButton`; its built-in questions and answers are English and German only.
-A host's own questions ([`helpTopics`](react-layout.md#help)) take one text for every language. The menus' texts include `tipsAndHelp`, `helpInToolbar`,
+A host's own questions ([`helpTopics`](help.md)) take one text for every language. The menus' texts include `tipsAndHelp`, `helpInToolbar`,
 `helpAndShortcuts`, `help`,
 `chartShowEach`, `chartShowOnly`, `chartShowDetails`, `chartShowTotals`, `chartFoldEach`,
 `chartFoldOnly` and `chartFoldSome`. `LABELS.en` lists them all.

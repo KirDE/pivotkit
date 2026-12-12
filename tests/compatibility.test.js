@@ -3,6 +3,8 @@
 // ones of package.json's engines, pivotkit-react's peer dependencies, docs/browser-support.md, the
 // esbuild targets of the browser builds and .github/workflows/ci.yml. Every other page that names the
 // lowest Node or the container image's Node names the same one as engines and docker/Dockerfile.
+// pivotkit-react's README, docs/getting-started/react.md and docs/browser-support.md name its peer
+// ranges as its package.json has them.
 // Not covered: whether the code really runs in those lowest browsers (CI runs Playwright's current
 // engines only), and the status column of the page, which the reviews check by hand.
 import { test } from "node:test";
@@ -70,6 +72,17 @@ test("the compatibility page names pivotkit-react's React and ECharts ranges as 
     const peers = json("packages/pivotkit-react/package.json").peerDependencies;
     assertStates(page(), "docs/compatibility.md", "React", "pivotkit-react", `\`${peers.react}\``);
     assertStates(page(), "docs/compatibility.md", "ECharts", "pivotkit-react", `\`${peers.echarts}\``);
+});
+
+test("pivotkit-react's README and the pages that list its peers name the ranges of package.json (#855)", () => {
+    const peers = json("packages/pivotkit-react/package.json").peerDependencies;
+    assert.equal(peers["react-dom"], peers.react, "one range for react and react-dom, as the pages name one for both");
+    for (const path of ["packages/pivotkit-react/README.md", "docs/getting-started/react.md"]) {
+        assertStates(read(path), path, "`react`", "`react-dom`", `\`${peers.react}\``);
+        assertStates(read(path), path, "`echarts`", `\`${peers.echarts}\``);
+    }
+    assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "React", `\`${peers.react}\``);
+    assertStates(read("docs/browser-support.md"), "docs/browser-support.md", "ECharts", `\`${peers.echarts}\``);
 });
 
 test("every page that names the lowest Node names the one of package.json's engines", () => {

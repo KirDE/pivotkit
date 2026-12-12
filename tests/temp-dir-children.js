@@ -5,7 +5,8 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { RUN_ENV } from "./temp-dir.js";
 
-export const HELPER = fileURLToPath(new URL("./temp-dir.js", import.meta.url));
+/** temp-dir.js as the children import it: a file: URL, as ESM takes an absolute path on Windows too. */
+export const HELPER = new URL("./temp-dir.js", import.meta.url).href;
 export const TEST_RUN = fileURLToPath(new URL("../scripts/test-run.js", import.meta.url));
 
 /** A run id of its own, so this test counts only what its children make. */

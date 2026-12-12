@@ -195,7 +195,7 @@ test.describe("+ Add in each zone", () => {
         test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
         test("a finger: + Add has a 44 px target", async ({ page }) => {
-            await page.goto("?data=sales&lang=en");
+            await page.goto("?data=sales&lang=en&height=618");
             await page.locator('[data-testid="pivot-table"]').waitFor();
             const fold = page.getByTestId("layout-summary");
             if ((await fold.getAttribute("aria-expanded")) !== "true") {

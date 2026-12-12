@@ -342,3 +342,16 @@ test("render_view with inline: the file as asked (full by default) and beside it
     // a locale with a numbering system of its own is refused: csv and json write Latin digits
     await assert.rejects(OPERATIONS.render_view.run({ source: "amounts", layout, format: "csv", locale: "ar-EG-u-nu-arab" }, amounts), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && /numbering/.test(e.message));
 });
+
+test("render_view reads its view once: written as JSON once, not again by render", async () => {
+    let written = 0;
+    const view = Object.defineProperty(structuredClone(VIEW_GUIDE.examples[0].view), "toJSON", {
+        value() {
+            written++;
+            return { ...this };
+        }
+    });
+    const out = await OPERATIONS.render_view.run({ source: "sales", view, format: "csv" }, env);
+    assert.equal(out.result.ok, true);
+    assert.equal(written, 1);
+});

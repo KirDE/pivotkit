@@ -27,7 +27,7 @@ for (const format of ["csv", "json", "html"]) {
 }
 
 test("the machine's time zone and language do not change a report", () => {
-    const script = `import { render } from "pivotkit-report"; import { SALES, FIXED, GOLDEN_VIEW } from ${JSON.stringify(fileURLToPath(new URL("fixtures.js", import.meta.url)))};
+    const script = `import { render } from "pivotkit-report"; import { SALES, FIXED, GOLDEN_VIEW } from ${JSON.stringify(new URL("fixtures.js", import.meta.url).href)};
 const r = await render({ format: "pivotkit-view", formatVersion: 2, name: "Units by region", view: GOLDEN_VIEW }, SALES, { format: "html", source: "sales.csv", ...FIXED, locale: "de-DE", timeZone: "Europe/Berlin" });
 process.stdout.write(r.text);`;
     const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], { env: { ...process.env, TZ: "Pacific/Auckland", LANG: "ja_JP.UTF-8" }, timeout: 60_000, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" });

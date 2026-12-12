@@ -21,6 +21,14 @@ download them from there.
 | Give it the whole report | **Enlarge**. **Reduce** or Escape brings it back to its size. The focus stays on the button. |
 | Close it | Press Escape, use its close button, or click beside it. When the panel is enlarged, press Escape twice. The focus returns to the value. |
 
+<figure markdown>
+<video controls muted playsinline preload="none" width="800" height="600" poster="../../assets/clips/chart-rows.png" aria-label="Video: open the rows behind a bar of the chart" aria-describedby="clip-chart-rows">
+<source src="../assets/clips/chart-rows.webm" type="video/webm">
+Your browser cannot play this video. The caption below says what it shows.
+</video>
+<figcaption id="clip-chart-rows">Video without sound: in a bar chart of revenue by region, the pointer clicks the bar of West and picks Show the rows in its menu. A panel lists the rows behind that bar.</figcaption>
+</figure>
+
 ??? info "What the panel shows"
     - The panel formats the rows as the table formats them: dates as dates, numbers in your language,
       yes/no fields as "Yes" and "No".

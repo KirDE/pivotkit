@@ -4,7 +4,8 @@
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
 import { DARK_TOKENS, LIGHT_TOKENS } from "pivotkit-report";
-import { chipMenu, chips, drag, expect, expectChartType, openLevel, openSaveAs, tableRows, test, TEXTS, toolbar } from "./fixtures.js";
+import { chipMenu, chips, drag, expect, expectChartType, openLevel, openSaveAs, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { rgb } from "./report-contrast.js";
 
 test.describe("building a report", () => {
@@ -17,7 +18,7 @@ test.describe("building a report", () => {
         await expect.poll(() => chips(page, "rows")).toEqual(["Team"]);
 
         await page.getByTestId("field-menu-Priority").click();
-        await page.getByRole("menuitem", { name: "Add to Columns" }).click();
+        await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.cols }) }).click();
         await expect.poll(() => chips(page, "cols")).toEqual(["Priority"]);
 
         // a click on a number field adds it to Values, with the host's defaults (fieldDefaults: average)
@@ -41,21 +42,21 @@ test.describe("building a report", () => {
         await page.keyboard.press("Space");
         await expect(handle).toHaveAttribute("aria-pressed", "true");
         // picked up: over its own place
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Country is over Rows, position 1 of 2.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverAt", { field: "Country", zone: TEXTS.zones.rows, position: 1, count: 2 }));
         await page.keyboard.press("ArrowRight");
         // the move is measured on an animation frame; drop once the live region announces the target
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Country is over Rows, position 2 of 2.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverAt", { field: "Country", zone: TEXTS.zones.rows, position: 2, count: 2 }));
         await page.keyboard.press("Space");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
 
         await drag(page, page.locator('[data-zone="cols"] .pk-chip[data-chip="Category"]'), page.locator(".pk-panel"));
         await expect.poll(() => chips(page, "cols")).toEqual([]);
-        await expect(page.locator(".pk-toasts")).toContainText("Category removed");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastRemoved", { field: "Category" }));
 
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         // the toast offers Undo
-        await page.locator(".pk-toast", { hasText: "Country removed" }).locator(".pk-toast-action").click();
+        await page.locator(".pk-toast", { hasText: textOf("toastRemoved", { field: "Country" }) }).locator(".pk-toast-action").click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
 
         // Move to is a level of the menu
@@ -74,13 +75,13 @@ test.describe("building a report", () => {
 
     test("undo, redo and reset, with buttons and shortcuts", async ({ page }) => {
         await page.goto("?data=sales");
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         // the click undoes the last step and disables Undo: the focus stays in the report, so its keys work
         await page.getByTestId("undo").click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         await expect(page.getByTestId("undo")).toBeDisabled();
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: Country removed");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastUndone", { step: textOf("toastRemoved", { field: "Country" }) }));
         await page.keyboard.press("ControlOrMeta+Shift+z");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         await page.keyboard.press("ControlOrMeta+z");
@@ -92,8 +93,8 @@ test.describe("building a report", () => {
         await page.keyboard.press("ControlOrMeta+z");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         // by keyboard: Undo keeps the focus while it has a step left, then the report takes it
-        await page.getByRole("button", { name: "Remove Country" }).click();
-        await page.getByRole("button", { name: "Remove Region" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Region" }) }).click();
         await expect.poll(() => chips(page, "rows")).toEqual([]);
         await page.getByTestId("undo").focus();
         await page.keyboard.press("Enter");
@@ -115,7 +116,7 @@ test.describe("building a report", () => {
         await page.keyboard.press("ControlOrMeta+z");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         // a status note's buttons go with the note: its Undo, then its x
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await page.locator(".pk-toasts").getByRole("button", { name: TEXTS.undo }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         await page.keyboard.press("ControlOrMeta+y");
@@ -141,8 +142,8 @@ test.describe("building a report", () => {
         // the statistics under their heading, after the common ones
         const order = await menu.locator('[role="menuitemradio"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
         expect(order.indexOf("agg-stdev")).toBeGreaterThan(order.indexOf("agg-max"));
-        await expect(menu.getByText("More statistics")).toBeVisible();
-        await expect(menu.getByTestId("agg-stdev")).toHaveText("Standard deviation (sample)");
+        await expect(menu.getByText(TEXTS.moreStatistics)).toBeVisible();
+        await expect(menu.getByTestId("agg-stdev")).toHaveText(TEXTS.core.aggregators.stdev);
         await menu.getByTestId("level-back").click();
         await openLevel(menu, "showAs");
         await menu.getByTestId("showas-percentOfGrandTotal").click();
@@ -158,7 +159,7 @@ test.describe("building a report", () => {
     test("a date is grouped by its span when it is placed; the chip keeps the date icon; months read Jan 2025", async ({ page }) => {
         await page.goto("?empty");
         await page.getByTestId("field-menu-Created").click();
-        await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+        await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Created by month"]);
         await expect(page.locator('[data-zone="rows"] .pk-chip .pk-type')).toHaveClass(/pk-type-date/);
         const labels = (await tableRows(page)).map((r) => r[0]);
@@ -193,13 +194,13 @@ test.describe("filter, table and chart", () => {
     test("groups collapse and expand; totals switch off", async ({ page }) => {
         await page.goto("?data=sales");
         const before = (await tableRows(page)).length;
-        await page.getByRole("button", { name: "Collapse Central" }).click();
+        await page.getByRole("button", { name: textOf("collapse", { label: "Central" }) }).click();
         await expect.poll(async () => (await tableRows(page)).length).toBe(before - 3);
-        await page.getByRole("button", { name: "Expand Central" }).click();
+        await page.getByRole("button", { name: textOf("expand", { label: "Central" }) }).click();
         await expect.poll(async () => (await tableRows(page)).length).toBe(before);
         await toolbar(page, "table-settings");
-        await page.getByText("Row subtotals").click();
-        await expect.poll(async () => (await tableRows(page)).some((r) => r[0].endsWith(" Total") && r[0] !== "Grand Total")).toBe(false);
+        await page.getByText(TEXTS.rowSubtotals).click();
+        await expect.poll(async () => (await tableRows(page)).some((r) => r[0].endsWith(" Total") && r[0] !== TEXTS.core.grandTotal)).toBe(false);
     });
 
     test("a click on a value opens its rows and calls onCellClick; Enter works from the keyboard", async ({ page }) => {
@@ -226,13 +227,13 @@ test.describe("filter, table and chart", () => {
         await page.getByTestId("show-chart").click();
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
         // no type chosen yet: the data decides (bars for teams); Chart settings names its group of types so
-        await expectChartType(page, "Automatic", "auto");
+        await expectChartType(page, TEXTS.chartTypes.auto, "auto");
         await page.getByTestId("view-settings").click();
         await page.getByTestId("chart-pie").click();
         await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-selected", "true");
-        await expectChartType(page, "Pie", "pie");
+        await expectChartType(page, TEXTS.chartTypes.pie, "pie");
         // the canvas has a text alternative
-        await expect(page.getByTestId("chart-summary")).toContainText("Pie: Count of Ticket by Team.");
+        await expect(page.getByTestId("chart-summary")).toContainText(textOf("chartSummary", { type: TEXTS.chartTypes.pie, values: fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.count, field: "Ticket" }), categories: "Team" }));
         await page.getByTestId("export").click();
         const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-png").click()]);
         expect(download.suggestedFilename()).toBe("pivotkit-tickets.png");
@@ -258,33 +259,33 @@ test.describe("filter, table and chart", () => {
         const text = (await readFile(await csv.path(), "utf8")).replace(/^\uFEFF/, "");
         const lines = text.trim().split(/\r?\n/);
         expect(lines.at(-1)).toMatch(/^Grand Total,.*,4000$/);
-        await expect(page.locator(".pk-toasts")).toContainText("Exported pivotkit-tickets.csv");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastExported", { file: "pivotkit-tickets.csv" }));
     });
 
     test("templates: save, load, and delete only what the host allows, after asking", async ({ page }) => {
         await page.goto("?data=tickets");
-        await page.getByRole("button", { name: "Remove Priority" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Priority" }) }).click();
         await toolbar(page, "views");
         await openSaveAs(page);
         await page.getByTestId("saved-view-name").fill("Teams only");
-        await page.getByRole("button", { name: "Save", exact: true }).click();
+        await page.getByRole("button", { name: TEXTS.save, exact: true }).click();
         // "saved" comes when the host's promise is kept
-        await expect(page.locator(".pk-toasts")).toContainText("View “Teams only” saved");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Teams only" }));
         await toolbar(page, "views");
         // a preset of the host has no delete button
-        await expect(page.getByRole("menuitem", { name: "Delete Open work per team (chart)" })).toHaveCount(0);
+        await expect(page.getByRole("menuitem", { name: textOf("deleteView", { name: "Open work per team (chart)" }) })).toHaveCount(0);
         await page.getByTestId("saved-view-Open work per team (chart)").click();
         await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-selected", "true");
         await toolbar(page, "views");
         await page.getByTestId("saved-view-Teams only").click();
         await expect.poll(() => chips(page, "cols")).toEqual([]);
         await toolbar(page, "views");
-        await page.getByRole("menuitem", { name: "Delete Teams only" }).click();
+        await page.getByRole("menuitem", { name: textOf("deleteView", { name: "Teams only" }) }).click();
         // asked in place, no window.confirm (a dialog would fail the test through the console check)
-        await expect(page.getByText("Delete “Teams only”?")).toBeVisible();
+        await expect(page.getByText(textOf("deleteConfirm", { name: "Teams only" }))).toBeVisible();
         await page.getByTestId("confirm-delete").click();
         await expect(page.getByTestId("saved-view-Teams only")).toHaveCount(0);
-        await expect(page.locator(".pk-toasts")).toContainText("View “Teams only” deleted");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastDeleted", { name: "Teams only" }));
     });
 
     test("templates with the same name: every entry is shown, a delete asks for that entry only", async ({ page }) => {
@@ -293,17 +294,17 @@ test.describe("filter, table and chart", () => {
         await toolbar(page, "views");
         await openSaveAs(page);
         await page.getByTestId("saved-view-name").fill(preset);
-        await page.getByRole("button", { name: "Save", exact: true }).click();
-        await expect(page.locator(".pk-toasts")).toContainText(`View “${preset}” saved`);
+        await page.getByRole("button", { name: TEXTS.save, exact: true }).click();
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: preset }));
         await toolbar(page, "views");
         // the host's preset and the user's template of the same name, one delete button (the saved one)
         await expect(page.getByTestId(`saved-view-${preset}`)).toHaveCount(2);
-        await page.getByRole("menuitem", { name: `Delete ${preset}` }).click();
+        await page.getByRole("menuitem", { name: textOf("deleteView", { name: preset }) }).click();
         // the question names it, in a level of its own
-        await expect(page.getByTestId("delete-confirm")).toContainText(`Delete “${preset}”?`);
+        await expect(page.getByTestId("delete-confirm")).toContainText(textOf("deleteConfirm", { name: preset }));
         await page.getByTestId("confirm-delete").click();
         await expect(page.getByTestId(`saved-view-${preset}`)).toHaveCount(1);
-        await expect(page.getByRole("menuitem", { name: `Delete ${preset}` })).toHaveCount(0);
+        await expect(page.getByRole("menuitem", { name: textOf("deleteView", { name: preset }) })).toHaveCount(0);
     });
 });
 
@@ -369,7 +370,7 @@ test("100,000 rows: the table body is virtualized and scrolls", async ({ page })
     test.setTimeout(120_000);
     await page.goto("?data=tickets&rows=100000&empty");
     await page.getByTestId("field-menu-Ticket").click();
-    await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
     await page.locator('.pk-field[data-field="Lead hours"] .pk-field-name').click();
     const wrap = page.getByTestId("pivot-table");
     await expect(wrap.locator("tbody tr[data-r]").first()).toBeVisible();
@@ -384,10 +385,10 @@ test("virtual table: a cut row label is shown whole in the status line, for a fo
     await page.goto("?data=endoflife&empty");
     for (const field of ["Product", "Cycle"]) {
         await page.getByTestId(`field-menu-${field}`).click();
-        await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+        await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
     }
     await page.getByTestId("field-menu-Support years").click();
-    await page.getByRole("menuitem", { name: "Add to Values" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.values }) }).click();
     const wrap = page.getByTestId("pivot-table");
     await expect(wrap.locator("table.pk-virtual")).toBeAttached();
     // a phone: the label columns share 40 % of the width
@@ -403,7 +404,7 @@ test("virtual table: a cut row label is shown whole in the status line, for a fo
     const name = (await cut.textContent()).trim();
     await expect(page.getByTestId("row-label")).toHaveCount(0);
     await cut.click();
-    await expect(page.getByTestId("row-label")).toContainText(`Row: ${name} / `);
+    await expect(page.getByTestId("row-label")).toContainText(`${textOf("rowLabel", { label: name })} / `);
     // a value reached with the arrow keys names its row: product and cycle
     const tr = wrap.locator('tbody tr[data-r="4"]');
     const cycle = (await tr.locator("th").last().textContent()).trim();
@@ -512,7 +513,7 @@ test.describe("a result taller than its area scrolls inside it", () => {
         await page.goto("?data=sales&height=480");
         await page.locator('[data-testid="pivot-table"]').waitFor();
         const total = page.locator('[data-testid="pivot-table"] tbody tr[data-r]').last();
-        await expect(total.locator("th").first()).toHaveText("Grand Total");
+        await expect(total.locator("th").first()).toHaveText(TEXTS.core.grandTotal);
         expect(await wheelTo(page, total)).toBe(true);
     });
 });

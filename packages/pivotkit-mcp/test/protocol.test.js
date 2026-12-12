@@ -191,6 +191,25 @@ test("create_link with params (#619): list_sources names linkParams, an allowed 
     }
 });
 
+test("where no source takes params, every tool that takes a source still declares them, and a call with them gets the server's words, not a schema error (#525)", async () => {
+    const server = await httpServer({ sources: { sales: { file: "data/sales.csv" } }, baseDir: workspace() });
+    try {
+        const { client, close } = await httpClient(server.url);
+        const { tools } = await client.listTools();
+        for (const tool of tools) {
+            assert.equal(Boolean(tool.inputSchema.properties?.params), Boolean(tool.inputSchema.properties?.source), tool.name);
+        }
+        const refused = await call(client, "describe_source", { source: "sales", params: { team: "red" } });
+        assert.equal(refused.isError, true);
+        assert.match(refused.text, /^INVALID_INPUT: this server has no source that takes params; leave params out \(list_sources lists the sources; request id [\w-]+\)$/);
+        const described = await call(client, "describe_source", { source: "sales" });
+        assert.equal(described.isError, false, described.text);
+        await close();
+    } finally {
+        await server.close();
+    }
+});
+
 test("create_link and draft_schedule take a layout as render_view does: exactly one of view or layout, no property they refuse", async () => {
     const dir = workspace();
     const server = await httpServer({ sources: { sales: { file: "data/sales.csv", link: "https://reports.example.com/sales" } }, output: { dir: "out" }, baseDir: dir });

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PivotkitError, encode } from "pivotkit-core";
 import { IMPORT_NOTE_CODES, limitError, readFile } from "pivotkit-core/import";
+import { handle } from "../src/import-worker-read.js";
 import { DATA_STEPS, NO_DATA_STEPS, hostHistory, pushData, redoData, undoData, withoutFuture } from "../src/data-history.js";
 import { IMPORT_TEXTS, de, en, errorText, importLabels, markTexts, noteText } from "../src/import-labels.js";
 import { acceptOf, formatsOf, readImport, sheetsOf } from "../src/import-run.js";
@@ -226,8 +227,9 @@ test("the file picker takes what the readers read: the host's plugins first; the
 });
 
 /**
- * A module worker as a test double: it runs import-worker.js's protocol in this process, with the
- * real readers. `failStart`: it cannot start (a CSP, a missing file): an error before "ready".
+ * A module worker as a test double: it runs the worker's own handling of a message
+ * (import-worker-read.js) in this process; the table crosses as a structured clone, as from a worker.
+ * `failStart`: it cannot start (a CSP, a missing file): an error before "ready".
  */
 function fakeWorker({ failStart = false, log = [] } = {}) {
     return () => {
@@ -239,14 +241,9 @@ function fakeWorker({ failStart = false, log = [] } = {}) {
                 this.terminated = true;
                 log.push("terminate");
             },
-            async postMessage({ file, options }) {
-                log.push(`read ${file.name}`);
-                try {
-                    const table = await readFile(file, { ...options, plugins: [], onProgress: (progress) => !w.terminated && w.onmessage?.({ data: { type: "progress", progress } }) });
-                    if (!w.terminated) w.onmessage?.({ data: { type: "done", table: structuredClone(table) } });
-                } catch (e) {
-                    if (!w.terminated) w.onmessage?.({ data: { type: "error", error: { code: e.code, message: e.message, details: { ...e.details } } } });
-                }
+            postMessage(data) {
+                log.push(`read ${data.file.name}`);
+                return handle({ data }, (message) => !w.terminated && w.onmessage?.({ data: structuredClone(message) }));
             }
         };
         log.push("start");
@@ -376,42 +373,37 @@ test("a plugin's minimal table (columns, types, data, notes) gets what the previ
     assert.deepEqual(retype(read, ["number", "string"]).data[0], [1, 2]);
 });
 
-test("a host whose onDataLoad throws: a load is refused with its message; a step that happened stays, the error goes to the page", async () => {
+test("a host whose onDataLoad throws: a load is refused with its message; a step that happened stays, the error goes to the page", async (t) => {
     const labels = resolveLabels("en-US");
     const said = [];
     let state = { imported: null, steps: NO_DATA_STEPS, history: createState("0|host", "start", "host view") };
     const thrown = [];
-    const realTimeout = globalThis.setTimeout;
-    globalThis.setTimeout = (fn) => thrown.push(fn);
-    try {
-        const ctx = (onDataLoad) => ({
-            ...state,
-            setSteps: (s) => (state = { ...state, steps: s }),
-            setImported: (d) => (state = { ...state, imported: d }),
-            history: { snapshot: () => state.history, replace: (h) => (state = { ...state, history: h }) },
-            hostEncoded: encode([{ a: 1 }]),
-            hostSource: undefined,
-            onDataLoad,
-            labels,
-            locale: "en-US",
-            announce: (text, extra) => said.push({ text, tone: extra?.tone }),
-            undo: () => undefined
-        });
-        const loaded = { encoded: encode([{ b: 2 }]), source: { id: "f#1", name: "f.csv" }, file: { name: "f.csv", size: 3, type: "text/csv" }, sheet: null, rows: 1, columns: [{ name: "b", type: "number" }], notes: [] };
-        assert.equal(loadData(ctx(() => { throw new Error("Not today"); }), loaded), false);
-        assert.equal(state.imported, null);
-        assert.deepEqual(said.at(-1), { text: "f.csv was not loaded: Not today", tone: "error" });
-        // a promise is not waited for: only false refuses
-        assert.equal(loadData(ctx(() => Promise.resolve(false)), loaded), true);
-        backToOriginal(ctx(() => { throw new Error("host bug"); }));
-        assert.equal(state.imported, null, "the step stands");
-        assert.equal(said.at(-1).text, "The original data is shown");
-        assert.equal(moveData(ctx(() => { throw new Error("host bug"); }), true), "Back to original data");
-        assert.equal(thrown.length, 2, "the host's errors are thrown later, outside the report");
-        assert.throws(() => thrown[0](), /host bug/);
-    } finally {
-        globalThis.setTimeout = realTimeout;
-    }
+    t.mock.method(globalThis, "setTimeout", (fn) => thrown.push(fn));
+    const ctx = (onDataLoad) => ({
+        ...state,
+        setSteps: (s) => (state = { ...state, steps: s }),
+        setImported: (d) => (state = { ...state, imported: d }),
+        history: { snapshot: () => state.history, replace: (h) => (state = { ...state, history: h }) },
+        hostEncoded: encode([{ a: 1 }]),
+        hostSource: undefined,
+        onDataLoad,
+        labels,
+        locale: "en-US",
+        announce: (text, extra) => said.push({ text, tone: extra?.tone }),
+        undo: () => undefined
+    });
+    const loaded = { encoded: encode([{ b: 2 }]), source: { id: "f#1", name: "f.csv" }, file: { name: "f.csv", size: 3, type: "text/csv" }, sheet: null, rows: 1, columns: [{ name: "b", type: "number" }], notes: [] };
+    assert.equal(loadData(ctx(() => { throw new Error("Not today"); }), loaded), false);
+    assert.equal(state.imported, null);
+    assert.deepEqual(said.at(-1), { text: "f.csv was not loaded: Not today", tone: "error" });
+    // a promise is not waited for: only false refuses
+    assert.equal(loadData(ctx(() => Promise.resolve(false)), loaded), true);
+    backToOriginal(ctx(() => { throw new Error("host bug"); }));
+    assert.equal(state.imported, null, "the step stands");
+    assert.equal(said.at(-1).text, "The original data is shown");
+    assert.equal(moveData(ctx(() => { throw new Error("host bug"); }), true), "Back to original data");
+    assert.equal(thrown.length, 2, "the host's errors are thrown later, outside the report");
+    assert.throws(() => thrown[0](), /host bug/);
 });
 
 test("a report mounted again: its file's data is kept per storageKey in memory, for the same host data only, for at most KEPT_REPORTS reports", () => {

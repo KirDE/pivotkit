@@ -3,7 +3,8 @@
 // The run gets an id in PIVOTKIT_TEST_RUN (kept when an outer run already set it, so the root's
 // `npm test` and each workspace's own are one run), which every process it starts inherits and
 // tests/temp-dir.js puts into the name of each directory it makes. Afterwards only the directories
-// with this run's id are counted: another run on the same machine, at the same time, does not count.
+// with this run's id are counted: another run on the same machine, at the same time, does not count,
+// and neither does a directory of a process that still runs (a nested run shares its outer run's id).
 // What is left is named and removed, and the run fails. "node" runs this Node, "npm" the npm that
 // started the script (npm_execpath), so it works without a shell on every system. SIGTERM to this
 // script goes on to the command (a CI runner or a supervisor may signal this process alone), SIGINT
@@ -14,16 +15,17 @@ import { randomBytes } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isMain } from "./is-main.js";
-import { RUN_ENV, runPrefix, sweptLog, tempRoot } from "../tests/temp-dir.js";
+import { RUN_ENV, liveOwner, runPrefix, sweptLog, tempRoot } from "../tests/temp-dir.js";
 
 /**
- * The entries of the temporary directory that carry the run's id.
+ * The entries of the temporary directory that carry the run's id, but none of a process that still
+ * runs: a nested run inherits the id of the run that started it, whose processes are not done.
  * @param {string} run
  * @param {string} [dir]
  */
 export function leftovers(run, dir = tempRoot()) {
     const prefix = runPrefix(run);
-    return readdirSync(dir).filter((name) => name.startsWith(prefix)).map((name) => join(dir, name));
+    return readdirSync(dir).filter((name) => name.startsWith(prefix) && !liveOwner(name)).map((name) => join(dir, name));
 }
 
 /**

@@ -71,7 +71,7 @@ Coming from an earlier release? [Upgrading](../getting-started/upgrading.md) lis
     />;
     ```
 
-    A whole app to copy, with Vite: [getting started with React](../getting-started/react.md#a-complete-app).
+    A whole app to copy, with Vite: [getting started with React](../getting-started/react.md#the-first-report).
 
 === "Web component"
 

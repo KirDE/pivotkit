@@ -6,6 +6,7 @@ import { encode, linkParam, toViewFile, viewFileText } from "pivotkit-core";
 import { decodeViewLink, encodeViewLink } from "pivotkit-core/link";
 import { CHART_OPTIONS_CAPS, cleanChartOptions, mergeChartOptions } from "../src/chart-options.js";
 import { LABELS } from "../src/labels.js";
+import { readLink } from "../src/link-open.js";
 // the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
 import "../src/deferred.js";
 import { VIEW_TEXT_MAX, loadCheck, readLinkParam, readStoredView, shareBase, viewFromObject, viewFromText, viewStorageName, withLinkParam, writeStoredView } from "../src/share.js";
@@ -112,6 +113,24 @@ test("a view file loads with its envelope; a newer format asks to update the app
     assert.equal(newer.failed, "newer");
     assert.match(LABELS.en.viewFailed.newer, /Update the application to open it/);
     assert.match(LABELS.de.viewFailed.newer, /Zum Öffnen die Anwendung aktualisieren/);
+});
+
+test("a link as the report reads it: damaged, newer, for other data, for this data (readLink, #854)", () => {
+    const report = { encoded: data, limits: undefined, labels: LABELS.en, sourceId: "sales", sources: [{ id: "weather", name: "Weather" }] };
+    assert.deepEqual(readLink("not a link", report), { failed: "badLink" });
+    assert.deepEqual(readLink("", report), { failed: "badLink" });
+    assert.deepEqual(readLink(encodeViewLink({ format: "pivotkit-view", formatVersion: 3, view: { rows: ["Region"] } }), report), { failed: "newer" });
+    // a link made for this data opens at once
+    const own = readLink(encodeViewLink(toViewFile({ rows: ["Region"] }, { source: { id: "sales" }, data })), report);
+    assert.equal(own.failed, null);
+    assert.deepEqual(own.failed === null && own.loaded.view?.rows, ["Region"]);
+    assert.equal(own.failed === null && own.check, null);
+    // one made for other data asks first, and offers the host's source it was made for
+    const other = encode([{ Region: "North", Country: "DE", Units: 3 }]);
+    const file = toViewFile({ rows: ["Region", "Country"], values: [{ field: "Units", agg: "sum" }] }, { source: { id: "weather", name: "Weather" }, data: other });
+    const asks = readLink(encodeViewLink(file), report);
+    assert.equal(asks.failed, null);
+    assert.deepEqual(asks.failed === null && asks.check, { lines: ["It was made for “Weather”.", "Fields this data does not have: “Country”."], switchTo: { id: "weather", name: "Weather" } });
 });
 
 test("a view for other data asks first: its source, the fields this data does not have, another type", () => {

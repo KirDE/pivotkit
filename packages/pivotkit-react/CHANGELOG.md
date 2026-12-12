@@ -12,6 +12,19 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   not be loaded." with **Try again**, as a menu does, instead of the browser's error with the chunk's
   URL. A new text, `chartFailed` ([#1294](https://github.com/eizedev/pivotkit/issues/1294)).
 
+## [0.16.1] - 2026-12-12
+
+### Fixed
+
+- The declaration of `ViewInput` in `types/index.d.ts` carries its `@deprecated` tag (PK-DEP-0001)
+  again, so editors strike it through. TypeScript 7 leaves the tag of a JSDoc `@typedef` out; a step
+  after `tsc` (`types.js`) puts it back ([#703](https://github.com/eizedev/pivotkit/issues/703),
+  [#1362](https://github.com/eizedev/pivotkit/pull/1362), thanks @KirDE).
+- At medium width (640 to 1023 px) the loading skeleton's field list is as wide as the report's,
+  so the layout no longer moves by 4 px when the report loads. The skeleton takes the report's
+  columns ([#1268](https://github.com/eizedev/pivotkit/issues/1268),
+  [#1336](https://github.com/eizedev/pivotkit/pull/1336), thanks @KirDE).
+
 ## [0.16.0] - 2026-12-11
 
 ### Changed
@@ -1942,7 +1955,8 @@ First release.
   weather (Open-Meteo), countries (World Bank), earthquakes (USGS), Nobel laureates and the release
   cycles of software products (endoflife.date).
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.16.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.16.1...HEAD
+[0.16.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.16.0...pivotkit-react@0.16.1
 [0.16.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.15.0...pivotkit-react@0.16.0
 [0.15.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.14.0...pivotkit-react@0.15.0
 [0.14.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.13.1...pivotkit-react@0.14.0

@@ -57,14 +57,14 @@ test("every topic links to a docs page and heading that exist", () => {
 
 test("the docs state the help's limits as the code has them", () => {
     const read = (page) => readFileSync(new URL(page, docs), "utf8");
-    const layout = read("reference/react-layout.md");
-    assertStates(layout, "docs/reference/react-layout.md", `first ${HELP_LIST} questions`);
-    assertStates(layout, "docs/reference/react-layout.md", `1 to ${OWN_LIMITS.id} letters`);
-    assertStates(layout, "docs/reference/react-layout.md", `at most ${OWN_LIMITS.question} characters`, `at most ${OWN_LIMITS.answer.toLocaleString("en-US")}`);
-    assertStates(layout, "docs/reference/react-layout.md", `at most ${OWN_LIMITS.group} characters`);
-    assertStates(layout, "docs/reference/react-layout.md", "`target` is an id like `id`", `\`text\` has at most ${OWN_LIMITS.question}`);
-    assertStates(layout, "docs/reference/react-layout.md", `At most ${OWN_LIMITS.count} own questions`);
+    const help = read("reference/help.md");
+    assertStates(help, "docs/reference/help.md", `first ${HELP_LIST} questions`);
+    assertStates(help, "docs/reference/help.md", `1 to ${OWN_LIMITS.id} letters`);
+    assertStates(help, "docs/reference/help.md", `at most ${OWN_LIMITS.question} characters`, `at most ${OWN_LIMITS.answer.toLocaleString("en-US")}`);
+    assertStates(help, "docs/reference/help.md", `at most ${OWN_LIMITS.group} characters`);
+    assertStates(help, "docs/reference/help.md", "`target` is an id like `id`", `\`text\` has at most ${OWN_LIMITS.question}`);
+    assertStates(help, "docs/reference/help.md", `At most ${OWN_LIMITS.count} own questions`);
     // every built-in id is listed, and the own questions' test id (#1147)
-    assertStates(layout, "docs/reference/react-layout.md", "`help-own-<id>`");
-    assertStates(layout, "docs/reference/react-layout.md", ...HELP_TOPICS.map((t) => `\`${t.id}\``));
+    assertStates(help, "docs/reference/help.md", "`help-own-<id>`");
+    assertStates(help, "docs/reference/help.md", ...HELP_TOPICS.map((t) => `\`${t.id}\``));
 });

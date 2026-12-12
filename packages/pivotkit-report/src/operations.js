@@ -19,7 +19,7 @@
 
 import { describeSource, describeView, normalize, toViewFile, validate, viewFileFields, withLinkFragment } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { RENDER_FORMATS, render } from "./render.js";
+import { RENDER_FORMATS, VIEW_READ, render } from "./render.js";
 import { checkInput } from "./operations/check-input.js";
 import { OPERATION_ERRORS, OperationError } from "./operations/errors.js";
 import { FINDING_TEXT, findingOf, findingText } from "./operations/findings.js";
@@ -348,7 +348,8 @@ export const OPERATIONS = Object.freeze({
             const read = readView(given.view);
             const template = env.template ? await env.template(input.source) : undefined;
             const extra = env.renderOptions ?? {};
-            const result = await render(given.view, source.data, {
+            // VIEW_READ is this package's own key, not one of a host's RenderOptions
+            const result = await render(given.view, source.data, /** @type {import("./render.js").RenderOptions} */ ({
                 format,
                 strict: true,
                 source: source.name,
@@ -363,8 +364,9 @@ export const OPERATIONS = Object.freeze({
                 ...(typeof source.asOf === "string" ? { dataAsOf: source.asOf } : {}),
                 ...(input.numbers ? { numbers: input.numbers } : {}),
                 ...(input.flatHeader !== undefined ? { flatHeader: input.flatHeader } : {}),
-                ...extra
-            });
+                ...extra,
+                [VIEW_READ]: read
+            }));
             const findings = [...(source.notes ?? []), ...given.notes, ...result.issues.map(findingOf), ...(read.failed ? [] : unknownItems(read.view, source.data, env))];
             const kind = RENDER_FORMATS[format];
             // the file's name: the one asked for, else the title, the view's name, the data's name

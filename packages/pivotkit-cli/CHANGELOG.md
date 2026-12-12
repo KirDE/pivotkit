@@ -6,14 +6,18 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-12
+
 ### Fixed
 
 - Remote mode passes on a failed connection's code of up to 64 characters (was 41) as `--json`'s
   error code, so OpenSSL's longer ones, such as `ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC`, are
-  no longer `NETWORK` ([#738](https://github.com/eizedev/pivotkit/issues/738)).
+  no longer `NETWORK` ([#738](https://github.com/eizedev/pivotkit/issues/738),
+  [#1322](https://github.com/eizedev/pivotkit/pull/1322), thanks @KirDE).
 - `--data-format` takes `tsv` and `txt`, so tab-separated data from stdin can be named, as `--data`
   reads `.tsv` and `.txt` files. The help and the messages list the same formats
-  ([#870](https://github.com/eizedev/pivotkit/issues/870)).
+  ([#870](https://github.com/eizedev/pivotkit/issues/870),
+  [#1304](https://github.com/eizedev/pivotkit/pull/1304), thanks @KirDE).
 
 ## [0.10.0] - 2026-12-10
 
@@ -388,7 +392,8 @@ First release.
   usage error instead of HTML in a `.pdf`.
 - An option that does nothing in the chosen format (`--width` with `csv`) is a warning `ignoredOption`.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.10.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.10.1...HEAD
+[0.10.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.10.0...pivotkit-cli@0.10.1
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.9.0...pivotkit-cli@0.10.0
 [0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.8.1...pivotkit-cli@0.9.0
 [0.8.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.8.0...pivotkit-cli@0.8.1
