@@ -12,6 +12,13 @@ All notable changes to `pivotkit-server` are documented in this file. The format
   that bundles pivotkit-react 0.16.0. With pivotkit-element 0.15 installed, the viewer page still
   serves it, and the start's log line and `check-config` warn and print the command that installs 0.16.0.
 
+### Fixed
+
+- An HTTP source's `Retry-After` of more than ten digits is a number of seconds, capped at an hour,
+  as RFC 9110 reads it. Before, it was read as a date: `00000000001` became a wait of 0 s, and
+  `99999999999` none. A failed connection's code is named up to 64 characters (was 40), so OpenSSL's
+  longer ones are named whole ([#738](https://github.com/eizedev/pivotkit/issues/738)).
+
 ## [0.10.0] - 2026-12-10
 
 ### Changed
