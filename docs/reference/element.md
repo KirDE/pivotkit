@@ -40,28 +40,22 @@ pivotkit-react's `build.js`). pivotkit does not support older browsers.
 
 ## Serving `dist/` { #serving }
 
-Serve `dist/` compressed, with gzip or Brotli. The sizes below are gzip. Without compression, the
-first load and what loads right after the first render are about 707 KiB in 24 files instead of
-about 235 KiB.
+Serve `dist/` compressed, with gzip or Brotli: the first load and what loads right after the first
+render are then about 235 KiB in 24 files, instead of about 707 KiB. For caching:
 
-Caching:
-
-- The files in `dist/chunks/` carry a hash of their content in their names. A new version brings new
-  names, so they can be cached for long, for example `Cache-Control: public, max-age=31536000, immutable`.
+- The files in `dist/chunks/` carry a hash of their content in their names, so they can be cached for
+  long, for example `Cache-Control: public, max-age=31536000, immutable`.
 - `index.js`, `element.js` and `import-worker.js` keep their names from version to version. Have the
   browser check them on each load (`Cache-Control: no-cache`), or serve each version under a path of
   its own, such as `/pivotkit-element/<version>/`, where every file can be cached for long.
 
-On an upgrade, a page that is still open keeps the old `index.js` and loads the old version's chunks
-as it needs them:
+On an upgrade, a page that is still open keeps the old `index.js` and loads the old version's chunks:
 
 - **A path per version** (recommended): put the new `dist/` beside the old one and change the
   page's script URL. Pages already open go on with the old version; delete it once no page uses it.
 - **In place**: copy the new `dist/chunks/` in first, then `index.js`, `element.js` and
-  `import-worker.js`, and keep the old chunks until the pages opened before are reloaded. Do not
-  delete `dist/` and copy the new one in: a page open from before then fails on its next part that
-  loads later. A menu says that it could not be loaded, and the chart shows the browser's error, until
-  the page is reloaded.
+  `import-worker.js`, and keep the old chunks until the pages opened before are reloaded. A `dist/`
+  replaced as a whole breaks the parts such a page loads later, until it is reloaded.
 - With `allow-import`, use a path per version: `import-worker.js` has no hash, so a page open from
   before would start the new version's worker.
 
