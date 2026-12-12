@@ -199,7 +199,8 @@ function focusAfterDrop(manager, grips, id, source, target) {
     const own = chips.filter((d) => d.data.field === source.field);
     const chip = removed ? chips[Math.min(source.index ?? 0, chips.length - 1)] : (own.find((d) => d.data.index === target.index) ?? own.at(-1));
     const element = (chip && grips.get(String(chip.id))) ?? [...manager.registry.droppables].find((d) => d.element && d.data?.kind === "zone" && d.data.zone === zone)?.element;
-    const active = /** @type {Document | ShadowRoot | undefined} */ (element?.getRootNode())?.activeElement;
+    // the page's: a shadow root's activeElement is null also when an element outside it has the focus
+    const active = element?.ownerDocument.activeElement;
     if (element instanceof HTMLElement && (!active || active === element.ownerDocument.body)) {
         element.focus();
     }

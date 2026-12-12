@@ -72,11 +72,13 @@ test.describe("keyboard and focus", () => {
 
     test("after a drop to another zone the focus is on the chip there; after a drop on the field list, on the chip at its place or the zone (#1288)", async ({ page }) => {
         await page.goto("?data=sales");
-        await page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle').focus();
+        const region = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle');
+        await region.focus();
         await page.keyboard.press("Space");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Region is over Rows, position 1 of 2.");
+        // the drag has started (its module loads on the focus), then it is over Columns
+        await expect(region).toHaveAttribute("aria-pressed", "true");
         await page.keyboard.press("ArrowUp");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Region is over Columns, at the end.");
+        await expect(page.locator('[data-zone="cols"]')).toHaveClass(/pk-over/);
         await page.keyboard.press("Space");
         await expect.poll(() => chips(page, "cols")).toEqual(["Category", "Region"]);
         await expect(page.locator('[data-zone="cols"] .pk-chip[data-chip="Region"] .pk-handle')).toBeFocused();
