@@ -138,9 +138,14 @@ test("stdin: the view or the data, not both; data from stdin needs its format", 
     const data = await run(["render", "view.json", "--data", "-", "--data-format", "csv", "-f", "csv"], { cwd: dir, input: SALES_CSV });
     assert.equal(data.code, 0);
     assert.ok(data.stdout.includes("Grand Total,14"));
+    for (const format of ["tsv", "txt"]) {
+        const tabs = await run(["render", "view.json", "--data", "-", "--data-format", format, "-f", "csv"], { cwd: dir, input: SALES_CSV.replaceAll(",", "\t") });
+        assert.equal(tabs.code, 0, tabs.stderr);
+        assert.ok(tabs.stdout.includes("Grand Total,14"), format);
+    }
     const noFormat = await run(["render", "view.json", "--data", "-"], { cwd: dir, input: SALES_CSV });
     assert.equal(noFormat.code, 2);
-    assert.match(noFormat.stderr, /--data - needs --data-format/);
+    assert.match(noFormat.stderr, /--data - needs --data-format csv, tsv, txt, json or xlsx/);
     const both = await run(["render", "-", "--data", "-", "--data-format", "csv"], { cwd: dir, input: "{}" });
     assert.equal(both.code, 2);
     assert.match(both.stderr, /only one input can come from stdin/);
