@@ -161,12 +161,15 @@ export const START_OVER = ["reset", "new-report"];
 export const SETTINGS = { "table-settings": "table", "chart-settings": "chart" };
 
 /**
- * Waits until no animation or transition of the page runs (a drawer that slides, a fold that opens).
- * Call it after what starts the animation has shown, so it does not pass before the animation starts.
+ * Waits until the page lists no animation or transition (a drawer that slides, a fold that opens), in
+ * any state, one that repeats forever (a spinner) aside. Each check waits a frame first: WebKit still
+ * lists a transition that has ended, with its last frame as the style, until the next rendering update
+ * (#1122). Call it after what starts the animation has shown, so it does not pass before it starts.
  * @param {import("@playwright/test").Page} page
  */
 export async function animationsSettled(page) {
-    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+    const listed = () => new Promise((done) => requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).length)));
+    await expect.poll(() => page.evaluate(listed)).toBe(0);
 }
 
 /** A `--pk-*` token's colour as the browser resolves it in the (first) report. */
