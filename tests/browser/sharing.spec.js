@@ -451,9 +451,9 @@ plain("a chart whose code cannot be loaded says so and draws on Try again", asyn
     await toolbar(page, "chart-settings");
     await page.getByTestId("chart-bar").click();
     const failed = page.locator(".pk-chart-note[role=alert]");
-    await expect(failed).toHaveText("The chart could not be loaded. Try again");
+    await expect(failed).toHaveText(`${textOf("chartFailed")} ${textOf("tryAgain")}`);
     // by keyboard, still blocked: it fails again and the focus is back on Try again
-    const retry = failed.getByRole("button", { name: "Try again" });
+    const retry = failed.getByRole("button", { name: textOf("tryAgain") });
     await retry.focus();
     await page.keyboard.press("Enter");
     await expect(retry).toBeFocused();

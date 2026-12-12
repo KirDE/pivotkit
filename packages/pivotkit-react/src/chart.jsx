@@ -11,6 +11,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { fieldLabel } from "pivotkit-core";
 import { chartSummary } from "./chart-summary.js";
+import { activeIn } from "./dom.js";
 import { ITEM_TYPES, MAX_CATEGORIES, chartTypeOf } from "./chart-types.js";
 import { fill } from "./labels.js";
 import { lazy } from "./lazy.js";
@@ -174,7 +175,7 @@ export function PivotChart({ result, series, labels, locale, themeName, root, on
                                 type="button"
                                 className="pk-btn pk-small-btn"
                                 // failed again: the focus goes back from the chart, where Try again put it
-                                ref={(b) => void (b && /** @type {Document | ShadowRoot} */ (b.getRootNode()).activeElement === el.current && b.focus())}
+                                ref={(b) => void (b && activeIn(b) === el.current && b.focus())}
                                 onClick={() => {
                                     // the button goes: the focus stays in the chart, not on the page
                                     el.current?.focus();
