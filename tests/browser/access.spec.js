@@ -1,6 +1,6 @@
 // Keyboard, focus and screen reader behaviour (WCAG 2.2 AA): every test here fails without its fix.
 import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
-import { TEXTS, chipMenu, chips, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
 
 test.describe("keyboard and focus", () => {
     test("collapse and expand from the keyboard keep the focus on the toggle", async ({ page }) => {
@@ -68,6 +68,23 @@ test.describe("keyboard and focus", () => {
         await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Region is over Filters, at the end.");
         await page.keyboard.press("Space");
         await expect.poll(() => chips(page, "filters")).toEqual(["Region"]);
+    });
+
+    test("after a drop to another zone the focus is on the chip there; after a drop on the field list, on the zone it left (#1288)", async ({ page }) => {
+        await page.goto("?data=sales");
+        await page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle').focus();
+        await page.keyboard.press("Space");
+        await page.keyboard.press("ArrowUp");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Region is over Columns, at the end.");
+        await page.keyboard.press("Space");
+        await expect.poll(() => chips(page, "cols")).toEqual(["Category", "Region"]);
+        await expect(page.locator('[data-zone="cols"] .pk-chip[data-chip="Region"] .pk-handle')).toBeFocused();
+        // by mouse, from Columns to the field list: Region is removed, Columns has the focus
+        const chip = page.locator('[data-zone="cols"] .pk-chip[data-chip="Region"]');
+        await chip.locator(".pk-handle").focus();
+        await drag(page, chip, page.locator(".pk-panel"));
+        await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
+        await expect(page.locator('[data-zone="cols"]')).toBeFocused();
     });
 
     test("a keyboard drag is cancelled when the window is resized or the focus goes to a field outside the report; the keys are the field's again", async ({ page }) => {
