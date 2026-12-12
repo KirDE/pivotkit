@@ -7,16 +7,15 @@
 // 44 px across and its row's height, so it never takes a tap meant for the next row. The field
 // list's rows have their own test (review.spec.js): they keep their desktop rows with hit areas.
 // A link inside a sentence ("Learn more") keeps the text's size, as WCAG 2.5.5 allows.
-import { expect, test } from "./fixtures.js";
+import { animationsSettled, expect, test, toolbar } from "./fixtures.js";
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
 /** The controls a tap misses 21 px from their middle, with their test id or name, size and what the tap hit instead. */
-const missed = (page) =>
-    page.evaluate(async () => {
-        // a chip pops in, a menu fades in: judge them at their size
-        const ends = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
-        await Promise.all(ends.map((a) => a.finished.catch(() => {})));
+const missed = async (page) => {
+    // a chip pops in, a menu fades in: judge them at their size
+    await animationsSettled(page);
+    return page.evaluate(async () => {
         const out = [];
         const controls = document.querySelectorAll(":is(.pk-root, .pk-layer) :is(button, [role=tab], [role^=menuitem], a[href], input:not([type=hidden]), select, summary)");
         for (const el of controls) {
@@ -75,6 +74,7 @@ const missed = (page) =>
         scrollTo(0, 0);
         return [...new Set(out)];
     });
+};
 
 /** Closes what is open and waits until no popover is left. */
 async function closeAll(page) {
@@ -108,12 +108,10 @@ test("every control of the report takes a 44 px tap on a phone", async ({ page, 
     await closeAll(page);
     // the help's list too (#919): its button is its "?" alone on a phone, with a finger's target
     for (const menu of ["more", "export", "data", "help"]) {
-        // a narrow toolbar keeps Data in More
-        if (await page.getByTestId(menu).isVisible()) {
+        if (menu === "help") {
             await page.getByTestId(menu).click();
         } else {
-            await page.getByTestId("more").click();
-            await page.getByTestId(`more-${menu}`).click();
+            await toolbar(page, menu);
         }
         await expect(page.locator(".pk-popover").first()).toBeVisible();
         expect(await missed(page), menu).toEqual([]);

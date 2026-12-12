@@ -100,6 +100,7 @@ npm run bench:browser                                     # benchmark, 100k to 1
 
 - `report-*.spec.js` measure the HTML report's colours and contrast in both themes and in print.
 - `report-pdf.spec.js` prints a real PDF in Chromium. `pdf-read.js` reads it.
+  `tests/pdf-read.test.js` checks the reader on a PDF it builds the way Chromium writes one.
 - Not covered: real Safari and a browser's print dialog.
 - Run the report specs after any change to the report's stylesheet or tokens.
 

@@ -116,13 +116,17 @@ const OWN_ROUTES = Object.freeze({
     browserToken: { schema: "IssueBrowserToken", ok: "The browser token.", errors: [400, 401, 403, 413, 415, 422, 429, 503] }
 });
 
+/** The problems of reading and computing a source's data: a file it cannot read, the source failing, time running out. */
+const READ_STATUSES = [422, 502, 504];
+
 /**
- * A route's problems without 502 when it reads no source: a named view (views.js viewOf) reads the
- * operator's view, not the source's data.
+ * A route's problems without those of reading data when it reads no source: a named view (views.js
+ * viewOf) reads the operator's view, not the source's data, and answers a view file it cannot read
+ * as an unknown name (400).
  * @param {(typeof REST_ROUTES)[number]} route
  * @param {number[]} statuses
  */
-const withoutUnread = (route, statuses) => (route.answer === "view" ? statuses.filter((s) => s !== 502) : statuses);
+const withoutUnread = (route, statuses) => (route.answer === "view" ? statuses.filter((s) => !READ_STATUSES.includes(s)) : statuses);
 
 /**
  * The operation of a route with an input and output of its own (OWN_ROUTES): the rows route and the

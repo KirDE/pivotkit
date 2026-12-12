@@ -117,7 +117,7 @@
             "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [199],
             "packages/pivotkit-mcp/src/http.js Async function 'createHttpHandler'": [159],
             "packages/pivotkit-react/src/chip-menus.jsx Function 'TopLevel'": [125],
-            "packages/pivotkit-react/src/fields.jsx Function 'FieldPanel'": [142],
+            "packages/pivotkit-react/src/fields.jsx Function 'FieldPanel'": [139],
             "packages/pivotkit-react/src/filter-level.jsx Function 'FilterLevel'": [256],
             "packages/pivotkit-react/src/filter-level.jsx Function 'ItemRule'": [136],
             "packages/pivotkit-react/src/filter-level.jsx Function 'RuleEditor'": [209],
