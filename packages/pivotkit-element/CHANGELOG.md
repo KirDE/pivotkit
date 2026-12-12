@@ -11,6 +11,11 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 - Top N also sorts the items it keeps by its value, largest first, when the field is still in its
   default order. See pivotkit-react's changelog ([#1298](https://github.com/eizedev/pivotkit/issues/1298)).
 
+### Fixed
+
+- A chart whose code cannot be loaded says so, with **Try again**, as a menu does. See
+  pivotkit-react's changelog ([#1294](https://github.com/eizedev/pivotkit/issues/1294)).
+
 ## [0.16.1] - 2026-12-12
 
 ### Changed

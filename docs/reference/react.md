@@ -814,6 +814,8 @@ folder of assets) deploys the whole `dist/` folder.
 
 - Without `dist/menus.js` and `dist/chunks/`, the report works, but its menus say "This menu could
   not be loaded." with **Try again**.
+- Without `dist/echarts.js` and `dist/chunks/`, tables and menus work, but a chart says "The chart
+  could not be loaded." with **Try again**.
 - Without `dist/menu-texts-de.js`, a German report's menus open in English and work. The same
   happens when the file cannot load: offline, or a Content-Security-Policy that blocks it. The next
   menu that opens tries the German texts again.
