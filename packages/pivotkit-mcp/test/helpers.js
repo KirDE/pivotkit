@@ -63,3 +63,15 @@ export async function call(client, name, args = {}) {
 
 /** A view of the sales data. */
 export const BY_REGION = Object.freeze({ rows: ["Region"], values: [{ field: "Sales", agg: "sum" }] });
+
+/** One session of the SDK's client with a server of `options`: run(client, server), then both closed. */
+export async function mcpSession(options, run, env = {}) {
+    const server = await httpServer(options, { env });
+    const { client, close } = await httpClient(server.url, env.PIVOTKIT_MCP_TOKEN ? { token: env.PIVOTKIT_MCP_TOKEN } : {});
+    try {
+        await run(client, server);
+    } finally {
+        await close();
+        await server.close();
+    }
+}

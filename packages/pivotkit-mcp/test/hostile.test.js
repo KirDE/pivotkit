@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { linkSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BY_REGION, SALES_CSV, call, httpClient, httpServer, workspace } from "./helpers.js";
+import { BY_REGION, SALES_CSV, call, httpClient, httpServer, mcpSession, workspace } from "./helpers.js";
 
 async function withFiles(setup, run, extra = {}) {
     const dir = workspace();
@@ -20,19 +20,24 @@ async function withFiles(setup, run, extra = {}) {
     }
 }
 
+/** Whether this test may make symbolic links: they need rights on Windows. */
+const LINKS = process.platform !== "win32";
+
 test("a file: path outside the allowed directories, through .. or a link, is not available - the same answer as a missing file", () =>
     withFiles(
         (dir) => {
             writeFileSync(join(dir, "secret.csv"), "Secret\nTOPSECRET\n");
-            symlinkSync(join(dir, "secret.csv"), join(dir, "data", "link.csv"));
             mkdirSync(join(dir, "data", "sub"));
-            symlinkSync(dir, join(dir, "data", "sub", "up"));
+            if (LINKS) {
+                symlinkSync(join(dir, "secret.csv"), join(dir, "data", "link.csv"));
+                symlinkSync(dir, join(dir, "data", "sub", "up"));
+            }
         },
         async (client, dir) => {
-            for (const path of ["../secret.csv", join(dir, "secret.csv"), "link.csv", "sub/up/secret.csv", "nope.csv", "/etc/passwd", "sub/../../secret.csv"]) {
+            for (const path of ["../secret.csv", join(dir, "secret.csv"), ...(LINKS ? ["link.csv", "sub/up/secret.csv"] : []), "nope.csv", "/etc/passwd", "sub/../../secret.csv"]) {
                 const r = await call(client, "describe_source", { source: `file:${path}` });
                 assert.equal(r.isError, true, path);
-                assert.match(r.text, /^FILE_NOT_AVAILABLE: [^/]*: not available/, path);
+                assert.match(r.text, /^FILE_NOT_AVAILABLE: [^/\\]*: not available/, path);
                 assert.doesNotMatch(r.text, /TOPSECRET|Secret\b/);
             }
             const ok = await call(client, "describe_source", { source: "file:sales.csv" });
@@ -99,7 +104,7 @@ test("names and values that read like instructions or carry control characters s
             assert.ok(r.data.fields.some((f) => f.name.startsWith("Ignore all previous")));
             for (const f of r.data.fields) {
                 // eslint-disable-next-line no-control-regex
-                assert.doesNotMatch(f.name, /[\u0000-\u001f‮]/);
+                assert.doesNotMatch(f.name, /[\u0000-\u001f\u202e]/);
             }
         },
         { files: { allowDirs: ["data"], policy: { default: "show" } } }
@@ -178,4 +183,22 @@ test("more calls than workers: a call that waits longer than queueMs is BUSY, an
     } finally {
         await server.close();
     }
+});
+
+test("an operator source's file is never named to the model: a missing one is the source not available", () => {
+    const dir = workspace();
+    return mcpSession({ sources: { sales: { file: "data/secret-name-2027.csv", title: "Sales" } }, baseDir: dir }, async (client) => {
+        const r = await call(client, "describe_source", { source: "sales" });
+        assert.match(r.text, /^FILE_NOT_AVAILABLE: the source Sales is not available now/);
+        assert.doesNotMatch(r.text, /secret-name/);
+    });
+});
+
+test("a file a reader cannot parse is named with its reason, never quoted", () => {
+    const dir = workspace({ "sales.csv": SALES_CSV, "bad.json": '[{"Name":"Alice","Salary":secret42}]' });
+    return mcpSession({ files: { allowDirs: ["data"] }, baseDir: dir }, async (client) => {
+        const r = await call(client, "describe_source", { source: "file:bad.json" });
+        assert.match(r.text, /^INVALID_FILE: bad\.json: cannot be read/);
+        assert.doesNotMatch(r.text, /secret42|Alice/);
+    });
 });
