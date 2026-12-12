@@ -161,8 +161,21 @@ Visual values come from `--pk-*` tokens. A host can then match its design withou
 8. A row in `docs/reference/localisation.md`.
 9. pivotkit-element's `texts`, `unused` and `lang` budgets in its `build.js`.
 10. The language list that `test/render.test.js` expects of `pivotkit-react/labels`.
+11. The help in `help-topics.js`: its words (`HELP_TEXTS`), Show me's cards (`CARD`) and each question's
+    question, search words and steps, all `{ en, de }` texts today. A report in a language they lack
+    shows the help in English.
 
 `test/menu-texts.test.js` and `test/unused.test.js` check the loaders and keys.
+
+## Adding a help question
+
+1. A topic in `HELP_TOPICS` (`help-topics.js`): its group, its question and steps in every language,
+   and `docs`, the page and heading that own the topic (`tests/help-docs.test.js` checks both).
+   `top` puts it among the questions the list shows first.
+2. What Show me opens and marks: its entry in `PLANS` (`help-show.js`). Without one, Show me has
+   nothing to mark (`noField`).
+3. The lists of ids in `test/help.test.js`, and a test of its plan there.
+4. Its id in `docs/reference/help.md` (`tests/help-docs.test.js` checks every id).
 
 ## Tests
 

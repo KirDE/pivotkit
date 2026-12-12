@@ -130,8 +130,8 @@ Some addresses only appear in output. pivotkit never requests them:
 - documentation links in messages, on the MCP server's start page and in its OAuth metadata
 - **Read more in the docs** and **Documentation** in the report's help, which a click opens in a new tab, without a referrer
 
-The last three name pivotkit.eize.dev by default. The report's [`docsUrl`](reference/react-layout.md#help) (`docs-url`),
-its [`helpLink`](reference/react-layout.md#help) (`help-link`) and the servers' [`branding.docsUrl`](reference/branding.md#docs) name your own address, or none.
+The last three name pivotkit.eize.dev by default. The report's [`docsUrl`](reference/help.md) (`docs-url`),
+its [`helpLink`](reference/help.md) (`help-link`) and the servers' [`branding.docsUrl`](reference/branding.md#docs) name your own address, or none.
 
 The `User-Agent` header of each request:
 
