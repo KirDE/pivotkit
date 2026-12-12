@@ -61,7 +61,8 @@ const strict = (object, path = "TEXTS") =>
             if (typeof key !== "string") return target[key];
             if (!Object.hasOwn(target, key)) throw new Error(`${path} has no text ${key}`);
             const value = target[key];
-            return value && typeof value === "object" ? strict(value, `${path}.${key}`) : value;
+            // a copy: a proxy must return a frozen object's own values (core's labels are frozen)
+            return value && typeof value === "object" ? strict(Array.isArray(value) ? [...value] : { ...value }, `${path}.${key}`) : value;
         }
     });
 
@@ -267,9 +268,9 @@ export async function toolbar(scope, testId) {
  */
 export async function expectChartType(scope, name, id) {
     const settings = scope.getByTestId("view-settings");
-    await expect(settings).toHaveText(/Chart settings/);
+    await expect(settings).toContainText(TEXTS.chartSettings);
     await settings.click();
-    await expect(scope.getByTestId("chart-types")).toHaveAccessibleName(`Chart type: ${name}`);
+    await expect(scope.getByTestId("chart-types")).toHaveAccessibleName(textOf("chartTypeIs", { type: name }));
     await expect(scope.getByTestId(`chart-${id}`)).toHaveAttribute("aria-pressed", "true");
     await settings.press("Escape");
     await expect(settings).toHaveAttribute("aria-expanded", "false");
