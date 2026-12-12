@@ -385,7 +385,7 @@ test.describe("the view file check of the documentation site", () => {
         const background = (scope) => scope.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor);
         await page.emulateMedia({ colorScheme: "light" });
         // a page of the same origin that embeds it as the site does (docs/reference/view-file.md), switched to dark
-        await page.route("**/site.html", (route) => route.fulfill({ contentType: "text/html", body: '<body data-md-color-scheme="slate"><iframe src="validator.html"></iframe></body>' }));
+        await page.route("**/site.html", (route) => route.fulfill({ contentType: "text/html", body: '<!DOCTYPE html><body data-md-color-scheme="slate"><iframe src="validator.html"></iframe></body>' }));
         await page.goto("site.html");
         const frame = page.frameLocator("iframe");
         await expect.poll(() => background(frame)).toBe("rgb(22, 24, 29)");
