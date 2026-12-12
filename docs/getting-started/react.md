@@ -37,10 +37,10 @@ one copy of each. These dependencies come with the package:
     0.y patches. An app that imports pivotkit-core itself must use a version inside that range. npm
     shares one copy only when the ranges overlap. `npm ls pivotkit-core` lists the copies.
 
-## A complete app to copy { #a-complete-app }
+## 2. Render the first report { #the-first-report }
 
-A new project with [Vite](https://vite.dev/) and four files runs in a minute. Each step below adds
-to `Report.jsx`.
+<a id="a-complete-app"></a>A new project with [Vite](https://vite.dev/) and four files runs in a
+minute. Each step below adds to `Report.jsx`.
 
 === "Terminal"
 
@@ -112,9 +112,7 @@ to `Report.jsx`.
     }
     ```
 
-## 2. Render the first report { #the-first-report }
-
-`Report.jsx` of the [app above](#a-complete-app) renders the first report:
+`Report.jsx` renders the first report:
 
 - `data` is an array of plain objects. Every key is a field. The report recognises numbers, text,
   booleans and dates by itself. Dates can be `Date` objects or ISO strings such as `"2026-01-05"`.

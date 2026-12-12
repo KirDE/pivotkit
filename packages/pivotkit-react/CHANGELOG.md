@@ -6,6 +6,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- The declaration of `ViewInput` in `types/index.d.ts` carries its `@deprecated` tag (PK-DEP-0001)
+  again, so editors strike it through. TypeScript 7 leaves the tag of a JSDoc `@typedef` out; a step
+  after `tsc` (`types.js`) puts it back ([#703](https://github.com/eizedev/pivotkit/issues/703)).
+
 ## [0.16.0] - 2026-12-11
 
 ### Changed

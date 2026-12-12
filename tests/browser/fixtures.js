@@ -61,7 +61,8 @@ const strict = (object, path = "TEXTS") =>
             if (typeof key !== "string") return target[key];
             if (!Object.hasOwn(target, key)) throw new Error(`${path} has no text ${key}`);
             const value = target[key];
-            return value && typeof value === "object" ? strict(value, `${path}.${key}`) : value;
+            // a copy: a proxy must return a frozen object's own values (core's labels are frozen)
+            return value && typeof value === "object" ? strict(Array.isArray(value) ? [...value] : { ...value }, `${path}.${key}`) : value;
         }
     });
 
@@ -220,8 +221,9 @@ export const twoFrames = (page) => page.evaluate(() => new Promise((done) => req
  */
 export async function toolbar(scope, testId) {
     const page = "goto" in scope ? scope : scope.page();
-    // the report has its data (a real data set loads as a chunk of its own) and its toolbar has settled
-    await scope.locator('[data-testid="pivot-table"], [data-testid="pivot-chart"], [data-testid="empty-state"]').first().waitFor();
+    // the report has its data (a real data set loads as a chunk of its own) and its toolbar has settled;
+    // attached, not visible: on a phone the open zones can hide the table
+    await scope.locator('[data-testid="pivot-table"], [data-testid="pivot-chart"], [data-testid="empty-state"]').first().waitFor({ state: "attached" });
     await twoFrames(page);
     const button = START_OVER.includes(testId) ? "start-over" : testId;
     const own = scope.getByTestId(button);
@@ -266,9 +268,9 @@ export async function toolbar(scope, testId) {
  */
 export async function expectChartType(scope, name, id) {
     const settings = scope.getByTestId("view-settings");
-    await expect(settings).toHaveText(/Chart settings/);
+    await expect(settings).toContainText(TEXTS.chartSettings);
     await settings.click();
-    await expect(scope.getByTestId("chart-types")).toHaveAccessibleName(`Chart type: ${name}`);
+    await expect(scope.getByTestId("chart-types")).toHaveAccessibleName(textOf("chartTypeIs", { type: name }));
     await expect(scope.getByTestId(`chart-${id}`)).toHaveAttribute("aria-pressed", "true");
     await settings.press("Escape");
     await expect(settings).toHaveAttribute("aria-expanded", "false");
