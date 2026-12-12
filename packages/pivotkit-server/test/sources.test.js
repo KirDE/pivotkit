@@ -396,7 +396,7 @@ test("field descriptions: the operator's words per field in describe_source, cle
             sales: {
                 load: async () => ROWS,
                 policy: { default: "summary", fields: { Secret: "hide" } },
-                fields: { Region: { description: "Sales region ‮evil‬ of the order" }, " sales ": { description: "Net amount in EUR" }, Secret: { description: "never shown" } }
+                fields: { Region: { description: "Sales region \u202eevil\u202c of the order" }, " sales ": { description: "Net amount in EUR" }, Secret: { description: "never shown" } }
             }
         }
     });

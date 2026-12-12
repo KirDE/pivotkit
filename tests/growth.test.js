@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DOCS_LIMITS, DOCS_TOTAL_MARGIN, FUNCTION_LIMITS, compareCounts, compareLists, compareTotal, docsLimit, docsPages, formatBaseline, measureDocs, measureFunctions, parseFunctionMessage, parseKnipReport } from "../scripts/growth.js";
+import { DOCS_LIMITS, DOCS_TOTAL_MARGIN, FUNCTION_LIMITS, compareCounts, compareLists, compareTotal, docsLimit, docsPages, formatBaseline, measureDocs, measureFunctions, nextBaseline, parseFunctionMessage, parseKnipReport } from "../scripts/growth.js";
 import { tempDir } from "./temp-dir.js";
 
 test("the installed ESLint's messages give each function's name and numbers", async () => {
@@ -59,6 +59,17 @@ test("compareLists and compareTotal", () => {
     assert.deepEqual(compareTotal(1000, 1000 + margin), { grew: [], stale: [] });
     assert.equal(compareTotal(1000, 1000 + margin + 1).grew.length, 1);
     assert.equal(compareTotal(1000, 1000 - margin - 1).stale.length, 1);
+});
+
+test("--update lowers the docs total but never raises it; --accept-growth writes what was measured", () => {
+    const baseline = { functions: { lines: { "a.js f": [200] }, complexity: {} }, unused: ["b.js files"], docs: { pages: { "x.md": [500] }, totalLines: 1000 } };
+    // a total that grew within the margin passes the check, and stays out of the baseline
+    const within = { docs: { pages: { "x.md": [480] }, totalLines: 1000 + 10 * DOCS_TOTAL_MARGIN } };
+    assert.deepEqual(nextBaseline(baseline, within, false), { ...baseline, docs: { pages: { "x.md": [480] }, totalLines: 1000 } });
+    assert.equal(nextBaseline(baseline, within, true).docs.totalLines, 1000 + 10 * DOCS_TOTAL_MARGIN);
+    assert.equal(nextBaseline(baseline, { docs: { pages: {}, totalLines: 900 } }, false).docs.totalLines, 900);
+    // the guards not run keep their entries
+    assert.deepEqual(nextBaseline(baseline, { unused: [] }, false), { ...baseline, unused: [] });
 });
 
 test("parseKnipReport lists files, exports and duplicates and refuses another shape", () => {

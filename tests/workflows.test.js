@@ -259,6 +259,15 @@ test("a pull request runs the browser matrix unless it changes only docs, Markdo
 // make a change there untested. It looks for such strings, so a path built another way escapes it.
 // Comment lines are skipped; a URL ("https://host/docs/") is not a repository path. A package.json
 // names its README and CHANGELOG for npm pack, which ci.yml's test job checks, not the browser jobs
+const IGNORED_PATH = /["'`}](?:\.{1,2}\/)*(?:docs\/|examples\/angular\/)|["'`][^"'`\s]*\.md["'`]|\b(?:join|resolve)\([^)]*["'`](?:docs|angular)["'`]\s*[,)]/;
+
+test("the ignored-path pattern takes a bare docs or angular segment only inside a path call", () => {
+    for (const line of ['join(root, "docs")', "resolve(here, 'examples', 'angular', 'src')", 'readFile("docs/index.md")', 'see("../README.md")'])
+        assert.ok(IGNORED_PATH.test(line), line);
+    for (const line of ['const RESERVED = ["docs", "help"];', 'ids.has("angular")', 'topic === "docs"'])
+        assert.ok(!IGNORED_PATH.test(line), line);
+});
+
 test("the code of the browser jobs names no path their pull request filter ignores", () => {
     const read = ["playwright.config.js", "tests/browser", "tests/react19", "examples/playground", "packages", "scripts/site-url.js"];
     const files = read.flatMap((path) => {
@@ -267,10 +276,9 @@ test("the code of the browser jobs names no path their pull request filter ignor
         return readdirSync(url, { recursive: true }).map((name) => `${path}/${name.replaceAll("\\", "/")}`);
     }).filter((path) => /\.(c?m?js|jsx|html|json)$/.test(path) && !/(^|\/)package(-lock)?\.json$/.test(path) && !/(^|\/)(node_modules|dist|types|test)\//.test(path) && !/\/data\//.test(path));
     assert.ok(files.length > 100, `only ${files.length} files read`);
-    const ignored = /["'`}](?:\.{1,2}\/)*(?:docs\/|examples\/angular\/)|["'`][^"'`\s]*\.md["'`]|["'`](?:docs|angular)["'`]\s*[,)]/;
     const found = files.flatMap((path) => readFileSync(new URL(path, root), "utf8").split("\n")
         .map((line, i) => ({ line: line.trim(), at: `${path}:${i + 1}` }))
-        .filter(({ line }) => !/^(\/\/|\*|\/\*)/.test(line) && ignored.test(line))
+        .filter(({ line }) => !/^(\/\/|\*|\/\*)/.test(line) && IGNORED_PATH.test(line))
         .map(({ at }) => at));
     assert.deepEqual(found, [], "the browser jobs read a path that browser.yml's paths-ignore skips: narrow the ignore list");
 });
