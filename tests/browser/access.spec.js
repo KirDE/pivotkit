@@ -382,6 +382,38 @@ test.describe("notes", () => {
         await page.clock.fastForward(SHOWN_MS);
         await expect(toast).toHaveCount(0);
     });
+
+    test("a removal is announced once, without its Undo; after Undo only the new note is (#1292)", async ({ page }) => {
+        await page.goto("?data=sales");
+        await page.locator('[data-testid="pivot-table"]').waitFor();
+        // what the report's live regions hold now, each region's text
+        const spoken = () => page.locator(".pk-root").evaluate((root) => [...root.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].map((el) => el.textContent.trim()).filter(Boolean));
+        const removed = textOf("toastRemoved", { field: "Category" });
+        await drag(page, page.locator('[data-zone="cols"] .pk-chip[data-chip="Category"]'), page.locator(".pk-panel"));
+        await expect.poll(() => chips(page, "cols")).toEqual([]);
+        // on screen: the note with its Undo
+        const note = page.locator(".pk-toast").filter({ hasText: removed });
+        await expect(note.getByRole("button", { name: TEXTS.undo })).toBeVisible();
+        // read out: once, the note's words alone
+        await expect.poll(spoken).toContain(removed);
+        expect((await spoken()).filter((text) => text.includes(removed))).toEqual([removed]);
+        await note.getByRole("button", { name: TEXTS.undo }).click();
+        await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
+        const undone = textOf("toastUndone", { step: removed });
+        await expect.poll(spoken).toContain(undone);
+        expect((await spoken()).filter((text) => text.includes(removed))).toEqual([undone]);
+    });
+
+    test("an error note is said once, through an alert (#1292)", async ({ page }) => {
+        await page.goto("?data=sales#pivot-playground=1.broken");
+        const damaged = TEXTS.viewFailed.badLink;
+        await expect(page.locator(".pk-toast").filter({ hasText: damaged })).toBeVisible();
+        const alerts = () => page.locator(".pk-root").evaluate((root) => [...root.querySelectorAll('[role="alert"]')].map((el) => el.textContent.trim()).filter(Boolean));
+        await expect.poll(alerts).toEqual([damaged]);
+        // not also in a polite region: said once
+        const polite = await page.locator(".pk-root").evaluate((root) => [...root.querySelectorAll('[role="status"], [aria-live="polite"]')].map((el) => el.textContent.trim()));
+        expect(polite.filter((text) => text.includes(damaged))).toEqual([]);
+    });
 });
 
 test("a late popover frame leaves focus on the control already in use (#139)", async ({ page }) => {

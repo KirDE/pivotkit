@@ -15,6 +15,16 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- A screen reader hears the newest status note once, its words alone
+  ([#1292](https://github.com/eizedev/pivotkit/issues/1292)).
+- A field dragged to the field list is no longer also announced by the drag's own live region
+  ([#1292](https://github.com/eizedev/pivotkit/issues/1292)).
+- A note's **Undo** is no longer read as part of its text ("Priority removedUndo")
+  ([#1292](https://github.com/eizedev/pivotkit/issues/1292)).
+- After Undo only the new note is read, not the old one beside it
+  ([#1292](https://github.com/eizedev/pivotkit/issues/1292)).
+- The notes on screen are no live region any more. The newest note's text is read from a region of
+  its own, an error's from an alert ([#1292](https://github.com/eizedev/pivotkit/issues/1292)).
 - A chip dropped in another zone keeps the focus it had, by keyboard or by mouse, instead of losing it
   to the page. A chip dropped on the field list hands it on as its **x** does: to the chip now at its
   place, the one before it, or the zone ([#1288](https://github.com/eizedev/pivotkit/issues/1288)).
