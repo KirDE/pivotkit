@@ -1,0 +1,10 @@
+/*
+ * pivotkit's own rules on top of the shared design (site.css from eizedev/brand).
+ *
+ * The header's repository widget shows the newest release tag as the version. In this monorepo that
+ * is one package's tag (such as pivotkit-mcp@0.4.0), not the version of the project, so it is hidden;
+ * stars and forks stay.
+ */
+.md-source__fact--version {
+    display: none;
+}

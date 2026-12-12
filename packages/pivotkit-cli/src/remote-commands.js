@@ -17,7 +17,7 @@ import { CliError, asCliError, shortName, writeSafe } from "pivotkit-node/files"
 import { RemoteError } from "./errors.js";
 import { fromFields, filtersOf, hasLayoutFlags, mapOf, quoteArg } from "./layout-view.js";
 import { layoutOf } from "./layout-flags.js";
-import { checkNotInput } from "./inputs.js";
+import { checkDraftOutput, checkNotInput } from "./inputs.js";
 import { nothingWritten } from "./nothing-written.js";
 import { FORMAT_NAMES, ignoredOptions, renderFormat, renderInputs } from "./render-options.js";
 import { checkTls, createClient, readToken, serverOf, sourceId, timeoutOf } from "./remote.js";
@@ -183,13 +183,7 @@ async function describeRemote(positionals, values, ctx, client) {
 async function suggestRemote(positionals, values, ctx, client) {
     noDataArgument(positionals, "describe");
     if (values.output !== undefined) {
-        if (values.output === "-") {
-            throw new CliError("usage", "BAD_VALUE", "-o -: the draft goes to stdout when -o is left out");
-        }
-        if (!/\.json$/i.test(values.output)) {
-            throw new CliError("usage", "UNKNOWN_EXTENSION", `-o ${shortName(values.output)}: a view file is JSON: name it <name>.pivotkit.json`);
-        }
-        await checkNotInput(ctx, "-o", values.output, [[values["token-file"], "token"]], "draft");
+        await checkDraftOutput(ctx, values.output, [[values["token-file"], "token"]]);
     }
     const { data } = await jsonOf(client.json("POST", "views/suggest", { ...sourceOf(values), layout: await layoutFor(values, ctx) }));
     const findings = client.cleanFindings(data.findings);

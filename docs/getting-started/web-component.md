@@ -37,14 +37,14 @@ of one exact version.
 
 ## A complete page to copy { #a-complete-page }
 
-A few commands and one file, no build step:
+A few commands and two files, no build step:
 
 ```bash
 mkdir pivot-page && cd pivot-page
 npm init -y
 npm install pivotkit-element
 mkdir -p assets/pivotkit-element && cp -R node_modules/pivotkit-element/dist assets/pivotkit-element/
-# put index.html (below) into pivot-page/, then serve the folder:
+# put index.html and report.js (below) into pivot-page/, then serve the folder:
 npx --yes http-server -p 8080 .     # any static server; runs until Ctrl-C; open http://localhost:8080/
 ```
 
@@ -61,20 +61,29 @@ npx --yes http-server -p 8080 .     # any static server; runs until Ctrl-C; open
 </head>
 <body>
     <pivot-report height="640" default-view='{"rows":["Region"],"cols":["Product"],"values":[{"field":"Sales","agg":"sum"}]}'></pivot-report>
-    <script type="module">
-        const rows = [
-            { Region: "North", Product: "A", Sales: 120, Date: "2026-01-05" },
-            { Region: "North", Product: "B", Sales: 80, Date: "2026-01-20" },
-            { Region: "South", Product: "B", Sales: 340, Date: "2026-02-14" },
-            { Region: "West", Product: "A", Sales: 210, Date: "2026-03-02" }
-        ];
-        document.querySelector("pivot-report").data = rows;
-    </script>
+    <script type="module" src="/report.js"></script>
 </body>
 </html>
 ```
 
+`report.js`:
+
+```js
+const rows = [
+    { Region: "North", Product: "A", Sales: 120, Date: "2026-01-05" },
+    { Region: "North", Product: "B", Sales: 80, Date: "2026-01-20" },
+    { Region: "South", Product: "B", Sales: 340, Date: "2026-02-14" },
+    { Region: "West", Product: "A", Sales: 210, Date: "2026-03-02" }
+];
+document.querySelector("pivot-report").data = rows;
+```
+
 Serve the page over HTTP. Do not open it as a file: the element loads its chunks by URL.
+
+The page has no inline script, so it also runs under the strict
+[Content-Security-Policy](../security.md#content-security-policy) the element was measured with
+(`script-src 'self'`). A script that sets the element's properties must be a file of an allowed
+origin or carry a nonce.
 
 ## The first report
 

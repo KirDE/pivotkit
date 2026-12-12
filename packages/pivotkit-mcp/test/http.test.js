@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request as httpRequest } from "node:http";
-import { listen } from "pivotkit-mcp";
+import { callerOf, listen } from "pivotkit-mcp";
 import { BY_REGION, call, httpClient, httpServer, workspace } from "./helpers.js";
 
 /** A raw request with any headers (Host too), its status, headers and body. */
@@ -186,4 +186,28 @@ test("a Host the server does not answer to: JSON-RPC on /mcp, problem+json elsew
     } finally {
         await server.close();
     }
+});
+
+test("a large body without a token is answered 401 from its headers, before it is read", async () => {
+    const dir = workspace();
+    const server = await listen({ sources: { sales: { file: "data/sales.csv" } }, auth: { mode: "token" }, http: { port: 0 }, baseDir: dir }, { env: { PIVOTKIT_MCP_TOKEN: "a-test-token-that-is-long-enough-0123456789" }, stderr: { write() {} } });
+    try {
+        const status = await new Promise((resolve, reject) => {
+            const req = httpRequest(server.url, { method: "POST", headers: { "content-type": "application/json", "content-length": String(1_500_000) } }, (res) => {
+                res.resume();
+                resolve(res.statusCode);
+            });
+            req.on("error", reject);
+            // only the first bytes are sent: the answer comes without the rest
+            req.write("{");
+        });
+        assert.equal(status, 401);
+    } finally {
+        await server.close();
+    }
+});
+
+test("a caller without a verified token holds no scope", () => {
+    assert.deepEqual(callerOf("token", undefined).scopes, new Set());
+    assert.equal(callerOf("none", undefined).scopes, null);
 });

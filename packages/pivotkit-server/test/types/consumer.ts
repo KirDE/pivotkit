@@ -56,3 +56,17 @@ export function codeSource(): ServerOptions {
 }
 
 export const sourceCodes: readonly string[] = SOURCE_ERROR_CODES;
+
+// what must not compile, so a declaration that became too loose fails here
+export function refused(): void {
+    // @ts-expect-error a port is a number
+    validateOptions({ http: { port: "3333" } });
+    // @ts-expect-error a shared cache needs the source's load
+    validateOptions({ sources: { tickets: { cacheShared: true } } });
+    // @ts-expect-error a param's type is string, integer, number or boolean
+    validateOptions({ sources: { tickets: { load: async () => ({ rows: [] }), params: { day: { type: "date" } } } } });
+    // @ts-expect-error a source error takes one of SOURCE_ERROR_CODES
+    void new SourceError("TEAPOT");
+    // @ts-expect-error the scopes are offered on mcp or rest
+    offeredScopes({}, "cli");
+}
