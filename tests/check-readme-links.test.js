@@ -13,11 +13,12 @@ test("a README's links to the site: [text](url) and href=\"url\", each once, no 
     assert.deepEqual(siteLinks(text, "https://pivotkit.example"), ["https://pivotkit.example/demo/", "https://pivotkit.example/concepts/limits/#limits"]);
 });
 
-test("a README's images of the site: ![alt](url) and src=\"url\", as npm shows them", () => {
+test("a README's images of the site: ![alt](url) and src=\"url\" or src='url', as npm shows them", () => {
     const text = [
         "![The report](https://pivotkit.example/assets/screenshots/report-light.png)",
         '<picture><img src="https://pivotkit.example/assets/screenshots/chart-light.png" alt="A chart"></picture>',
+        "<img src='https://pivotkit.example/assets/screenshots/chart-dark.png' alt='A chart'>",
         '<img data-src="https://pivotkit.example/assets/lazy.png"> ![badge](https://img.shields.io/badge/x)'
     ].join("\n");
-    assert.deepEqual(siteLinks(text, "https://pivotkit.example"), ["https://pivotkit.example/assets/screenshots/report-light.png", "https://pivotkit.example/assets/screenshots/chart-light.png"]);
+    assert.deepEqual(siteLinks(text, "https://pivotkit.example"), ["https://pivotkit.example/assets/screenshots/report-light.png", "https://pivotkit.example/assets/screenshots/chart-light.png", "https://pivotkit.example/assets/screenshots/chart-dark.png"]);
 });
