@@ -153,7 +153,7 @@ the short version. The [comparison](compare.md) sets pivotkit beside other pivot
     - Menus in levels with a search, and an × in every text field.
 - Developers: `tips`, `storageKey`, `dismissedTips`, `onTipDismiss`, `fieldInfo`, `zoneInfo`,
   `settingInfo` ([tips](reference/react.md#tips)), `help`, `docsUrl`, `helpLink` and `helpTopics`
-  ([help](reference/react-layout.md#help)).
+  ([help](reference/help.md)).
 
 ## Keyboard and screen readers { #accessibility }
 
