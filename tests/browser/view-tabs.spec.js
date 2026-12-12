@@ -238,10 +238,10 @@ const rowFaults = (page) =>
         return faults;
     });
 
-/** Opens the sales report in `lang` at `width` and waits until the row beside the tabs has settled. */
-const openRow = async (page, lang, width) => {
+/** Opens the sales report in `lang` at `width`, `height` px high if given, and waits until the row beside the tabs has settled. */
+const openRow = async (page, lang, width, height) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto(`?data=sales&lang=${lang}`);
+    await page.goto(`?data=sales&lang=${lang}${height ? `&height=${height}` : ""}`);
     await page.locator('[data-testid="pivot-table"]').waitFor();
     // the toolbar and the row lay out over a few frames
     await twoFrames(page);
@@ -254,14 +254,14 @@ const tabIcons = (page) => page.locator('[role="tab"] .pk-icon').evaluateAll((ic
 // phone in German, and a medium report whose field list takes room beside the result (#706). The tabs
 // keep their icons: without them the row would still not fit (#943)
 const SMALL = [
-    ["de", 320, true],
-    ["de", 700, false]
+    ["de", 320, true, 618],
+    ["de", 700, false, 712]
 ];
-for (const [lang, width, touch] of SMALL) {
+for (const [lang, width, touch, height] of SMALL) {
     test.describe(touch ? "a touch screen" : "a mouse", () => {
         test.use({ hasTouch: touch });
         test(`a report too small for one line (${lang}, ${width} px): every tab and button whole, in the row and apart; the tab shown on the rule; the tabs keep their icons; Tab goes tabs, then the buttons (#706, #943)`, async ({ page, browserName }) => {
-            await openRow(page, lang, width);
+            await openRow(page, lang, width, height);
             expect(await rowFaults(page)).toEqual([]);
             expect(await tabIcons(page)).toBe(2);
             // the buttons stand together on a line above the tabs, at the right

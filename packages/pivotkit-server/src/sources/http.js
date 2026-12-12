@@ -101,10 +101,10 @@ export function pointerValue(value, keys) {
 
 /**
  * A Retry-After header in seconds, capped at RETRY_AFTER_MAX (a longer wait is passed on as the cap);
- * undefined without one. A number of more than ten digits is read as a date.
+ * undefined without one.
  */
 function retryAfterOf(value) {
-    const seconds = retryAfterSeconds(value, { maxDigits: 10 });
+    const seconds = retryAfterSeconds(value);
     return seconds === null ? undefined : Math.min(seconds, RETRY_AFTER_MAX);
 }
 

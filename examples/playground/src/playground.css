@@ -1,6 +1,5 @@
 /* The page around the report: the report itself only gets a height and inherits the font. */
 :root {
-    --pg-head-h: 132px;
     color-scheme: light;
     --pg-bg: #eef1f5;
     --pg-text: #1a1d23;
@@ -96,11 +95,6 @@ body {
     line-height: 1.35;
 }
 
-/* the header is taller by the credit line of the weather data */
-.pg-has-credit {
-    --pg-head-h: 172px;
-}
-
 
 .pg-controls {
     display: flex;
@@ -154,11 +148,6 @@ body {
 }
 
 @media (max-width: 640px) {
-    :root,
-    .pg-has-credit {
-        --pg-head-h: 226px;
-    }
-
     .pg {
         padding: 12px 10px;
     }

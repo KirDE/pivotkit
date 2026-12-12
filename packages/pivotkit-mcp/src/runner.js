@@ -5,15 +5,14 @@
  */
 
 import { ConfigError } from "pivotkit-server";
-import { SHARED_FLAGS, flagLines, httpFlags, optionsFrom as sharedOptionsFrom, startErrorLine, startFields, startFormatOf, stopOnSignals } from "pivotkit-server/internal";
+import { FILE_FLAGS, SHARED_FLAGS, flagLines, httpFlags, optionsFrom as sharedOptionsFrom, startErrorLine, startFields, startFormatOf, stopOnSignals } from "pivotkit-server/internal";
 import { VERSION, createMcpContext } from "./context.js";
 
 /** @type {Readonly<Record<string, { type: "string" | "boolean", multiple?: boolean, short?: string, value?: string, text: string }>>} */
 export const FLAGS = Object.freeze({
     config: { type: "string", value: "file", text: "The configuration file (JSON); default $PIVOTKIT_MCP_CONFIG." },
     source: SHARED_FLAGS.source,
-    "allow-dir": { type: "string", multiple: true, value: "dir", text: 'Let the model read data files in this directory by path ("file:..."); may be given more than once.' },
-    "list-files": { type: "boolean", text: "List the data files of the allowed directories in list_sources." },
+    ...FILE_FLAGS,
     output: SHARED_FLAGS.output,
     http: { type: "boolean", text: "Serve Streamable HTTP instead of stdio." },
     ...httpFlags("HTTP: "),
