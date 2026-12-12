@@ -10,7 +10,7 @@
 // written on every change and read by the report through shareLink), so a reload keeps the view and
 // "Copy link" copies all three. Each data set is a source (its key and label): views shared from one
 // name it, and loading one made for another data set offers to switch to it.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PivotReport } from "pivotkit-react";
 import { toViewFile, viewFileName } from "pivotkit-core";
@@ -198,6 +198,23 @@ function App() {
     const routeHash = withoutView(location.hash);
     const shareUrl = `${location.origin}${location.pathname}?${new URLSearchParams({ data: dataset, start: startName, ...(DATASETS[dataset].make ? { rows: String(size) } : {}) })}${routeHash ? `#${routeHash}` : ""}`;
 
+    // the room the page takes besides the report (--pg-head-h): the header as it is laid out, with a
+    // credit line or controls that wrap, the footer, the page's padding and gaps (#838). Measured as
+    // the page's height less the report's, so it stays the same when the report's height follows it.
+    const head = useRef(/** @type {HTMLElement | null} */ (null));
+    useLayoutEffect(() => {
+        const page = head.current?.parentElement;
+        if (!page) return undefined;
+        const measure = () => {
+            const report = page.querySelector(":scope > .pk-root");
+            if (report) page.style.setProperty("--pg-head-h", `${Math.ceil(page.getBoundingClientRect().height - report.getBoundingClientRect().height)}px`);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(page);
+        return () => observer.disconnect();
+    }, []);
+
     useEffect(() => {
         // the host page's theme, as PowerShell Universal sets it; "auto" leaves it to the system
         if (theme === "auto") document.documentElement.removeAttribute("data-theme");
@@ -225,8 +242,8 @@ function App() {
     const locale = lang === "de" ? "de-DE" : "en-US";
 
     return (
-        <div className={source?.credit && file === null ? "pg pg-has-credit" : "pg"} lang={lang}>
-            <header className="pg-head">
+        <div className="pg" lang={lang}>
+            <header className="pg-head" ref={head}>
                 <div className="pg-title">
                     <img className="pg-logo" src="./icon.svg" alt="" width="34" height="34" />
                     <div>
