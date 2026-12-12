@@ -188,6 +188,7 @@ test("a Host the server does not answer to: JSON-RPC on /mcp, problem+json elsew
     }
 });
 
+// Holes one review found (they lived in findings.test.js): each test from here on failed before its fix.
 test("a large body without a token is answered 401 from its headers, before it is read", async () => {
     const dir = workspace();
     const server = await listen({ sources: { sales: { file: "data/sales.csv" } }, auth: { mode: "token" }, http: { port: 0 }, baseDir: dir }, { env: { PIVOTKIT_MCP_TOKEN: "a-test-token-that-is-long-enough-0123456789" }, stderr: { write() {} } });

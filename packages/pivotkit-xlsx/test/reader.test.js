@@ -9,6 +9,8 @@ import { readFile, readerFor, validatePlugin } from "pivotkit-core/import";
 import xlsxReader from "pivotkit-xlsx";
 import { read, sheets } from "pivotkit-xlsx/reader";
 import { TICKET_COLUMNS, makeXlsx, ticketRows } from "./make-xlsx.js";
+import { parser } from "../src/parse.js";
+import { readDirectory } from "../src/zip.js";
 import { cpuClock } from "../../../tests/cpu-time.js";
 
 const col = (t, name) => t.data[t.columns.indexOf(name)];
@@ -22,26 +24,24 @@ const tickets = (count, extra = {}) =>
 /**
  * Time bounds as ratios of times taken in the same process, so a slow runner and coverage change them
  * little; the unit is the unpacking of the same sheet (the fastest of three). Measured for the
- * used-range test, plain and under coverage (Node 26; CI Node 22 and 24 alike): a read is 1.0-1.2
- * times the scan before parsing (up to 1.3 under full CPU load), the parse after it (read minus
- * scan) 0.1-1.3 times the unpacking, the scan 3.2-5.7 times the unpacking. With the filter passing
- * the empty rows on to the parser: 1.8-3.5 times the scan, the parse 6.5-24 times the unpacking. For
- * the padded sheet a read is 1.1-1.7 times its scan (with the shared strings, which the scan leaves
- * out); without the guard it took minutes and ran out of stack.
+ * used-range test, plain and under coverage (Node 26; CI Node 22 and 24 alike): the scan before
+ * parsing 3.2-5.7 times the unpacking. For the padded sheet a read is 1.1-1.7 times its scan (with the
+ * shared strings, which the scan leaves out); without the guard it took minutes and ran out of stack.
  */
-const READ_PER_SCAN = 1.6;
-const PARSE_PER_UNPACK = 3;
 const SCAN_PER_UNPACK = 12;
 const PADDED_READ_PER_SCAN = 5;
 /**
- * Other test workspaces running in parallel slow the phases of one measurement unevenly (a read 1.8
- * times its scan was seen that way). The used-range test therefore measures unpack, scan and read in
- * interleaved rounds and bounds the fastest of each, with a new round only while a bound fails, up to
- * this many. A filter that passes the empty rows on fails in every round; measured as the fastest of
- * five, plain, under coverage and beside the other workspaces: the parse 3.9-8.4 times the unpacking
- * (bound 3), the read 1.7-2.8 times the scan (bound 1.6).
+ * Other test workspaces running in parallel slow the phases of one measurement unevenly. The
+ * used-range test therefore measures unpack and scan in interleaved rounds and bounds the fastest of
+ * each, with a new round only while the bound fails, up to this many.
  */
 const USED_RANGE_ROUNDS = 5;
+/**
+ * The most the parser may get of a sheet whose used range reaches far below its values, as a share of
+ * the sheet's unpacked bytes: the empty rows never reach it. Measured for the used-range test: 0.5 %;
+ * with the filter passing the empty rows on, all of it.
+ */
+const PARSED_PER_SHEET = 0.02;
 
 /**
  * How long one sheet takes to unpack alone (the fastest of three), and to unpack and pass through
@@ -116,33 +116,41 @@ test("sheets: names, order and visibility; read one by name or by index", async 
 test("the used range: formatted empty cells to row 900,000 are left out before parsing, with a note", async (ctx) => {
     // two formatted columns down to row 900,000 (the benchmark, bench.js, formats all 20)
     const bytes = tickets(500, { usedRangeTo: 900_000, emptyCells: 2 });
-    let unpackMs = Infinity;
-    let scanMs = Infinity;
-    let ms = Infinity;
-    const holds = () => ms < READ_PER_SCAN * scanMs && ms - scanMs < PARSE_PER_UNPACK * unpackMs && scanMs < SCAN_PER_UNPACK * unpackMs;
+    const path = "xl/worksheets/sheet2.xml";
+    const parse = parser.readSheet;
+    let parsed = 0;
+    parser.readSheet = (buffer, sheet) => {
+        parsed = buffer.byteLength;
+        return parse(buffer, sheet);
+    };
     let t;
-    let rounds = 0;
-    while (rounds < USED_RANGE_ROUNDS && !holds()) {
-        rounds++;
-        const times = await sheetScanTimes(bytes, "xl/worksheets/sheet2.xml");
-        unpackMs = Math.min(unpackMs, times.unpackMs);
-        scanMs = Math.min(scanMs, times.scanMs);
-        const started = performance.now();
+    try {
         t = await read(fileOf(bytes));
-        ms = Math.min(ms, performance.now() - started);
+    } finally {
+        parser.readSheet = parse;
     }
     assert.equal(t.rowCount, 500);
     const used = t.notes.find((n) => n.code === "USED_RANGE");
     assert.deepEqual(used.params, { usedRow: 900_000, lastRow: 503 });
     assert.equal(used.message, "The sheet's used range reaches row 900,000; values end at row 503, the empty rows below were skipped.");
     assert.ok(!t.notes.some((n) => n.code === "ROWS_EMPTY"), "no empty rows reached the table");
-    // 900,000 rows of styled cells unpack to about 90 MB. The read takes about as long as the scan
-    // before parsing (unpack, check, filter) alone, and the parse after it little more than one
-    // unpacking: the empty rows never reach the parser. The scan takes a few times the unpacking.
-    // Each is the fastest of its rounds (USED_RANGE_ROUNDS).
-    ctx.diagnostic(`read ${Math.round(ms)} ms, scan ${Math.round(scanMs)} ms, unpack ${Math.round(unpackMs)} ms, ${rounds} round(s)`);
-    assert.ok(ms < READ_PER_SCAN * scanMs, `read ${Math.round(ms)} ms, scan ${Math.round(scanMs)} ms`);
-    assert.ok(ms - scanMs < PARSE_PER_UNPACK * unpackMs, `read ${Math.round(ms)} ms, scan ${Math.round(scanMs)} ms, unpack ${Math.round(unpackMs)} ms`);
+    // 900,000 rows of styled cells unpack to about 90 MB; the parser gets the rows with values and the
+    // other parts, a small share of it: the empty rows never reach it
+    const sheetBytes = readDirectory(bytes, "book.xlsx", { archiveEntries: 100, unpackedBytes: 1e9 }).find((e) => e.name === path).size;
+    ctx.diagnostic(`the parser got ${parsed} bytes, the sheet unpacks to ${sheetBytes}`);
+    assert.ok(parsed > 0 && parsed < PARSED_PER_SHEET * sheetBytes, `the parser got ${parsed} bytes of a sheet of ${sheetBytes}`);
+    // the scan before parsing (unpack, check, filter) takes a few times the unpacking: the fastest of
+    // each over its rounds (USED_RANGE_ROUNDS)
+    let unpackMs = Infinity;
+    let scanMs = Infinity;
+    let rounds = 0;
+    while (rounds < USED_RANGE_ROUNDS && !(scanMs < SCAN_PER_UNPACK * unpackMs)) {
+        rounds++;
+        const times = await sheetScanTimes(bytes, path);
+        unpackMs = Math.min(unpackMs, times.unpackMs);
+        scanMs = Math.min(scanMs, times.scanMs);
+    }
+    ctx.diagnostic(`scan ${Math.round(scanMs)} ms, unpack ${Math.round(unpackMs)} ms, ${rounds} round(s)`);
     assert.ok(scanMs < SCAN_PER_UNPACK * unpackMs, `scan ${Math.round(scanMs)} ms, unpack ${Math.round(unpackMs)} ms`);
 });
 
@@ -795,7 +803,6 @@ test("a sheet named as the shared strings or the styles of its workbook is refus
         await rejects(read(fileOf(rebuild(base, { "xl/_rels/workbook.xml.rels": rels(type) }))), "DAMAGED", (e) => /missing or not a sheet/.test(e.message));
     }
 });
-
 
 // #324: the end of a row tag was found by its first ">", so a quoted ">" or "/>" in it cut the tag
 test("a quoted '>' or '/>' in a row tag does not end the tag: the row is read and checked", async () => {

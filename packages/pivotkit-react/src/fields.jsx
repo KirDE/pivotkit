@@ -139,6 +139,23 @@ function wordsOf(name) {
 }
 
 /**
+ * The field list's ref: its element kept in `el` and given to the drop target. The same function on
+ * every render: a new one hands the drag's manager null and the element again, and it observes the
+ * list anew each time.
+ * @param {{ current: HTMLElement | null }} elRef
+ * @param {(element: HTMLElement | null) => void} setNodeRef
+ */
+function useListRef(elRef, setNodeRef) {
+    return useCallback(
+        (node) => {
+            elRef.current = node;
+            setNodeRef(node);
+        },
+        [elRef, setNodeRef]
+    );
+}
+
+/**
  * @param {{ fields: Array<{ name: string, type: string }>, placed: Map<string, string[]>, labels: import("./labels.js").UiLabels,
  *   onAdd: (field: string, zone: string) => void, onNote: (text: string) => void, drawer: boolean, open: boolean, onClose: () => void,
  *   onFilter?: (field: string, anchor: HTMLElement | null) => void, showInfo?: boolean,
@@ -158,10 +175,7 @@ function FieldPanel({ fields, placed, labels, onAdd, onNote, onFilter, drawer, o
     const modal = drawer && open;
     const el = useRef(/** @type {HTMLElement | null} */ (null));
     const { onKeyDown } = useModal(el, modal, onClose, "[data-pk-opener='fields']");
-    const ref = (node) => {
-        el.current = node;
-        setNodeRef(node);
-    };
+    const ref = useListRef(el, setNodeRef);
     // where the focus goes once the list folded or opened by a button of its own: the control that
     // stands in that button's place ("rail", "collapse") or the search field ("search")
     const refocus = useRef(/** @type {string | null} */ (null));

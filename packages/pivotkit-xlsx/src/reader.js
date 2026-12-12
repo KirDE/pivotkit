@@ -23,7 +23,7 @@
 
 import { bytesOf, cleanText, createTable, fileError, fileName, readOptions } from "pivotkit-core/import";
 import { localeDecimal } from "pivotkit-core/internal";
-import { readSheet } from "read-excel-file/universal";
+import { parser } from "./parse.js";
 import { createEntryCount } from "./entry-count.js";
 import { createSheetFilter } from "./sheet-filter.js";
 import { checkXml, createXmlCheck } from "./xml.js";
@@ -227,7 +227,7 @@ export async function read(file, options) {
         const whole = /** @type {ArrayBuffer & { transfer?: (length: number) => ArrayBuffer }} */ (stored.buffer);
         const buffer = whole.byteLength === stored.length ? whole : typeof whole.transfer === "function" ? whole.transfer(stored.length) : stored.slice().buffer;
         stored = null;
-        rows = await readSheet(buffer, sheet.name);
+        rows = await parser.readSheet(buffer, sheet.name);
     } catch (error) {
         throw fileError("DAMAGED", name, `sheet "${shown(sheet.name)}" cannot be read (${String(/** @type {Error} */ (error)?.message ?? error).slice(0, 200)}); open the workbook in Excel and save it again.`);
     }

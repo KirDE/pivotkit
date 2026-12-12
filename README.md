@@ -11,11 +11,8 @@
 without reading a manual first. Put it into the app you have, open it filtered from your dashboards, and let your
 own server feed it live data per person.</p>
 
-<p><a href="https://pivotkit.eize.dev/demo/"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/readme-weather-dark.png">
-  <img src="docs/assets/screenshots/readme-weather-light.png" width="100%"
-    alt="Table and chart side by side: the average temperature of six cities by month as a colour scale, and a line per city">
-</picture></a></p>
+<p><a href="https://pivotkit.eize.dev/demo/"><img src="docs/assets/clips/tour.gif" width="100%"
+  alt="Screencast: an Excel file dropped onto pivotkit, a report built by drag and drop, table and chart side by side, a filter, the rows behind a value and the Excel export"></a></p>
 
 <p align="center"><a href="https://pivotkit.eize.dev/demo/"><b>Try pivotkit</b></a> ·
 <a href="https://pivotkit.eize.dev/">Documentation</a> ·
@@ -253,7 +250,7 @@ its first start. Step by step:
 
 ```bash
 docker run -d --name pivotkit -p 127.0.0.1:3333:3333 \
-  -v pivotkit:/var/lib/pivotkit ghcr.io/eizedev/pivotkit:0.10.0
+  -v pivotkit:/var/lib/pivotkit ghcr.io/eizedev/pivotkit:0.10.1
 curl -H "Authorization: Bearer $(docker exec pivotkit pivotkit-server token show admin)" \
   http://127.0.0.1:3333/api/v1/sources
 ```

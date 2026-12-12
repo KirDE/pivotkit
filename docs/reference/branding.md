@@ -73,7 +73,7 @@ from `docs/` in the repository. A copy of the published site works too. The help
 the [viewer page](records.md#records-viewer) links its questions and its **Documentation** there as well.
 A German report marks these links "(Englisch)" only where they point to pivotkit.eize.dev, so links
 to your own copy read without it.
-A report in your own page takes `docsUrl` (`docs-url`) instead ([the help](react-layout.md#help)).
+A report in your own page takes `docsUrl` (`docs-url`) instead ([the help](help.md)).
 
 With `branding.docsUrl: null`, the server hands out no documentation link:
 

@@ -23,8 +23,9 @@ const alias = process.env.PIVOTKIT_REACT === "19" ? { react: `${react19}react`, 
 const options = {
     absWorkingDir: here,
     // the playground, and the view file check the documentation site embeds (docs/reference/view-file.md)
+    // with its light or dark, set before its first paint by a classic script (validator-theme.js)
     // the import worker (pivotkit-react/import-worker): reads CSV and JSON files off the page
-    entryPoints: { app: "src/main.jsx", validator: "src/validator.js", "import-worker": "pivotkit-react/import-worker" },
+    entryPoints: { app: "src/main.jsx", validator: "src/validator.js", "validator-theme": "src/validator-theme.js", "import-worker": "pivotkit-react/import-worker" },
     outdir: "dist",
     bundle: true,
     format: "esm",

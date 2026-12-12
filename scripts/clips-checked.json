@@ -1,10 +1,12 @@
 {
-    "checked": "2d5756b45aebb6dfa6230ea76bee9044ba61855a",
+    "checked": "64d3de3bed2c457182585cf320121a027dde822e",
     "watch": [
         "packages/pivotkit-core/src/",
         "packages/pivotkit-react/src/",
         "examples/playground/src/",
         "examples/playground/data/",
+        "packages/pivotkit-xlsx/src/",
+        "packages/pivotkit-xlsx/test/make-xlsx.js",
         "scripts/docs-clips.js",
         "scripts/docs-playground.js",
         "tests/playground-server.js"

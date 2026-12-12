@@ -49,10 +49,10 @@ Installation and a first example are in [Getting started with React](../getting-
 | `fileName` | `string` | `"pivot"` | Name of exported files, without the extension; path separators and characters a file system refuses are replaced. |
 | `onExport` | `({ kind, fileName, blob, text, rows }) => unknown` |  | Every exported file before it is downloaded, and every copy before it goes on the clipboard; returning `false` skips it. [More](#prop-onexport) |
 | `tips` | `"on"` or `"off"` or `string` or `string[]` | `"on"` | The [tips](#tips) above the result: `"on"`, `"off"` (none, and no switch in More), or the ids of the tips allowed, as an array or a comma-separated text. |
-| `help` | `boolean` or `"more"` | `true` | The help **How do I…?**: its button after More and its entry in More, only the entry (`"more"`), or none (`false`). [More](react-layout.md#help) |
-| `docsUrl` | `string`, `(topic) => string \| null \| undefined` or `false` | the pivotkit docs | Where the help's links go. [More](react-layout.md#help) |
-| `helpLink` | `string`, `{ url?, text? }` or `false` | `docsUrl`'s base | The link to the documentation below the help's list. [More](react-layout.md#help) |
-| `helpTopics` | `{ builtIn?, own? }` | every built-in question | The help's built-in questions to list, and the host's own. [More](react-layout.md#help) |
+| `help` | `boolean` or `"more"` | `true` | The help **How do I…?**: its button after More and its entry in More, only the entry (`"more"`), or none (`false`). [More](help.md) |
+| `docsUrl` | `string`, `(topic) => string \| null \| undefined` or `false` | the pivotkit docs | Where the help's links go. [More](help.md) |
+| `helpLink` | `string`, `{ url?, text? }` or `false` | `docsUrl`'s base | The link to the documentation below the help's list. [More](help.md) |
+| `helpTopics` | `{ builtIn?, own? }` | every built-in question | The help's built-in questions to list, and the host's own. [More](help.md) |
 | `storageKey` | `string` |  | Remembers the dismissed tips and the help switches in the browser's `localStorage` under `pivotkit:tips:<storageKey>`. [More](#prop-storagekey) |
 | `dismissedTips` | `string[]` |  | Dismissed tip ids from the host's own storage. [More](#prop-dismissedtips) |
 | `onTipDismiss` | `({ id, dismissed }) => void` |  | Every change of the dismissed tips, with the whole list to store and pass back as `dismissedTips`. [More](#prop-ontipdismiss) |
@@ -425,7 +425,7 @@ Dismissed tip ids from the host's own storage. Five entries are switches:
 
 - `"*"`: the user switched all tips off. `"-explanations"`: "Show explanations" off.
 - `"-fields"`: the field list collapsed to the rail, without [`fieldList`](#prop-fieldlist).
-- `"-help"`: the help's button out of the toolbar, `"-help-noted"`: its note on More was shown ([`help`](react-layout.md#help)).
+- `"-help"`: the help's button out of the toolbar, `"-help-noted"`: its note on More was shown ([`help`](help.md)).
 
 The report drops entries of other shapes: `"open:<section>"` and `"closed:<section>"`, of the menu
 sections that folded before. A new list replaces the report's. The report compares lists by value.
