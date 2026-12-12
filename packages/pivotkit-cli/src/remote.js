@@ -26,7 +26,7 @@ import { RENDER_FORMATS } from "pivotkit-report";
 import { CliError, asCliError, printable, readSafe, shortName } from "pivotkit-node/files";
 import { RemoteError } from "./errors.js";
 import { REMOTE_TIMEOUT } from "./commands.js";
-import { networkCodeOf, networkFailureOf, retryAfterSeconds } from "pivotkit-node/net";
+import { NETWORK_CODE_LENGTH, networkCodeOf, networkFailureOf, retryAfterSeconds } from "pivotkit-node/net";
 import { PROBLEM_CODES, REST_BASE, SOURCE_ID, TOKEN_SYNTAX, TOKEN_SYNTAX_TEXT, isLoopback } from "pivotkit-node/rest";
 
 /** The most bytes of an answer after decoding: a JSON answer, and a rendered file. */
@@ -42,7 +42,7 @@ const JSON_TYPE = "application/json";
 const PROBLEM_TYPE = "application/problem+json";
 
 /** A network error's code as the command line passes it on (--json's error code): a system code's shape only. */
-const isCodeShaped = (code) => typeof code === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(code);
+const isCodeShaped = (code) => typeof code === "string" && /^[A-Z][A-Z0-9_]+$/.test(code) && code.length <= NETWORK_CODE_LENGTH;
 
 /**
  * The server of remote mode: --url, else PIVOTKIT_URL, checked.
