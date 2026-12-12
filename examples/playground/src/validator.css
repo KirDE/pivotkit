@@ -11,18 +11,17 @@
     --vf-bad: #b91c1c;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        color-scheme: dark;
-        --vf-bg: #16181d;
-        --vf-text: #e8eaef;
-        --vf-muted: #a3aab7;
-        --vf-line: #2f343e;
-        --vf-accent: #7aa2ff;
-        --vf-accent-text: #0f1115;
-        --vf-ok: #4ade80;
-        --vf-bad: #f87171;
-    }
+/* the system's dark, or the documentation site's switch: validator-theme.js sets data-theme */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --vf-bg: #16181d;
+    --vf-text: #e8eaef;
+    --vf-muted: #a3aab7;
+    --vf-line: #2f343e;
+    --vf-accent: #7aa2ff;
+    --vf-accent-text: #0f1115;
+    --vf-ok: #4ade80;
+    --vf-bad: #f87171;
 }
 
 * {
