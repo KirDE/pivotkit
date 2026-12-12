@@ -16,12 +16,15 @@
 //   pointer action is shown for POINTER_MS, so a step's length is its number of moves times that.
 // - The report fills the window: the playground's header and frame are hidden, so a clip is the
 //   report only.
+// - The browser's clock starts at noon of the data snapshot's day (tests/snapshot-day.js), as for the
+//   screenshots, so a clip that compares dates with "today" shows the same day in any year.
 // - Clips are light only. The site switches pictures by theme with `#only-light`/`#only-dark` on
 //   images; it has no such switch for a video.
 // - The page that shows a clip uses the pattern in docs/AGENTS.md ("Pages and screenshots").
 import { chromium } from "@playwright/test";
 import { mkdir, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { SNAPSHOT_DAY } from "../tests/snapshot-day.js";
 import { encodeViewLink, hideToasts, openPlayground, openZones, startPlayground } from "./docs-playground.js";
 
 const out = fileURLToPath(new URL("../docs/assets/clips/", import.meta.url));
@@ -178,6 +181,7 @@ const CLIPS = [
 async function record(browser, base, clip) {
     const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1, reducedMotion: "reduce", colorScheme: "light" });
     try {
+        await page.clock.setSystemTime(SNAPSHOT_DAY);
         await openPlayground(page, base, { query: `${clip.query}&height=${SIZE.height}`, hash: clip.hash, theme: "light" });
         await page.addStyleTag({ content: REPORT_ONLY });
         await hideToasts(page);
