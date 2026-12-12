@@ -6,6 +6,11 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Added
+
+- On a touch screen the Fields drawer's hint says that a long press drags a field. See
+  pivotkit-react's changelog ([#1291](https://github.com/eizedev/pivotkit/issues/1291)).
+
 ### Changed
 
 - The menus group's size budget is 63.9 KiB gzip (was 63.8 KiB): CI measured it just over 63.8 KiB
@@ -17,6 +22,8 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 - The drag and drop group's size budget is 32.4 KiB gzip (was 32.1 KiB): a touch drag's own edges
   for scrolling bring it just over 32.3 KiB, as CI measures it
   ([#1290](https://github.com/eizedev/pivotkit/issues/1290)).
+- A chip in Filters names what it keeps ("Year: 2025", "Year: all"). See pivotkit-react's
+  changelog ([#1299](https://github.com/eizedev/pivotkit/issues/1299)).
 - The drag and drop group's size budget is 32.7 KiB gzip (was 32.4 KiB): CI measured it at 32.6 KiB
   with the focus that stays on a dropped chip ([#1288](https://github.com/eizedev/pivotkit/issues/1288)).
 
@@ -28,6 +35,10 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
   pivotkit-react's changelog ([#1290](https://github.com/eizedev/pivotkit/issues/1290)).
 - Download view names the file after a loaded file without its extension: `quarter.csv` gives
   `quarter.pivotkit.json`. See pivotkit-react's changelog ([#1389](https://github.com/eizedev/pivotkit/issues/1389)).
+- The zones no longer fold right after a drop when the report is too low for them. See
+  pivotkit-react's changelog ([#1289](https://github.com/eizedev/pivotkit/issues/1289)).
+- A chart whose code cannot be loaded says so, with **Try again**, as a menu does. See
+  pivotkit-react's changelog ([#1294](https://github.com/eizedev/pivotkit/issues/1294)).
 - A chip dropped in another zone keeps the focus, and a removal hands it to the neighbouring chip.
   See pivotkit-react's changelog ([#1288](https://github.com/eizedev/pivotkit/issues/1288)).
 

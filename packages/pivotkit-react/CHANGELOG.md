@@ -6,12 +6,23 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- On a touch screen the Fields drawer's hint says how a finger drags: "Press and hold a field, then
+  drag it into Rows, Columns, Values or Filters, or open its menu.", in English and German, in place
+  of the generic hint. A desktop and a mouse keep the generic one
+  ([#1291](https://github.com/eizedev/pivotkit/issues/1291)).
+
 ### Changed
 
 - Top N also sorts the items it keeps by the value it ranks by, largest first, when the field is
   still in its default order, so "Top 3" reads as a ranking, not A to Z. A sort the person set stays.
   The sort is stored in the view as any sort of the field and can be changed there
   ([#1298](https://github.com/eizedev/pivotkit/issues/1298)).
+- A chip in Filters names what it keeps when that is short ("Year: 2025", "Region: North, South"),
+  else how many of how many ("Country: 4 of 15"), and one that keeps every item reads "Year: all",
+  in English and German. Before, it showed only its name until a filter was set, then a count. A
+  click still opens the field's menu ([#1299](https://github.com/eizedev/pivotkit/issues/1299)).
 
 ### Fixed
 
@@ -34,6 +45,16 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - Download view names the file after a loaded file without its extension: `quarter.csv` gives
   `quarter.pivotkit.json`, not `quarter-csv.pivotkit.json`. A view's name and the host's `source.name`
   stay as they are ([#1389](https://github.com/eizedev/pivotkit/issues/1389)).
+- On a touch screen the field list no longer cuts the left part of a grip's 44 px hit area, so a tap
+  just left of a grip reaches it ([#1291](https://github.com/eizedev/pivotkit/issues/1291)).
+- The zones no longer fold right after a drop when the report is too low for them, such as at a
+  window height of 800 px ([#1289](https://github.com/eizedev/pivotkit/issues/1289)).
+- They stay open while the user works in the zones or the Fields list, and fold once the pointer and
+  the focus have left both and the pointer has rested for 250 ms
+  ([#1289](https://github.com/eizedev/pivotkit/issues/1289)).
+- A chart whose code cannot be loaded (offline, or `dist/chunks/` not deployed) says "The chart could
+  not be loaded." with **Try again**, as a menu does, instead of the browser's error with the chunk's
+  URL. A new text, `chartFailed` ([#1294](https://github.com/eizedev/pivotkit/issues/1294)).
 - A chip dropped in another zone keeps the focus it had, by keyboard or by mouse, instead of losing it
   to the page. A chip dropped on the field list hands it on as its **x** does: to the chip now at its
   place, the one before it, or the zone ([#1288](https://github.com/eizedev/pivotkit/issues/1288)).
