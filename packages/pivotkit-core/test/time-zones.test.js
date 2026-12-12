@@ -1,11 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { computePivot, encode, toGrid } from "../src/index.js";
 import { parseIso } from "../src/time.js";
 
-const index = fileURLToPath(new URL("../src/index.js", import.meta.url));
+const index = new URL("../src/index.js", import.meta.url).href;
 
 // The same rows pivoted in a child process per machine time zone and locale; the output must not change.
 const script = `
