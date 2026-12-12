@@ -210,7 +210,8 @@ function App() {
             if (report) page.style.setProperty("--pg-head-h", `${Math.ceil(page.getBoundingClientRect().height - report.getBoundingClientRect().height)}px`);
         };
         measure();
-        const observer = new ResizeObserver(measure);
+        // a frame later: the new height resizes the page it observes, which WebKit reports as a loop
+        const observer = new ResizeObserver(() => requestAnimationFrame(measure));
         observer.observe(page);
         return () => observer.disconnect();
     }, []);
