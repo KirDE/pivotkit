@@ -180,8 +180,9 @@ function keyboardDrag(manager, aim) {
 
 /**
  * After a drop that took the dragged item away with the focus in it (a chip moved to another zone, or
- * removed on the field list): the focus goes to the chip in its new place, or to the zone a removed one
- * left (#1288). Not when the item is still there, or something else has taken the focus meanwhile.
+ * removed on the field list): the focus goes to the chip in its new place; for a removed one, as for its
+ * x (zones.jsx), to the chip now at its place, the one before it, or the zone (#1288). Not when the item
+ * is still there, or something else has taken the focus meanwhile.
  * @param {DragDropManager} manager
  * @param {Map<string, HTMLElement>} grips
  * @param {string} id  the dragged item
@@ -192,9 +193,11 @@ function focusAfterDrop(manager, grips, id, source, target) {
     if (grips.get(id)?.isConnected) {
         return;
     }
-    const zone = target.zone === "panel" ? source.zone : target.zone;
-    const chips = [...manager.registry.draggables].filter((d) => d.element && target.zone !== "panel" && d.data?.kind === "chip" && d.data.zone === zone && d.data.field === source.field);
-    const chip = chips.find((d) => d.data.index === target.index) ?? chips.at(-1);
+    const removed = target.zone === "panel";
+    const zone = removed ? source.zone : target.zone;
+    const chips = [...manager.registry.draggables].filter((d) => d.element?.isConnected && d.data?.kind === "chip" && d.data.zone === zone).sort((a, b) => a.data.index - b.data.index);
+    const own = chips.filter((d) => d.data.field === source.field);
+    const chip = removed ? chips[Math.min(source.index ?? 0, chips.length - 1)] : (own.find((d) => d.data.index === target.index) ?? own.at(-1));
     const element = (chip && grips.get(String(chip.id))) ?? [...manager.registry.droppables].find((d) => d.element && d.data?.kind === "zone" && d.data.zone === zone)?.element;
     const active = /** @type {Document | ShadowRoot | undefined} */ (element?.getRootNode())?.activeElement;
     if (element instanceof HTMLElement && (!active || active === element.ownerDocument.body)) {
