@@ -45,7 +45,7 @@ import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
-import { ipBytes, isLoopback, networkCodeOf, networkFailureOf } from "pivotkit-node/net";
+import { NETWORK_CODE_LENGTH, ipBytes, isLoopback, networkCodeOf, networkFailureOf } from "pivotkit-node/net";
 import { headerValueOf } from "../options/headers.js";
 
 /** The functions createGuardedFetch made. */
@@ -558,7 +558,7 @@ function networkError(e) {
         return inner;
     }
     const code = String(networkCodeOf(e, { client: "node" }) ?? "unknown");
-    return new GuardedFetchError("NETWORK", `the connection failed (${code.slice(0, 40)})`, { transient: networkFailureOf(code).retry === true, cause: e });
+    return new GuardedFetchError("NETWORK", `the connection failed (${code.slice(0, NETWORK_CODE_LENGTH)})`, { transient: networkFailureOf(code).retry === true, cause: e });
 }
 
 /**

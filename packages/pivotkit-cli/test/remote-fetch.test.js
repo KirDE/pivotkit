@@ -123,3 +123,20 @@ test("which Node uses the environment's proxy, as Node's documentation dates it"
     }
     assert.equal(nodeUsesEnvProxy({}, "26.1.0"), false);
 });
+
+test("fetch: a failed connection's code is passed on up to 64 characters, OpenSSL's longest too; a longer one is NETWORK", async () => {
+    const server = await fakeServer((req, res) => res.end());
+    const fetched = globalThis.fetch;
+    try {
+        for (const [code, passed] of [["ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC", "ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC"], ["E".repeat(64), "E".repeat(64)], ["E".repeat(65), "NETWORK"]]) {
+            globalThis.fetch = async () => {
+                throw new TypeError("fetch failed", { cause: Object.assign(new Error("failed"), { code }) });
+            };
+            const e = await remoteError(clientOf(server).json("GET", "sources"));
+            assert.deepEqual([e.code, e.message], [passed, "the server cannot be reached: no answer"], code);
+        }
+    } finally {
+        globalThis.fetch = fetched;
+        await server.close();
+    }
+});
