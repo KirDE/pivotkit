@@ -7,7 +7,7 @@
 // 44 px across and its row's height, so it never takes a tap meant for the next row. The field
 // list's rows have their own test (review.spec.js): they keep their desktop rows with hit areas.
 // A link inside a sentence ("Learn more") keeps the text's size, as WCAG 2.5.5 allows.
-import { animationsSettled, expect, test } from "./fixtures.js";
+import { animationsSettled, expect, test, toolbar } from "./fixtures.js";
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -108,12 +108,10 @@ test("every control of the report takes a 44 px tap on a phone", async ({ page, 
     await closeAll(page);
     // the help's list too (#919): its button is its "?" alone on a phone, with a finger's target
     for (const menu of ["more", "export", "data", "help"]) {
-        // a narrow toolbar keeps Data in More
-        if (await page.getByTestId(menu).isVisible()) {
+        if (menu === "help") {
             await page.getByTestId(menu).click();
         } else {
-            await page.getByTestId("more").click();
-            await page.getByTestId(`more-${menu}`).click();
+            await toolbar(page, menu);
         }
         await expect(page.locator(".pk-popover").first()).toBeVisible();
         expect(await missed(page), menu).toEqual([]);
