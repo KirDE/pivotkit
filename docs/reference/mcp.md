@@ -380,7 +380,7 @@ one probably meant.
 | `log.level` | `--log level` | info | `debug`, `info`, `warn`, `error` or `off`. `"log": "debug"` is short for the level. Variable: `$PIVOTKIT_LOG_LEVEL` ([operations](operations.md#settings)) |
 | `log.format` | `--log-format format` | auto | `auto` (text on a terminal, JSON otherwise), `text` or `json`. Variable: `$PIVOTKIT_LOG_FORMAT` |
 | `log.address` | `--log-address on\|off` | on | The client's address on a request's lines (HTTP). Variable: `$PIVOTKIT_LOG_ADDRESS` |
-| `audit.subject` | - | off | `hash` or `plain`: the person (`auth.subjectClaim` of an OAuth token, or the `sub` of an external issuer's token) on the `call`, `request` and `download` [log lines](#logging) |
+| `audit.subject` | - | off | `hash` or `plain`: the person (`auth.subjectClaim` of an OAuth token, or the `sub` of an external issuer's token) on the `call`, `request` and `download` [log lines](operations.md#audit-subject) |
 | `audit.key` | - | a random key per start. With a state directory, `<state>/secrets/audit.key` | `hash`: the key (at least 16 characters), `{ "env": "NAME" }` or `{ "file": "path" }` (`"create": true` makes a missing file). Read at start, with OAuth or `auth.externalIssuers` only |
 | - | `--config file` | `$PIVOTKIT_MCP_CONFIG` | The configuration file |
 | - | `--check-config` | - | Print whether the server would start and what it would expose, then exit. It shows the sources, each field's level and why, the fields the automatic values rule gives or would give `values`, files, output and auth. Exit 1 when it finds a problem ([reading it](rest.md#check-config)). A policy rule that names no column of the data is a warning (exit 0) |
@@ -476,8 +476,8 @@ Their names are letters, digits and `_`.
 - A string without `pattern` or `enum` takes letters, digits and `. _ ~ -` only. No string value may
   hold `..` or a control character.
 - `list_sources` lists a source's parameters with their type, description, example, list of values,
-  pattern, format, lengths and range. The tools that take a source take `params` only when a
-  configured source declares any.
+  pattern, format, lengths and range. The tools that take a source declare `params` on every
+  server; where no source declares any, `params` answers `INVALID_INPUT`, as on [REST](rest.md#routes).
 - A missing required value, an unknown name or a value of the wrong form is `INVALID_INPUT` naming
   the parameter, with its description, example and (when short) pattern.
 - A value must have the parameter's type: a number for a `string` parameter is refused. A text with
@@ -536,36 +536,8 @@ since the same call does not work when tried again.
 
 The server writes one line per event on stderr, a `call` line per tool call.
 [Operations and logs](operations.md) has the settings, every event and field, the levels,
-the request and trace ids and how to ship the log.
-
-`audit.subject` names the person of an OAuth token (its `auth.subjectClaim`) or of an external
-issuer's token (its `sub`) on `call`, `request` and `download` lines. A refused request never names one. A static token's caller is named by the
-token's `client` already.
-
-| `audit.subject` | `subject` on the line |
-| --- | --- |
-| `off` (default) | none |
-| `hash` | the first 16 hex characters of `HMAC-SHA256(audit.key, JSON.stringify([issuer, subject]))`, hex-encoded. The same person gets the same value, and without the key it cannot be turned back into a name. Without `audit.key`, the key is random per start (a warning), so the values change with every restart |
-| `plain` | the subject as the token carries it, without control characters, at most 128 characters |
-
-With `plain`, and with `hash` while you keep the key, the log holds personal data. Say so where the
-log goes, and keep it no longer than you need it.
-
-Keep `audit.key` as a secret: a file only the server's user reads.
-`pivotkit-server key new --for audit --file <path>` makes one. The key is read at start, and only
-with OAuth or an external issuer, since a static token's caller is named by its token. A key that
-cannot be read, or one shorter than 16 characters, stops the start. A rotated key takes effect at
-the next restart and changes every person's value, so lines from before and after no longer match.
-
-To find a person's lines, compute their value with the key, for example in Node:
-
-```js
-import { createHmac } from "node:crypto";
-createHmac("sha256", key).update(JSON.stringify([issuer, subject])).digest("hex").slice(0, 16);
-```
-
-`issuer` is the token's `iss` exactly as the server checks it (`auth.issuer` or an `auth.issuers` entry), `subject` the value
-of `auth.subjectClaim`.
+the request and trace ids and how to ship the log, and [which person](operations.md#audit-subject)
+`audit.subject` puts on a line.
 
 ## Streamable HTTP { #http }
 

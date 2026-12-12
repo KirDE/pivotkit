@@ -8,7 +8,7 @@ import { outsideLimits, validate, viewFileText } from "pivotkit-core";
 import { findingOf } from "pivotkit-report/operations";
 import { CliError, asCliError, shortName, writeSafe } from "pivotkit-node/files";
 import { explained } from "./explain.js";
-import { checkNotInput } from "./inputs.js";
+import { checkDraftOutput } from "./inputs.js";
 import { normalized, quoteArg, viewFileFor } from "./layout-view.js";
 import { nothingWritten } from "./nothing-written.js";
 import { versions } from "./versions.js";
@@ -24,7 +24,7 @@ export async function suggestCommand(positionals, values, ctx) {
         throw new CliError("usage", "BAD_VALUE", "--suggest makes a view from data: leave out --as view");
     }
     if (values.output !== undefined) {
-        await checkDraftOutput(values.output, positionals[0] ?? values.data, ctx);
+        await checkDraftOutput(ctx, values.output, [[positionals[0] ?? values.data, "data"]]);
     }
     const made = await viewFromData(positionals, values, ctx, "describe");
     const { data, built } = made;
@@ -53,22 +53,6 @@ export async function suggestCommand(positionals, values, ctx) {
     }
     const save = input.replace(/\.[^.]+$/, "") + ".pivotkit.json";
     return { findings, extra, note: [...made.lines, `next: pivotkit describe ${quoteArg(input)} --suggest -o ${quoteArg(save)}`].join("\n") };
-}
-
-/**
- * -o of a draft, checked before anything is read: a view file, not stdout, not the data.
- * @param {string} output
- * @param {string | undefined} input  the data
- * @param {any} ctx
- */
-async function checkDraftOutput(output, input, ctx) {
-    if (output === "-") {
-        throw new CliError("usage", "BAD_VALUE", "-o -: the draft goes to stdout when -o is left out");
-    }
-    if (!/\.json$/i.test(output)) {
-        throw new CliError("usage", "UNKNOWN_EXTENSION", `-o ${shortName(output)}: a view file is JSON: name it <name>.pivotkit.json`);
-    }
-    await checkNotInput(ctx, "-o", output, [[input, "data"]], "draft");
 }
 
 /**
