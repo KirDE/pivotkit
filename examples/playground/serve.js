@@ -26,7 +26,8 @@ const server = createServer(async (req, res) => {
         return;
     }
     const path = normalize(decoded).replace(/^(\.\.[/\\])+/, "");
-    const file = join(root, path.endsWith("/") ? `${path}index.html` : path);
+    // the request's own path: normalize() writes \ for / on Windows
+    const file = join(root, decoded.endsWith("/") ? `${path}index.html` : path);
     if (!file.startsWith(root)) {
         res.writeHead(403).end();
         return;

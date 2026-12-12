@@ -121,6 +121,14 @@ claude plugin update pivotkit-mcp@pivotkit
 
 ## What changed { #changes }
 
+### In the next release { #next }
+
+These changes are on `main` and come with the next release.
+
+| Change | Applies to you when | Action |
+| --- | --- | --- |
+| The MCP tools that take a source declare `params` also where no source takes parameters | you use pivotkit-mcp or pivotkit-server's MCP route with a client that keeps the tool list it read | reconnect the client once, so it reads the new schemas |
+
 ### From 0.15 to 0.16 { #from-0-15 }
 
 pivotkit-react and pivotkit-element move from 0.15 to 0.16. The other packages stay at their
