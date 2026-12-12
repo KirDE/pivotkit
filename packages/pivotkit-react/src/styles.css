@@ -546,10 +546,15 @@
     overflow: hidden;
     overflow: clip;
     border-radius: calc(var(--pk-radius) - 1px);
+    min-height: 0;
+}
+
+/* the skeleton too, so the field list's place does not jump when the report loads */
+.pk-layout,
+.pk-skel-layout {
     display: grid;
     grid-template-columns: var(--pk-panel-w) minmax(0, 1fr);
     flex: 1;
-    min-height: 0;
 }
 
 /* medium: the field list at most 284 px wide, and the skeleton's place for it; derived here, so
@@ -4599,11 +4604,7 @@
     padding: 0;
 }
 
-/* the report's columns (.pk-layout), so the field list's place does not jump when the report loads */
 .pk-skel-layout {
-    display: grid;
-    grid-template-columns: var(--pk-panel-w) minmax(0, 1fr);
-    flex: 1;
     min-width: 0;
 }
 
