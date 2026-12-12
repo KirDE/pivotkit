@@ -380,6 +380,24 @@ test.describe("the view file check of the documentation site", () => {
         await page.getByTestId("vf-check").click();
         await expect(out).toContainText("Valid");
     });
+
+    test("follows the documentation site's light or dark switch when embedded there, else the system's (#839)", async ({ page }) => {
+        const background = (scope) => scope.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor);
+        await page.emulateMedia({ colorScheme: "light" });
+        // a page of the same origin that embeds it as the site does (docs/reference/view-file.md), switched to dark
+        await page.route("**/site.html", (route) => route.fulfill({ contentType: "text/html", body: '<body data-md-color-scheme="slate"><iframe src="validator.html"></iframe></body>' }));
+        await page.goto("site.html");
+        const frame = page.frameLocator("iframe");
+        await expect.poll(() => background(frame)).toBe("rgb(22, 24, 29)");
+        await page.evaluate(() => document.body.setAttribute("data-md-color-scheme", "default"));
+        await expect.poll(() => background(frame)).toBe("rgb(255, 255, 255)");
+        // on its own: the system's
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.goto("validator.html");
+        await expect.poll(() => background(page)).toBe("rgb(22, 24, 29)");
+        await page.emulateMedia({ colorScheme: "light" });
+        await expect.poll(() => background(page)).toBe("rgb(255, 255, 255)");
+    });
 });
 
 test.describe("a link for other data and a load check by keyboard", () => {
