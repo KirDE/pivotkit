@@ -450,10 +450,10 @@ plain("a chart whose code cannot be loaded says so and draws on Try again", asyn
     await page.goto("?data=sales");
     await toolbar(page, "chart-settings");
     await page.getByTestId("chart-bar").click();
-    const failed = page.getByTestId("chart-failed");
-    await expect(failed).toHaveText("The chart could not be loaded.Try again");
+    const failed = page.locator(".pk-chart-note[role=alert]");
+    await expect(failed).toHaveText("The chart could not be loaded. Try again");
     blocked = false;
-    await page.getByTestId("chart-retry").click();
+    await failed.getByRole("button", { name: "Try again" }).click();
     await expect(failed).toHaveCount(0);
     await expect(page.locator("[data-testid=pivot-chart] canvas")).toBeVisible();
 });

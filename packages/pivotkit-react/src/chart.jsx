@@ -63,9 +63,8 @@ export function PivotChart({ result, series, labels, locale, themeName, root, on
     const el = useRef(/** @type {HTMLDivElement | null} */ (null));
     const chart = useRef(/** @type {any} */ (null));
     const [ready, setReady] = useState(false);
+    // ECharts could not be loaded: Try again loads it once more (lazy.js forgets a failed import)
     const [failed, setFailed] = useState(false);
-    // counts the tries to load ECharts: Try again starts one more
-    const [attempt, setAttempt] = useState(0);
     // the canvas size a pie's label room (pieLabelRoom) and a heatmap's column names (columnLabelLayout)
     // follow; other types do not need it
     const [box, setBox] = useState("");
@@ -106,6 +105,9 @@ export function PivotChart({ result, series, labels, locale, themeName, root, on
     });
 
     useEffect(() => {
+        if (failed) {
+            return undefined;
+        }
         let disposed = false;
         /** @type {() => void} */
         let stop = () => undefined;
@@ -123,7 +125,7 @@ export function PivotChart({ result, series, labels, locale, themeName, root, on
                 stop = started.stop;
                 setReady(true);
             },
-            () => !disposed && setFailed(true)
+            () => setFailed(true)
         );
         return () => {
             disposed = true;
@@ -134,7 +136,7 @@ export function PivotChart({ result, series, labels, locale, themeName, root, on
             latest.current.onLines?.(null);
         };
         // one instance per mounted chart and try; the latest props are read through refs
-    }, [attempt]);
+    }, [failed]);
 
     useEffect(() => {
         if (!ready || !chart.current || !root.current) {
@@ -165,19 +167,17 @@ export function PivotChart({ result, series, labels, locale, themeName, root, on
                 {zoomKeys ? <div {...zoomKeys.props(zoomKeys, labels, fill, locale)} /> : null}
                 {!ready && !failed ? <div className="pk-chart-note">{labels.loadingChart}</div> : null}
                 {failed ? (
-                    <div className="pk-chart-note pk-chart-failed" role="alert" data-testid="chart-failed">
-                        <p>{labels.chartFailed}</p>
-                        <button
-                            type="button"
-                            className="pk-btn pk-small-btn"
-                            data-testid="chart-retry"
-                            onClick={() => {
-                                setFailed(false);
-                                setAttempt((n) => n + 1);
-                            }}
-                        >
-                            {labels.tryAgain}
-                        </button>
+                    <div className="pk-chart-note pk-error" role="alert">
+                        <p>
+                            {labels.chartFailed}{" "}
+                            <button
+                                type="button"
+                                className="pk-btn pk-small-btn"
+                                onClick={() => setFailed(false)}
+                            >
+                                {labels.tryAgain}
+                            </button>
+                        </p>
                     </div>
                 ) : null}
                 {ready && empty ? <div className="pk-chart-note">{labels.noChartData}</div> : null}
