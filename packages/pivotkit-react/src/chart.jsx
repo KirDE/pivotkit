@@ -173,7 +173,13 @@ export function PivotChart({ result, series, labels, locale, themeName, root, on
                             <button
                                 type="button"
                                 className="pk-btn pk-small-btn"
-                                onClick={() => setFailed(false)}
+                                // failed again: the focus goes back from the chart, where Try again put it
+                                ref={(b) => void (b && /** @type {Document | ShadowRoot} */ (b.getRootNode()).activeElement === el.current && b.focus())}
+                                onClick={() => {
+                                    // the button goes: the focus stays in the chart, not on the page
+                                    el.current?.focus();
+                                    setFailed(false);
+                                }}
                             >
                                 {labels.tryAgain}
                             </button>

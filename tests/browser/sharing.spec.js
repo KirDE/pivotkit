@@ -452,8 +452,15 @@ plain("a chart whose code cannot be loaded says so and draws on Try again", asyn
     await page.getByTestId("chart-bar").click();
     const failed = page.locator(".pk-chart-note[role=alert]");
     await expect(failed).toHaveText("The chart could not be loaded. Try again");
+    // by keyboard, still blocked: it fails again and the focus is back on Try again
+    const retry = failed.getByRole("button", { name: "Try again" });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect(retry).toBeFocused();
     blocked = false;
-    await failed.getByRole("button", { name: "Try again" }).click();
+    await page.keyboard.press("Enter");
     await expect(failed).toHaveCount(0);
     await expect(page.locator("[data-testid=pivot-chart] canvas")).toBeVisible();
+    // the button is gone: the focus is in the chart, not on the page
+    await expect(page.getByTestId("pivot-chart")).toBeFocused();
 });
