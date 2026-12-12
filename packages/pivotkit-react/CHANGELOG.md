@@ -8,6 +8,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- The declaration of `ViewInput` in `types/index.d.ts` carries its `@deprecated` tag (PK-DEP-0001)
+  again, so editors strike it through. TypeScript 7 leaves the tag of a JSDoc `@typedef` out; a step
+  after `tsc` (`types.js`) puts it back ([#703](https://github.com/eizedev/pivotkit/issues/703)).
 - At medium width (640 to 1023 px) the loading skeleton's field list is as wide as the report's,
   so the layout no longer moves by 4 px when the report loads. The skeleton takes the report's
   columns ([#1268](https://github.com/eizedev/pivotkit/issues/1268)).
