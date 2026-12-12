@@ -413,7 +413,7 @@ roles, not after people, or the log names a person without `audit.subject`.
 `--log debug` is for setting a server up. Its lines can hold more, among them an error's own
 message, which may quote a value or a request's body. Do not leave it on.
 
-A line names the person only with `audit.subject` ([logging](reference/mcp.md#logging)):
+A line names the person only with `audit.subject` ([logging](reference/operations.md#audit-subject)):
 
 - `hash` writes a keyed hash of issuer and subject. It is still personal data for as long as you keep
   `audit.key`, since you can match it to a person again. A rotated key changes every person's value.

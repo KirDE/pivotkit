@@ -6,6 +6,7 @@
 
 import { createRequire } from "node:module";
 import { CATALOG } from "pivotkit-core";
+import { DATA_FORMATS } from "pivotkit-node/files";
 
 /**
  * @typedef {object} OptionSpec
@@ -45,8 +46,8 @@ export const GLOBAL_OPTIONS = Object.freeze({
 
 /** @type {Readonly<Record<string, OptionSpec>>} Options of commands that read data. */
 const DATA_OPTIONS = Object.freeze({
-    data: { type: "string", value: "file", complete: "file", where: "local", text: "The data: a CSV, JSON or XLSX file, or - for stdin." },
-    "data-format": { type: "string", value: "format", where: "local", choices: ["csv", "json", "xlsx"], text: "The data's format; needed for stdin, else taken from the file's extension." },
+    data: { type: "string", value: "file", complete: "file", where: "local", text: "The data: a CSV, TSV (.tsv, .txt), JSON or XLSX file, or - for stdin." },
+    "data-format": { type: "string", value: "format", where: "local", choices: [...DATA_FORMATS], text: "The data's format; needed for stdin, else taken from the file's extension." },
     sheet: { type: "string", value: "name", where: "local", text: "The sheet of a workbook to read (default the one the view names, else the first visible one)." }
 });
 

@@ -13,7 +13,7 @@ npm install --global pivotkit-server pivotkit-mcp
 pivotkit-server serve --source sales=/path/to/sales.csv --output /path/to/reports   # http://127.0.0.1:3333/api/v1
 ```
 
-Node 24 or later. It brings pivotkit-report, pivotkit-xlsx, ECharts 6.1.0 and jose. It does not bring
+Node 24 or later. It brings pivotkit-report, pivotkit-xlsx, ECharts and jose. It does not bring
 the MCP SDK. For `pivotkit-server cli`, install [pivotkit-cli](https://www.npmjs.com/package/pivotkit-cli) beside it.
 For the [viewer page](https://pivotkit.eize.dev/reference/records/#records-viewer) of live links, install
 [pivotkit-element](https://www.npmjs.com/package/pivotkit-element) beside it.
