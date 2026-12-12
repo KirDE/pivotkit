@@ -2,8 +2,16 @@
 // present()): a filter that keeps no rows is said for a view whose fields are all shown and never for
 // one that touches a field the operator does not show; and suggest_view's draft does not change with
 // what the policy keeps back (a date field's span, the distinct counts).
+// Every finding code pivotkit-core and pivotkit-report make is classified for exposeFindings (#858):
+// open (reaches every caller) or restricted (only as the policy allows), so a new code that tells
+// whether a value exists does not pass by default.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { VIEW_ISSUES } from "pivotkit-core";
+import { IMPORT_NOTE_CODES } from "pivotkit-core/import";
+import { REPORT_ISSUE_CODES } from "pivotkit-report";
+import { exposeFindings, resolvePolicy, withStats } from "pivotkit-server/policy";
 import { BY_REGION, call, restServer, workspace } from "./helpers.js";
 
 /** Orders with a Product column of `products` values (first, so a draft looks at it first) and a date column over a given span. */
@@ -81,4 +89,47 @@ test("suggest_view: a summary date field's grouping, and the fields a draft take
     // the date is shown here, so its grouping may follow its span: the fields picked may not follow the counts
     const fieldsOf = (d) => d.counted.picks.map((p) => [p.part, p.field]);
     assert.deepEqual(fieldsOf(a), fieldsOf(b), "the draft does not depend on counts the policy keeps back");
+});
+
+/** Findings that tell something of the data's values: only as the policy allows (FIELD_FINDINGS, VIEW_FINDINGS in src/policy.js). */
+const RESTRICTED = ["itemCase", "itemUnknown", "filterEmpty", "noRowsKept", "chartCut", "tableCut"];
+/**
+ * Findings every caller gets. A view code the JSON Schema refuses depends on the view alone and is
+ * open without a listing here. The codes listed when this test came in are open as they were then;
+ * a new one is read before it goes in either list.
+ */
+const OPEN = [
+    // the view's, beyond its schema
+    "notJson", "tooLarge", "noMigration", "itemType", "unknownField", "placedTwice", "groupingNameTaken", "groupingNoSource",
+    "binsNeedNumber", "groupingNeedsDate", "aggregatorType", "unknownFormat", "showAsNotAdditive", "showAsNotNumber",
+    "conditionalNotNumber", "filterFieldType", "blanksUnspecified", "filterNotNumber", "filterPrecision", "filterCompareValue",
+    "sortedTwice", "sortColumn", "collapsedPath", "unknownLocale", "unknownTimeZone", "timeZoneMismatch", "tooManyIssues",
+    "labelTwice", "labelTaken",
+    // the report's
+    "chartUnavailable", "chartNotInXlsx", "viewFile",
+    // how a file was read (most are "info", which exposeFindings leaves out anyway)
+    ...IMPORT_NOTE_CODES,
+    // a layout's notes (suggest.js, LayoutNote)
+    "noSuggestion", "dateGrouped", "unusedGroup", "unusedMap"
+];
+/** The codes of suggest_view's picks: why a field was picked, not findings. */
+const PICKS = ["category", "date", "secondCategory", "firstNumber", "countRows"];
+
+test("every finding code of core and report is open or restricted, and exposeFindings treats it so (#858)", () => {
+    const schema = Object.keys(VIEW_ISSUES).filter((code) => /** @type {any} */ (VIEW_ISSUES)[code].schema);
+    const known = new Set([...schema, ...OPEN, ...RESTRICTED]);
+    assert.deepEqual(OPEN.filter((code) => RESTRICTED.includes(code)), [], "a code is open or restricted, not both");
+    // the catalogs, and the codes core and report write as literals (the layout notes, itemUnknown)
+    const literals = ["pivotkit-core", "pivotkit-report"].flatMap((pkg) =>
+        readdirSync(new URL(`../../${pkg}/src/`, import.meta.url), { recursive: true })
+            .filter((name) => String(name).endsWith(".js"))
+            .flatMap((name) => [...readFileSync(new URL(`../../${pkg}/src/${String(name).replaceAll("\\", "/")}`, import.meta.url), "utf8").matchAll(/\bcode: "([a-zA-Z]+)"/g)].map((m) => m[1]))
+    );
+    const all = [...Object.keys(VIEW_ISSUES), ...REPORT_ISSUE_CODES, ...IMPORT_NOTE_CODES, ...literals.filter((code) => !PICKS.includes(code))];
+    assert.deepEqual([...new Set(all)].filter((code) => !known.has(code)), [], "classify each new code in OPEN or RESTRICTED");
+    // a policy that shows Region's values to nobody: the restricted codes go, the open ones stay
+    const policy = withStats(resolvePolicy({}, { fields: { Region: "summary" } }), { rows: 10, fields: { region: { type: "string", distinct: 3, minRows: 100, maxLength: 7, looks: [] } } });
+    const finding = (code) => ({ severity: "warning", code, path: "", message: code, field: "Region" });
+    assert.deepEqual(exposeFindings(RESTRICTED.map(finding), policy, ["Region"]), []);
+    assert.deepEqual(exposeFindings([...schema, ...OPEN].map(finding), policy, ["Region"]).map((f) => f.code), [...schema, ...OPEN]);
 });

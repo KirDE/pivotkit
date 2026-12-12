@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { MATCH_DEFAULTS, foldText } from "../src/index.js";
 
-const index = fileURLToPath(new URL("../src/index.js", import.meta.url));
+const index = new URL("../src/index.js", import.meta.url).href;
 
 test("foldText folds case and collapses whitespace by default, a no-break space too (#159)", () => {
     assert.deepEqual(MATCH_DEFAULTS, { case: "insensitive", whitespace: "collapse" });

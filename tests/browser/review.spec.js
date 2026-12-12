@@ -265,7 +265,8 @@ test.describe("touch", () => {
 
     test("on a touch screen the small controls are at least 44 px", async ({ page, browserName }) => {
         test.skip(browserName === "firefox", "Firefox has no mobile emulation");
-        await page.goto("?data=countries");
+        // a report high enough for its open zones
+        await page.goto("?data=countries&height=1048");
         expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
         await expect(page.locator(".pk-chip-x").first()).toBeVisible();
         // the field list's controls have a hit area of that size instead (the next test)

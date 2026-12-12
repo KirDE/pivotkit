@@ -115,10 +115,10 @@ test("phone: zones that grow with a host's larger font size fold, though no rend
 });
 
 test("desktop: zones folded by a tall warning open again once the warning folds and they fit", async ({ page }) => {
-    // the open zones with their heading fit, a tall warning leaves them no room (a window of 800 px:
-    // in one of 900 px the open shelves keep their room beside the warning)
+    // the open zones with their heading fit, a tall warning leaves them no room (a report of 668 px:
+    // in one of 768 px the open shelves keep their room beside the warning)
     await page.setViewportSize({ width: 1440, height: 800 });
-    await page.goto("?data=sales");
+    await page.goto("?data=sales&height=668");
     await page.locator('[data-testid="pivot-table"]').waitFor();
     expect((await settled(page)).layout).toBe("open");
     // a view with parts the data cannot use: its warning above the result leaves the zones no room
