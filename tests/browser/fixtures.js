@@ -221,8 +221,9 @@ export const twoFrames = (page) => page.evaluate(() => new Promise((done) => req
  */
 export async function toolbar(scope, testId) {
     const page = "goto" in scope ? scope : scope.page();
-    // the report has its data (a real data set loads as a chunk of its own) and its toolbar has settled
-    await scope.locator('[data-testid="pivot-table"], [data-testid="pivot-chart"], [data-testid="empty-state"]').first().waitFor();
+    // the report has its data (a real data set loads as a chunk of its own) and its toolbar has settled;
+    // attached, not visible: on a phone the open zones can hide the table
+    await scope.locator('[data-testid="pivot-table"], [data-testid="pivot-chart"], [data-testid="empty-state"]').first().waitFor({ state: "attached" });
     await twoFrames(page);
     const button = START_OVER.includes(testId) ? "start-over" : testId;
     const own = scope.getByTestId(button);
