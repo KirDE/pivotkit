@@ -380,6 +380,24 @@ test.describe("the view file check of the documentation site", () => {
         await page.getByTestId("vf-check").click();
         await expect(out).toContainText("Valid");
     });
+
+    test("follows the documentation site's light or dark switch when embedded there, else the system's (#839)", async ({ page }) => {
+        const background = (scope) => scope.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor);
+        await page.emulateMedia({ colorScheme: "light" });
+        // a page of the same origin that embeds it as the site does (docs/reference/view-file.md), switched to dark
+        await page.route("**/site.html", (route) => route.fulfill({ contentType: "text/html", body: '<!DOCTYPE html><body data-md-color-scheme="slate"><iframe src="validator.html"></iframe></body>' }));
+        await page.goto("site.html");
+        const frame = page.frameLocator("iframe");
+        await expect.poll(() => background(frame)).toBe("rgb(22, 24, 29)");
+        await page.evaluate(() => document.body.setAttribute("data-md-color-scheme", "default"));
+        await expect.poll(() => background(frame)).toBe("rgb(255, 255, 255)");
+        // on its own: the system's
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.goto("validator.html");
+        await expect.poll(() => background(page)).toBe("rgb(22, 24, 29)");
+        await page.emulateMedia({ colorScheme: "light" });
+        await expect.poll(() => background(page)).toBe("rgb(255, 255, 255)");
+    });
 });
 
 test.describe("a link for other data and a load check by keyboard", () => {
@@ -441,4 +459,26 @@ plain("a menu whose code cannot be loaded says so and loads on Try again", async
     await page.keyboard.press("Escape");
     await page.getByTestId("chip-menu-Region").click();
     await expect(page.getByTestId("topic-filter")).toBeVisible();
+});
+
+// the chart's code (ECharts) blocked or offline: a plain message and Try again, as for a menu, no URL (#1294)
+plain("a chart whose code cannot be loaded says so and draws on Try again", async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/chunks\/echarts-[^/]+\.js$/, (route) => (blocked ? route.abort() : route.continue()));
+    await page.goto("?data=sales");
+    await toolbar(page, "chart-settings");
+    await page.getByTestId("chart-bar").click();
+    const failed = page.locator(".pk-chart-note[role=alert]");
+    await expect(failed).toHaveText(`${textOf("chartFailed")} ${textOf("tryAgain")}`);
+    // by keyboard, still blocked: it fails again and the focus is back on Try again
+    const retry = failed.getByRole("button", { name: textOf("tryAgain") });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect(retry).toBeFocused();
+    blocked = false;
+    await page.keyboard.press("Enter");
+    await expect(failed).toHaveCount(0);
+    await expect(page.locator("[data-testid=pivot-chart] canvas")).toBeVisible();
+    // the button is gone: the focus is in the chart, not on the page
+    await expect(page.getByTestId("pivot-chart")).toBeFocused();
 });

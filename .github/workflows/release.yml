@@ -4,9 +4,13 @@ name: Release
 # pivotkit-xlsx, pivotkit-report, pivotkit-node, pivotkit-cli, pivotkit-server or pivotkit-mcp) on npm with
 # provenance when a tag <package>@<version> is pushed; a maintainer approves the staged version on
 # npm with two-factor authentication before it is published. It needs trusted publishing on npm for
-# this workflow and the environment "npm" (staging only), the GitHub environment "npm" with required
-# reviewers, and the repository variable NPM_RELEASE_ENABLED set to "true" (RELEASING.md, "One-time
-# setup"). Without that variable every run is skipped.
+# this workflow and the environment "npm" (staging only), the GitHub environment "npm" without
+# required reviewers (the approval on npm is the gate), and the repository variable NPM_RELEASE_ENABLED
+# set to "true" (RELEASING.md, "One-time setup"). Without that variable every run is skipped.
+#
+# The tags of a round are pushed at once. "build" waits for the commit's green CI run and until the
+# packages of this repository it depends on are live on npm (scripts/release-wait.js), so each package
+# stages once a maintainer approved what it needs.
 #
 # Two jobs:
 # - "build" has no publishing right. It installs, packs and checks; the dependencies run here.
@@ -30,7 +34,9 @@ jobs:
   build:
     if: vars.NPM_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # up to 330 minutes of waiting (CI, then the dependencies on npm) and the build's own work: a
+    # GitHub-hosted job ends after 360 minutes (tests/workflows.test.js checks the sum)
+    timeout-minutes: 355
     permissions:
       contents: read
       # to find the CI run of the tagged commit
@@ -62,21 +68,18 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
       - name: The tagged commit is on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_SHA is not on main"; exit 1; }
-      - name: Own dependencies are released
-        # a package of this repository it depends on has no unreleased CHANGELOG entry and is on npm at
-        # the version in this commit: else this one was tested against code npm does not have (#206)
-        env:
-          PACKAGE: ${{ steps.package.outputs.name }}
-        run: node scripts/check-release.js "$PACKAGE" --published
-      - name: CI passed for the tagged commit
-        # a push run of ci.yml: only that one holds the browser matrix (browser.yml); a pull request
-        # run does not. A release needs its green run for this commit
+      - name: CI passed and own dependencies are released
+        # a push run of ci.yml: only that one holds the whole browser matrix (browser.yml); a pull
+        # request run has Chromium only. A package of this repository it depends on has no unreleased CHANGELOG entry
+        # and is on npm at the version in this commit: else this one was tested against code npm does
+        # not have (#206). The tags of a round are pushed right after the merge, so the job waits for
+        # both, up to 330 minutes together (scripts/release-wait.js), then checks the dependencies once more
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+          PACKAGE: ${{ steps.package.outputs.name }}
         run: |
-          runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=1" --jq '.total_count')"
-          test "$runs" -gt 0 || { echo "no successful CI run for $GITHUB_SHA"; exit 1; }
+          node scripts/release-wait.js ci published "$PACKAGE" --minutes 330
+          node scripts/check-release.js "$PACKAGE" --published
       - name: Install
         run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Registry signatures
@@ -128,7 +131,7 @@ jobs:
           path: pack
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          # trusted publishing needs Node 22.14.0 or later
+          # trusted publishing needs Node 22.14.0 or later; the pinned npm 12 needs ^22.22.2, ^24.15.0 or >=26 (its engines)
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
       - name: npm for trusted publishing
@@ -138,8 +141,8 @@ jobs:
         # (npm view npm@<version> dist.integrity); npm bundles its dependencies, so the install
         # fetches nothing else (--offline). RELEASING.md says how to raise the version
         env:
-          NPM_VERSION: "11.21.3"
-          NPM_INTEGRITY: "sha512-5Cf+jE+XctbhH/zjOOqXC+ity7eec/Tkk4Ql38tf6w+1htp2wYPHmE4c1R1Es3DY227Ac14+SLrlYJwkBicbTg=="
+          NPM_VERSION: "12.2.3"
+          NPM_INTEGRITY: "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="
         run: |
           file="$RUNNER_TEMP/npm-$NPM_VERSION.tgz"
           curl --fail --silent --show-error --location --proto "=https" --output "$file" "https://registry.npmjs.org/npm/-/npm-$NPM_VERSION.tgz"
@@ -193,8 +196,8 @@ jobs:
               echo "- or from the command line: \`npm stage list ${TAG%@*}\` shows the stage id, then \`npm stage approve <stage-id>\`"
             fi
             echo
-            echo "If nobody approves it, the version never goes live on npm: the next tag that depends"
-            echo "on it fails in its build job, and the GitHub release for $TAG waits. To drop it instead,"
+            echo "If nobody approves it, the version never goes live on npm: the build job of each tag that"
+            echo "depends on it waits, then fails, and the GitHub release for $TAG waits. To drop it instead,"
             echo "click Reject on npmjs.com or run \`npm stage reject <stage-id>\`."
             echo
             # a tilde fence: npm's output cannot close it with a line of backticks

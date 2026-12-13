@@ -40,9 +40,12 @@ function servicesCsv(n, products, costCenters = 4, services = SERVICES) {
 
 const ROWS = ["serviceName", "productNumber", "deploymentRegion", "environmentType", "supportTier"];
 
-/** Loads the CSV into the playground and puts the fields into Rows, Columns and Values by their menus. */
-async function report(page, csv, { rows = ROWS, cols = [], values = ["monthlyCost"] } = {}) {
-    await page.goto("?data=sales&import");
+/**
+ * Loads the CSV into the playground and puts the fields into Rows, Columns and Values by their menus.
+ * `height`: the report's, for the cases set up for one of 768 px (a window of 900 px less the header).
+ */
+async function report(page, csv, { rows = ROWS, cols = [], values = ["monthlyCost"], height } = {}) {
+    await page.goto(`?data=sales&import${height ? `&height=${height}` : ""}`);
     await pinFont(page);
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "services.csv", type: "text/csv", text: csv }]);
@@ -120,7 +123,7 @@ test.describe("at 1440 x 900", () => {
     });
 
     test("five row fields with long camelCase names and one value: labels and field names on one line, no word broken", async ({ page }) => {
-        await report(page, servicesCsv(48, 24), { values: ["cost"] });
+        await report(page, servicesCsv(48, 24), { values: ["cost"], height: 768 });
         const box = await tableBox(page);
         // the table fits, with room to spare (the report of #584 filled about 60 %): other fonts
         // than this machine's must not tip it over. The sort marks' end padding (#920) takes about
@@ -134,7 +137,7 @@ test.describe("at 1440 x 900", () => {
     });
 
     test("the same in a virtual table (300 body rows and more): no label cut while the table fits", async ({ page }) => {
-        await report(page, servicesCsv(720, 360), { values: ["cost"] });
+        await report(page, servicesCsv(720, 360), { values: ["cost"], height: 768 });
         await expect(page.locator(".pk-table.pk-virtual")).toHaveCount(1);
         const box = await tableBox(page);
         expect(box.table).toBeLessThan(box.wrap);
@@ -144,7 +147,7 @@ test.describe("at 1440 x 900", () => {
     });
 
     test("labels a little too wide for the report: they share the room the value column leaves", async ({ page }) => {
-        await report(page, servicesCsv(48, 24, 4, SPACED_SERVICES), { values: ["cost"] });
+        await report(page, servicesCsv(48, 24, 4, SPACED_SERVICES), { values: ["cost"], height: 768 });
         // a window 60 px narrower than the natural table needs: sized from what this browser measures
         const natural = await tableBox(page);
         await page.setViewportSize({ width: Math.floor(1440 - (natural.wrap - natural.table)) - 60, height: 900 });
@@ -255,7 +258,7 @@ test.describe("at 390 x 844 (a phone)", () => {
 
 test("the choice settles at every width: no state flips back and forth while the window does not change", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await report(page, servicesCsv(48, 24, 4, SPACED_SERVICES), { values: ["cost"] });
+    await report(page, servicesCsv(48, 24, 4, SPACED_SERVICES), { values: ["cost"], height: 768 });
     // classic scroll bars that take room, where the engine lets a page set them (not Firefox): the
     // box's width must not change with the state, or a state could take its own room away
     await page.addStyleTag({ content: ".pk-table-wrap::-webkit-scrollbar { width: 15px; height: 15px; background: #ddd; }" });
@@ -297,7 +300,7 @@ test("the choice settles at every width: no state flips back and forth while the
 
 test("a new font size alone (a host's --pk-font-size) decides again: natural or share only while the table fits", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await report(page, servicesCsv(48, 24), { values: ["cost"] });
+    await report(page, servicesCsv(48, 24), { values: ["cost"], height: 768 });
     /** The table's state, and whether its box scrolls sideways. */
     const state = () => page.evaluate(() => {
         const wrap = document.querySelector(".pk-table-wrap");

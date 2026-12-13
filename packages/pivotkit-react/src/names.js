@@ -7,7 +7,7 @@
 import { MAX_DATE_MS, fieldLabel, formatter, numberRepeats, relativeDateRange } from "pivotkit-core";
 import { itemsOf } from "./limits-context.js";
 import { fill, plural } from "./labels.js";
-import { hiddenNot, ruleOp } from "./view-ops.js";
+import { headerSortState, hiddenNot, nextHeaderSort, ownSort, ruleOp, shownSort } from "./view-ops.js";
 
 /** A rule's short text, inverted in words when its `not` has no word of its own (hiddenNot). */
 const withNot = (f, text, labels) => (hiddenNot(f) ? fill(labels.notRule, { rule: text }) : text);
@@ -108,10 +108,29 @@ export function sortGlyph(sort) {
 }
 
 /**
- * A sort in words: "Z to A", "Largest Sum of Revenue first", "Custom order"; with `state`, as the state
- * after "sorted", mid-sentence ("largest Sum of Revenue first", "custom order").
+ * The mark of a sortable header and what a click does: its aria-sort (`order`, headerSortState),
+ * whether it shows the order in use (`sorted`): every sortable header shows a mark, so a reader sees
+ * that it sorts (#920), the glyph of the order in use (a sort by label, a field's name sorted by a
+ * value, a custom order) or else up and down, the sort entry a click sets (`next`, nextHeaderSort),
+ * and the field's own order that no entry stands for (`own`), for the words.
  * @param {any} view
- * @param {{ by: string, order: string, value?: { field: string | null, agg: string }, column?: any[] }} sort
+ * @param {{ field: string, ref?: { field: string | null, agg: string }, column?: any[] }} target  headerSortTarget's
+ * @param {import("./view-ops.js").OwnOrder} own  the field's own order (ownOrderOf)
+ */
+export function headerSortMark(view, target, own) {
+    const state = headerSortState(view, target, own);
+    const sorted = state.chosen || state.order === "other";
+    /** @type {ReturnType<typeof sortGlyph> | "arrowUpDown"} */
+    const glyph = sorted ? sortGlyph(shownSort(view, target.field, own)) : "arrowUpDown";
+    return { order: state.order, sorted, glyph, next: nextHeaderSort(view, target, own), own: ownSort(own) ?? { by: "label", order: "asc" } };
+}
+
+/**
+ * A sort in words: "Z to A", "Largest Sum of Revenue first", "Custom order", "Calendar order" (a
+ * field's own calendar order, ownSort); with `state`, as the state after "sorted", mid-sentence
+ * ("largest Sum of Revenue first", "custom order").
+ * @param {any} view
+ * @param {{ by: string, order: string, value?: { field: string | null, agg: string }, column?: any[], calendar?: boolean }} sort
  * @param {import("./labels.js").UiLabels} labels
  * @param {string} [columnText]  the column of a sort by one column, as the table names it ("Jul",
  *   "2025 › Jul"); default its items as text
@@ -124,6 +143,9 @@ export function sortText(view, sort, labels, columnText, { state = false } = {})
         const value = sort.column ? fill(labels.valueInColumn, { value: name, column: columnText ?? sort.column.map(String).join(" › ") }) : name;
         const words = state ? [labels.stateValueDesc, labels.stateValueAsc] : [labels.sortValueDesc, labels.sortValueAsc];
         return fill(desc ? words[0] : words[1], { value });
+    }
+    if (sort.calendar) {
+        return state ? labels.stateCalendar : labels.sortCalendar;
     }
     if (sort.by === "custom") {
         return state ? (desc ? labels.stateCustomDesc : labels.stateCustom) : desc ? labels.sortCustomDesc : labels.sortCustom;
@@ -584,4 +606,32 @@ export function layoutSummary(entries, labels) {
 export function layoutCount(entries, labels, locale) {
     const count = SUMMARY_ORDER.reduce((sum, zone) => sum + (entries[zone]?.length ?? 0), 0);
     return plural(labels.layoutCount, count, { lang: labels.lang, locale });
+}
+
+/** At most this many items, and this many characters in all, a chip in Filters names (keptText). */
+export const KEPT_ITEMS = 3;
+const KEPT_CHARS = 20;
+
+/**
+ * What a chip in Filters says it keeps (#1299): the items by name when they are short ("2025",
+ * "Nord, Süd"), else how many of how many ("3 of 12"); "all" when it keeps every item. Null
+ * when only its rules, Top N or a value condition filter it: their badges say so; null too for a pick
+ * whose items are over the limits (`picked` without a summary), as what it keeps is not known. `names`: the text
+ * names items (it may be cut on a short chip), else it is a count or "all" (short, kept whole).
+ * @param {{ summary: { shown: number, total: number, kept: string[] | null } | null, picked?: boolean, rules: string[], top: object | null, condition: object | null }} state
+ *   `kept`: the labels of the items kept, null when there are more than KEPT_ITEMS
+ * @param {import("./labels.js").UiLabels} labels
+ * @param {string} locale
+ * @returns {{ text: string, names: boolean } | null}
+ */
+export function keptText({ summary, picked, rules, top, condition }, labels, locale) {
+    if (!summary || summary.shown === summary.total) {
+        // a pick whose items could not be counted (over the limits) may leave items out: not "all"
+        return (picked && !summary) || rules.length || top || condition ? null : { text: labels.filterKeptAll, names: false };
+    }
+    const names = summary.kept?.join(", ") ?? "";
+    if (summary.kept?.length && names.length <= KEPT_CHARS) {
+        return { text: names, names: true };
+    }
+    return { text: fill(labels.filterSummary, { shown: summary.shown.toLocaleString(locale), total: summary.total.toLocaleString(locale) }), names: false };
 }

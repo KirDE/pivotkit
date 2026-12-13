@@ -26,7 +26,7 @@ A field in a zone is a **chip**. Its menu changes how the report shows the field
 
 | To put a field into a zone | How |
 | --- | --- |
-| Drag | Drag the field into a zone. While you drag, each zone's frame turns into a dashed outline. The lists and the page scroll while you drag, and the field you drag stays above everything. |
+| Drag | Drag the field into a zone. While you drag, each zone's frame turns into a dashed outline. The field you drag stays above everything. Near the edge of the page or a list, the drag scrolls it. A finger or a pen scrolls only right at the edge and only once it has moved a little, so a field held low on a phone stays where it is. A mouse scrolls from a little further away. On a touch screen a drag starts when you press and hold a field; the Fields drawer's hint says so. |
 | Click | Click the field, or press Enter on it. Numbers go to Values, everything else to Rows. |
 | Menu | Open the field's menu and choose **Add to Rows**, **Columns**, **Values** or **Filters**. To open the menu, click the three dots, or the drag handle left of the field, which says "Drag into a zone". |
 | **+ Add** | Click **+ Add** next to a zone's title. Its menu lists every field with its type and a search. Pick a field. |
@@ -118,7 +118,10 @@ Escape closes it.
 
 Every field in a zone is a chip. A chip shows what is set on it:
 
-- "3 of 4" for a filter
+- "3 of 4" for a filter on Rows or Columns. A chip in Filters says what it keeps after its name:
+  "Year: 2025", "Country: 4 of 15", or "Year: all" without a filter. When only rules, Top N or a
+  value condition filter it, its badges say so instead. See
+  [where a filter works](filters.md#where-a-filter-works).
 - "Top 5"
 - a value condition such as "Sum of Revenue > 1,000". A long condition ends in "…".
 - the sort
@@ -127,8 +130,8 @@ Screen readers hear the same.
 
 | To | Do |
 | --- | --- |
-| Reorder a chip or move it to another zone | Drag it. A press inside its open menu never moves it, for example when you select text or choose in a list. |
-| Remove it | Drag it back to the field list, or press its **x**. A note in the status line offers Undo ("Region removed"). The focus goes to the neighbouring chip, or to the zone. |
+| Reorder a chip or move it to another zone | Drag it. A press inside its open menu never moves it, for example when you select text or choose in a list. A chip that had the focus keeps it, also in another zone. |
+| Remove it | Drag it back to the field list, or press its **x**. A note in the status line offers Undo ("Region removed"). The focus, if it was on the chip, goes to the neighbouring chip, or to the zone. |
 | Change everything else | Open its menu: the arrow. |
 
 A field that leaves the report takes its filters and its sort with it. A field leaves by its **x**,
@@ -155,7 +158,7 @@ screen reader hears ", changed" after it.
 | **Sort** | A to Z and Z to A side by side on the first level. For a date they read Oldest and Newest. While the field sorts by a value, the row says by which: "Largest Sum of Revenue first". |
 | Sort by value | With one value in the report: "Largest Sum of Revenue first" and "Smallest Sum of Revenue first" on the first level. With more values, or a custom order: a level **Sort by value**. It has a pair for each value that gives a number. When the field has a custom order, such as the seasons in the order of the year, it also has "Custom order" and "Custom order, reversed". See [sorting](filters.md#sorting). Its row names the sort in use. |
 | Sort order | **Default order** on the first level: the field's own order. See [sorting](filters.md#sorting). Greyed out, with "Already the default order.", while the field sorts this way. |
-| **Filter** | A level that starts with a summary of what shows. Then come, for a date, its quick choices, such as "Last 2 years". For a month-of-the-year grouping these are the years combined. Then the values to keep, and its rules as sentences with what each keeps: the item itself compared, its total compared, a rule on its name. See [filters](filters.md). Its row says what the filter keeps: "4 of 12", "last 2 years (2025; 2026 has no data)", "from 2022", "Sum of Revenue > 1,000". A chip in **Filters** has a menu of its own: Filter, Group for a date, Name, Move to and Remove field. |
+| **Filter** | A level that starts with a summary of what shows. Then come, for a date, its quick choices, such as "Last 2 years". For a month-of-the-year grouping these are the years combined. Then the values to keep, and its rules as sentences with what each keeps: the item itself compared, its total compared, a rule on its name. See [filters](filters.md). Its row says what the filter keeps: "4 of 12", "last 2 years (2025; 2026 has no data)", "from 2022", "Sum of Revenue > 1,000". The chip of a field in **Filters** names what it keeps when that is at most 3 items and 20 characters, such as "Year: 2025" (see [filters](filters.md#where-a-filter-works)). A chip in **Filters** has a menu of its own: Filter, Group for a date, Name, Move to and Remove field. |
 | **Group** (dates) | A level with the data's range on top and three kinds of choice. One item per period: year, quarter, month, week, day. Same period, years combined: quarter, month, week of the year, weekday, hour. Or no grouping. See [dates](values.md#dates-and-number-ranges). |
 | **Number ranges** (numbers) | A level with the size of the ranges and where they start. See [ranges](values.md#number-ranges). |
 | **Top items** | A level: Off, Top 3, Top 5, Top 10, or **Top N…**. **Top N…** takes a count of your own, top or bottom, by a value you choose. See [top N](filters.md#top-n). |

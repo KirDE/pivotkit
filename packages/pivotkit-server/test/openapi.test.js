@@ -132,7 +132,7 @@ test("every route of the document is answered by the server (no 404 or 405), a m
 // #1106: the rows route answered 502 SOURCE_UNAVAILABLE when its source failed, and the document named no 502.
 // The check is driven by a source whose load fails. The other 502s (UPLOAD_FAILED of render and draft, a
 // print template the server cannot read) come from routes that read a source too, so they are in this set.
-test("a route lists 502 exactly when it answers 502 for a source that fails", async () => {
+test("a route lists 502 exactly when it answers 502 for a source that fails; a named view of it is read without its data", async () => {
     const local = await localIssuer();
     const sources = {
         broken: {
@@ -141,7 +141,8 @@ test("a route lists 502 exactly when it answers 502 for a source that fails", as
             },
             link: "https://reports.example.com/",
             // the param of the exchange route's example, so that route gets past its input check
-            params: { region: { type: "string" } }
+            params: { region: { type: "string" } },
+            views: { open: { rows: ["Region"] } }
         }
     };
     const auth = { mode: "oauth", issuer: local.url, resource: "https://pk.example.com/mcp", allowInsecureIssuer: true, requiredScopes: ["pivotkit"], defaultProfile: "staff" };
@@ -160,7 +161,7 @@ test("a route lists 502 exactly when it answers 502 for a source that fails", as
             for (const [method, op] of Object.entries(methods)) {
                 const example = op.requestBody?.content["application/json"].example;
                 const body = example && Object.hasOwn(example, "source") ? { ...example, source: "broken" } : example;
-                const res = await call(`${server.url}${path.replace("{id}", "broken")}`, { method: method.toUpperCase(), body, token });
+                const res = await call(`${server.url}${path.replace("{id}", "broken").replace("{name}", "open")}`, { method: method.toUpperCase(), body, token });
                 statuses[`${method} ${path}`] = res.status;
                 if (res.status === 502) {
                     assert.equal(res.data.code, "SOURCE_UNAVAILABLE", `${method} ${path}`);
@@ -175,6 +176,12 @@ test("a route lists 502 exactly when it answers 502 for a source that fails", as
         // the exchange route issues its token without reading the source
         assert.equal(statuses["post /api/v1/sources/records/token"], 200, JSON.stringify(statuses));
         assert.deepEqual(listed, answered, JSON.stringify(statuses));
+        // the named view route reads no data, so it lists none of reading's problems
+        assert.equal(statuses["get /api/v1/sources/{id}/views/{name}"], 200, JSON.stringify(statuses));
+        assert.deepEqual(
+            [422, 502, 504].filter((s) => Object.hasOwn(doc.paths["/api/v1/sources/{id}/views/{name}"].get.responses, String(s))),
+            []
+        );
     } finally {
         await server?.close();
         await local.close();

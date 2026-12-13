@@ -6,18 +6,50 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
 ### Changed
 
-- Takes `pivotkit-element` `^0.16.0` as an optional peer dependency (was `^0.15.0`), the version
-  that bundles pivotkit-react 0.16.0. With pivotkit-element 0.15 installed, the viewer page still
-  serves it, and the start's log line and `check-config` warn and print the command that installs 0.16.0.
+- Depends on `pivotkit-core` `^0.15.0` (was `^0.14.0`), `pivotkit-node` `^0.6.0` (was `^0.5.1`),
+  `pivotkit-report` `^0.11.0` (was `^0.10.0`) and `pivotkit-xlsx` `^0.12.0` (was `^0.11.0`).
+- Takes `pivotkit-element` `^0.17.0` as an optional peer dependency (was `^0.16.1`), the version
+  that bundles pivotkit-react 0.17.0. With an older pivotkit-element installed, the viewer page still
+  serves it, and the start's log line and `check-config` warn as before
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16)).
+- **Breaking:** the server's pivots sort a text field of month or day names, such as a `Month` column of "Jan" to
+  "Jun", in calendar order when the view does not sort it, from pivotkit-core.
+  `{ "field": "Month", "by": "label" }` in the view keeps A to Z
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
+
+### Fixed
+
+- **Breaking:** a report without a name keeps the dots of an operator's source title and of the name
+  of data sent in a request: `orders.v2` gives `orders.v2.pivotkit-out.csv` (was
+  `orders.pivotkit-out.csv`), and data sent as `sales.csv` gives `sales.csv.pivotkit-out.csv`. A
+  `file:` path still loses its extension (`file:quarter.csv` gives `quarter.pivotkit-out.csv`), now
+  by pivotkit-core's `withoutExtension`; one with nothing left (`file:.csv`) gives `report`
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1393](https://github.com/eizedev/pivotkit/issues/1393)).
+
+## [0.10.1] - 2026-12-12
+
+### Changed
+
+- Takes `pivotkit-element` `^0.16.1` as an optional peer dependency (was `^0.15.0`), the version
+  that bundles pivotkit-react 0.16.1. With an older pivotkit-element installed, the viewer page still
+  serves it, and the start's log line and `check-config` warn and print the command that installs
+  0.16.1 ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16-0)).
 
 ### Fixed
 
 - An HTTP source's `Retry-After` of more than ten digits is a number of seconds, capped at an hour,
   as RFC 9110 reads it. Before, it was read as a date: `00000000001` became a wait of 0 s, and
   `99999999999` none. A failed connection's code is named up to 64 characters (was 40), so OpenSSL's
-  longer ones are named whole ([#738](https://github.com/eizedev/pivotkit/issues/738)).
+  longer ones are named whole ([#738](https://github.com/eizedev/pivotkit/issues/738),
+  [#1322](https://github.com/eizedev/pivotkit/pull/1322), thanks @KirDE).
+- The OpenAPI document no longer lists 422 and 504 for `GET /sources/{id}/views/{name}`: the route
+  reads no data and computes nothing, and answers a view file it cannot read as an unknown name (400)
+  ([#1120](https://github.com/eizedev/pivotkit/issues/1120),
+  [#1337](https://github.com/eizedev/pivotkit/pull/1337), thanks @KirDE).
 
 ## [0.10.0] - 2026-12-10
 
@@ -1429,7 +1461,9 @@ First release.
 - The container image `ghcr.io/eizedev/pivotkit` (distroless Node 22, non-root, read-only), built
   and signed on each release of this package.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.10.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.11.0...HEAD
+[0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.10.1...pivotkit-server@0.11.0
+[0.10.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.10.0...pivotkit-server@0.10.1
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.9.0...pivotkit-server@0.10.0
 [0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.8.0...pivotkit-server@0.9.0
 [0.8.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-server@0.7.1...pivotkit-server@0.8.0

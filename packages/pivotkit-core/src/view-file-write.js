@@ -74,18 +74,41 @@ export function viewFileText(file) {
 }
 
 /**
+ * A loaded file's name without its extension, for the names of files made from it: "quarter.csv"
+ * gives "quarter", "報告.csv" gives "報告". A rule of thumb: a dot and 1 to 8 Latin letters or digits
+ * at the end count as the extension (".ndjson", ".geojson"), so "Q1 v2.5 report" stays as it is but
+ * "Q1.2024" gives "Q1". "" when nothing is left (".csv"). Only for a file's name: a view's or a
+ * source's own name ("orders.v2") is not a file name. A caller that makes a slug of the stem checks
+ * it with sluggable().
+ * @param {unknown} name
+ */
+export function withoutExtension(name) {
+    return typeof name === "string" ? name.replace(/\.[a-z0-9]{1,8}$/i, "") : "";
+}
+
+/** A name as a slug: Latin letters and digits in lower case, accents off, "-" between, at most 80 characters. */
+const slugOf = (name) =>
+    (typeof name === "string" ? name : "")
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 80)
+        .replace(/-+$/, "");
+
+/**
+ * Whether a slug of the name keeps a letter A to Z or a digit once accents are removed: false for
+ * "報告" or "…", whose slugs would all be the same empty one, so the caller takes a name of its own.
+ * @param {unknown} name
+ */
+export const sluggable = (name) => slugOf(name) !== "";
+
+/**
  * The suggested file name of a view file: "<slug>.pivotkit.json" ("Revenue by region" ->
  * "revenue-by-region.pivotkit.json"), "view.pivotkit.json" when no letter or digit is left.
  * @param {unknown} name
  */
 export function viewFileName(name) {
-    const slug = (typeof name === "string" ? name : "")
-        .toLowerCase()
-        .normalize("NFKD")
-        .replace(/[̀-ͯ]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 80)
-        .replace(/-+$/, "");
-    return `${slug || "view"}.pivotkit.json`;
+    return `${slugOf(name) || "view"}.pivotkit.json`;
 }

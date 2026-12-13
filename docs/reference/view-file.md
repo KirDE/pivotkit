@@ -43,7 +43,7 @@ published as [view-file-1.json](../schema/view-file-1.json).
   "name": "Revenue by region",
   "description": "For the monthly review",
   "createdAt": "2026-11-07T09:30:00.000Z",
-  "generator": { "name": "pivotkit-react", "version": "0.16.0" },
+  "generator": { "name": "pivotkit-react", "version": "0.17.0" },
   "source": {
     "id": "sales",
     "name": "Sales 2026",
@@ -123,8 +123,9 @@ dropped and every run of other characters turned into a `-`:
 - "Revenue by region" gives `revenue-by-region.pivotkit.json`.
 - When nothing is left, the name is `view.pivotkit.json`.
 
-pivotkit-react names a download after the view's name. Without one it takes the data's name, then its
-`fileName`.
+pivotkit-react names a download after the view's name. Without one it takes the data's name (a loaded
+file's without its extension, [`withoutExtension`](core.md#view-files)), then its `fileName`. A
+loaded file's name that leaves no slug (`報告.csv`) goes straight to `fileName`.
 
 ```js
 import { encode, fromViewFile, toViewFile, viewFileName, viewFileText } from "pivotkit-core";

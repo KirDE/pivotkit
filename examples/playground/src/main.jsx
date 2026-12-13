@@ -10,15 +10,16 @@
 // written on every change and read by the report through shareLink), so a reload keeps the view and
 // "Copy link" copies all three. Each data set is a source (its key and label): views shared from one
 // name it, and loading one made for another data set offers to switch to it.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PivotReport } from "pivotkit-react";
-import { toViewFile, viewFileName } from "pivotkit-core";
+import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
 import xlsxReader from "pivotkit-xlsx";
 import "pivotkit-react/styles.css";
 import "./playground.css";
 import { DATASETS, REAL } from "./data.js";
+import { exportName } from "./export-name.js";
 import { withDescriptions } from "./descriptions.js";
 import { sharedViews } from "./shared-views.js";
 import { TEXTS } from "./texts.js";
@@ -198,6 +199,24 @@ function App() {
     const routeHash = withoutView(location.hash);
     const shareUrl = `${location.origin}${location.pathname}?${new URLSearchParams({ data: dataset, start: startName, ...(DATASETS[dataset].make ? { rows: String(size) } : {}) })}${routeHash ? `#${routeHash}` : ""}`;
 
+    // the room the page takes besides the report (--pg-head-h): the header as it is laid out, with a
+    // credit line or controls that wrap, the footer, the page's padding and gaps (#838). Measured as
+    // the page's height less the report's, so it stays the same when the report's height follows it.
+    const head = useRef(/** @type {HTMLElement | null} */ (null));
+    useLayoutEffect(() => {
+        const page = head.current?.parentElement;
+        if (!page) return undefined;
+        const measure = () => {
+            const report = page.querySelector(":scope > .pk-root");
+            if (report) page.style.setProperty("--pg-head-h", `${Math.ceil(page.getBoundingClientRect().height - report.getBoundingClientRect().height)}px`);
+        };
+        measure();
+        // a frame later: the new height resizes the page it observes, which WebKit reports as a loop
+        const observer = new ResizeObserver(() => requestAnimationFrame(measure));
+        observer.observe(page);
+        return () => observer.disconnect();
+    }, []);
+
     useEffect(() => {
         // the host page's theme, as PowerShell Universal sets it; "auto" leaves it to the system
         if (theme === "auto") document.documentElement.removeAttribute("data-theme");
@@ -225,8 +244,8 @@ function App() {
     const locale = lang === "de" ? "de-DE" : "en-US";
 
     return (
-        <div className={source?.credit && file === null ? "pg pg-has-credit" : "pg"} lang={lang}>
-            <header className="pg-head">
+        <div className="pg" lang={lang}>
+            <header className="pg-head" ref={head}>
                 <div className="pg-title">
                     <img className="pg-logo" src="./icon.svg" alt="" width="34" height="34" />
                     <div>
@@ -318,7 +337,7 @@ function App() {
                 height={fixedHeight ?? "calc(100vh - var(--pg-head-h))"}
                 grow={grow}
                 className={fixedHeight ? "pg-fixed" : undefined}
-                fileName={file !== null ? viewFileName(file).replace(/\.pivotkit\.json$/, "") : `pivotkit-${dataset}`}
+                fileName={exportName(file, dataset)}
                 // Export → Source data: the rows a view file renders again on the command line
                 exportData
                 {...IMPORT}

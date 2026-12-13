@@ -37,9 +37,12 @@ over and More work the same way.
 
 Notes such as "Undone: Region removed", "View “Sales” saved" or "Exported pivot.xlsx" appear at the
 bottom right of the part of the report you see. That is under the table, or at the bottom of the
-window when the report reaches below it. A screen reader hears them. Adding a field shows no note,
-because the new chip already shows it. After **+ Add**, a screen reader still hears what happened:
-"Country added to Rows" or "Category moved from Columns to Rows".
+window when the report reaches below it. A screen reader hears the newest note, its words without
+its buttons such as **Undo**. Two notes in quick succession speak only the last. To undo with a
+screen reader, press **Ctrl+Z** (Mac **Cmd+Z**) or use **Undo** in the toolbar. Adding a field shows
+no note, because the new chip already shows it.
+After **+ Add**, a screen reader still hears what happened: "Country added to Rows" or "Category
+moved from Columns to Rows".
 
 | Kind | Example | Stays |
 | --- | --- | --- |
@@ -129,7 +132,7 @@ not know. The report leaves those parts out and shows the rest. It puts a warnin
 | No field placed | Three first steps and up to three saved views to start from. |
 | A filter leaves nothing | A note that always shows, with **Remove filter**. |
 | A layout over a limit | What to change: "This layout makes more than 500,000 groups of rows and columns. Remove a field with many values from Rows or Columns, or filter it." See [limits](../concepts/limits.md#limits). |
-| A menu whose code could not be loaded, for example offline | That it could not be loaded, with **Try again**. |
+| A menu or the chart whose code could not be loaded, for example offline | That it could not be loaded, with **Try again**. |
 | Any other error | "The report cannot be shown:" and the error's message. |
 
 ## Loading
@@ -144,6 +147,6 @@ the grey shapes show without a word, and a screen reader hears nothing. So the r
 English first. After 4 seconds without them, the report shows in English.
 
 !!! note "For developers"
-    `loading` shows the skeleton. A menu chunk that is not deployed (`dist/chunks/`) is one reason for
+    `loading` shows the skeleton. A menu or chart chunk that is not deployed (`dist/chunks/`) is one reason for
     Try again: see [files the package loads](../reference/react.md#files-the-package-loads). Errors
     and limits are in [Locale, time zones, limits and errors](../concepts/limits.md).

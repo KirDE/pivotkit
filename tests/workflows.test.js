@@ -191,25 +191,30 @@ test("every package of this repository is checked, packed and released", () => {
 });
 
 // The browser tests run as one job per engine, shard and React version, each well inside
-// its timeout: the matrix covers every Playwright project on React 18 and 19, every shard of a project,
-// and each job runs its own project and shard only. Playwright gives each shard the same number of
-// tests; PWTEST_SHARD_WEIGHTS gives each engine's shards other shares (#672), from one map keyed by
-// the engine. One weight per shard: another count makes Playwright throw. Each weight above zero, or
-// a shard runs nothing.
+// its timeout: the jobs chromium and others together cover every Playwright project on React 18 and 19,
+// every shard of a project, and each job runs its own project and shard only. Playwright gives each shard
+// the same number of tests; PWTEST_SHARD_WEIGHTS gives each engine's shards other shares (#672), from one
+// map keyed by the engine. One weight per shard: another count makes Playwright throw. Each weight above
+// zero, or a shard runs nothing. Both jobs share one container and one list of steps (YAML anchors)
 test("the browser jobs cover every engine and every shard on React 18 and 19", async () => {
     const { default: config } = await import("../playwright.config.js");
     const projects = config.projects.map((project) => project.name);
     assert.deepEqual(projects, ["chromium", "firefox", "webkit"]);
-    const job = jobOf("browser.yml", "browser");
-    assert.deepEqual(job.strategy.matrix.react, ["18", "19"]);
-    const targets = job.strategy.matrix.target;
+    const chromium = jobOf("browser.yml", "chromium");
+    const others = jobOf("browser.yml", "others");
+    assert.deepEqual(others.steps, chromium.steps, "both jobs run the same steps");
+    assert.deepEqual(others.container, chromium.container, "both jobs run in the same image");
+    for (const job of [chromium, others]) assert.deepEqual(job.strategy.matrix.react, ["18", "19"]);
+    assert.ok(chromium.strategy.matrix.target.every((t) => t.browser === "chromium"), "the chromium job runs Chromium only");
+    assert.ok(others.strategy.matrix.target.every((t) => t.browser !== "chromium"), "Chromium runs once, in the chromium job");
+    const targets = [...chromium.strategy.matrix.target, ...others.strategy.matrix.target];
     for (const browser of projects) {
         const shards = targets.filter((t) => t.browser === browser);
         assert.ok(shards.length > 0, `${browser} has no job`);
         assert.deepEqual(shards.map((t) => t.shard), Array.from({ length: shards[0].of }, (_, i) => i + 1), `${browser}: every shard once`);
         assert.ok(shards.every((t) => t.of === shards.length), `${browser}: shards of one size`);
     }
-    const step = job.steps[stepRunning(job.steps, "node scripts/test-run.js npx playwright test")];
+    const step = chromium.steps[stepRunning(chromium.steps, "node scripts/test-run.js npx playwright test")];
     assert.ok(step, "the browser job runs no Playwright tests");
     assert.deepEqual(commandsOf(step), ["node scripts/test-run.js npx playwright test --project=${{ matrix.target.browser }} --shard=${{ matrix.target.shard }}/${{ matrix.target.of }}"]);
     const weighted = /^\$\{\{ fromJSON\('(\{.*\})'\)\[matrix\.target\.browser\] \}\}$/.exec(step.env?.PWTEST_SHARD_WEIGHTS ?? "");
@@ -222,36 +227,77 @@ test("the browser jobs cover every engine and every shard on React 18 and 19", a
         assert.equal(weights.length, targets.filter((t) => t.browser === browser).length, `${browser}: one weight per shard`);
         assert.ok(weights.every((w) => w > 0), `${browser}: no shard without tests`);
     }
-    const minutes = job["timeout-minutes"];
-    assert.ok(minutes > 0 && minutes <= 15, `browser job timeout ${minutes} minutes`);
+    for (const job of [chromium, others]) {
+        const minutes = job["timeout-minutes"];
+        assert.ok(minutes > 0 && minutes <= 15, `browser job timeout ${minutes} minutes`);
+    }
 });
 
-// The browser matrix (browser.yml) is most of CI's runner time (#820). A pull request starts it on its
-// own and skips it when it changes only paths the browser jobs never read; ci.yml calls it on every
-// push to main, so the green ci.yml run that release.yml and image.yml need holds the browser tests
-const BROWSER_IGNORED = ["docs/**", "**.md", "examples/angular/**"];
+// The browser matrix (browser.yml) is most of CI's runner time (#820, #1380). ci.yml calls it: on a push
+// to main the whole matrix, at once, so the green ci.yml run that release.yml and image.yml need holds
+// every browser test; on a pull request after the test job, Chromium only unless the label full-browser
+// asks for all, and not when the pull request changes only paths the browser jobs never read
+const BROWSER_IGNORED = "^(docs/|examples/angular/)|\\.md$";
 
-test("a pull request runs the browser matrix unless it changes only docs, Markdown or the Angular example; main always runs it", () => {
+test("the browser tests: main runs all at once; a pull request runs Chromium after the unit tests, unless it changes only docs, Markdown or the Angular example", () => {
     const browser = workflow("browser.yml");
-    assert.deepEqual(Object.keys(browser.on).sort(), ["pull_request", "workflow_call"]);
-    assert.deepEqual(browser.on.pull_request, { "paths-ignore": BROWSER_IGNORED });
+    assert.deepEqual(Object.keys(browser.on), ["workflow_call"], "only ci.yml starts the browser tests, so a pull request's run waits for its test job");
+    assert.equal(browser.on.workflow_call.inputs.full.default, true, "a call without inputs runs every engine");
+    assert.equal(jobOf("browser.yml", "chromium").if, undefined, "Chromium runs on every call");
+    assert.equal(jobOf("browser.yml", "others").if, "inputs.full");
     assert.notEqual(browser.concurrency.group, workflow("ci.yml").concurrency.group, "one concurrency group for both workflows: one run cancels the other");
     const ci = workflow("ci.yml");
     assert.ok("push" in ci.on && "pull_request" in ci.on, "ci.yml runs on push and pull_request");
     assert.ok(ci.on.push.branches?.includes("main"), "ci.yml does not run on a push to main, so main's browser jobs never run");
-    assert.equal(ci.on.pull_request?.paths ?? ci.on.pull_request?.["paths-ignore"], undefined, "ci.yml's test, platforms and angular jobs run on every pull request");
+    assert.equal(ci.on.pull_request?.paths ?? ci.on.pull_request?.["paths-ignore"] ?? ci.on.pull_request?.types, undefined, "ci.yml runs on every pull request, and a label event does not start it again");
     assert.deepEqual(jobOf("ci.yml", "browser"), {
         if: "github.event_name == 'push'",
         uses: "./.github/workflows/browser.yml"
+    }, "main runs the whole matrix and waits for nothing");
+    assert.deepEqual(jobOf("ci.yml", "browser-pr"), {
+        name: "browser",
+        needs: ["test", "changes"],
+        if: "github.event_name == 'pull_request' && needs.changes.outputs.browser == 'true'",
+        uses: "./.github/workflows/browser.yml",
+        with: { full: "${{ needs.changes.outputs.full == 'true' }}" }
     });
-    // a pull request's run of ci.yml has no browser jobs: a release and the image take a push run only
+    const changes = jobOf("ci.yml", "changes");
+    assert.equal(changes.if, "github.event_name == 'pull_request'");
+    assert.deepEqual(changes.permissions, { contents: "read", "pull-requests": "read" });
+    assert.equal(changes.steps.length, 1);
+    assert.equal(changes.steps[0].env.IGNORED, BROWSER_IGNORED);
+    assert.deepEqual(Object.keys(changes.outputs).sort(), ["browser", "full"]);
+    const run = changes.steps[0].run;
+    assert.match(run, /previous_filename/, "a renamed file counts with its old name too");
+    assert.match(run, /pulls\/\$PR"? --jq '\.labels\[\]\.name'/, "the label is read when the job runs, so a re-run sees it");
+    // a pull request's run of ci.yml has no full browser matrix: a release and the image take a push
+    // run only. Both wait for it through scripts/release-wait.js, whose test checks that only a green run counts
     for (const [file, job] of [["release.yml", "build"], ["image.yml", "publish"]]) {
-        const queries = jobOf(file, job).steps.flatMap(commandsOf).filter((line) => line.includes("actions/workflows/ci.yml/runs?"));
-        assert.equal(queries.length, 1, `${file}: one query for the CI run of the tagged commit`);
-        assert.match(queries[0], /[?&]event=push(&|")/, `${file} accepts a pull request's CI run, which has no browser tests`);
-        assert.match(queries[0], /[?&]status=success(&|")/, `${file} accepts a CI run that did not succeed`);
-        assert.match(queries[0], /[?&]head_sha=\$GITHUB_SHA(&|")/, `${file} accepts a CI run of another commit`);
+        const waits = jobOf(file, job).steps.flatMap(commandsOf).filter((line) => /^node scripts\/release-wait\.js ci\b/.test(line));
+        assert.equal(waits.length, 1, `${file}: one wait for the CI run of the tagged commit`);
     }
+    // each job's waits fit its timeout with the time its own work takes (work: its timeout before it
+    // waited), and the timeout fits the six hours a GitHub-hosted job may run
+    for (const [file, job, work] of [["release.yml", "build", 20], ["image.yml", "publish", 45]]) {
+        const { "timeout-minutes": timeout, steps } = jobOf(file, job);
+        const minutes = steps.flatMap(commandsOf).filter((line) => line.startsWith("node scripts/release-wait.js ")).map((line) => Number(/--minutes (\d+)/.exec(line)?.[1]));
+        assert.ok(minutes.length === 1 && minutes[0] > 0, `${file}: one release-wait.js call with --minutes`);
+        assert.ok(minutes[0] + work <= timeout && timeout <= 360, `${file} ${job}: waits ${minutes[0]} + work ${work} minutes, timeout ${timeout}`);
+    }
+    // which runs count is tested in tests/release-wait.test.js
+    // a push run of ci.yml is never cancelled, running or waiting: its group is its own commit, so a
+    // merge pushed while a release waits for the tagged commit's run cannot end that run
+    assert.deepEqual(ci.concurrency, { group: "ci-${{ github.event_name == 'push' && github.sha || github.ref }}", "cancel-in-progress": "${{ github.event_name == 'pull_request' }}" });
+});
+
+// The changes job's pattern decides which files skip the browser tests: run it on paths it must skip
+// and paths it must not, the way grep -E reads it
+test("the changes job skips the browser tests only for docs, Markdown and the Angular example", () => {
+    const ignored = new RegExp(BROWSER_IGNORED);
+    for (const path of ["docs/index.md", "docs/assets/clips/tour.webm", "README.md", "packages/pivotkit-core/README.md", "examples/angular/src/app.ts"])
+        assert.ok(ignored.test(path), `${path} skips the browser tests`);
+    for (const path of ["packages/pivotkit-react/src/PivotReport.jsx", "examples/playground/src/main.jsx", "package.json", "tests/browser/report.spec.js", ".github/workflows/browser.yml", "scripts/docs.js"])
+        assert.ok(!ignored.test(path), `${path} runs the browser tests`);
 });
 
 // what the browser jobs build, serve and test names no ignored path: a string such as "docs/x.md",
@@ -259,10 +305,10 @@ test("a pull request runs the browser matrix unless it changes only docs, Markdo
 // make a change there untested. It looks for such strings, so a path built another way escapes it.
 // Comment lines are skipped; a URL ("https://host/docs/") is not a repository path. A package.json
 // names its README and CHANGELOG for npm pack, which ci.yml's test job checks, not the browser jobs
-const IGNORED_PATH = /["'`}](?:\.{1,2}\/)*(?:docs\/|examples\/angular\/)|["'`][^"'`\s]*\.md["'`]|\b(?:join|resolve)\([^)]*["'`](?:docs|angular)["'`]\s*[,)]/;
+const IGNORED_PATH = /["'`}](?:\.{1,2}\/)*(?:docs\/|examples\/angular\/)|["'`][^"'`\s]*\.md["'`]|\b(?:join|resolve)\((?:[^()]|\([^()]*\))*["'`](?:docs|angular)["'`]\s*[,)]/;
 
 test("the ignored-path pattern takes a bare docs or angular segment only inside a path call", () => {
-    for (const line of ['join(root, "docs")', "resolve(here, 'examples', 'angular', 'src')", 'readFile("docs/index.md")', 'see("../README.md")'])
+    for (const line of ['join(root, "docs")', 'join(fileURLToPath(x), "docs")', "resolve(here, 'examples', 'angular', 'src')", 'readFile("docs/index.md")', 'see("../README.md")'])
         assert.ok(IGNORED_PATH.test(line), line);
     for (const line of ['const RESERVED = ["docs", "help"];', 'ids.has("angular")', 'topic === "docs"'])
         assert.ok(!IGNORED_PATH.test(line), line);
@@ -280,7 +326,7 @@ test("the code of the browser jobs names no path their pull request filter ignor
         .map((line, i) => ({ line: line.trim(), at: `${path}:${i + 1}` }))
         .filter(({ line }) => !/^(\/\/|\*|\/\*)/.test(line) && IGNORED_PATH.test(line))
         .map(({ at }) => at));
-    assert.deepEqual(found, [], "the browser jobs read a path that browser.yml's paths-ignore skips: narrow the ignore list");
+    assert.deepEqual(found, [], "the browser jobs read a path that ci.yml's changes job skips: narrow its IGNORED");
 });
 
 // PWTEST_SHARD_WEIGHTS is not in Playwright's docs: an update that drops it would quietly bring back
@@ -455,13 +501,18 @@ test("the whole-change check runs on every pull request event that can fix it, r
 // The docs screenshots (#1201, screenshots.yml): the job that installs the dependencies and runs a
 // browser holds no write permission; it reads the open issue, whose list it carries on. The one job that may write, and only issues, runs no code of the
 // repository and gets the list only through env. A changed picture opens or updates the issue and never
-// fails the run, and no pull request starts it
+// fails the run, and no pull request starts it. The job that records the clips only reads and keeps nothing
 test("the screenshot comparison writes only issues, from a job that runs no code of the repository", () => {
     const shots = workflow("screenshots.yml");
     assert.deepEqual(Object.keys(shots.on).sort(), ["push", "schedule", "workflow_dispatch"]);
     assert.deepEqual(shots.on.push, { branches: ["main"], paths: ["docs/assets/screenshots/**"] }, "a push runs it only when pictures were committed again");
     assert.deepEqual(shots.permissions, { contents: "read" });
-    assert.deepEqual(Object.keys(shots.jobs).sort(), ["compare", "issue"]);
+    assert.deepEqual(Object.keys(shots.jobs).sort(), ["clips", "compare", "issue"]);
+    const clips = jobOf("screenshots.yml", "clips");
+    assert.deepEqual(clips.permissions, { contents: "read" }, "the job that records the clips may only read");
+    assert.equal(clips.if, "github.event_name != 'push'", "committed pictures need no clips recorded");
+    assert.equal(clips.steps.find((step) => String(step.uses).startsWith("actions/checkout@")).with["persist-credentials"], false);
+    assert.ok(stepRunning(clips.steps, "npm run docs:clips") !== -1, "the job records the clips");
     const compare = jobOf("screenshots.yml", "compare");
     assert.deepEqual(compare.permissions, { contents: "read", issues: "read" }, "the job that runs the dependencies may only read");
     const checkout = compare.steps.find((step) => String(step.uses).startsWith("actions/checkout@"));
@@ -479,7 +530,7 @@ test("the screenshot comparison writes only issues, from a job that runs no code
     assert.deepEqual(issue.permissions, { issues: "write" });
     assert.equal(issue.needs, "compare");
     assert.equal(issue.if, "github.ref == 'refs/heads/main'", "a run of another branch would write the issue");
-    for (const job of [compare, issue]) {
+    for (const job of [compare, issue, clips]) {
         for (const step of job.steps) assert.doesNotMatch(String(step.run ?? ""), /\$\{\{/, `"${step.name ?? step.uses}" has an expression in its run`);
     }
     for (const step of issue.steps) {

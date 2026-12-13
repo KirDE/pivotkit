@@ -46,6 +46,8 @@ export const en = {
     },
     fields: "Fields",
     fieldsHint: "Drag a field into Rows, Columns, Values or Filters, or open its menu.",
+    /** the Fields drawer's hint on a touch screen, where a drag starts with a long press (#1291) */
+    fieldsTouchHint: "Press and hold a field, then drag it into Rows, Columns, Values or Filters, or open its menu.",
     searchFields: "Search fields",
     // the field list's keys, for screen readers (the list is one stop of the Tab order)
     fieldListKeys: "Arrow keys up and down move between the fields, left and right to a field's drag handle, its “i” and its menu. Enter adds the field, Shift+F10 opens its menu.",
@@ -76,6 +78,8 @@ export const en = {
     stateValueAsc: "smallest {value} first",
     stateCustom: "custom order",
     stateCustomDesc: "custom order, reversed",
+    // month or day names in their own calendar order (#1297)
+    stateCalendar: "calendar order",
     toolbar: "Report toolbar",
     table: "Table",
     chart: "Chart",
@@ -139,6 +143,7 @@ export const en = {
     sortLabelDesc: "Z to A",
     sortCustom: "Custom order",
     sortCustomDesc: "Custom order, reversed",
+    sortCalendar: "Calendar order",
     sortValueDesc: "Largest {value} first",
     sortValueAsc: "Smallest {value} first",
     // a sort by a value in one column (#70): "Average of Temp in Jul"
@@ -165,6 +170,9 @@ export const en = {
     by: "by {value}",
     filtered: "Filtered",
     filterSummary: "{shown} of {total}",
+    // a chip in Filters: what it keeps ("Year: 2025", "Region: 3 of 12"), or every item
+    filterKept: "{field}: {items}",
+    filterKeptAll: "all",
     /** a text the user typed or a name, quoted as the language quotes: a text condition, field names */
     quote: "“{text}”",
     filterTitle: "Filter {field}",
@@ -341,6 +349,8 @@ export const en = {
     loadingMenu: "Loading…",
     // a menu whose panel could not be loaded (offline, or the host did not deploy dist/chunks/)
     menuFailed: "This menu could not be loaded.",
+    // the chart whose code could not be loaded, with tryAgain
+    chartFailed: "The chart could not be loaded.",
     tryAgain: "Try again",
     axisEvery: "One label in every {n} is shown; point at a bar or point for its name.",
     // the × in a text field

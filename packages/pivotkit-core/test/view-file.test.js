@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VIEW_FILE_FORMAT, VIEW_FILE_LIMITS, VIEW_FILE_SCHEMA, VIEW_FILE_VERSION, VIEW_VERSION, encode, fromViewFile, normalize, toViewFile, viewFileFields, viewFileName, viewFileText } from "pivotkit-core";
+import { VIEW_FILE_FORMAT, VIEW_FILE_LIMITS, VIEW_FILE_SCHEMA, VIEW_FILE_VERSION, VIEW_VERSION, encode, fromViewFile, normalize, sluggable, toViewFile, viewFileFields, viewFileName, viewFileText, withoutExtension } from "pivotkit-core";
 import { decodeViewLink, encodeViewLink } from "pivotkit-core/link";
 import { SALES } from "./fixtures.js";
 
@@ -212,6 +212,27 @@ test("the suggested file name is a slug with .pivotkit.json", () => {
     assert.equal(viewFileName("…"), "view.pivotkit.json");
     assert.equal(viewFileName(undefined), "view.pivotkit.json");
     assert.ok(viewFileName("x".repeat(500)).length <= 80 + ".pivotkit.json".length);
+});
+
+test("a loaded file's name without its extension names the files made from it (#1389, #1393)", () => {
+    assert.equal(withoutExtension("quarter.csv"), "quarter");
+    assert.equal(viewFileName(withoutExtension("Sales 2024.2.XLSX")), "sales-2024-2.pivotkit.json");
+    // only a short last part is an extension
+    assert.equal(withoutExtension("Q1 v2.5 report"), "Q1 v2.5 report");
+    assert.equal(withoutExtension("sales.pivotkit.json"), "sales.pivotkit");
+    assert.equal(withoutExtension("Pasted data"), "Pasted data");
+    assert.equal(withoutExtension(".csv"), "");
+    // longer extensions of reader plugins (examples/reader-plugin reads .ndjson)
+    assert.equal(withoutExtension("data.ndjson"), "data");
+    assert.equal(withoutExtension("map.geojson"), "map");
+    // longer than 8 characters: no extension
+    assert.equal(withoutExtension("notes.backup2024x"), "notes.backup2024x");
+    // the stem in any script; whether a slug of it keeps a letter or digit is sluggable's to say
+    assert.equal(withoutExtension("報告.csv"), "報告");
+    assert.equal(withoutExtension("données été.csv"), "données été");
+    assert.equal(withoutExtension(undefined), "");
+    assert.deepEqual(["報告", "…", "", undefined].map(sluggable), [false, false, false, false]);
+    assert.deepEqual(["quarter", "données été", "Q1"].map(sluggable), [true, true, true]);
 });
 
 test("reference lines on: a file leaves out the high and low points while they are off, so a reader of 0.8 takes it without a warning", () => {

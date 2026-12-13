@@ -61,7 +61,8 @@ const strict = (object, path = "TEXTS") =>
             if (typeof key !== "string") return target[key];
             if (!Object.hasOwn(target, key)) throw new Error(`${path} has no text ${key}`);
             const value = target[key];
-            return value && typeof value === "object" ? strict(value, `${path}.${key}`) : value;
+            // a copy: a proxy must return a frozen object's own values (core's labels are frozen)
+            return value && typeof value === "object" ? strict(Array.isArray(value) ? [...value] : { ...value }, `${path}.${key}`) : value;
         }
     });
 
@@ -123,16 +124,20 @@ async function dropShown(page, to, before, end) {
     }
 }
 
-/** A mouse drag from one element to another with intermediate moves, as dnd-kit needs them. */
+/**
+ * A mouse drag from one element to another with intermediate moves, as dnd-kit needs them. The target
+ * is found once the drag is on, as a person aims: folded zones open for a drag.
+ */
 export async function drag(page, from, to, { toPosition } = {}) {
     const a = await from.boundingBox();
-    const b = await to.boundingBox();
     const start = { x: a.x + Math.min(40, a.width / 2), y: a.y + a.height / 2 };
-    const end = toPosition ? { x: b.x + toPosition.x, y: b.y + toPosition.y } : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     const before = await liveTexts(page);
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(start.x + 12, start.y + 12, { steps: 4 });
+    await to.waitFor();
+    const b = await to.boundingBox();
+    const end = toPosition ? { x: b.x + toPosition.x, y: b.y + toPosition.y } : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     await page.mouse.move(end.x, end.y, { steps: 16 });
     await page.mouse.move(end.x + 1, end.y + 1, { steps: 2 });
     await dropShown(page, to, before, { x: end.x + 1, y: end.y + 1 });
@@ -160,12 +165,15 @@ export const START_OVER = ["reset", "new-report"];
 export const SETTINGS = { "table-settings": "table", "chart-settings": "chart" };
 
 /**
- * Waits until no animation or transition of the page runs (a drawer that slides, a fold that opens).
- * Call it after what starts the animation has shown, so it does not pass before the animation starts.
+ * Waits until the page lists no animation or transition (a drawer that slides, a fold that opens), in
+ * any state, one that repeats forever (a spinner) aside. Each check waits a frame first: WebKit still
+ * lists a transition that has ended, with its last frame as the style, until the next rendering update
+ * (#1122). Call it after what starts the animation has shown, so it does not pass before it starts.
  * @param {import("@playwright/test").Page} page
  */
 export async function animationsSettled(page) {
-    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+    const listed = () => new Promise((done) => requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).length)));
+    await expect.poll(() => page.evaluate(listed)).toBe(0);
 }
 
 /** A `--pk-*` token's colour as the browser resolves it in the (first) report. */
@@ -220,8 +228,9 @@ export const twoFrames = (page) => page.evaluate(() => new Promise((done) => req
  */
 export async function toolbar(scope, testId) {
     const page = "goto" in scope ? scope : scope.page();
-    // the report has its data (a real data set loads as a chunk of its own) and its toolbar has settled
-    await scope.locator('[data-testid="pivot-table"], [data-testid="pivot-chart"], [data-testid="empty-state"]').first().waitFor();
+    // the report has its data (a real data set loads as a chunk of its own) and its toolbar has settled;
+    // attached, not visible: on a phone the open zones can hide the table
+    await scope.locator('[data-testid="pivot-table"], [data-testid="pivot-chart"], [data-testid="empty-state"]').first().waitFor({ state: "attached" });
     await twoFrames(page);
     const button = START_OVER.includes(testId) ? "start-over" : testId;
     const own = scope.getByTestId(button);
@@ -266,9 +275,9 @@ export async function toolbar(scope, testId) {
  */
 export async function expectChartType(scope, name, id) {
     const settings = scope.getByTestId("view-settings");
-    await expect(settings).toHaveText(/Chart settings/);
+    await expect(settings).toContainText(TEXTS.chartSettings);
     await settings.click();
-    await expect(scope.getByTestId("chart-types")).toHaveAccessibleName(`Chart type: ${name}`);
+    await expect(scope.getByTestId("chart-types")).toHaveAccessibleName(textOf("chartTypeIs", { type: name }));
     await expect(scope.getByTestId(`chart-${id}`)).toHaveAttribute("aria-pressed", "true");
     await settings.press("Escape");
     await expect(settings).toHaveAttribute("aria-expanded", "false");

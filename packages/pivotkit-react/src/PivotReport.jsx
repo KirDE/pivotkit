@@ -333,9 +333,9 @@ function Report(props) {
     const resultId = useId();
     const hintId = useId();
     const formPrefix = useFormPrefix();
-    const { size, short, big } = useReportSize({ root, main: mainRef, grow: host.grow, layer });
+    const { size, short, big, holdFold } = useReportSize({ root, main: mainRef, grow: host.grow, layer });
     const drawer = useDrawer(size, panelRef);
-    const { toasts, push, dismiss, pause } = useToasts();
+    const { toasts, said, push, dismiss, pause } = useToasts();
     /** A status note: `extra` holds its action (a button) and its tone. */
     const announce = useCallback((/** @type {string} */ text, /** @type {{ action?: { label: string, run: () => void }, tone?: "error" }} */ extra = {}) => push({ text, ...extra }), [push]);
     const data = useShownData(props, host);
@@ -405,7 +405,16 @@ function Report(props) {
               <LimitsContext.Provider value={limits}>
               <FormNameContext.Provider value={formPrefix}>
               <HelpContext.Provider value={help}>
-                <PivotDnd labels={labels} onDrop={placing.onDrop} renderOverlay={(src) => <DragChip src={src} typeOf={fields.typeOf} />} onDragStart={(src) => void (src.kind === "field" && drawer.closeIfNarrow())}>
+                <PivotDnd
+                    labels={labels}
+                    onDrop={(src, target) => {
+                        // the zones do not fold under the hand that just dropped into them
+                        holdFold();
+                        placing.onDrop(src, target);
+                    }}
+                    renderOverlay={(src) => <DragChip src={src} typeOf={fields.typeOf} />}
+                    onDragStart={(src) => void (src.kind === "field" && drawer.closeIfNarrow())}
+                >
                     <div className={`pk-layout${drawer.open ? " pk-drawer-open" : ""}`}>
                         <FieldSlot slotRef={panelRef} root={root} labels={labels} fields={fields} placing={placing} drawer={drawer} dismissed={dismissed} announce={announce} />
                         <div className="pk-main" ref={mainRef}>
@@ -415,7 +424,7 @@ function Report(props) {
                             <ResultArea id={resultId} hintId={hintId} view={view} labels={labels} locale={locale} size={size} themeName={themeName} root={root} big={big} waiting={loading || link.opening || imp.pasting} encoded={encoded} viewKey={history.viewKey} pivot={pivot} chart={chart} chartHost={host} drill={drill} fields={fields} showInfo={dismissed.showFieldInfo} onSort={placing.sortFromHeader} steps={results} empty={startScreen} source={imp.mod ? <imp.mod.SourceLine api={api} /> : null} />
                             {/* the status notes at the bottom edge of what is on screen of the report */}
                             <div className="pk-toast-dock">
-                                <Toasts toasts={toasts} dismiss={dismiss} pause={pause} closeLabel={labels.close} />
+                                <Toasts toasts={toasts} said={said} dismiss={dismiss} pause={pause} closeLabel={labels.close} />
                             </div>
                         </div>
                         {/* inside the layout: clipped to the report's box with it (its slide-in too) */}

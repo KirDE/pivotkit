@@ -546,14 +546,20 @@
     overflow: hidden;
     overflow: clip;
     border-radius: calc(var(--pk-radius) - 1px);
-    display: grid;
-    grid-template-columns: var(--pk-panel-w) minmax(0, 1fr);
-    flex: 1;
     min-height: 0;
 }
 
-/* medium: the field list at most 284 px wide; derived here, so --pk-panel-w stays the host's token */
-.pk-root[data-pk-size="medium"] .pk-layout {
+/* the skeleton too, so the field list's place does not jump when the report loads */
+.pk-layout,
+.pk-skel-layout {
+    display: grid;
+    grid-template-columns: var(--pk-panel-w) minmax(0, 1fr);
+    flex: 1;
+}
+
+/* medium: the field list at most 284 px wide, and the skeleton's place for it; derived here, so
+   --pk-panel-w stays the host's token */
+.pk-root[data-pk-size="medium"] :is(.pk-layout, .pk-skel-layout) {
     grid-template-columns: min(var(--pk-panel-w), 284px) minmax(0, 1fr);
 }
 
@@ -636,6 +642,11 @@
 
 .pk-panel > .pk-hint {
     padding-right: 4px;
+}
+
+/* the drawer's hint on a long press (fields.jsx): only on a touch screen (below) */
+.pk-touch-hint {
+    display: none;
 }
 
 /* the note under the list (fields.jsx): no field matches, or the data has no columns. The first repeats
@@ -864,9 +875,15 @@
     min-width: 0;
 }
 
-/* everything that can go into "More" is there and it still does not fit: two lines */
+/* everything that can go into "More" is there and one line still does not hold the rest (useOverflow
+   in toolbar.jsx): two lines. The spacer goes, and the name of a loaded view comes last (toolbar.jsx),
+   in the room left on its line */
 .pk-toolbar.pk-wrap {
     flex-wrap: wrap;
+}
+
+.pk-toolbar.pk-wrap .pk-grow {
+    display: none;
 }
 
 .pk-toolbar > * {
@@ -1334,6 +1351,25 @@
 }
 
 .pk-chip-label .pk-chip-badge {
+    flex: none;
+}
+
+/* a chip in Filters, "Year: 2025": the name gives way before what the chip keeps (zones.jsx KeptName),
+   down to its first letter and the "…" */
+.pk-chip-label .pk-chip-name-yields {
+    flex-shrink: 1000;
+    min-width: 1.6em;
+}
+
+.pk-chip-kept {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pk-chip-label .pk-chip-kept-whole {
     flex: none;
 }
 
@@ -4075,6 +4111,12 @@
     box-shadow: inset 0 0 0 var(--pk-guide-width) var(--pk-guide-ring);
 }
 
+@media (forced-colors: none) {
+    .pk-root [data-pk-guided]:focus-visible {
+        outline: none;
+    }
+}
+
 /* the same ring over an element of the host page that an own question's "Show me" marks
    (help-guide.jsx): the report's styles do not reach the page, so it is drawn in the report's layer */
 .pk-guide-ring {
@@ -4388,7 +4430,7 @@
 
 /* ---- narrow: field list as a drawer, zones stacked ---- */
 
-.pk-root[data-pk-size="narrow"] .pk-layout {
+.pk-root[data-pk-size="narrow"] :is(.pk-layout, .pk-skel-layout) {
     grid-template-columns: minmax(0, 1fr);
 }
 
@@ -4599,8 +4641,6 @@
 }
 
 .pk-skel-layout {
-    display: flex;
-    flex: 1;
     min-width: 0;
 }
 
@@ -4608,7 +4648,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    width: var(--pk-panel-w);
     padding: 16px 14px;
     border-right: 1px solid var(--pk-border);
     background: var(--pk-surface-2);
@@ -4825,10 +4864,6 @@
     }
 }
 
-.pk-toolbar.pk-wrap .pk-grow {
-    display: none;
-}
-
 .pk-search input:focus-visible {
     outline: none;
 }
@@ -4982,9 +5017,21 @@
         margin-bottom: max(3px, calc(var(--pk-target-touch) - 2.4em));
     }
 
-    /* the list scrolls: room above its first row for that row's hit area */
+    /* the list scrolls: room above its first row for that row's hit area, and on its left for the
+       grip's, which reaches 11 px past the row (the margin keeps the rows where they are) */
     .pk-root .pk-field-list {
+        margin-left: -8px;
         padding-top: 6px;
+        padding-left: 8px;
+    }
+
+    /* the drawer's hint says how a finger drags, in place of the generic one */
+    .pk-root .pk-touch-hint {
+        display: block;
+    }
+
+    .pk-root .pk-touch-hint + .pk-hint {
+        display: none;
     }
 
     .pk-root .pk-field :is(.pk-handle, .pk-info, .pk-field-menu, .pk-field-name) {
@@ -5007,9 +5054,10 @@
         overflow: visible;
     }
 
+    /* a pixel more each way: a tap 22 px from its middle, at the hit area's very edge, still reaches it */
     .pk-root .pk-field .pk-handle::after {
-        left: calc(50% - var(--pk-target-touch) / 2);
-        right: calc(50% - var(--pk-target-touch) / 2);
+        left: calc(50% - var(--pk-target-touch) / 2 - 1px);
+        right: calc(50% - var(--pk-target-touch) / 2 - 1px);
     }
 
 }

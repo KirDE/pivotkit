@@ -1,25 +1,26 @@
 // Keyboard, focus and screen reader behaviour (WCAG 2.2 AA): every test here fails without its fix.
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
-import { TEXTS, chipMenu, chips, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
 
 test.describe("keyboard and focus", () => {
     test("collapse and expand from the keyboard keep the focus on the toggle", async ({ page }) => {
         await page.goto("?data=sales");
-        const toggle = page.getByRole("button", { name: "Collapse Central" });
+        const toggle = page.getByRole("button", { name: textOf("collapse", { label: "Central" }) });
         await toggle.focus();
         const before = (await tableRows(page)).length;
         await page.keyboard.press("Enter");
         await expect.poll(async () => (await tableRows(page)).length).toBeLessThan(before);
-        await expect(page.getByRole("button", { name: "Expand Central" })).toBeFocused();
+        await expect(page.getByRole("button", { name: textOf("expand", { label: "Central" }) })).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("button", { name: "Collapse Central" })).toBeFocused();
+        await expect(page.getByRole("button", { name: textOf("collapse", { label: "Central" }) })).toBeFocused();
     });
 
     test("after a chip is removed the focus goes to its neighbour, then to the zone", async ({ page }) => {
         await page.goto("?data=sales");
-        await page.getByRole("button", { name: "Remove Region" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Region" }) }).click();
         await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Country"] .pk-chip-label')).toBeFocused();
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await expect(page.locator('[data-zone="rows"]')).toBeFocused();
         // removing from the chip's menu does the same
         await page.getByTestId("chip-menu-Category").click();
@@ -48,26 +49,49 @@ test.describe("keyboard and focus", () => {
         await handle.focus();
         await page.keyboard.press("Space");
         // it starts in the field list, which is no zone
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Channel is not over a zone.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverNone", { field: "Channel" }));
         await page.keyboard.press("ArrowRight");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Channel is over Rows, at the end.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverEnd", { field: "Channel", zone: TEXTS.zones.rows }));
         await page.keyboard.press("ArrowLeft");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Channel is over Rows, position 2 of 3.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverAt", { field: "Channel", zone: TEXTS.zones.rows, position: 2, count: 3 }));
         await page.keyboard.press("ArrowUp");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Channel is over Columns, at the end.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverEnd", { field: "Channel", zone: TEXTS.zones.cols }));
         await page.keyboard.press("Space");
         await expect.poll(() => chips(page, "cols")).toEqual(["Category", "Channel"]);
         // a chip goes up from Rows to Columns and on to Filters
         const region = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle');
         await region.focus();
         await page.keyboard.press("Space");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Region is over Rows, position 1 of 2.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverAt", { field: "Region", zone: TEXTS.zones.rows, position: 1, count: 2 }));
         await page.keyboard.press("ArrowUp");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Region is over Columns, at the end.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverEnd", { field: "Region", zone: TEXTS.zones.cols }));
         await page.keyboard.press("ArrowUp");
-        await expect(page.locator('[data-testid="drag-status"]')).toHaveText("Region is over Filters, at the end.");
+        await expect(page.locator('[data-testid="drag-status"]')).toHaveText(textOf("dragOverEnd", { field: "Region", zone: TEXTS.zones.filters }));
         await page.keyboard.press("Space");
         await expect.poll(() => chips(page, "filters")).toEqual(["Region"]);
+    });
+
+    test("after a drop to another zone the focus is on the chip there; after a drop on the field list, on the chip at its place or the zone (#1288)", async ({ page }) => {
+        await page.goto("?data=sales");
+        const region = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle');
+        await region.focus();
+        await page.keyboard.press("Space");
+        // the drag has started (its module loads on the focus), then it is over Columns
+        await expect(region).toHaveAttribute("aria-pressed", "true");
+        await page.keyboard.press("ArrowUp");
+        await expect(page.locator('[data-zone="cols"]')).toHaveClass(/pk-over/);
+        await page.keyboard.press("Space");
+        await expect.poll(() => chips(page, "cols")).toEqual(["Category", "Region"]);
+        await expect(page.locator('[data-zone="cols"] .pk-chip[data-chip="Region"] .pk-handle')).toBeFocused();
+        // by mouse on its grip, from Columns to the field list: Region is removed, the chip before it has the focus
+        const grip = (name) => page.locator(`[data-zone="cols"] .pk-chip[data-chip="${name}"] .pk-handle`);
+        await drag(page, grip("Region"), page.locator(".pk-panel"));
+        await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
+        await expect(grip("Category")).toBeFocused();
+        // the last chip of Columns: the zone has it
+        await drag(page, grip("Category"), page.locator(".pk-panel"));
+        await expect.poll(() => chips(page, "cols")).toEqual([]);
+        await expect(page.locator('[data-zone="cols"]')).toBeFocused();
     });
 
     test("a keyboard drag is cancelled when the window is resized or the focus goes to a field outside the report; the keys are the field's again", async ({ page }) => {
@@ -76,23 +100,23 @@ test.describe("keyboard and focus", () => {
         const region = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle');
         await region.focus();
         await page.keyboard.press("Space");
-        await expect(status).toHaveText("Region is over Rows, position 1 of 2.");
+        await expect(status).toHaveText(textOf("dragOverAt", { field: "Region", zone: TEXTS.zones.rows, position: 1, count: 2 }));
         const size = page.viewportSize();
         await page.setViewportSize({ width: size.width - 40, height: size.height });
-        await expect(status).toHaveText("Dragging Region was cancelled.");
+        await expect(status).toHaveText(textOf("dragCancel", { field: "Region" }));
         await page.setViewportSize(size);
         // the resize event of the size back comes with the next frame
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         // again, then a text field of the page takes the focus
         await region.focus();
         await page.keyboard.press("Space");
-        await expect(status).toHaveText("Region is over Rows, position 1 of 2.");
+        await expect(status).toHaveText(textOf("dragOverAt", { field: "Region", zone: TEXTS.zones.rows, position: 1, count: 2 }));
         await page.evaluate(() => {
             const input = Object.assign(document.createElement("input"), { id: "outside" });
             document.body.prepend(input);
             input.focus();
         });
-        await expect(status).toHaveText("Dragging Region was cancelled.");
+        await expect(status).toHaveText(textOf("dragCancel", { field: "Region" }));
         await page.keyboard.press("ArrowRight");
         await page.keyboard.type("ab");
         await page.keyboard.press("ArrowLeft");
@@ -115,9 +139,9 @@ test.describe("keyboard and focus", () => {
         });
         await region.focus();
         await page.keyboard.press("Space");
-        await expect(status).toHaveText("Region is over Rows, position 1 of 2.");
+        await expect(status).toHaveText(textOf("dragOverAt", { field: "Region", zone: TEXTS.zones.rows, position: 1, count: 2 }));
         await page.locator("#empty").click();
-        await expect(status).toHaveText("Dragging Region was cancelled.");
+        await expect(status).toHaveText(textOf("dragCancel", { field: "Region" }));
         await page.evaluate(() => (window.seen = []));
         await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Space");
@@ -125,9 +149,9 @@ test.describe("keyboard and focus", () => {
         // again, then the focus goes to the page itself without a press
         await region.focus();
         await page.keyboard.press("Space");
-        await expect(status).toHaveText("Region is over Rows, position 1 of 2.");
+        await expect(status).toHaveText(textOf("dragOverAt", { field: "Region", zone: TEXTS.zones.rows, position: 1, count: 2 }));
         await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
-        await expect(status).toHaveText("Dragging Region was cancelled.");
+        await expect(status).toHaveText(textOf("dragCancel", { field: "Region" }));
         await page.evaluate(() => (window.seen = []));
         await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Space");
@@ -140,7 +164,7 @@ test.describe("keyboard and focus", () => {
         const cell = page.locator('[data-testid="pivot-table"] td.pk-clickable').first();
         await cell.click();
         const panel = page.getByTestId("drill-panel");
-        await expect(panel.getByRole("button", { name: "Close" })).toBeFocused();
+        await expect(panel.getByRole("button", { name: TEXTS.close })).toBeFocused();
         for (let i = 0; i < 4; i++) {
             await page.keyboard.press("Tab");
             expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
@@ -194,7 +218,7 @@ test.describe("keyboard and focus", () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto("?data=sales");
         await page.getByTestId("show-fields").click();
-        const drawer = page.getByRole("dialog", { name: "Field list" });
+        const drawer = page.getByRole("dialog", { name: TEXTS.panel });
         await expect(drawer).toBeVisible();
         await expect(drawer.getByRole("searchbox")).toBeFocused();
         await page.keyboard.press("Escape");
@@ -207,8 +231,8 @@ test.describe("names, roles and sizes", () => {
     test("Table | Chart are toggle buttons; the table has a name and a described hint", async ({ page }) => {
         await page.goto("?data=sales");
         await expect(page.getByRole("radio")).toHaveCount(0);
-        await expect(page.getByRole("tab", { name: "Table" })).toHaveAttribute("aria-selected", "true");
-        const table = page.getByRole("table", { name: "Pivot table" });
+        await expect(page.getByRole("tab", { name: TEXTS.table })).toHaveAttribute("aria-selected", "true");
+        const table = page.getByRole("table", { name: TEXTS.tableName });
         await expect(table).toBeVisible();
         const hint = await table.getAttribute("aria-describedby");
         await expect(page.locator(`[id="${hint}"]`)).toContainText("press Enter");
@@ -239,7 +263,7 @@ test.describe("names, roles and sizes", () => {
         await expect(fresh).toHaveAccessibleDescription(TEXTS.newHint);
         await page.keyboard.press("Escape");
         // after a change Reset is on: what it does
-        await page.getByRole("button", { name: "Remove Region" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Region" }) }).click();
         const resetOn = await startOver(page, "reset");
         await expect(resetOn).not.toHaveAttribute("aria-disabled", "true");
         await expect(resetOn).toHaveAccessibleName(TEXTS.reset);
@@ -265,9 +289,9 @@ test.describe("names, roles and sizes", () => {
         await page.goto("?data=tickets");
         const field = (name) => page.locator(`.pk-field[data-field="${name}"] .pk-field-name`);
         await expect(field("Priority")).toHaveAccessibleName("Priority, in Columns");
-        await expect(field("Priority")).toHaveAccessibleDescription("Move to Rows");
-        await expect(field("Status")).toHaveAccessibleDescription("Add to Rows");
-        await expect(field("Lead hours")).toHaveAccessibleDescription("Add to Values");
+        await expect(field("Priority")).toHaveAccessibleDescription(textOf("moveTo", { zone: TEXTS.zones.rows }));
+        await expect(field("Status")).toHaveAccessibleDescription(textOf("addTo", { zone: TEXTS.zones.rows }));
+        await expect(field("Lead hours")).toHaveAccessibleDescription(textOf("addTo", { zone: TEXTS.zones.values }));
         await field("Priority").click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Team", "Priority"]);
         await expect.poll(() => chips(page, "cols")).toEqual([]);
@@ -277,7 +301,7 @@ test.describe("names, roles and sizes", () => {
         await field("Priority").click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Team", "Priority"]);
         // the click is not lost in silence: the status line says why nothing moved
-        await expect(page.locator(".pk-toasts")).toContainText("Priority is already in Rows");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("alreadyIn", { field: "Priority", zone: TEXTS.zones.rows }));
     });
 
     test("Enter on a number in Values adds no second value; its menu does, as Add to Values again", async ({ page }) => {
@@ -291,13 +315,13 @@ test.describe("names, roles and sizes", () => {
         // pressed again and again: nothing piles up, the status line says where the field is
         await page.keyboard.press("Enter");
         await page.keyboard.press("Enter");
-        await expect(page.locator(".pk-toasts")).toContainText("Lead hours is already in Values");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("alreadyIn", { field: "Lead hours", zone: TEXTS.zones.values }));
         expect(await chips(page, "values")).toEqual(["Count of Ticket", "Average of Lead hours"]);
         await expect(field).toBeFocused();
         // a second value of the same field is a choice of its own, in the field's menu
         await page.getByTestId("field-menu-Lead hours").click();
-        await expect(page.getByRole("menuitem", { name: "Add to Values", exact: true })).toHaveCount(0);
-        await page.getByRole("menuitem", { name: "Add to Values again" }).click();
+        await expect(page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.values }), exact: true })).toHaveCount(0);
+        await page.getByRole("menuitem", { name: textOf("addAgain", { zone: TEXTS.zones.values }) }).click();
         // the second one is told apart by its number
         await expect.poll(() => chips(page, "values")).toEqual(["Count of Ticket", "Average of Lead hours", "Average of Lead hours (2)"]);
     });
@@ -324,7 +348,7 @@ test.describe("names, roles and sizes", () => {
     test("the chart has a text alternative with its numbers", async ({ page }) => {
         await page.goto("?data=sales");
         await page.getByTestId("show-chart").click();
-        const chart = page.getByRole("img", { name: "Chart" });
+        const chart = page.getByRole("img", { name: TEXTS.chart });
         await expect(chart).toBeVisible();
         const id = await chart.getAttribute("aria-describedby");
         const text = await page.locator(`[id="${id}"]`).textContent();
@@ -342,7 +366,7 @@ test.describe("notes", () => {
         await expect(page.locator(".pk-toast")).toHaveCount(0);
         await page.keyboard.press("ControlOrMeta+z");
         const toast = page.locator(".pk-toast");
-        await expect(toast).toHaveText(/Undone: Channel added to Rows/);
+        await expect(toast).toContainText(textOf("toastUndone", { step: fill(TEXTS.steps.added, { field: "Channel", zone: TEXTS.zones.rows }) }));
         // in view, at the bottom edge of what is on screen of the report; with the report's end on
         // screen, under the table
         await expect(toast).toBeInViewport({ ratio: 1 });
@@ -357,6 +381,38 @@ test.describe("notes", () => {
         await page.mouse.move(0, 0);
         await page.clock.fastForward(SHOWN_MS);
         await expect(toast).toHaveCount(0);
+    });
+
+    test("a removal is announced once, without its Undo; after Undo only the new note is (#1292)", async ({ page }) => {
+        await page.goto("?data=sales");
+        await page.locator('[data-testid="pivot-table"]').waitFor();
+        // what the report's live regions hold now, each region's text
+        const spoken = () => page.locator(".pk-root").evaluate((root) => [...root.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].map((el) => el.textContent.trim()).filter(Boolean));
+        const removed = textOf("toastRemoved", { field: "Category" });
+        await drag(page, page.locator('[data-zone="cols"] .pk-chip[data-chip="Category"]'), page.locator(".pk-panel"));
+        await expect.poll(() => chips(page, "cols")).toEqual([]);
+        // on screen: the note with its Undo
+        const note = page.locator(".pk-toast").filter({ hasText: removed });
+        await expect(note.getByRole("button", { name: TEXTS.undo })).toBeVisible();
+        // read out: once, the note's words alone
+        await expect.poll(spoken).toContain(removed);
+        expect((await spoken()).filter((text) => text.includes(removed))).toEqual([removed]);
+        await note.getByRole("button", { name: TEXTS.undo }).click();
+        await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
+        const undone = textOf("toastUndone", { step: removed });
+        await expect.poll(spoken).toContain(undone);
+        expect((await spoken()).filter((text) => text.includes(removed))).toEqual([undone]);
+    });
+
+    test("an error note is said once, through an alert (#1292)", async ({ page }) => {
+        await page.goto("?data=sales#pivot-playground=1.broken");
+        const damaged = TEXTS.viewFailed.badLink;
+        await expect(page.locator(".pk-toast").filter({ hasText: damaged })).toBeVisible();
+        const alerts = () => page.locator(".pk-root").evaluate((root) => [...root.querySelectorAll('[role="alert"]')].map((el) => el.textContent.trim()).filter(Boolean));
+        await expect.poll(alerts).toEqual([damaged]);
+        // not also in a polite region: said once
+        const polite = await page.locator(".pk-root").evaluate((root) => [...root.querySelectorAll('[role="status"], [aria-live="polite"]')].map((el) => el.textContent.trim()));
+        expect(polite.filter((text) => text.includes(damaged))).toEqual([]);
     });
 });
 

@@ -166,6 +166,7 @@ test("the file flags are pivotkit-server's FILE_FLAGS: in pivotkit-mcp's table, 
     }
 });
 
+// Holes one review found (they lived in findings.test.js): each test from here on failed before its fix.
 test("the output directory may not lie inside an allowed directory (the model would read what it was not shown)", async () => {
     const dir = workspace();
     await assert.rejects(createMcpContext({ files: { allowDirs: ["data"] }, output: { dir: "data" }, baseDir: dir }), /output.dir: lies inside a directory of files.allowDirs/);

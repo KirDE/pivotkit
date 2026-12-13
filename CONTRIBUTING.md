@@ -70,8 +70,11 @@ Then, depending on what you changed:
 | a package's files, exports or `package.json` | `npm run pack:check` |
 
 Locally, run the browser specs your change touches, in Chromium. After the push, CI runs every
-package's tests, every spec in Chromium, Firefox and WebKit, and the node, cli and server tests on
-Windows and macOS. Run more locally only to reproduce a CI job that failed:
+package's tests and the node, cli and server tests on Windows and macOS; once the unit tests pass,
+every spec in Chromium, unless the change touches only docs, Markdown or the Angular example. Main
+runs them in Firefox and WebKit too; when a pull request needs that before the merge, a maintainer
+adds the label `full-browser` and re-runs the workflow. Run more locally only to reproduce a
+CI job that failed:
 
 ```bash
 npm run test:browser -- tests/browser/<spec> --project=chromium   # builds the playground, then the spec
@@ -137,6 +140,9 @@ After `uvx zensical@<version> build --strict`, `node scripts/check-readme-links.
 ## Dependencies
 
 - Check the licence of every library you add. It must be permissive and free for companies.
+  The one exception: the devDependency `sharp` writes the README's GIF (`scripts/docs-clips.js`) and
+  brings libvips, prebuilt under LGPL-3.0-or-later. It runs only where the clips are recorded and is
+  never shipped with a package.
 - Check that it is maintained: its last release, whether its repository is archived, whether npm
   marks it deprecated, and whether a successor is announced. Maintainers check the same for every
   dependency in each release round ([RELEASING.md](RELEASING.md#2-prepare-one-pull-request)).

@@ -6,6 +6,8 @@ import { encode, linkParam, toViewFile, viewFileText } from "pivotkit-core";
 import { decodeViewLink, encodeViewLink } from "pivotkit-core/link";
 import { CHART_OPTIONS_CAPS, cleanChartOptions, mergeChartOptions } from "../src/chart-options.js";
 import { LABELS } from "../src/labels.js";
+import { readLink } from "../src/link-open.js";
+import { shareActions } from "../src/share-actions.js";
 // the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
 import "../src/deferred.js";
 import { VIEW_TEXT_MAX, loadCheck, readLinkParam, readStoredView, shareBase, viewFromObject, viewFromText, viewStorageName, withLinkParam, writeStoredView } from "../src/share.js";
@@ -112,6 +114,24 @@ test("a view file loads with its envelope; a newer format asks to update the app
     assert.equal(newer.failed, "newer");
     assert.match(LABELS.en.viewFailed.newer, /Update the application to open it/);
     assert.match(LABELS.de.viewFailed.newer, /Zum Öffnen die Anwendung aktualisieren/);
+});
+
+test("a link as the report reads it: damaged, newer, for other data, for this data (readLink, #854)", () => {
+    const report = { encoded: data, limits: undefined, labels: LABELS.en, sourceId: "sales", sources: [{ id: "weather", name: "Weather" }] };
+    assert.deepEqual(readLink("not a link", report), { failed: "badLink" });
+    assert.deepEqual(readLink("", report), { failed: "badLink" });
+    assert.deepEqual(readLink(encodeViewLink({ format: "pivotkit-view", formatVersion: 3, view: { rows: ["Region"] } }), report), { failed: "newer" });
+    // a link made for this data opens at once
+    const own = readLink(encodeViewLink(toViewFile({ rows: ["Region"] }, { source: { id: "sales" }, data })), report);
+    assert.equal(own.failed, null);
+    assert.deepEqual(own.failed === null && own.loaded.view?.rows, ["Region"]);
+    assert.equal(own.failed === null && own.check, null);
+    // one made for other data asks first, and offers the host's source it was made for
+    const other = encode([{ Region: "North", Country: "DE", Units: 3 }]);
+    const file = toViewFile({ rows: ["Region", "Country"], values: [{ field: "Units", agg: "sum" }] }, { source: { id: "weather", name: "Weather" }, data: other });
+    const asks = readLink(encodeViewLink(file), report);
+    assert.equal(asks.failed, null);
+    assert.deepEqual(asks.failed === null && asks.check, { lines: ["It was made for “Weather”.", "Fields this data does not have: “Country”."], switchTo: { id: "weather", name: "Weather" } });
 });
 
 test("a view for other data asks first: its source, the fields this data does not have, another type", () => {
@@ -230,4 +250,25 @@ test("a view from outside (link, file, pasted JSON, the tab's) keeps at most 50 
     assert.deepEqual(loaded.issues.map((i) => i.code), ["tooMany"]);
     assert.equal(viewFromObject(many, sales, { limits: { filters: 5 } }).view?.filters.length, 5);
     assert.equal(viewFromText(JSON.stringify(many), sales, { limits: { filters: 500 } }).view?.filters.length, 50);
+});
+
+test("Download view names the file after a loaded file without its extension, a source by its own name (#1389)", () => {
+    /** the name Download view gives the file, taken from onExport, which keeps it from the download */
+    const downloaded = (ctx) => {
+        let name = null;
+        const onExport = (file) => {
+            name = file.fileName;
+            return false;
+        };
+        shareActions({ view: { rows: ["Region"] }, viewName: null, sourceId: undefined, sourceName: undefined, loadedName: null, encoded: data, fileName: "pivot", onExport, announce: () => {}, ...ctx }, LABELS).download();
+        return name;
+    };
+    assert.equal(downloaded({ sourceName: "quarter.csv", loadedName: "quarter.csv" }), "quarter.pivotkit.json");
+    // a source's own name is no file name: "orders.v2" keeps its "v2"
+    assert.equal(downloaded({ sourceName: "orders.v2" }), "orders-v2.pivotkit.json");
+    // the view's name comes first, and a file of only an extension falls back to the host's fileName
+    assert.equal(downloaded({ viewName: "Tickets.2024", sourceName: "quarter.csv", loadedName: "quarter.csv" }), "tickets-2024.pivotkit.json");
+    assert.equal(downloaded({ sourceName: ".csv", loadedName: ".csv" }), "pivot.pivotkit.json");
+    // a name with no Latin letter or digit left would be "view", like every such file: the host's fileName
+    assert.equal(downloaded({ sourceName: "報告.csv", loadedName: "報告.csv" }), "pivot.pivotkit.json");
 });

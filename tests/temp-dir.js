@@ -106,6 +106,22 @@ function running(pid) {
 }
 
 /**
+ * The process id in a directory's name of this host, 0 for a name without one.
+ * @param {string} name
+ */
+const ownerOf = (name) => Number(OWNER.exec(name)?.[1] ?? 0);
+
+/**
+ * Whether another process of this host that is still running made the directory: a nested test run
+ * of the same id must leave it alone (#1077).
+ * @param {string} name
+ */
+export function liveOwner(name) {
+    const pid = ownerOf(name);
+    return pid !== 0 && pid !== process.pid && running(pid);
+}
+
+/**
  * Removes the directories whose process is gone without removing them (SIGKILL, a crash), of any
  * run. A directory of a running process stays, and so does one without a process id in its name.
  * @param {string} [dir] the temporary directory to look in
@@ -114,7 +130,7 @@ export function removeOrphans(dir = tempRoot()) {
     /** @type {string[]} */
     const removed = [];
     for (const name of tempDirNames(dir)) {
-        const pid = Number(OWNER.exec(name)?.[1] ?? 0);
+        const pid = ownerOf(name);
         if (pid === 0 || pid === process.pid || running(pid)) continue;
         // gone already: its process removed it at its end, after the listing (no killed process's)
         if (!lstatSync(join(dir, name), { throwIfNoEntry: false })) continue;

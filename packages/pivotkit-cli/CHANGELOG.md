@@ -6,14 +6,37 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.15.0` (was `^0.14.0`), `pivotkit-node` `^0.6.0` (was `^0.5.1`),
+  `pivotkit-report` `^0.11.0` (was `^0.10.0`) and `pivotkit-xlsx` `^0.12.0` (was `^0.11.0`).
+- **Breaking:** `pivotkit render` and the other commands that print a pivot sort a text field of month or day
+  names, such as a `Month` column of "Jan" to "Jun", in calendar order when the view does not sort
+  it, from pivotkit-core. `{ "field": "Month", "by": "label" }` in the view keeps A to Z
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
+
+### Fixed
+
+- `describe --suggest` names the view file in its `next:` line after the data file's name without
+  its extension, by pivotkit-core's `withoutExtension`: `orders v2.5 final` read with
+  `--data-format csv` gives `orders v2.5 final.pivotkit.json` (was `orders v2.pivotkit.json`).
+  `報告.csv` gives `報告.pivotkit.json`, and a name with nothing left (`.csv`) `draft.pivotkit.json`
+  ([#1393](https://github.com/eizedev/pivotkit/issues/1393)).
+
+## [0.10.1] - 2026-12-12
+
 ### Fixed
 
 - Remote mode passes on a failed connection's code of up to 64 characters (was 41) as `--json`'s
   error code, so OpenSSL's longer ones, such as `ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC`, are
-  no longer `NETWORK` ([#738](https://github.com/eizedev/pivotkit/issues/738)).
+  no longer `NETWORK` ([#738](https://github.com/eizedev/pivotkit/issues/738),
+  [#1322](https://github.com/eizedev/pivotkit/pull/1322), thanks @KirDE).
 - `--data-format` takes `tsv` and `txt`, so tab-separated data from stdin can be named, as `--data`
   reads `.tsv` and `.txt` files. The help and the messages list the same formats
-  ([#870](https://github.com/eizedev/pivotkit/issues/870)).
+  ([#870](https://github.com/eizedev/pivotkit/issues/870),
+  [#1304](https://github.com/eizedev/pivotkit/pull/1304), thanks @KirDE).
 
 ## [0.10.0] - 2026-12-10
 
@@ -388,7 +411,9 @@ First release.
   usage error instead of HTML in a `.pdf`.
 - An option that does nothing in the chosen format (`--width` with `csv`) is a warning `ignoredOption`.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.10.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.11.0...HEAD
+[0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.10.1...pivotkit-cli@0.11.0
+[0.10.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.10.0...pivotkit-cli@0.10.1
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.9.0...pivotkit-cli@0.10.0
 [0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.8.1...pivotkit-cli@0.9.0
 [0.8.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.8.0...pivotkit-cli@0.8.1

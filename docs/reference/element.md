@@ -38,6 +38,26 @@ the URL, or host `dist/` yourself, instead of relying on SRI.
 The bundle targets ES2022 in Chrome 111, Firefox 113 and Safari 16.4 or later (`target` in
 pivotkit-react's `build.js`). pivotkit does not support older browsers.
 
+## Serving `dist/` { #serving }
+
+Serve `dist/` compressed, with gzip or Brotli: the first load and what loads right after it shrink to about a third ([sizes](#bundle-size)). For caching:
+
+- The files in `dist/chunks/` carry a hash of their content in their names, so they can be cached for
+  long, for example `Cache-Control: public, max-age=31536000, immutable`.
+- `index.js`, `element.js` and `import-worker.js` keep their names from version to version. Have the
+  browser check them on each load (`Cache-Control: no-cache`), or serve each version under a path of
+  its own, such as `/pivotkit-element/<version>/`, where every file can be cached for long.
+
+On an upgrade, a page that is still open keeps the old `index.js` and loads the old version's chunks:
+
+- **A path per version** (recommended): put the new `dist/` beside the old one and change the
+  page's script URL. Pages already open go on with the old version; delete it once no page uses it.
+- **In place**: copy the new `dist/chunks/` in first, then `index.js`, `element.js` and
+  `import-worker.js`, and keep the old chunks until the pages opened before are reloaded. A `dist/`
+  replaced as a whole breaks the parts such a page loads later, until it is reloaded.
+- With `allow-import`, use a path per version: `import-worker.js` has no hash, so a page open from
+  before would start the new version's worker.
+
 ## Properties and attributes
 
 | Property | Attribute | Type | Default | What |
@@ -69,10 +89,10 @@ pivotkit-react's `build.js`). pivotkit does not support older browsers.
 | `fieldInfo` | `field-info` | `"on"` or `"off"` |  | `"on"` or `"off"` decides the "i" of the field descriptions. Unset, the user's "Show explanations" in More decides. Screen readers keep the descriptions. |
 | `zoneInfo` | `zone-info` | `"on"` or `"off"` |  | The same for the "i" next to the zone titles. |
 | `settingInfo` | `setting-info` | `"on"` or `"off"` |  | The same for the "i" next to the settings that need explaining ("Show explanations"). |
-| `help` | `help` | `boolean` or `"more"` | `true` | The help **How do I…?**: its button after More and its entry in More. `"more"`: the entry in More only. `"false"`: none, and More keeps Help with the tips' switches and the keyboard shortcuts. As the React prop [`help`](react-layout.md#help). |
+| `help` | `help` | `boolean` or `"more"` | `true` | The help **How do I…?**: its button after More and its entry in More. `"more"`: the entry in More only. `"false"`: none, and More keeps Help with the tips' switches and the keyboard shortcuts. As the React prop [`help`](help.md). |
 | `docsUrl` | `docs-url` | `string`, `false` or a function | the pivotkit docs | Where the help's "Read more in the docs" links go: a base URL (the page's path and anchor follow it), `"false"` for none, or as a property a function of the topic's id that returns the URL, `undefined` for that question's default link, or `null` for none. An own question's `docs` wins over it. |
-| `helpLink` | `help-link` | `string`, `false` or `{ url?, text? }` | `docs-url`'s base | The link to the documentation below the help's list: an address, `"false"` for none, or as a property `{ url, text }` with a text of its own. Without it, it follows `docs-url`. As the React prop [`helpLink`](react-layout.md#help). |
-| `helpTopics` |  | `{ builtIn?, own? }` | every built-in question | The help's questions: `builtIn` `true`, `false` or a list of ids, `own` the page's own questions, listed first. An own question's `show: { target, text? }` gives it Show me, which rings the page's element with the id `target`: in the page around the element, or in the shadow root that holds it, not in another shadow root ([the rule](react-layout.md#help)). As the React prop [`helpTopics`](react-layout.md#help). |
+| `helpLink` | `help-link` | `string`, `false` or `{ url?, text? }` | `docs-url`'s base | The link to the documentation below the help's list: an address, `"false"` for none, or as a property `{ url, text }` with a text of its own. Without it, it follows `docs-url`. As the React prop [`helpLink`](help.md). |
+| `helpTopics` |  | `{ builtIn?, own? }` | every built-in question | The help's questions: `builtIn` `true`, `false` or a list of ids, `own` the page's own questions, listed first. An own question's `show: { target, text? }` gives it Show me, which rings the page's element with the id `target`: in the page around the element, or in the shadow root that holds it, not in another shadow root ([the rule](help.md)). As the React prop [`helpTopics`](help.md). |
 | `sourceId` | `source-id` | `string` |  | The id of the data shown ("sales"): it goes into the [view files](view-file.md) and links the report shares, and a view made for another source asks before it loads ([Sharing](../concepts/sharing.md#the-source-of-a-view-for-developers)). [More](#prop-sourceid) |
 | `sourceName` | `source-name` | `string` |  | The name of the data for people ("Sales 2026"), with `source-id`. |
 | `schemaUrl` | `schema-url` | `string` |  | The `$schema` of the view files the report writes: a URL (a self-hosted copy of the schema), `""` for none. Unset: pivotkit's published schema. |
@@ -527,7 +547,7 @@ much they check:
 
 ## Bundle size
 
-The table shows what a page loads. CI measured it on 2026-12-10 with `npm run size -w pivotkit-element`
+The table shows what a page loads. CI measured it on 2026-12-13 with `npm run size -w pivotkit-element`
 on one Node 24 release, `SIZE_NODE` in `build.js`, esbuild 0.28.2 and gzip level 9 per file. Sizes
 add up per group. They are approximate and change with every dependency update.
 
@@ -540,20 +560,21 @@ CI fails when a group is over `SIZE_BUDGET_KIB` in `build.js`:
 
 | Loaded | Files | Size | gzip |
 | --- | ---: | ---: | ---: |
-| First (`index.js` and its static imports: React, ReactDOM, pivotkit-react, pivotkit-core, the styles the first render uses) | 17 | 509 KiB | 170.4 KiB |
-| Before the first render of a German report only (the German texts of the first render) | 1 | 18 KiB | 6.2 KiB |
+| First (`index.js` and its static imports: React, ReactDOM, pivotkit-react, pivotkit-core, the styles the first render uses) | 17 | 514 KiB | 172.2 KiB |
+| Before the first render of a German report only (the German texts of the first render) | 1 | 18 KiB | 6.3 KiB |
 | Right after the first render (the tips' table) | 1 | 4 KiB | 1.6 KiB |
-| On the first pointer over, press on or focus of a field, chip or header (drag and drop's library, @dnd-kit) | 1 | 96 KiB | 32.1 KiB |
+| On the first pointer over, press on or focus of a field, chip or header (drag and drop's library, @dnd-kit) | 1 | 98 KiB | 32.6 KiB |
 | On the first chart (ECharts with bar, line, pie (also the donut), heatmap, treemap, the components they use, the title, the zoom slider, the reference lines' markLine and the high and low points' markPoint among them, the canvas renderer, pivotkit-core's ECharts option and the layout of the chart's labels) | 5 | 766 KiB | 264.5 KiB |
-| On the first export or copy (pivotkit-core's export, and fflate as a chunk it shares with the link; the Export menu and the drill-down's start loading it when they open) | 4 | 32 KiB | 14 KiB |
+| On the first export or copy (pivotkit-core's export, and fflate as a chunk it shares with the link; the Export menu and the drill-down's start loading it when they open) | 4 | 32 KiB | 13.7 KiB |
 | On the first HTML report, chart as SVG or print, and when Print is pointed at or focused (pivotkit-report, ECharts' SVG renderer and pivotkit-core's view description, beyond the chart group) | 3 | 77 KiB | 30.2 KiB |
-| On the first shared link, Copy link or loaded link (pivotkit-core's link with fflate) | 2 | 15 KiB | 7 KiB |
-| Right after the first render (the menus' panels with their levels, the Filter level with its summary, quick choices, items and rules, the Export menu, the drill-down's panel and its table, sharing's copy, download and load, the English texts and the style rules only they use) | 6 | 194 KiB | 63.6 KiB |
+| On the first shared link, Copy link or loaded link (pivotkit-core's link with fflate) | 2 | 15 KiB | 7.4 KiB |
+| Right after the first render (the menus' panels with their levels, the Filter level with its summary, quick choices, items and rules, the Export menu, the drill-down's panel and its table, sharing's copy, download and load, the English texts and the style rules only they use) | 6 | 195 KiB | 64 KiB |
 | With the menus, for a German report only (the menus' German texts) | 1 | 26 KiB | 9 KiB |
-| When a view has unused parts (their plain words: English, and German for a German report) | 2 | 18 KiB | 6 KiB |
+| When a view has unused parts (their plain words: English, and German for a German report) | 2 | 18 KiB | 6.2 KiB |
 | With `allow-import`, on the first use of the Data menu, a drop, a paste or the empty report's Load data… (the import UI with its English and German texts, pivotkit-core's readers) | 6 | 64 KiB | 25.3 KiB |
 | With `allow-import`, the worker of a CSV or JSON file (`dist/import-worker.js`, one file; measured on a local build, as CI does not print it) | 1 | 30 KiB | 12 KiB |
 | With `server-url`, before the first read (the rows' state, the network code, the states with their English and German texts) | 1 | 25 KiB | 8.4 KiB |
+| Total of the first load and the two groups right after the first render | 24 | 713 KiB | 237.8 KiB |
 
 A page that copies `dist/` by hand deploys all of it, `dist/chunks/` included:
 

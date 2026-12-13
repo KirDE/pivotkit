@@ -49,10 +49,10 @@ Installation and a first example are in [Getting started with React](../getting-
 | `fileName` | `string` | `"pivot"` | Name of exported files, without the extension; path separators and characters a file system refuses are replaced. |
 | `onExport` | `({ kind, fileName, blob, text, rows }) => unknown` |  | Every exported file before it is downloaded, and every copy before it goes on the clipboard; returning `false` skips it. [More](#prop-onexport) |
 | `tips` | `"on"` or `"off"` or `string` or `string[]` | `"on"` | The [tips](#tips) above the result: `"on"`, `"off"` (none, and no switch in More), or the ids of the tips allowed, as an array or a comma-separated text. |
-| `help` | `boolean` or `"more"` | `true` | The help **How do I…?**: its button after More and its entry in More, only the entry (`"more"`), or none (`false`). [More](react-layout.md#help) |
-| `docsUrl` | `string`, `(topic) => string \| null \| undefined` or `false` | the pivotkit docs | Where the help's links go. [More](react-layout.md#help) |
-| `helpLink` | `string`, `{ url?, text? }` or `false` | `docsUrl`'s base | The link to the documentation below the help's list. [More](react-layout.md#help) |
-| `helpTopics` | `{ builtIn?, own? }` | every built-in question | The help's built-in questions to list, and the host's own. [More](react-layout.md#help) |
+| `help` | `boolean` or `"more"` | `true` | The help **How do I…?**: its button after More and its entry in More, only the entry (`"more"`), or none (`false`). [More](help.md) |
+| `docsUrl` | `string`, `(topic) => string \| null \| undefined` or `false` | the pivotkit docs | Where the help's links go. [More](help.md) |
+| `helpLink` | `string`, `{ url?, text? }` or `false` | `docsUrl`'s base | The link to the documentation below the help's list. [More](help.md) |
+| `helpTopics` | `{ builtIn?, own? }` | every built-in question | The help's built-in questions to list, and the host's own. [More](help.md) |
 | `storageKey` | `string` |  | Remembers the dismissed tips and the help switches in the browser's `localStorage` under `pivotkit:tips:<storageKey>`. [More](#prop-storagekey) |
 | `dismissedTips` | `string[]` |  | Dismissed tip ids from the host's own storage. [More](#prop-dismissedtips) |
 | `onTipDismiss` | `({ id, dismissed }) => void` |  | Every change of the dismissed tips, with the whole list to store and pass back as `dismissedTips`. [More](#prop-ontipdismiss) |
@@ -221,11 +221,10 @@ Settings per field, by key:
   user chose behaves the same way.
 - `drillFormat`: formats the field's own values in the drill-down, else `format` does. `"text"` shows
   a numeric identifier as it is (40072, not 40,072). `"date"` shows a date without its time.
-- `order`: the field's own order of items (`["Spring", "Summer", "Autumn", "Winter"]`). The report
-  sorts the field in this order when it is placed on Rows or Columns. The view gets a `custom` sort,
-  so a template keeps it. A field on Rows or Columns of a view or template without a sort entry for
-  it is sorted this way too. The field's menu offers "Custom order" and "Custom order, reversed".
-  "A to Z" stays a sort entry of its own. Items not listed follow by label.
+- `order`: the field's own order of items (`["Spring", "Summer", "Autumn", "Winter"]`). It wins over
+  the calendar order of month or day names. The report sorts the field in it on Rows or Columns, also
+  in a view or template without a sort entry for it, as a `custom` sort of the view, so a template
+  keeps it. [Sorting in a view](../concepts/filters.md#sorting) says what the field's menu then offers.
 - `label`, `description`, `href` and `type`: the field's display name, its description behind an
   "i", a "Learn more" link (https) and its column type. [Field descriptions and
   names](../concepts/fields.md) says what the report does with each, and how pivotkit-core's
@@ -425,7 +424,7 @@ Dismissed tip ids from the host's own storage. Five entries are switches:
 
 - `"*"`: the user switched all tips off. `"-explanations"`: "Show explanations" off.
 - `"-fields"`: the field list collapsed to the rail, without [`fieldList`](#prop-fieldlist).
-- `"-help"`: the help's button out of the toolbar, `"-help-noted"`: its note on More was shown ([`help`](react-layout.md#help)).
+- `"-help"`: the help's button out of the toolbar, `"-help-noted"`: its note on More was shown ([`help`](help.md)).
 
 The report drops entries of other shapes: `"open:<section>"` and `"closed:<section>"`, of the menu
 sections that folded before. A new list replaces the report's. The report compares lists by value.
@@ -730,7 +729,7 @@ result, the most important first.
   reaches the x, and the focus then goes to the next tip.
 
 More has "Show tips", "Show explanations" and "Show dismissed tips again". A screen reader hears
-new notes through a polite live region.
+new tips through a polite live region.
 
 The notes, in the order the report shows them, and when:
 
@@ -814,6 +813,8 @@ folder of assets) deploys the whole `dist/` folder.
 
 - Without `dist/menus.js` and `dist/chunks/`, the report works, but its menus say "This menu could
   not be loaded." with **Try again**.
+- Without `dist/echarts.js` and `dist/chunks/`, tables and menus work, but a chart says "The chart
+  could not be loaded." with **Try again**.
 - Without `dist/menu-texts-de.js`, a German report's menus open in English and work. The same
   happens when the file cannot load: offline, or a Content-Security-Policy that blocks it. The next
   menu that opens tries the German texts again.
