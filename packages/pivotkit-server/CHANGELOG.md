@@ -6,6 +6,16 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ## [Unreleased]
 
+### Fixed
+
+- A report whose name ends with the format's extension no longer gets that extension twice: data sent
+  as `sales.csv`, or a source titled so, written as CSV is stored as `sales.pivotkit-out.csv` and
+  downloaded as `sales.csv`, not `sales.csv.csv`; its MCP `resource_link` has the title `sales`. As
+  Excel it is still `sales.csv.xlsx`, and a name keeps its dots otherwise. This comes from
+  pivotkit-report 0.11.1; the MCP tool `render_view` describes it in its `name` input, so clients
+  that keep the tool list reconnect once
+  ([#1417](https://github.com/eizedev/pivotkit/issues/1417)).
+
 ## [0.11.0] - 2026-12-13
 
 ### Changed
