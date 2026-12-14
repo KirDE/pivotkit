@@ -121,13 +121,17 @@ claude plugin update pivotkit-mcp@pivotkit
 
 ## What changed { #changes }
 
-### In the next release { #next }
+### From 0.17.0 to 0.17.1 { #from-0-17-0 }
 
-These changes are on `main` and come with the next release.
+A patch round: pivotkit-react and pivotkit-element 0.17.1, pivotkit-report, pivotkit-cli,
+pivotkit-server and pivotkit-mcp 0.11.1, pivotkit-node 0.6.1. pivotkit-core and pivotkit-xlsx stay.
+The table lists the changes that need an action. The packages' changelogs list the fixes.
 
 | Change | Applies to you when | Action |
 | --- | --- | --- |
-| A report's name that ends with the extension of its format does not get it twice: data sent as `sales.csv` and written as CSV is stored as `sales.pivotkit-out.csv` and downloaded as `sales.csv` (0.17.0: `sales.csv.csv`). `render_view`'s `name` input says so in its description | you use pivotkit-mcp or pivotkit-server's MCP route with a client that keeps the tool list it read | reconnect the client once, so it reads the new description |
+| In pivotkit-report's operations, which pivotkit-server's REST service and MCP tools and pivotkit-mcp run, a report's name that ends with the extension of its format does not get it twice: data sent as `sales.csv` and written as CSV is stored as `sales.pivotkit-out.csv` and downloaded as `sales.csv` (0.17.0: `sales.csv.csv`). `render_view`'s `name` input says so in its description. The React export still adds it twice ([#1420](https://github.com/eizedev/pivotkit/issues/1420)) | you use pivotkit-mcp or pivotkit-server's MCP route with a client that keeps the tool list it read | reconnect the client once, so it reads the new description |
+| pivotkit-server 0.11.1 takes pivotkit-element 0.17.1 for the [viewer page](../reference/records.md#records-viewer). Server 0.11.1 asks for 0.17.1, so npm does not keep pivotkit-element 0.17.0 next to it | you run pivotkit-server with pivotkit-element installed | update both together: `npm install pivotkit-server@0.11.1 pivotkit-element@0.17.1` |
+| Start over, Data and Views keep their menus in **More**: Reset and New sit in the Start over level of More, under "‹ Back", not as two entries of their own. Two new texts, `atStartView` ("At the start view") and `noViewLoaded` ("No view loaded"), and the tips that point into More name the row ("Open More, then Start over, and choose Reset") | your tests open More's entries or select the default texts, or your `labels` give a language of your own | open the row's level first and match the new texts; translate the two new ones, or they read in the locale's built-in language ([localisation](../reference/localisation.md#built-in-languages)) |
 
 ### From 0.16 to 0.17 { #from-0-16 }
 

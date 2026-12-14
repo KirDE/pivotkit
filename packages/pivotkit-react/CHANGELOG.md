@@ -6,6 +6,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-14
+
+### Changed
+
+- Depends on `pivotkit-report` `^0.11.1` (was `^0.11.0`).
+
 ### Fixed
 
 - The toolbar keeps Export, More and the "?" of **How do I…?** at its right end once Views, Start
@@ -19,7 +25,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   loaded view's name or "No view loaded", each with a dot for a file's data or unsaved changes. The
   row opens the button's own menu inside More, under "‹ Back" and "More › Views". Escape and the left
   arrow go back to More with the focus on the row. A tip that asks for Views and a click on the loaded
-  view's name open More at Views. Before, Reset and New stood apart as two entries, and Data and Views
+  view's name open More at Views. The tips that point into More name the row: "Open More, then Start
+  over, and choose Reset". Before, Reset and New stood apart as two entries, and Data and Views
   opened a menu of their own in More's place. New menu texts: `atStartView` and `noViewLoaded`
   ([#1414](https://github.com/eizedev/pivotkit/issues/1414)).
 - In a long table the status line keeps the whole label of the row the focus is on when the table
@@ -2043,7 +2050,8 @@ First release.
   weather (Open-Meteo), countries (World Bank), earthquakes (USGS), Nobel laureates and the release
   cycles of software products (endoflife.date).
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.17.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.17.1...HEAD
+[0.17.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.17.0...pivotkit-react@0.17.1
 [0.17.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.16.1...pivotkit-react@0.17.0
 [0.16.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.16.0...pivotkit-react@0.16.1
 [0.16.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.15.0...pivotkit-react@0.16.0

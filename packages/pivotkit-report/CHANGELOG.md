@@ -6,15 +6,20 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-14
+
 ### Fixed
 
 - `render_view` no longer gives a file a name that ends with the format's own extension, so a front
   end does not add it twice: data named `sales.csv`, written as CSV, gives `sales.csv`, not
   `sales.csv.csv`. The extension is compared in any case. Nothing else comes off: as Excel it gives
   `sales.csv.xlsx`, and `orders.v2` gives `orders.v2.csv`. A draft of `draft_schedule` named
-  `weekly.report.json` gives `weekly`. The description of `render_view`'s `name` input says so; MCP
-  clients that keep the tool list reconnect once to read it
-  ([#1417](https://github.com/eizedev/pivotkit/issues/1417)).
+  `weekly.report.json` gives `weekly`. The rule is in the operations, so pivotkit-server's REST
+  service and MCP tools and pivotkit-mcp have it; pivotkit-react's export does not yet
+  ([#1420](https://github.com/eizedev/pivotkit/issues/1420)). The description of `render_view`'s
+  `name` input says so; MCP clients that keep the tool list reconnect once to read it
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-17-0),
+  [#1417](https://github.com/eizedev/pivotkit/issues/1417)).
 
 ## [0.11.0] - 2026-12-13
 
@@ -388,7 +393,8 @@ First release.
   (`chart`, `chartEmbed`, `bom`, `strict`, `trusted`) takes only those, and `chart: true` without
   `echarts` is an error. `bom: false` writes CSV without a byte order mark.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.11.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.11.1...HEAD
+[0.11.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.11.0...pivotkit-report@0.11.1
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.10.0...pivotkit-report@0.11.0
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.9.0...pivotkit-report@0.10.0
 [0.9.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.8.1...pivotkit-report@0.9.0

@@ -6,6 +6,16 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-14
+
+### Changed
+
+- Depends on `pivotkit-report` `^0.11.1` (was `^0.11.0`) and `pivotkit-server` `^0.11.1` (was `^0.11.0`).
+- The `name` input of `render_view` says that a name ending with the format's extension does not
+  get it twice: `sales.csv` written as CSV gives `sales.csv`. Clients that keep the tool list
+  reconnect once to read it ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-17-0),
+  [#1417](https://github.com/eizedev/pivotkit/issues/1417)).
+
 ## [0.11.0] - 2026-12-13
 
 ### Changed
@@ -454,7 +464,8 @@ First release.
   two `Authorization` headers are refused, also when node:http would keep only the first; an input
   nested deeper than 64 levels is `INVALID_INPUT` before it reaches a worker.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.11.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.11.1...HEAD
+[0.11.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.11.0...pivotkit-mcp@0.11.1
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.10.1...pivotkit-mcp@0.11.0
 [0.10.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.10.0...pivotkit-mcp@0.10.1
 [0.10.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.9.0...pivotkit-mcp@0.10.0
