@@ -22,6 +22,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - `--pk-tab-mark-color` sets the colour of the line on top of the tab shown (Table, Chart), apart
   from `--pk-accent`. It defaults to `--pk-accent`
   ([#618](https://github.com/eizedev/pivotkit/issues/618)).
+- `loadingIndicator` puts the host page's own loading indicator in place of the skeleton's grey
+  shapes, wherever the report shows its skeleton; `null` or `false` shows nothing there. The status
+  message for assistive technology stays. Without the prop nothing changes
+  ([#1281](https://github.com/eizedev/pivotkit/issues/1281)).
 
 ### Fixed
 
