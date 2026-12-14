@@ -24,6 +24,9 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ### Fixed
 
+- The chart draws again in a host's new tokens when a `class` or `style` attribute changes on
+  `<pivot-report>` or an element above it. See pivotkit-react's changelog
+  ([#956](https://github.com/eizedev/pivotkit/issues/956)).
 - A control **Show me** marks shows the keyboard focus inside its ring. See pivotkit-react's
   changelog ([#1426](https://github.com/eizedev/pivotkit/issues/1426)).
 - A status note that times out or is replaced while it has the focus hands the focus to the report. See

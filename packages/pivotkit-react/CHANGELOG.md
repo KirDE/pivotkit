@@ -40,6 +40,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- The chart draws again in a host's new tokens when a `class` or `style` attribute changes on an
+  element above the report, such as `<html>`, `<body>` or the host of its shadow root. Before, a
+  host that switched its theme that way saw the chart's old colours until the next draw
+  ([#956](https://github.com/eizedev/pivotkit/issues/956)).
 - A control **Show me** marks shows the keyboard focus: the focus ring inside the guide's ring, a
   double outline in forced colours. Before, the guide's ring looked the same with and without the
   focus (WCAG 2.4.7) ([#1426](https://github.com/eizedev/pivotkit/issues/1426)).
