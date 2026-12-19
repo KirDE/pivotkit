@@ -50,3 +50,6 @@ link each other. [0001](0001-record-decisions.md) has the rules.
 | [0026](0026-patch-releases-keep-the-minor-on-the-upgrading-page.md) | A patch release keeps its minor release on the upgrading page | accepted | 2026-11-30 |
 | [0027](0027-the-operators-colours-and-support-line-on-the-servers-pages.md) | The operator's colours and support line on the server's own pages | accepted | 2026-12-01 |
 | [0028](0028-the-download-and-mcp-pages-allow-a-data-favicon.md) | The download and MCP pages allow a data favicon | accepted | 2026-12-19 |
+| [0029](0029-the-image-serves-its-documentation-without-sign-in.md) | The image serves its documentation without sign-in | accepted | 2026-12-19 |
+| [0030](0030-log-fields-are-public-interface.md) | The server's log fields are public interface | accepted | 2026-12-19 |
+| [0031](0031-a-release-of-some-packages-keeps-the-others-sections.md) | A release of some packages keeps the other packages' sections on the upgrading page | accepted | 2026-12-19 |
