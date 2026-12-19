@@ -12,7 +12,8 @@ holds and how to get the lines where you search them, [OpenTelemetry](#opentelem
 Whether a server is up and can take work is for `/healthz` and `/readyz`, not the log
 ([health checks](rest.md#running)). There is no metrics
 endpoint: count events from the log lines below. [Memory and workers](#sizing) says how much memory
-a container needs.
+a container needs. Outside the image, `--state-dir` keeps the token and keys the server makes
+([state directory](container.md#state-dir)).
 
 ## Settings { #settings }
 

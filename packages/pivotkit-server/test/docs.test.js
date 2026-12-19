@@ -5,7 +5,9 @@
 // started line and check-config say what it does.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { checkConfig } from "pivotkit-server";
 import { docsState, readDocsSite } from "../src/docs.js";
@@ -17,6 +19,10 @@ const SCHEME = "document.body.dataset.scheme = localStorage.scheme ?? 'light'";
 const CELL = "text-align: right;";
 // a stylesheet the site's script writes into a shadow root, with an at-rule around a rule
 const SEARCH_CSS = ".result{color:red}@media(max-width:700px){.result{display:none;margin:0 auto}}";
+// a clip of 300 bytes, each byte its index modulo 256, so a range's bytes say where they are from
+const CLIP = Buffer.from(Array.from({ length: 300 }, (_, i) => i % 256));
+// a file far larger than one chunk of a stream, for a client that leaves early
+const BIG_BYTES = 6 * 1024 * 1024;
 const PAGE = `<!doctype html><html><head><script>${SCHEME}</script><link rel="stylesheet" href="assets/site.css"></head><body><h1>pivotkit</h1><table><tr><td style="${CELL}">1</td></tr></table><script src="assets/bundle.js"></script></body></html>`;
 
 /** The site's folder: a start page, a page in a folder, a stylesheet, a script and llms.txt. */
@@ -30,6 +36,10 @@ before(() => {
     writeFileSync(join(site, "assets", "site.css"), "h1{color:#123}");
     writeFileSync(join(site, "assets", "bundle.js"), `var a="it's",b='${SEARCH_CSS}',c="a short text";`);
     writeFileSync(join(site, "llms.txt"), "# pivotkit\n\n- [Limits](concepts/limits/index.md)\n");
+    writeFileSync(join(site, "assets", "clip.webm"), CLIP);
+    writeFileSync(join(site, "assets", "gone.png"), "soon gone");
+    writeFileSync(join(site, "assets", "empty.txt"), "");
+    writeFileSync(join(site, "assets", "big.webm"), Buffer.alloc(BIG_BYTES, 7));
 });
 
 /** The server with the site, its options otherwise those given. */
@@ -87,6 +97,115 @@ test("the redirects: /docs and a folder without its slash get it, as the pages' 
             assert.equal(answer.status, 308, from);
             assert.equal(answer.headers.get("location"), to, from);
         }
+    } finally {
+        await server.close();
+    }
+});
+
+test("files stream with their ranges: one range of bytes as 206, a range past the end as 416, several ranges or another If-Range as the whole file", async () => {
+    const server = await withSite();
+    const clip = `${server.url}/docs/assets/clip.webm`;
+    try {
+        const whole = await fetch(clip);
+        assert.equal(whole.status, 200);
+        assert.equal(whole.headers.get("accept-ranges"), "bytes");
+        assert.equal(whole.headers.get("content-type"), "video/webm");
+        assert.deepEqual(Buffer.from(await whole.arrayBuffer()), CLIP);
+        const etag = whole.headers.get("etag") ?? "";
+        for (const [range, first, last] of [["bytes=10-19", 10, 19], ["bytes=290-", 290, 299], ["bytes=-5", 295, 299], ["bytes=250-999", 250, 299], ["bytes=-999", 0, 299]]) {
+            const part = await fetch(clip, { headers: { range } });
+            assert.equal(part.status, 206, range);
+            assert.equal(part.headers.get("content-range"), `bytes ${first}-${last}/300`, range);
+            assert.equal(part.headers.get("content-length"), String(last - first + 1), range);
+            assert.ok(part.headers.get("content-security-policy"), `${range}: the policy on a part too`);
+            assert.deepEqual(Buffer.from(await part.arrayBuffer()), CLIP.subarray(first, last + 1), range);
+        }
+        for (const range of ["bytes=300-", "bytes=-0"]) {
+            const past = await fetch(clip, { headers: { range } });
+            assert.equal(past.status, 416, range);
+            assert.equal(past.headers.get("content-range"), "bytes */300", range);
+        }
+        for (const headers of [{ range: "bytes=0-1,5-6" }, { range: "items=0-1" }, { range: "bytes=9-3" }, { range: "bytes=0-1", "if-range": '"another"' }]) {
+            const full = await fetch(clip, { headers });
+            assert.equal(full.status, 200, JSON.stringify(headers));
+            assert.equal((await full.arrayBuffer()).byteLength, 300, JSON.stringify(headers));
+        }
+        assert.equal((await fetch(clip, { headers: { range: "bytes=0-1", "if-range": etag } })).status, 206, "the If-Range of the file the client holds");
+        assert.equal((await fetch(clip, { headers: { range: "Bytes=0-1" } })).status, 206, "the unit's name in any case");
+    } finally {
+        await server.close();
+    }
+});
+
+test("ranges with HEAD, 304 and an empty file; a file removed after the start is no page", async () => {
+    const server = await withSite();
+    const clip = `${server.url}/docs/assets/clip.webm`;
+    try {
+        const head = await fetch(clip, { method: "HEAD", headers: { range: "bytes=0-9" } });
+        assert.equal(head.status, 206);
+        assert.equal(head.headers.get("content-length"), "10");
+        assert.equal(await head.text(), "");
+        assert.equal((await fetch(clip, { method: "HEAD", headers: { range: "bytes=999-" } })).status, 416);
+        const etag = (await fetch(clip, { method: "HEAD" })).headers.get("etag") ?? "";
+        assert.equal((await fetch(clip, { headers: { range: "bytes=0-9", "if-none-match": etag } })).status, 304, "the client holds the file: no part of it");
+        const empty = `${server.url}/docs/assets/empty.txt`;
+        const whole = await fetch(empty);
+        assert.equal(whole.status, 200);
+        assert.equal(whole.headers.get("content-length"), "0");
+        assert.equal(await whole.text(), "");
+        assert.equal((await fetch(empty, { headers: { range: "bytes=0-" } })).status, 416, "an empty file has no byte to give");
+        unlinkSync(join(site, "assets", "gone.png"));
+        assert.equal((await fetch(`${server.url}/docs/assets/gone.png`)).status, 404);
+    } finally {
+        await server.close();
+    }
+});
+
+// where the system lists a process's open files: /proc on Linux, lsof on macOS
+const CAN_COUNT_FILES = existsSync("/proc/self/fd") || process.platform === "darwin";
+
+test("a client that stops reading and leaves while a large file streams: the server closes the file and goes on answering", { skip: CAN_COUNT_FILES ? false : "no way to count this process's open files here" }, async () => {
+    const server = await withSite();
+    // how often this process holds big.webm open
+    const openFiles = () => {
+        if (existsSync("/proc/self/fd")) {
+            return readdirSync("/proc/self/fd").filter((fd) => {
+                try {
+                    return readlinkSync(`/proc/self/fd/${fd}`).endsWith("big.webm");
+                } catch {
+                    return false;
+                }
+            }).length;
+        }
+        return spawnSync("lsof", ["-p", String(process.pid), "-Fn"], { encoding: "utf8" }).stdout.split("\n").filter((line) => line.endsWith("big.webm")).length;
+    };
+    try {
+        await new Promise((resolve, reject) => {
+            const req = httpRequest(`${server.url}/docs/assets/big.webm`, (res) => {
+                assert.equal(res.headers["content-length"], String(BIG_BYTES));
+                res.once("data", () => {
+                    // the client stops reading, so the server's stream waits on a full socket with
+                    // the file open, then the client goes away
+                    res.pause();
+                    setTimeout(() => {
+                        assert.equal(openFiles(), 1, "the file is open while the answer waits");
+                        req.destroy();
+                        resolve(undefined);
+                    }, 100);
+                });
+            });
+            req.on("error", (e) => (/** @type {NodeJS.ErrnoException} */ (e).code === "ECONNRESET" ? undefined : reject(e)));
+            req.end();
+        });
+        let left = Infinity;
+        for (let i = 0; i < 100 && left > 0; i += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            left = openFiles();
+        }
+        assert.equal(left, 0, "the file stays open after the client left");
+        const next = await fetch(`${server.url}/docs/assets/clip.webm`, { headers: { range: "bytes=0-0" } });
+        assert.equal(next.status, 206);
+        assert.equal((await next.arrayBuffer()).byteLength, 1);
     } finally {
         await server.close();
     }
