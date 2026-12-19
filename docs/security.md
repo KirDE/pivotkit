@@ -659,8 +659,8 @@ and the sign-in above hold for it too. What differs:
 ### The container image { #container }
 
 The [image](reference/container.md) runs as the user 10001 on a distroless Node 24 base, with no shell
-and no package manager. The base is pinned by digest. The packages come from the repository's lock
-file, installed without install scripts.
+and no package manager. The base is pinned by digest. The packages come from the repository's lock file,
+without install scripts. The docs build pins its site generator but not its Python dependencies ([#1514](https://github.com/eizedev/pivotkit/issues/1514)); only the built site reaches the image.
 
 Run it like this:
 
