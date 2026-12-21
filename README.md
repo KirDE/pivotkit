@@ -177,6 +177,8 @@ Side by side with other pivot components, with a source and date for each cell:
   [server in 5 minutes](https://pivotkit.eize.dev/getting-started/server-in-5-minutes/).
 - **Use a running server:** the [REST service](https://pivotkit.eize.dev/getting-started/rest/)
   from curl or PowerShell, the [MCP server](https://pivotkit.eize.dev/getting-started/mcp/) from an AI client.
+- **Get a designed PDF:** [Pagestone](https://pagestone.dev/), a separate self-hosted engine,
+  prints pivotkit views in multi-page PDFs with your design.
 
 ## Good to know
 
@@ -246,11 +248,13 @@ npx pivotkit-cli render sales.csv --rows Region --values sum:Revenue -o by-regio
 
 The REST service and the MCP server in a container, with example data. The server makes a token at
 its first start. Step by step:
-[server in 5 minutes](https://pivotkit.eize.dev/getting-started/server-in-5-minutes/).
+[server in 5 minutes](https://pivotkit.eize.dev/getting-started/server-in-5-minutes/). The image
+also serves this documentation at `/docs/`, without sign-in, for installations without internet
+access; `docs.serve` turns it off ([container image](https://pivotkit.eize.dev/reference/container/#docs)).
 
 ```bash
 docker run -d --name pivotkit -p 127.0.0.1:3333:3333 \
-  -v pivotkit:/var/lib/pivotkit ghcr.io/eizedev/pivotkit:0.11.2
+  -v pivotkit:/var/lib/pivotkit ghcr.io/eizedev/pivotkit:0.12.0
 curl -H "Authorization: Bearer $(docker exec pivotkit pivotkit-server token show admin)" \
   http://127.0.0.1:3333/api/v1/sources
 ```
@@ -264,7 +268,7 @@ Start with these:
 - [CONTRIBUTING.md](CONTRIBUTING.md) - how to set up, change, test and open a pull request.
 - [PRODUCT.md](PRODUCT.md) - what pivotkit is and is not.
 - [AGENTS.md](AGENTS.md) - layout, commands and code rules. AI assistants start here.
-- [RELEASING.md](RELEASING.md) - how maintainers release.
+- [RELEASING.md](RELEASING.md) - how a release runs.
 
 ```bash
 npm ci
