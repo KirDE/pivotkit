@@ -203,7 +203,7 @@ with the value at the cut.
 
 Each field on rows or columns has its own sort:
 
-- `by: "label"` sorts by the item's label. Text sorts in natural order for the locale ("Item 2" before
+- `by: "label"` sorts by the item's label. Text sorts in natural order for the [locale](limits.md#locale) ("Item 2" before
   "Item 10"). Numbers and dates sort by value. This is the default, except for
   [month and day names](#calendar-order). Blank sorts last.
 - `by: "value"` sorts by an aggregated value. `value` names which one. The default is the view's

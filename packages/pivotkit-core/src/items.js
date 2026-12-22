@@ -10,7 +10,7 @@ import { expect } from "./errors.js";
 import { keptByRules, todayOf } from "./filters.js";
 import { DEFAULT_LABELS, labelOf, ranksOf } from "./labels.js";
 import { resolveLimits } from "./limits.js";
-import { optionsOf, resolveLocale } from "./util.js";
+import { optionsOf, resolveCollation, resolveLocale } from "./util.js";
 import { normalize } from "./view.js";
 
 /**
@@ -34,6 +34,8 @@ import { normalize } from "./view.js";
  * @param {object} [options]
  * @param {unknown} [options.view]  the view whose derived fields and locale apply
  * @param {string} [options.locale]  used when the view names none; default "en-US"
+ * @param {string} [options.collationLocale]  the locale of the order, as computePivot()'s;
+ *   default `locale`
  * @param {Partial<import("./labels.js").Labels>} [options.labels]  texts for blank, true and false
  * @param {Partial<import("./limits.js").Limits>} [options.limits]
  * @param {Date | number | string} [options.now]  today for a relative date range, as computePivot()'s
@@ -60,7 +62,7 @@ export function fieldItems(data, field, options) {
     for (let i = 0; i < column.codes.length; i++) {
         counts[column.codes[i] + 1]++;
     }
-    const ranks = ranksOf(column, locale, data.cache);
+    const ranks = ranksOf(column, resolveCollation(view.formatting.locale, options), data.cache);
     const kept = keptByRules(view, column.name, column, spec ? data.column(spec.field) ?? column : column, locale, () => todayOf(options.now, data.timeZone));
     const keeps = (code) => !kept || kept[code + 1] === 1;
     const codes = [];

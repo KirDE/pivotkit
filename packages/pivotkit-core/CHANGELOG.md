@@ -8,6 +8,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ### Added
 
+- `computePivot` and `fieldItems` take `collationLocale`: the locale that orders text, beside
+  `locale` for the numbers, dates and month names. Without it `locale` does both, as before. A text
+  filter with `on: "label"` reads the label the table shows, in `locale`. A view's own
+  `formatting.locale` wins over both. The pivot result names the one used as `collationLocale`
+  ([#1480](https://github.com/eizedev/pivotkit/issues/1480)).
 - `viewFileSchemaAt(folder)` in `pivotkit-core/internal` gives the address of the view file's schema in
   another folder. pivotkit-server and pivotkit-cli use it
   ([#1476](https://github.com/eizedev/pivotkit/issues/1476)).
