@@ -6,11 +6,89 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ## [Unreleased]
 
+### Added
+
+- `branding.schemaUrl` names the folder that holds the view file's JSON Schema in your network.
+  `suggest_view` and the report on the viewer page write that address into `$schema`, so editors
+  without internet access can check a view file. `check-config` shows it. Without it, `$schema` keeps
+  pivotkit.eize.dev ([your own schema address](https://pivotkit.eize.dev/reference/branding/#schema),
+  [#1476](https://github.com/eizedev/pivotkit/issues/1476)).
+
 ### Changed
 
+- The HTML report's chart is dark on a dark screen, like the table next to it; the file is larger by
+  about the size of the chart. A print template that sets its chart colours only in a plain `:root`
+  rule shows the default dark colours there: set yours in its rule for a dark screen too
+  ([dark mode](https://pivotkit.eize.dev/reference/print-template/#dark-mode),
+  [#988](https://github.com/eizedev/pivotkit/issues/988)).
+- A view may hold a `custom` sort without `items`: the field's own order, such as the calendar of month
+  names, forwards or reversed. The view's schema in `docs/openapi.json` allows it. The finding
+  `sortNoItems` is a warning now and reaches a caller only for a field whose values are all listed, since
+  it tells something of them ([#1410](https://github.com/eizedev/pivotkit/issues/1410)).
+- The footer of the documentation under `/docs/` in the container image links
+  [more projects by eizedev](https://eize.dev/). Without internet access, that one link does not open.
+- **Breaking:** an answer has an idle limit: when its client stops reading it for 60 seconds while
+  bytes wait, the server closes the connection and logs a warning with the request's id. A client that
+  reads very slowly can be cut off too, and a browser download paused for over a minute breaks off. A
+  [one-time link](https://pivotkit.eize.dev/reference/delivery/#once) then counts as used. The time the
+  server needs for an answer does not count. `http.answerIdleMs` sets another time, `0` none, and
+  `check-config` shows it. A rows request keeps a longer `rest.records.idleMs`, but
+  `rest.records.writeMs` still ends its answer. Hosts of `serveFetch` get the limit too:
+  `limits.idleMs` sets it, `onIdle` reports it
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#next), [#1520](https://github.com/eizedev/pivotkit/issues/1520)).
+
+### Fixed
+
+- The documentation under `/docs/` in the container image no longer links a playground that the image
+  does not have: the links open the one on pivotkit.eize.dev, with internet access.
+
+## [0.12.0] - 2026-12-19
+
+### Added
+
+- The container image holds the documentation site of its release and serves it at `/docs/`,
+  without loading anything from another origin, for installations without internet access. The
+  pages are open: they need no token. `docs.serve` (`auto`, `on`, `off`) decides whether they are
+  served: `auto` serves them while `branding.name` is pivotkit's, and `{ "docs": { "serve": "off" } }`
+  in the configuration file turns them off. Files stream from the disk and answer byte ranges, so
+  the clips play and seek ([#1513](https://github.com/eizedev/pivotkit/issues/1513)). The `started`
+  line says what the server does in `docs`, and `check-config` says it under "Documentation". The
+  image grows by about 43 MB. To keep pages without sign-in off, set `docs.serve` to `off`; to keep
+  them on behind a proxy that forwards a list of paths, add `/docs/` to it ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-11),
+  [#1477](https://github.com/eizedev/pivotkit/issues/1477)).
+
+### Changed
+
+- The container image runs on distroless Node 24 on Debian 13 (was Debian 12), and builds on
+  `node:24-trixie-slim`. Its labels name the base image and its digest. An image built `FROM` it
+  rebuilds what it copies for Debian 13 ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-11),
+  [#1487](https://github.com/eizedev/pivotkit/issues/1487)).
+- The container image's `latest` tag moves only to the highest release. A patch of an older minor
+  version keeps `latest` where it is, and an older patch tagged later keeps `<major>.<minor>` where
+  it is ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-11),
+  [#1487](https://github.com/eizedev/pivotkit/issues/1487)).
+- The container image is tested on arm64 before it is published. Pull requests that change it and
+  a weekly run scan it for vulnerabilities ([#1488](https://github.com/eizedev/pivotkit/issues/1488),
+  [#1487](https://github.com/eizedev/pivotkit/issues/1487)).
 - Takes `pivotkit-element` `^0.18.1` as an optional peer dependency (was `^0.18.0`), the version
-  that bundles pivotkit-react 0.18.1. With pivotkit-element 0.18.0, the viewer page still serves it,
-  and the start's log line and `check-config` say it is not tested with this pivotkit-server.
+  that bundles pivotkit-react 0.18.1. npm updates pivotkit-element 0.18.0 with it, or stops with
+  `ERESOLVE` where 0.18.0 is pinned exactly: install both in one command ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-11)).
+  Installed next to pivotkit-element 0.18.0 anyway, the viewer page still serves it, and the start's
+  log line and `check-config` say it is not tested with this pivotkit-server.
+- A refused `branding.support.url`, `branding.docsUrl` or `http.page.url` names every cause it has:
+  another scheme such as `mailto:`, a user name or password, a query or fragment in `docsUrl`, or a
+  space, quote, angle bracket, backslash or control character. Of the address it repeats only such
+  a known scheme
+  ([#1176](https://github.com/eizedev/pivotkit/issues/1176), [#1496](https://github.com/eizedev/pivotkit/pull/1496)).
+- A `branding.icon` that cannot be used names the path the server looked at, not the name as written
+  ([#1176](https://github.com/eizedev/pivotkit/issues/1176), [#1496](https://github.com/eizedev/pivotkit/pull/1496)).
+
+### Fixed
+
+- The download pages no longer make Firefox log a Content-Security-Policy error for `/favicon.ico`.
+  Without `branding.icon` they carry an empty `data:` favicon. So their policy now allows `data:` images
+  also without an icon ([record 0028](https://pivotkit.eize.dev/decisions/0028-the-download-and-mcp-pages-allow-a-data-favicon/))
+  ([#811](https://github.com/eizedev/pivotkit/issues/811), [#1496](https://github.com/eizedev/pivotkit/pull/1496)).
 
 ## [0.11.2] - 2026-12-14
 
@@ -29,7 +107,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Depends on `pivotkit-node` `^0.6.1` (was `^0.6.0`) and `pivotkit-report` `^0.11.1` (was `^0.11.0`).
 - Takes `pivotkit-element` `^0.17.1` as an optional peer dependency (was `^0.17.0`), the version
   that bundles pivotkit-react 0.17.1. npm does not keep pivotkit-element 0.17.0 next to it: install
-  both in one command ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-17-0)).
+  both in one command ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L134)).
 - Depends on `jose` `6.3.0` (was `6.2.18`), which checks the access tokens. It adds features only;
   the server's token checks are unchanged ([#1353](https://github.com/eizedev/pivotkit/pull/1353)).
 
@@ -42,7 +120,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
   pivotkit-report 0.11.1's operations; pivotkit-react's export does not have it yet
   ([#1420](https://github.com/eizedev/pivotkit/issues/1420)). The MCP tool `render_view` describes it
   in its `name` input, so clients that keep the tool list reconnect once
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-17-0), [#1417](https://github.com/eizedev/pivotkit/issues/1417)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L134), [#1417](https://github.com/eizedev/pivotkit/issues/1417)).
 - The OpenAPI document (`GET /openapi.json`, `docs/openapi.json`) lists 405 `METHOD_NOT_ALLOWED` and
   500 `INTERNAL` on every route, and 409 only on the routes that answer it: render, link and the
   schedule draft. It listed 409 on every POST route before, and never 405 or 500
@@ -58,11 +136,11 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Takes `pivotkit-element` `^0.17.0` as an optional peer dependency (was `^0.16.1`), the version
   that bundles pivotkit-react 0.17.0. With an older pivotkit-element installed, the viewer page still
   serves it, and the start's log line and `check-config` warn as before
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146)).
 - **Breaking:** the server's pivots sort a text field of month or day names, such as a `Month` column of "Jan" to
   "Jun", in calendar order when the view does not sort it, from pivotkit-core.
   `{ "field": "Month", "by": "label" }` in the view keeps A to Z
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
 
 ### Fixed
 
@@ -71,7 +149,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
   `orders.pivotkit-out.csv`), and data sent as `sales.csv` gives `sales.csv.pivotkit-out.csv`. A
   `file:` path still loses its extension (`file:quarter.csv` gives `quarter.pivotkit-out.csv`), now
   by pivotkit-core's `withoutExtension`; one with nothing left (`file:.csv`) gives `report`
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1393](https://github.com/eizedev/pivotkit/issues/1393)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146), [#1393](https://github.com/eizedev/pivotkit/issues/1393)).
 
 ## [0.10.1] - 2026-12-12
 
@@ -80,7 +158,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Takes `pivotkit-element` `^0.16.1` as an optional peer dependency (was `^0.15.0`), the version
   that bundles pivotkit-react 0.16.1. With an older pivotkit-element installed, the viewer page still
   serves it, and the start's log line and `check-config` warn and print the command that installs
-  0.16.1 ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16-0)).
+  0.16.1 ([upgrading](https://github.com/eizedev/pivotkit/blob/a8f2486b91f82caddd2832949946f9414a2f8602/docs/getting-started/upgrading.md?plain=1#L124)).
 
 ### Fixed
 
@@ -103,7 +181,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Takes `pivotkit-element` `^0.15.0` as an optional peer dependency (was `^0.14.0`), the version
   that bundles pivotkit-react 0.15.0. With pivotkit-element 0.14 installed, the viewer page still
   serves it, and the start's log line and `check-config` warn and print the command that installs 0.15.0
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-14)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/13c2808af527572c077a2c83b56ff2c0bb5c5d44/docs/getting-started/upgrading.md?plain=1#L118)).
 
 ## [0.9.0] - 2026-12-07
 
@@ -117,7 +195,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Takes `pivotkit-element` `^0.14.0` as an optional peer dependency (was `^0.13.0`), the version
   that bundles pivotkit-react 0.14.0. With pivotkit-element 0.13, the viewer page still serves it, and
   the start's log line and `check-config` say it is not tested with this pivotkit-server
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-13)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/7b34f67e9055d36233bdcc02734954cfad420f7c/docs/getting-started/upgrading.md?plain=1#L118)).
 
 ## [0.8.0] - 2026-12-01
 
@@ -128,7 +206,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Takes `pivotkit-element` `^0.13.0` as an optional peer dependency (was `^0.12.1`). With
   pivotkit-element 0.12 installed, the viewer page still serves it, and the start's log line and
   `check-config` warn and print the command that installs 0.13.0
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-12)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/bf53d3d1109513c224a00dffcbf3e19c2c6607fc/docs/getting-started/upgrading.md?plain=1#L127)).
 - **Breaking:** on the rows route (`POST /api/v1/sources/records`), a code or HTTP source's load
   has its own time limit, `rest.records.loadMs` (default 10 s, 1 s to 10 min). A load over it
   answers with the source's last good data, else 502 `SOURCE_UNAVAILABLE` (retryable), and frees
@@ -212,7 +290,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Takes `pivotkit-element` `^0.12.1` as an optional peer dependency (was `^0.12.0`). With
   pivotkit-element 0.12.0 installed, the viewer page still serves it, and the start's log line and
   `check-config` warn and print the command that installs 0.12.1
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-12-0)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/e067be1fbab81946c7116ffda2aa2803ea52ed22/docs/getting-started/upgrading.md?plain=1#L118)).
 - The viewer page's `check-config` warning and log line for a missing pivotkit-element, and the
   message for one outside the range, name the command with the range pivotkit-server takes as an
   optional peer dependency, `npm install pivotkit-element@"<range>"`, and `--global` for a global
@@ -557,11 +635,11 @@ All notable changes to `pivotkit-server` are documented in this file. The format
   query or fragment stops the start with an error that names the remedy. Download links, the
   OpenAPI document, the REST resource, the 404 text, `check-config` and the hints of `token new`
   all use the origin, and none of them shows a user name or password
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#public-url-origin), [#629](https://github.com/eizedev/pivotkit/issues/629)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L160), [#629](https://github.com/eizedev/pivotkit/issues/629)).
 - **Breaking:** `auth.resource` and `rest.resource` with a user name, password, query or fragment
   stop the start. They appear in metadata and messages ([#629](https://github.com/eizedev/pivotkit/issues/629)).
 - **Breaking:** needs Node 24 or later. Node 22 is no longer supported
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L176), [#519](https://github.com/eizedev/pivotkit/issues/519)).
 - The container image runs on a distroless Node 24 base ([#519](https://github.com/eizedev/pivotkit/issues/519)).
 - An HTTP source reads a JSON answer while it arrives. Each row becomes a table row at once, so the
   server never holds the whole body and its parsed objects together. The peak memory of a first
@@ -572,12 +650,12 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - Two texts callers read name the server instead of pivotkit. `SOURCE_UNAVAILABLE` says "the
   source's backend refused this server's access", and `UNSUPPORTED_FORMAT` says "the server reads
   csv, tsv, txt, json and xlsx files". The codes stay
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L138)).
 - A download sign-in with another issuer than `auth.issuer` points to the docs instead of an issue.
 - **Breaking:** `pivotkit-server` exports only its public names. The names pivotkit-mcp shares with it
   move to `pivotkit-server/internal`, which is no public interface. `pivotkit-server/policy` exports
   the policy's public part. A host that imported a moved name reads the
-  [upgrading page](https://pivotkit.eize.dev/getting-started/upgrading/#internal-exports) ([#561](https://github.com/eizedev/pivotkit/issues/561)).
+  [upgrading page](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L182) ([#561](https://github.com/eizedev/pivotkit/issues/561)).
 - A new page lists every export of the services
   ([JavaScript exports](https://pivotkit.eize.dev/reference/service-exports/)).
 - A pivotkit-mcp that imports an entry point this pivotkit-server lacks is refused with both
@@ -599,7 +677,7 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 - An html render whose print template cannot be read answers 502 `SOURCE_UNAVAILABLE` with a fixed
   text and `retryable: false`. It was 404 `FILE_NOT_AVAILABLE`, which read like a missing source and
   named the template's file. A warning line names the file and the reader's code for the operator
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#653](https://github.com/eizedev/pivotkit/issues/653)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L138), [#653](https://github.com/eizedev/pivotkit/issues/653)).
 - A 503 `BUSY` answer logs at `warn`, not `error`: the server is full, not broken. Every other 5xx
   stays at `error` ([#638](https://github.com/eizedev/pivotkit/issues/638)).
 - `create_link` over a source with a link and params but no `linkParams` warns with

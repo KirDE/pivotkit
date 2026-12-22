@@ -5,12 +5,59 @@
  * what the first render and its clicks need (placing, moving, sorting by a header, the tips' actions).
  */
 
-import { CATALOG, MATCH_DEFAULTS, MAX_DATE_MS, computePivot, fieldLabel, isFormat } from "pivotkit-core";
+import { CATALOG, MATCH_DEFAULTS, MAX_DATE_MS, computePivot, fieldLabel, foldText, isFormat, numberItemText } from "pivotkit-core";
 import { belowLimits, itemsOf } from "./limits-context.js";
 import { fill } from "./labels.js";
 import { parseNumber } from "./numbers.js";
 import { dayMs, isoDay, isoYear, itemRuleText, valueConditionText, wholeYears, yearOf, yearText } from "./names.js";
 import { axisOf, clone, emptyPick, filterZoneFields, filtersOf, groupingOf, numericResult, opOf, pickFilter, same, sameRef, selectedItems, setSort, sortOf, sourceOf } from "./view-ops.js";
+
+/** The operators of the menus' rules: on an item's name, on an item or its total. */
+export const RULE_OPS = Object.freeze({
+    text: Object.freeze(["equals", "notEquals", "contains", "notContains", "beginsWith", "notBeginsWith", "endsWith", "notEndsWith"]),
+    compare: Object.freeze(["=", "!=", ">", ">=", "<", "<=", "between", "notBetween"])
+});
+
+/**
+ * The items of a picker whose label holds what was typed: as text filters compare (pivotkit-core's
+ * foldText), so case and runs of whitespace, a no-break space among them, do not matter. Without a
+ * search (nothing or only white space typed) it gives `items` itself: filter.jsx tells by that
+ * whether a search is on.
+ * @param {Array<{ label: string } & Record<string, any>>} items
+ * @param {string} query
+ */
+export function searchItems(items, query) {
+    const q = foldText(query);
+    return q ? items.filter((i) => foldText(i.label).includes(q)) : items;
+}
+
+/**
+ * A field's own name in the report (#158): the table, the chart and the exports show it instead of the
+ * field's name. An empty name or null takes it away; none left, the view has no fieldLabels.
+ * @param {any} view
+ * @param {string} field
+ * @param {string | null} name
+ */
+export function setFieldLabel(view, field, name) {
+    const next = clone(view);
+    const labels = { ...next.fieldLabels };
+    for (const key of Object.keys(labels)) {
+        if (same(key, field)) {
+            delete labels[key];
+        }
+    }
+    const text = typeof name === "string" ? name.trim() : "";
+    if (text) {
+        // a data field may be called "__proto__": an own property, never the prototype
+        Object.defineProperty(labels, field, { value: text, enumerable: true, writable: true, configurable: true });
+    }
+    if (Object.keys(labels).length) {
+        next.fieldLabels = labels;
+    } else {
+        delete next.fieldLabels;
+    }
+    return next;
+}
 
 /** Aggregators whose result counts rows or items instead of being a value of the field (its unit). */
 const COUNTING = new Set(["count", "countUnique", "listUnique"]);
@@ -165,6 +212,18 @@ export function setLabelFilter(view, field, condition) {
 export const textRule = (field, { op, value, on }) => ({ field, type: "text", ...opOf(op), value, on, match: { ...MATCH_DEFAULTS }, blanks: "exclude" });
 
 /**
+ * The text a rule on a number's name stores: a decimal comma typed in the report's language as the
+ * point every language reads ("1,5" and "1," as "1.5" and "1."), so the view keeps the same rows in
+ * each (#1481). numberItemText() writes it back. Another text stays as typed.
+ * @param {string} text
+ * @param {string} locale
+ */
+export const storedNumberText = (text, locale) => (numberItemText(".", locale) === "," ? text.replace(/^([^.,]*),([^.,]*)$/, "$1.$2") : text);
+
+/** Whether a field holds plain numbers, whose names differ by language in the decimal mark. */
+export const isNumberField = (/** @type {import("pivotkit-core").Encoded} */ encoded, /** @type {string} */ field) => encoded.column(field)?.type === "number";
+
+/**
  * What a rule on the name compares: a text field's value, else the label the table shows (a number,
  * a grouping's "Mar 2025").
  * @param {import("pivotkit-core").Encoded} encoded
@@ -300,10 +359,10 @@ export function ruleKind(encoded, view, field) {
  * "from 2022", "Count of Released > 3", "contains “an”".
  * @param {any} view
  * @param {any} f
- * @param {{ labels: any, locale: string, timeZone: string, date: boolean, labelOf?: (v: number) => string | undefined, span?: { min: number, max: number } | null }} options
+ * @param {{ labels: any, locale: string, timeZone: string, date: boolean, number?: boolean, labelOf?: (v: number) => string | undefined, span?: { min: number, max: number } | null }} options
  */
-export function ruleText(view, f, { labels, locale, timeZone, date, labelOf, span }) {
-    return f.type === "value" ? valueConditionText(view, f, labels, locale) : itemRuleText(f, labels, locale, { timeZone, date, labelOf, span, weekStart: view.formatting?.weekStart });
+export function ruleText(view, f, { labels, locale, timeZone, date, number, labelOf, span }) {
+    return f.type === "value" ? valueConditionText(view, f, labels, locale) : itemRuleText(f, labels, locale, { timeZone, date, number, labelOf, span, weekStart: view.formatting?.weekStart });
 }
 
 /**
@@ -620,8 +679,9 @@ export function conditionKind(encoded, view, field) {
  * @param {{ summary: { shown: number, total: number } | null, rules?: string[] } | null | undefined} state  the chip's state (zones.jsx), with its rules in short
  * @param {import("./labels.js").UiLabels} labels
  * @param {string} locale
+ * @param {import("pivotkit-core").Encoded} [encoded]  the data, for a rule on a number's name
  */
-export function filterState(view, field, state, labels, locale) {
+export function filterState(view, field, state, labels, locale, encoded) {
     const ofField = (f) => typeof f.field === "string" && f.field.toLowerCase() === field.toLowerCase();
     const parts = [];
     if (state && state.summary) {
@@ -631,7 +691,7 @@ export function filterState(view, field, state, labels, locale) {
     parts.push(...(state?.rules ?? []));
     for (const f of view.filters.filter(ofField)) {
         if (f.type === "value" || (f.type === "text" && !state?.rules)) {
-            parts.push(ruleText(view, f, { labels, locale, timeZone: "UTC", date: false }));
+            parts.push(ruleText(view, f, { labels, locale, timeZone: "UTC", date: false, number: Boolean(encoded && isNumberField(encoded, field)) }));
         }
     }
     return parts.length ? parts.join(", ") : null;

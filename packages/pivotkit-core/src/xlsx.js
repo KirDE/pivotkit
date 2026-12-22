@@ -39,6 +39,14 @@ const RESERVED_SHEET_NAMES = new Set(["history"]);
 const DATA_AS_OF = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 /**
+ * Whether a label is its number as labels.js writes a number item, in any locale: "2024", "1234,5", but not
+ * "Jan" for the month 1 or "2 BC" for the year -1.
+ * @param {string} text
+ * @param {unknown} value
+ */
+const isNumberLabel = (text, value) => typeof value === "number" && text.replace(",", ".") === String(value);
+
+/**
  * Whether a value is a dataAsOf: a text in UTC to the second ("2026-11-15T08:00:00Z") that names a
  * time that exists (no 30 February, no hour 25). pivotkit-report's render checks with it too.
  * @param {unknown} value
@@ -48,17 +56,26 @@ export function isDataAsOf(value) {
     return typeof value === "string" && DATA_AS_OF.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().replace(".000Z", "Z") === value;
 }
 
-/** Characters XML 1.0 does not allow are removed; markup characters are escaped. */
-export function xmlEscape(text) {
+/** A text without what the export leaves out: control characters XML 1.0 does not allow, half a surrogate pair, bidi controls. */
+function storable(text) {
     return String(text)
         .replace(BIDI_CONTROLS, "")
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+        .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+}
+
+/**
+ * A text as a workbook's XML holds it: `storable`, markup characters escaped. Excel reads `_x0041_` as
+ * the character with that number (ST_Xstring in ECMA-376), so the `_` of such a part becomes `_x005F_`.
+ */
+export function xmlEscape(text) {
+    return storable(text)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
-        // eslint-disable-next-line no-control-regex
-        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "")
-        .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+        .replace(/_(?=x[0-9A-Fa-f]{4}_)/g, "_x005F_");
 }
 
 /** "A1" reference of a zero-based column and row. */
@@ -95,13 +112,10 @@ function argb(hex) {
  * trailing apostrophe, and not "History", which Excel reserves.
  */
 export function sheetName(name) {
-    const clean = String(name ?? "")
-        // eslint-disable-next-line no-control-regex
-        .replace(/[\u0000-\u001F\u007F\\/?*[\]:]/g, " ")
-        .replace(/^'+|'+$/g, "")
-        .trim()
-        .slice(0, 31)
-        .trim();
+    // eslint-disable-next-line no-control-regex
+    const spaced = String(name ?? "").replace(/[\u0000-\u001F\u007F\\/?*[\]:]/g, " ");
+    // storable() again after the cut, which can halve a surrogate pair
+    const clean = storable(storable(spaced).replace(/^[\s']+/, "").slice(0, 31)).replace(/[\s']+$/, "");
     if (RESERVED_SHEET_NAMES.has(clean.toLowerCase())) {
         return `${clean} 1`;
     }
@@ -219,8 +233,8 @@ export function toXlsx(grid, options) {
                 return numberCell(ref, cell.value, excelNumberFormat(cell.format, cell.value, locale), bold);
             }
             const top = (cell.rowSpan ?? 1) > 1;
-            if ((cell.kind === "rowHeader" || cell.kind === "colHeader") && typeof cell.value === "number" && cell.text === String(cell.value)) {
-                // a label that is a plain number (a year, a number key) stays a number
+            if ((cell.kind === "rowHeader" || cell.kind === "colHeader") && isNumberLabel(cell.text, cell.value)) {
+                // a label that is a plain number (a year, a number key, "1234,5" in German) stays a number
                 return numberCell(ref, cell.value, "General", bold, top);
             }
             if (cell.text === "") {

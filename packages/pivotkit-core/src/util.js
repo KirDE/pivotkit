@@ -159,6 +159,33 @@ function localeTag(locale) {
     }
 }
 
+const decimalMarks = /* @__PURE__ */ createCache(32);
+
+/**
+ * The decimal mark a locale writes with Latin digits ("," for de-DE), "." when it is invalid. pivotkit
+ * writes a CSV's numbers and number items in Latin digits (String()), so ar-EG gets ".", not its own
+ * "٫", which parsers misread beside Latin digits.
+ * @param {string | null | undefined} locale
+ * @returns {"," | "."}
+ */
+export function localeDecimal(locale) {
+    return decimalMarks.getOrSet(String(locale), () => {
+        try {
+            return locale && new Intl.NumberFormat(locale, { numberingSystem: "latn" }).format(1.5).includes(",") ? "," : ".";
+        } catch {
+            return ".";
+        }
+    });
+}
+
+/**
+ * What stands between the items of a list: "; " when they are numbers and the locale writes a decimal
+ * comma, as "1, 1,5, 2" cannot be read; else ", ".
+ * @param {boolean} numbers
+ * @param {string | null | undefined} locale
+ */
+export const separatorOf = (numbers, locale) => (numbers && localeDecimal(locale) === "," ? "; " : ", ");
+
 /**
  * Whether options.locale is a well-formed tag the runtime has no data for ("xx-XX"): resolveLocale
  * takes "en-US" for it, and computePivot reports it as a warning.
@@ -174,9 +201,10 @@ export function unknownOptionLocale(optionLocale) {
  * @param {string | null | undefined} viewLocale  view.formatting.locale (already normalized)
  * @param {unknown} optionLocale  options.locale; a text that is no locale tag is a programmer error,
  *   a tag the runtime has no data for ("xx-XX") takes "en-US" (unknownOptionLocale)
+ * @param {string} [name]  the option's name, for the error
  * @returns {string}
  */
-export function resolveLocale(viewLocale, optionLocale) {
+export function resolveLocale(viewLocale, optionLocale, name = "locale") {
     if (viewLocale) {
         return viewLocale;
     }
@@ -188,9 +216,22 @@ export function resolveLocale(viewLocale, optionLocale) {
     }
     const canonical = canonicalLocale(optionLocale);
     if (!canonical) {
-        throw new PivotkitError("INVALID_OPTION", `options.locale ${JSON.stringify(optionLocale)} is not a locale`);
+        throw new PivotkitError("INVALID_OPTION", `options.${name} ${JSON.stringify(optionLocale)} is not a locale`);
     }
     return canonical;
+}
+
+/**
+ * The locale that orders text (#1480): the view's locale, then options.collationLocale, then what
+ * resolveLocale takes. The view's wins as it does for `locale`, so a view that names its locale reads
+ * the same in every host.
+ * @param {string | null | undefined} viewLocale
+ * @param {{ locale?: unknown, collationLocale?: unknown }} options
+ * @returns {string}
+ */
+export function resolveCollation(viewLocale, { locale, collationLocale }) {
+    const own = collationLocale !== undefined && collationLocale !== null && !unknownOptionLocale(collationLocale);
+    return own ? resolveLocale(viewLocale, collationLocale, "collationLocale") : resolveLocale(viewLocale, locale);
 }
 
 // The one list of characters a text from outside loses (file names and values, view files,

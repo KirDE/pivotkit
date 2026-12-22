@@ -75,8 +75,8 @@ says. A page loads the new version when it is reloaded.
 Each release of pivotkit-server builds the image. It holds pivotkit-mcp and pivotkit-cli of
 the same commit, so a release of pivotkit-cli or pivotkit-mcp alone reaches the image with the next
 pivotkit-server release. Its [tags](../reference/container.md): `<version>` never moves, `<major>.<minor>`
-follows that minor version's patches, and `latest` follows the release published last, which can be
-a new minor version. Use the exact version or its digest in production, and
+follows that minor version's highest patch, and `latest` follows the highest release, which can be a new
+minor version. Use the exact version or its digest in production, and
 [check the signature](../reference/container.md#verify) before you restart.
 
 Pulling a tag does not change a running container. Make it again:
@@ -121,11 +121,38 @@ claude plugin update pivotkit-mcp@pivotkit
 
 ## What changed { #changes }
 
-### From 0.18.0 to 0.18.1 { #from-0-18-0 }
+### In the next release { #next }
+
+These changes are on `main` and come with the next release.
+
+| Change | Applies to you when | Action |
+| --- | --- | --- |
+| A number item on Rows, on Columns, in a filter list or in a chart has the locale's decimal mark: `1234,5` in a German report, not `1234.5`. It stays ungrouped, so `2024` and `10115` do not change. List Unique writes `; ` between numbers there: `1; 1,5; 2`. The CSV, TSV, HTML and JSON exports write the same text. An Excel workbook keeps the item as a number. Saved views that name such an item as `1.5`, in a rule on the label or as a chart's hidden or coloured entry, work as before, in every language ([#1481](https://github.com/eizedev/pivotkit/issues/1481)) | the report has a locale with a decimal comma, and a script reads such items or the lists of List Unique from an export, or your page reads headings or labels from `toGrid()`, `toSeries()`, `fieldItems()` or a chart event | read the item with the comma and split such a list at `;`, or set the view's `formatting.locale` to `en-US`. In chart data, `storedName` and `storedCategories` hold the names with a dot. A `colorMap` may name an entry either way |
+| The note `SEPARATOR` of a loaded file no longer has `params.name`, the English word for the separator. This holds for pivotkit-core's readers, `onDataLoad` and `pivot-data-load` ([#940](https://github.com/eizedev/pivotkit/issues/940)) | your own code reads `params.name` of this note | name the character in `params.separator` in your language, or show the note's English `message` |
+| The import preview takes a separator's name from the new text `dataImport.separatorNames` ([#940](https://github.com/eizedev/pivotkit/issues/940)) | your `labels` are in a language of your own | add [`separatorNames`](../reference/localisation.md). Without it the names are English, as before |
+| **Calendar order, reversed** in a field's menu writes a `custom` sort without `items` into the view ([#1410](https://github.com/eizedev/pivotkit/issues/1410)). The view version stays 2, but an earlier pivotkit takes such a sort for an error, `sortNoItems`. Its report shows the months forwards. Its server and MCP tools render no file and make no link or schedule of the view, and drop it as a configured saved view. Its CLI writes a file only with `--lenient`. The JSON Schemas of earlier releases refuse it too | a report with this release saves or shares views that an earlier server, MCP server, CLI or schema check reads, or your own code reads `items` of every `custom` sort | update the servers and the CLI before you save such views. In your code, read a sort without `items` as the field's own order |
+| pivotkit-server, pivotkit-mcp over HTTP and `serveFetch` close the connection of a client that stops reading its answer for 60 seconds ([#1520](https://github.com/eizedev/pivotkit/issues/1520)) | people pause large downloads for longer or read over very slow networks, or a program stops reading a large answer for longer | set [`http.answerIdleMs`](../reference/mcp.md#http) to a longer time, or to `0` for no limit. A host of `serveFetch` sets [`limits.idleMs`](../reference/service-exports.md) |
+
+### pivotkit-server and pivotkit-mcp: from 0.11 to 0.12 { #from-0-11 }
+
+pivotkit-server and pivotkit-mcp move from 0.11 to 0.12. The other packages stay. The release
+changes the container image and the pivotkit-element pivotkit-server takes. The table lists the changes that need an action. The [changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-server/CHANGELOG.md) lists the others.
+
+| Change | Applies to you when | Action |
+| --- | --- | --- |
+| The image runs on distroless Node 24 on Debian 13 (was Debian 12) | you build an image of your own `FROM` it and copy programs or libraries into it, or your scanner or policy expects Debian 12 | rebuild what you copy for Debian 13, and update the policy |
+| The image is about 43 MB larger (linux/amd64): it holds this documentation site | your registry, mirror or offline transfer has a size limit | allow for it |
+| The image serves this documentation at `/docs/`, without a token, while `branding.name` is pivotkit's ([#1477](https://github.com/eizedev/pivotkit/issues/1477)) | you do not want pages without sign-in on the server | add `"docs": { "serve": "off" }` to your configuration ([the documentation](../reference/container.md#docs)) |
+| The pages need their own path through a reverse proxy | you keep the pages on, and your proxy forwards a list of paths | add `/docs/` to it ([the list](../reference/rest.md#running)) |
+| pivotkit-server 0.12.0 takes pivotkit-element 0.18.1 for the [viewer page](../reference/records.md#records-viewer). npm updates pivotkit-element 0.18.0 with it, or stops with `ERESOLVE` where 0.18.0 is pinned exactly | you run pivotkit-server with pivotkit-element installed | update both together: `npm install pivotkit-server@0.12.0 pivotkit-element@0.18.1` |
+| `latest` moves only to the highest release, and `<major>.<minor>` only to the highest release of that minor version ([#1487](https://github.com/eizedev/pivotkit/issues/1487)) | you pull `latest` or `<major>.<minor>` and expect every release there | pull the exact `<version>` |
+
+### pivotkit-react and pivotkit-element: from 0.18.0 to 0.18.1 { #from-0-18-0 }
 
 A patch release of pivotkit-react and pivotkit-element. The other packages stay. pivotkit-server
 0.11.2 takes pivotkit-element 0.18.1 too: its peer range admits every 0.18 patch. So with
-pivotkit-server, update pivotkit-element alone. The table lists the changes that need an action. The packages'
+pivotkit-server 0.11.2, update pivotkit-element alone; pivotkit-server 0.12.0 needs it
+([the row above](#from-0-11)). The table lists the changes that need an action. The packages'
 changelogs list the fixes.
 
 | Change | Applies to you when | Action |
@@ -133,7 +160,7 @@ changelogs list the fixes.
 | The note of a failed result offers **Undo** and **Start over**, each only where it does something, and its hint names only the buttons shown: three new texts, `resultFailedHintUndo`, `resultFailedHintStartOver` and `resultFailedHintNone` ([#1450](https://github.com/eizedev/pivotkit/issues/1450)) | your `labels` give a language of your own, or override `resultFailedHint` | translate or override the three new ones too, or they read in the locale's built-in language ([localisation](../reference/localisation.md#built-in-languages)) |
 | A disabled option outside a menu, such as **PNG** in Export without a chart or a chart type that does not fit, has `aria-disabled="true"` and the class `pk-disabled` in place of the `disabled` attribute, so it keeps the keyboard focus ([#1117](https://github.com/eizedev/pivotkit/issues/1117)) | your tests or styles find such an option (`.pk-option`, `[data-pk-option]`) by `disabled` or `:disabled` | match `[aria-disabled="true"]` or `.pk-disabled`; Playwright's `toBeDisabled()` covers both |
 
-### From 0.17 to 0.18 { #from-0-17 }
+### pivotkit-react and pivotkit-element: from 0.17 to 0.18 { #from-0-17 }
 
 pivotkit-react and pivotkit-element move from 0.17 to 0.18. The other packages are patch releases:
 pivotkit-core 0.15.1, pivotkit-xlsx 0.12.1, pivotkit-report 0.11.2, pivotkit-node 0.6.2, and
@@ -167,5 +194,5 @@ Earlier versions of this page have the details:
 [0.12](https://github.com/eizedev/pivotkit/blob/e067be1fbab81946c7116ffda2aa2803ea52ed22/docs/getting-started/upgrading.md?plain=1#L118),
 [0.11](https://github.com/eizedev/pivotkit/blob/fb7696cde3196b091ff25f2e068850aa0b00d572/docs/getting-started/upgrading.md?plain=1#L114),
 [0.10](https://github.com/eizedev/pivotkit/blob/a1ff8bd8b3e91317d6fae46b074b87d019ebfcb9/docs/getting-started/upgrading.md?plain=1#L114),
-[0.9](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md#from-0-8-2)
+[0.9](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L138)
 and [0.4 to 0.8](https://github.com/eizedev/pivotkit/blob/5e36b19f07b8c9cff75a14c57316576d8dd9d50b/docs/getting-started/upgrading.md).

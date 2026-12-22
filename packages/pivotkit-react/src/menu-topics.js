@@ -125,7 +125,7 @@ function moveTopic(view, zone, index, count, labels, name, type, defaults) {
  */
 function defaultOrderTopic({ view, field, name, sort, own, hostOrder = [], labels }) {
     // a custom order's items may have taken the field's type: compared entry by entry, as text
-    const isHostOrder = () => sort.by === "custom" && sort.order === "asc" && sort.items.length === hostOrder.length && sort.items.every((x, i) => String(x) === String(hostOrder[i]));
+    const isHostOrder = () => sort.by === "custom" && sort.order === "asc" && sort.items?.length === hostOrder.length && sort.items.every((x, i) => String(x) === String(hostOrder[i]));
     const isDefault = !sort || (own === "host" ? isHostOrder() : own !== "calendar" && sort.by === "label" && sort.order === "asc");
     const choice = { id: "sort-default", text: labels.sortDefault, icon: "reset", keywords: labels.sortDefaultKeywords, disabled: isDefault, reason: isDefault ? labels.sortIsDefault : undefined, change: () => ({ view: setSort(view, field, null), note: { step: "sortDefault", field: name } }) };
     return { id: "sortDefault", title: labels.sortOrder, kind: "inline", groups: [{ choices: [choice] }] };
@@ -134,16 +134,17 @@ function defaultOrderTopic({ view, field, name, sort, own, hostOrder = [], label
 /**
  * The orders a field's menu offers: its own order (`own`, ownOrderOf), the host's order when that is
  * it (`hostOrder`, fieldDefaults.order), and the items of "Custom order" (`customItems`: the view's
- * custom order, else the host's). Month or day names without the host's order are "calendar":
- * pivotkit-core sorts them in calendar order while the field has no entry, so that order is
- * "Calendar order" with no entry, and A to Z an entry. A grouped field has items of its own.
+ * custom order, else the host's). Month or day names without either are "calendar": pivotkit-core
+ * sorts them in calendar order while the field has no entry, so that order is "Calendar order" with no
+ * entry, its reverse a custom sort without items (#1410), and A to Z an entry. A grouped field has
+ * items of its own.
  * @param {any} view @param {string} field @param {any} sort the field's sort entry, if any
  * @param {((field: string) => any) | undefined} defaultsOf @param {any} encoded
  */
 function ordersOf(view, field, sort, defaultsOf, encoded) {
     const own = ownOrderOf(view, field, encoded, defaultsOf?.(field)?.order);
     const hostOrder = own === "host" ? defaultsOf?.(field)?.order : undefined;
-    const customItems = sort?.by === "custom" ? sort.items : hostOrder ?? null;
+    const customItems = sort?.items ?? hostOrder ?? null;
     return { own, hostOrder, customItems };
 }
 
@@ -153,11 +154,12 @@ function ordersOf(view, field, sort, defaultsOf, encoded) {
  * @returns {Topic[]}
  */
 function sortTopics({ view, field, name, date, types, labels, locale, defaultsOf, encoded, limits }) {
-    const sort = sortOf(view, field);
+    const stored = sortOf(view, field);
     // the values a sort can go by (one the view no longer shows stays a choice while it sorts)
-    const measures = withMeasure(measureChoices(view, (f) => types.get(f.toLowerCase())), sort?.by === "value" ? sort.value : null);
-    const { own, hostOrder, customItems } = ordersOf(view, field, sort, defaultsOf, encoded);
+    const measures = withMeasure(measureChoices(view, (f) => types.get(f.toLowerCase())), stored?.by === "value" ? stored.value : null);
+    const { own, hostOrder, customItems } = ordersOf(view, field, stored, defaultsOf, encoded);
     const calendar = own === "calendar";
+    const sort = stored && shownSort(view, field, own);
     // the menu's choices sort by the whole row: none is checked while one column decides (#70)
     const isSort = (by, order, ref) => (sort ? sort.by === by && sort.order === order && (by !== "value" || (sameRef(sort.value, ref) && !sort.column)) : by === (calendar ? "custom" : "label") && order === "asc");
     /** @returns {Choice} */
@@ -167,9 +169,10 @@ function sortTopics({ view, field, name, date, types, labels, locale, defaultsOf
         icon,
         checked: isSort(by, order, ref),
         change: () => {
-            // the calendar stands for "Calendar order" only while the view stores no items of its own
-            const toCalendar = calendar && by === "custom" && order === "asc" && sort?.by !== "custom";
-            const spec = toCalendar ? null : by === "value" ? { by, order, value: ref } : by === "custom" ? { by, order, items: [...customItems] } : { by, order };
+            // the calendar order is the field's default, without an entry; its reverse stores no items,
+            // so a month the data gets later falls into place
+            const toCalendar = by === "custom" && order === "asc" && !customItems;
+            const spec = toCalendar ? null : by === "value" ? { by, order, value: ref } : by === "custom" && customItems ? { by, order, items: [...customItems] } : { by, order };
             return { view: setSort(view, field, spec && sortEntry(spec, own)), note: { step: "sort", field: name } };
         }
     });
@@ -184,12 +187,9 @@ function sortTopics({ view, field, name, date, types, labels, locale, defaultsOf
     // one value with its two choices stays inline; the calendar order (a field's default, as A to Z
     // is) does not push the value's choices a level deeper, a custom order does
     const inline = byValue.length + (customItems ? 2 : 0) <= 2;
-    // the calendar order reversed would store today's items, which a later month would not join
     if (customItems || calendar) {
-        byValue.push(sortChoice("custom", calendar && !customItems ? labels.sortCalendar : labels.sortCustom, "custom", "asc", null, sortGlyph({ by: "custom", order: "asc" })));
-    }
-    if (customItems) {
-        byValue.push(sortChoice("custom-desc", labels.sortCustomDesc, "custom", "desc", null, sortGlyph({ by: "custom", order: "desc" })));
+        const [asc, desc] = customItems ? [labels.sortCustom, labels.sortCustomDesc] : [labels.sortCalendar, labels.sortCalendarDesc];
+        byValue.push(sortChoice("custom", asc, "custom", "asc", null, sortGlyph({ by: "custom", order: "asc" })), sortChoice("custom-desc", desc, "custom", "desc", null, sortGlyph({ by: "custom", order: "desc" })));
     }
     const shown = shownSort(view, field, calendar ? own : null);
     const otherSort = shown && shown.by !== "label" ? sortText(view, shown, labels, shown.column && encoded ? columnText(view, shown.column, encoded, labels, locale, limits) : undefined) : null;
@@ -282,7 +282,7 @@ const NUMBER_TYPED = /\d+/;
 export function filterTopic({ view, field, labels, locale, state, encoded }) {
     const name = fieldLabel(field, labels.core);
     const note = { step: "filter", field: name };
-    const filtered = filterState(view, field, state, labels, locale);
+    const filtered = filterState(view, field, state, labels, locale, encoded);
     const fk = encoded ? ruleKind(encoded, view, field) : null;
     const timeZone = encoded?.timeZone ?? "UTC";
     const capital = (text) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
@@ -793,13 +793,66 @@ function chartNotes(drawn, pie, legend, chart, labels) {
  * the dot shows the tile, the field keeps the colour set.
  * @param {string} name
  * @param {number} i  its place in the list
- * @param {{ mine: { color: string } | undefined, drawnColors: Map<string, string>, drawn: string, labels: any, recolor: (name: string, color: string | null) => void }} how
+ * @param {{ mine: { color: string } | undefined, drawnColors: Map<string, string>, drawn: string, labels: any, pick: (color: string) => void }} how
  * @returns {NonNullable<Choice["color"]>}
  */
-function entryColor(name, i, { mine, drawnColors, drawn, labels, recolor }) {
+function entryColor(name, i, { mine, drawnColors, drawn, labels, pick }) {
     const drawnNow = drawnColors.get(name) ?? "";
     const value = mine?.color ?? drawnNow;
-    return { id: `series-${i}-color`, value, shown: drawn === "treemap" && drawnNow ? drawnNow : value, label: fill(labels.colorOf, { name }), pick: (color) => recolor(name, color) };
+    return { id: `series-${i}-color`, value, shown: drawn === "treemap" && drawnNow ? drawnNow : value, label: fill(labels.colorOf, { name }), pick };
+}
+
+/** @typedef {{ name: string, stored: string }} Entry  a legend's entry: its name shown, and the one a view stores (pivotkit-core's toSeries) */
+
+/**
+ * The topic Entries of Chart settings: each entry's switch and colour. One series too: its colour; its
+ * switch only says it is always shown.
+ * @param {any} chart  the view's chart
+ * @param {Entry[]} entries
+ * @param {{ act: { display: (patch: object) => void }, drawnColors: Map<string, string>, drawn: string, labels: any }} how
+ * @returns {Topic}
+ */
+function entriesTopic(chart, entries, { act, drawnColors, drawn, labels }) {
+    const only = entries.length === 1;
+    const own = chart.colors ?? [];
+    const isHidden = (/** @type {Entry} */ e) => [e.stored, e.name].some((n) => (chart.hidden ?? []).includes(n));
+    const hidden = entries.filter(isHidden).length;
+    // a fixed colour per name (chart.colors, #54): the view's, else the colour the chart draws
+    const same = (/** @type {string} */ a, /** @type {string} */ b) => a.toLowerCase() === b.toLowerCase();
+    const isOf = (/** @type {{ name: string }} */ c, /** @type {Entry} */ e) => same(c.name, e.stored) || same(c.name, e.name);
+    const recolor = (/** @type {Entry} */ e, /** @type {string | null} */ color) => act.display({ colors: [...own.filter((c) => !isOf(c, e)), ...(color ? [{ name: e.stored, color }] : [])] });
+    const stale = own.filter((c) => !entries.some((e) => isOf(c, e)));
+    return {
+        id: "series",
+        title: labels.shownSeries,
+        kind: "menu",
+        keywords: labels.shownSeriesKeywords,
+        info: "chartColors",
+        state: fill(labels.seriesShownOf, { shown: String(entries.length - hidden), count: String(entries.length) }),
+        changed: hidden > 0 || own.length > 0,
+        // every series or slice, the level scrolls; a switch keeps the level open for the next one;
+        // beside each its colour, and Default where the view fixes one
+        groups: [
+            {
+                choices: entries.map((entry, i) => {
+                    const { name, stored } = entry;
+                    const mine = own.find((c) => isOf(c, entry));
+                    return {
+                        id: `series-${i}`,
+                        text: name,
+                        checkbox: true,
+                        checked: only || !isHidden(entry),
+                        ...(only ? { disabled: true, reason: labels.seriesOnly } : {}),
+                        run: () => act.display({ hidden: hiddenAfter(chart.hidden, name, isHidden(entry), stored) }),
+                        color: entryColor(name, i, { mine, drawnColors, drawn, labels, pick: (color) => recolor(entry, color) }),
+                        ...(mine ? { actions: [{ id: `series-${i}-default`, text: labels.colorDefault, label: `${labels.colorDefault}: ${name}`, icon: "reset", run: () => recolor(entry, null) }] } : {})
+                    };
+                })
+            },
+            // a view's colour for a name the chart does not show: Remove
+            ...(stale.length ? [{ title: labels.colorsNotShown, choices: stale.map((c, i) => ({ id: `color-stale-${i}`, text: c.name, label: `${labels.colorRemove}: ${c.name}`, icon: "x", run: () => recolor({ name: c.name, stored: c.name }, null) })) }] : [])
+        ]
+    };
 }
 
 /**
@@ -810,10 +863,10 @@ function entryColor(name, i, { mine, drawnColors, drawn, labels, recolor }) {
  * Rows folded). A topic the chart has nothing for is left out. Every choice applies `act.display(patch)`
  * (pivotkit-core's chart settings); the type stays. Reference lines come after Tooltip: a level with
  * a form (toolbar-panels.jsx), its row saying which lines are on.
- * @param {{ view: any, drawn: string, labels: any, names: string[], act: { display: (patch: object) => void, expand?: () => void, collapse?: () => void }, drawnColors?: Map<string, string>,
+ * @param {{ view: any, drawn: string, labels: any, entries: Entry[], act: { display: (patch: object) => void, expand?: () => void, collapse?: () => void }, drawnColors?: Map<string, string>,
  *   lines?: { rules: { average: boolean, trend: boolean, target: boolean, extremes: boolean, notes?: string[] }, targetText: string },
  *   folding?: { canExpand: boolean, canCollapse: boolean, collapsed: number, why: any } }} input
- *   `drawn`: the picker entry drawn (chart-types.js); `names`: the legend's entries (series, a pie's slices);
+ *   `drawn`: the picker entry drawn (chart-types.js); `entries`: the legend's (series, a pie's slices);
  *   `lines`: which reference lines the chart can draw (pivotkit-core's referenceLineChecks, or its
  *   view's rules with the note "table" while the chart is not drawn yet), and the target as the locale writes it;
  *   `drawnColors`: the colour the chart draws each name with, as #rrggbb (the colour fields start from it);
@@ -821,7 +874,7 @@ function entryColor(name, i, { mine, drawnColors, drawn, labels, recolor }) {
  *   not, in the words of the fields ("Show each Country", "Show Region only"; rowFoldTexts)
  * @returns {Topic[]}
  */
-export function chartTopics({ view, drawn, labels, names, act, lines = { rules: { average: true, trend: true, target: true, extremes: true, notes: [] }, targetText: "" }, drawnColors = new Map(), folding }) {
+export function chartTopics({ view, drawn, labels, entries, act, lines = { rules: { average: true, trend: true, target: true, extremes: true, notes: [] }, targetText: "" }, drawnColors = new Map(), folding }) {
     const chart = view.chart;
     const pie = SLICE_TYPES.includes(drawn);
     const axis = CHART_TYPES[drawn]?.axis ?? false;
@@ -894,47 +947,8 @@ export function chartTopics({ view, drawn, labels, names, act, lines = { rules: 
         topics.push({ id: "lines", title: labels.referenceLines, kind: "menu", state: on.length ? on.join(", ") : labels.linesOff, changed: on.length > 0, groups: [{ choices }], note, noteId: "lines-note" });
         topics.push({ id: "linesTarget", title: words.target, kind: "panel", hidden: true, levelTitle: `${labels.referenceLines} › ${words.target}` });
     }
-    // one series too: its colour; its switch only says it is always shown
-    if (names.length > 0) {
-        const only = names.length === 1;
-        const hidden = (chart.hidden ?? []).filter((/** @type {string} */ n) => names.includes(n)).length;
-        const now = chart.hidden ?? [];
-        // a fixed colour per name (chart.colors, #54): the view's, else the colour the chart draws
-        /** @type {Array<{ name: string, color: string }>} */
-        const own = chart.colors ?? [];
-        const same = (/** @type {string} */ a, /** @type {string} */ b) => a.toLowerCase() === b.toLowerCase();
-        const recolor = (/** @type {string} */ name, /** @type {string | null} */ color) => act.display({ colors: [...own.filter((c) => !same(c.name, name)), ...(color ? [{ name, color }] : [])] });
-        const stale = own.filter((c) => !names.some((n) => same(n, c.name)));
-        topics.push({
-            id: "series",
-            title: labels.shownSeries,
-            kind: "menu",
-            keywords: labels.shownSeriesKeywords,
-            info: "chartColors",
-            state: fill(labels.seriesShownOf, { shown: String(names.length - hidden), count: String(names.length) }),
-            changed: hidden > 0 || own.length > 0,
-            // every series or slice, the level scrolls; a switch keeps the level open for the next one;
-            // beside each its colour, and Default where the view fixes one
-            groups: [
-                {
-                    choices: names.map((name, i) => {
-                        const mine = own.find((c) => same(c.name, name));
-                        return {
-                            id: `series-${i}`,
-                            text: name,
-                            checkbox: true,
-                            checked: only || !now.includes(name),
-                            ...(only ? { disabled: true, reason: labels.seriesOnly } : {}),
-                            run: () => act.display({ hidden: hiddenAfter(now, name, now.includes(name)) }),
-                            color: entryColor(name, i, { mine, drawnColors, drawn, labels, recolor }),
-                            ...(mine ? { actions: [{ id: `series-${i}-default`, text: labels.colorDefault, label: `${labels.colorDefault}: ${name}`, icon: "reset", run: () => recolor(name, null) }] } : {})
-                        };
-                    })
-                },
-                // a view's colour for a name the chart does not show: Remove
-                ...(stale.length ? [{ title: labels.colorsNotShown, choices: stale.map((c, i) => ({ id: `color-stale-${i}`, text: c.name, label: `${labels.colorRemove}: ${c.name}`, icon: "x", run: () => recolor(c.name, null) })) }] : [])
-            ]
-        });
+    if (entries.length > 0) {
+        topics.push(entriesTopic(chart, entries, { act, drawnColors, drawn, labels }));
     }
     /** @type {Choice[]} */
     const layout = [];
