@@ -8,7 +8,7 @@ description: Run pivotkit-server with the REST service and the MCP server on Kub
 This page runs the [container image](../reference/container.md) on Kubernetes. One Deployment
 serves the [REST service](../reference/rest.md) at `/api/v1` and the [MCP server](../reference/mcp.md)
 at `/mcp` on port 3333, from one configuration file. The example manifest
-[docker/kubernetes.example.yaml](https://github.com/eizedev/pivotkit/blob/pivotkit-server@0.11.2/docker/kubernetes.example.yaml)
+[docker/kubernetes.example.yaml](https://github.com/eizedev/pivotkit/blob/pivotkit-server@0.12.0/docker/kubernetes.example.yaml)
 holds every part shown below. The sections explain each one.
 
 ## Set it up { #setup }
@@ -16,7 +16,7 @@ holds every part shown below. The sections explain each one.
 1. Download the manifest:
 
     ```bash
-    curl -fsSLO https://raw.githubusercontent.com/eizedev/pivotkit/pivotkit-server@0.11.2/docker/kubernetes.example.yaml
+    curl -fsSLO https://raw.githubusercontent.com/eizedev/pivotkit/pivotkit-server@0.12.0/docker/kubernetes.example.yaml
     ```
 
 2. Edit your copy. Always set these:
@@ -320,14 +320,14 @@ The images of the CronJob and the sidecar are third-party images pinned by tag. 
 ```
 
 The Ingress sends everything on the host to the Service. The one process serves all of it: `/mcp`,
-`/api/v1`, `/openapi.json`, the `/.well-known/` addresses of [OAuth](../reference/mcp.md#oauth) and
-the [download links](../reference/delivery.md) under `/downloads/`.
+`/api/v1`, `/openapi.json`, the `/.well-known/` addresses of [OAuth](../reference/mcp.md#oauth),
+`/downloads/` and, where it is on, `/docs/`.
 
 These answer without a token:
 
 - the quick-start page at `/`. `http.page: false` turns it off. `http.page.url` sends it to
   your own page ([your own name and links](../reference/branding.md#page)).
-- `/icon.png`, with `branding.icon` set
+- `/icon.png` with `branding.icon` set, and the [documentation](../reference/container.md#docs) under `/docs/` where it is on
 - `/healthz` and `/readyz`
 - the [download links](../reference/delivery.md) under `/downloads/`. The link is the credential.
 - the [viewer page](../reference/records.md#records-viewer) under `/live/`, where it is on. It signs
@@ -344,7 +344,7 @@ limit for an answer must be longer than `compute.queueMs` + `compute.timeMs`, wh
 with the defaults; the rows route adds its [`waitMs` and `loadMs`](../reference/records.md#records-limits). Check your controller's default.
 
 To publish less, give the Ingress the paths `/mcp`, `/api/v1` and `/downloads` instead of `/`. With
-OAuth, add the prefix `/.well-known/oauth-protected-resource`, and `/live` for the viewer page.
+OAuth, add the prefix `/.well-known/oauth-protected-resource`. Add `/live` for the viewer page and `/docs` for the documentation.
 
 The ingress controller may sit behind a LoadBalancer Service. Then the client's address reaches it
 only with `externalTrafficPolicy: Local`, or with the PROXY protocol, depending on the controller.
@@ -474,7 +474,7 @@ pod stops before the new one starts.
 
 ## The whole manifest { #manifest }
 
-[docker/kubernetes.example.yaml](https://github.com/eizedev/pivotkit/blob/pivotkit-server@0.11.2/docker/kubernetes.example.yaml)
+[docker/kubernetes.example.yaml](https://github.com/eizedev/pivotkit/blob/pivotkit-server@0.12.0/docker/kubernetes.example.yaml)
 holds, in this order:
 
 - the Namespace
