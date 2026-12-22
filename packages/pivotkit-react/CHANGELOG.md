@@ -27,6 +27,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   and a print stay light
   ([#988](https://github.com/eizedev/pivotkit/issues/988),
   [#989](https://github.com/eizedev/pivotkit/pull/989), thanks @harshita-jangra).
+- In a language with a decimal comma, `; ` stands between numbers in the text of a filter's chip, the
+  tooltip of a heatmap and the menu at a point of the chart: `1; 1,5`. A rule on a number's name takes
+  `1,5` there, and the view stores `1.5`, so it keeps the same rows in every language
+  ([#1481](https://github.com/eizedev/pivotkit/issues/1481)).
 
 ### Fixed
 

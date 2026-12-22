@@ -20,6 +20,8 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
   ([#988](https://github.com/eizedev/pivotkit/issues/988),
   [#989](https://github.com/eizedev/pivotkit/pull/989), thanks @harshita-jangra,
   [#1492](https://github.com/eizedev/pivotkit/issues/1492)).
+- The chart and the HTML report load without the menus' code for view files
+  ([#1481](https://github.com/eizedev/pivotkit/issues/1481)).
 
 ### Fixed
 
