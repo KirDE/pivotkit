@@ -263,11 +263,14 @@ the short version. The [comparison](compare.md) sets pivotkit beside other pivot
     - Distroless, non-root, read-only, with health checks.
     - Signed, with provenance and an SBOM.
     - One `docker run` serves example data and makes its own token at the first start.
+    - It serves this documentation at `/docs/` for installations without internet access
+      ([the documentation](reference/container.md#docs)).
 - A log for operations, as JSON lines with request ids and outcomes, with examples for Docker's
   log drivers ([operations and logs](reference/operations.md)).
 - Your own name and links for intranet deployments ([your own name and links](reference/branding.md)):
     - The name people and clients see, and an icon.
-    - Your own documentation address, or no documentation links at all.
+    - Your own documentation address, or no documentation links at all, and your own address for the
+      view file's JSON Schema.
     - Your accent colour on the server's pages, and your help desk on the viewer page.
     - `/` sends a browser to your own page.
 

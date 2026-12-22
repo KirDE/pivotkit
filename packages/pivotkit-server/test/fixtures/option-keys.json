@@ -466,7 +466,8 @@
       },
       "trustProxy": "boolean",
       "graceMs": "integer",
-      "maxConnectionsPerAddress": "integer"
+      "maxConnectionsPerAddress": "integer",
+      "answerIdleMs": "integer"
     }
   },
   "auth": {
@@ -793,6 +794,9 @@
       "docsUrl": {
         "custom": "fn"
       },
+      "schemaUrl": {
+        "custom": "fn"
+      },
       "icon": "string",
       "colors": {
         "object": {
@@ -827,6 +831,17 @@
             "custom": "fn"
           }
         }
+      }
+    }
+  },
+  "docs": {
+    "object": {
+      "serve": {
+        "enum": [
+          "auto",
+          "on",
+          "off"
+        ]
       }
     }
   }

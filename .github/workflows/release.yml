@@ -3,12 +3,11 @@ name: Release
 # Stages a package of this repository (pivotkit-core, pivotkit-react, pivotkit-element,
 # pivotkit-xlsx, pivotkit-report, pivotkit-node, pivotkit-cli, pivotkit-server or pivotkit-mcp) on npm with
 # provenance when a tag <package>@<version> is pushed; a maintainer approves the staged version on
-# npm with two-factor authentication before it is published. It needs trusted publishing on npm for
-# this workflow and the environment "npm" (staging only), the GitHub environment "npm" without
-# required reviewers (the approval on npm is the gate), and the repository variable NPM_RELEASE_ENABLED
-# set to "true" (RELEASING.md, "One-time setup"). Without that variable every run is skipped.
+# npm with two-factor authentication before it is published. The workflow can only stage. It runs
+# only while the repository variable NPM_RELEASE_ENABLED is "true"; otherwise every run is skipped.
 #
-# The tags of a round are pushed at once. "build" waits for the commit's green CI run and until the
+# The tags of a round are pushed right after the merge, one push per tag: GitHub starts no run
+# for a push of more than three tags. "build" waits for the commit's green CI run and until the
 # packages of this repository it depends on are live on npm (scripts/release-wait.js), so each package
 # stages once a maintainer approved what it needs.
 #
@@ -139,7 +138,7 @@ jobs:
         # one pinned version instead of whatever ships with the runner's Node. This job holds the
         # OIDC token, so npm is installed only from a tarball with the integrity committed here
         # (npm view npm@<version> dist.integrity); npm bundles its dependencies, so the install
-        # fetches nothing else (--offline). RELEASING.md says how to raise the version
+        # fetches nothing else (--offline). The maintainer raises both values together, in one commit
         env:
           NPM_VERSION: "12.2.3"
           NPM_INTEGRITY: "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="
@@ -173,9 +172,9 @@ jobs:
           INTEGRITY: ${{ needs.build.outputs.integrity }}
         # the tarball only: nothing of the repository is installed or run in this job, and no
         # lifecycle script of the tarball runs while the OIDC token is available. The path starts
-        # with ./ : npm reads "pack/<file>" as the GitHub repository <owner>/<repo>. The trusted
-        # publisher allows staging only ("Allow npm publish" unchecked): the version goes live when a
-        # maintainer approves it with two-factor authentication, which no token of this workflow can do
+        # with ./ : npm reads "pack/<file>" as the GitHub repository <owner>/<repo>. This workflow
+        # can only stage: the version goes live when a maintainer approves it with two-factor
+        # authentication, which no token of this workflow can do
         run: |
           set -o pipefail
           npm stage publish "./pack/$TARBALL" --provenance --access public --ignore-scripts 2>&1 | tee stage.log
