@@ -138,43 +138,38 @@ take a source offer `data` unless the operator switched it off (`mcp.data: false
 
 ## Exposure policy { #policy }
 
-The operator sets, per field, how much of it the model may see. A source's `policy` goes over the
-server's `policy`. Field names are matched without regard to case.
-[What reaches an AI model](../model-data.md) shows a model's answers at each level and a profile per
-client.
-
-The levels, from open to closed, are `show`, `values`, `summary` and `hide`. A source's rule for a
-field replaces the server's, and a profile's replaces the source's. The exception: a field the
-source's policy hides stays hidden in every profile. Only where one part has two rules for one field
-(two spellings of its name) does the stricter of the two win.
+The operator sets the model's access per field. Names match regardless of case. A source's `policy`
+overrides the server's and a profile overrides the source, except that fields hidden by the source
+stay hidden. For two spellings in one policy, the stricter rule wins. [What reaches an AI model](../model-data.md)
+shows answers at each level and a profile per client. Levels run from most to least open.
 
 | Level | describe_source shows | Findings | Results |
 | --- | --- | --- | --- |
-| `show` | name, type, counts, up to `items` values (`complete: true` when that is all of them; no `complete` with `counts: false`), the smallest and largest value | An item in another case or with other spaces gets the data's spelling (`itemCase`, in `suggestion`, not in `message`). The item is not corrected, so the report stays empty until the view uses that spelling. Where the list is complete, an item that is none of the values gets `itemUnknown` with the closest one, and a `custom` sort without `items` gets `sortNoItems` when the field has no order of its own. A render whose fields are all `show` says when its filters keep no rows (`noRowsKept`) or a table or chart was cut | csv and json come back inline when they fit `inline` |
-| `values` | name, type, counts and every distinct value, sorted (`items`, `complete: true`; `auto: true` where the [automatic rule](#auto-values) gave the level) | `itemCase`, `itemUnknown` and `sortNoItems` for this field. No `noRowsKept`, `filterEmpty`, `tableCut` or `chartCut`, which would tell whether a combination of listed values exists | as `summary`: written to a file only. Rows, columns and size withheld |
+| `show` | Name, type, counts, up to `items` values, minimum and maximum | [Item and report findings](#item-findings) | CSV and JSON inline within `inline` limits |
+| `values` | Name, type, counts, sorted `items` with `complete: true`, `auto: true` under the [automatic rule](#auto-values) | [Item findings only](#item-findings) | File only, with rows, columns and size withheld |
 | `summary` (default) | name, type, counts | Names. No check of an item against the data: a misspelt item renders an empty report | written to a file only. Rows, columns and size withheld |
 | `hide` | not listed. `hiddenFields` counts them | never named | the column is dropped when the data is read |
 
-A column the file gives no name is `hide`, whatever the default, since its values may belong to
-another column. Such a column comes from a blank header cell, or from a row with more values than
-the header, which a separator inside a value can cause. The reader names it `Column 7`, for example.
-A rule of `fields` that names it holds. Such a name is a position, not a meaning. When the file gains
-or loses a column, `"Column 6": "show"` shows whatever lands there, so give the column a header
-instead where you can.
+<a id="item-findings"></a>**Item findings.** For `show` and `values`, `itemCase` gives the data's
+spelling in `suggestion` for differences in case or spacing. The message omits it. The report stays
+empty until you correct the item. A complete list allows `itemUnknown` for a missing value with
+the closest match, and `sortNoItems` when a `custom` sort lacks `items` and the field has no order.
+With `show`, `complete: true` means every item is listed. With `counts: false`, `complete` is absent.
 
-Where a caller sees any field below `show`, a row whose cells may be shifted is left out whole.
-"Below `show`" means that the field's default or a rule is `values`, `summary` or `hide`. The
-details:
+Reports can flag `filterEmpty`, `noRowsKept`, `tableCut` or `chartCut` only if all fields are `show`.
+With `values`, these findings could reveal which combinations of listed values occur.
 
-- A row may be shifted when it has more cells than the named header. A uniform file whose every line
-  ends with a separator is no shift.
-- A `ROWS_DROPPED` note counts such rows.
-- The reason: the values after a stray separator shift one column to the right. A value kept back
-  would land in the next column, which may be shown.
-- `check-config` counts such rows per source by the source's own policy, so a caller whose profile
-  sees fewer fields can lose rows `check-config` does not warn about.
-- A shifted row as wide as the header cannot be told. See [privacy](../privacy.md#defaults) for CSV
-  sources with fields kept back.
+A column without a header defaults to `hide` because its values may belong elsewhere.
+A blank header or extra cells from a stray separator can produce a name like `Column 7`.
+Explicit `fields` rules still apply. Names follow positions, so after a column is added or
+removed, `"Column 6": "show"` could expose different data. Give the column a header.
+
+If a default or field rule gives the caller `values`, `summary` or `hide`, the server drops whole
+rows wider than the named header. A stray separator could shift a hidden value into a visible
+column. A uniform file with a trailing separator on every line is safe from this shift.
+`ROWS_DROPPED` counts omitted rows. `check-config` uses the source's policy, so a stricter caller
+profile can lose rows without a warning there. Shifts within the header width are undetectable.
+See [privacy](../privacy.md#defaults) for CSV files with restricted fields.
 
 `"default": "show"` with fields set to `hide` is a deny list. A column the data gains later is shown
 unless someone hides it, and `check-config` warns of it. Prefer `hide` by default and name the
@@ -308,19 +303,14 @@ its span.
 
 ## Configuration { #configuration }
 
-A model chooses a source and reads its fields by the words you give them. `list_sources` hands it
-`sources.<id>.description`, and `describe_source` each field's `fields.<name>.description`. Say in a
-sentence what a source holds (one row per what, since when). Explain field names that are short or
-coded. `check-config` names the sources without a description in one line under `Sources`.
+Use `sources.<id>.description` in `list_sources` to tell the model what one row represents and since
+when. Explain short or coded names in `fields.<name>.description` for `describe_source`.
+`check-config` lists sources missing a description on one line under `Sources`.
 
-The runner reads a configuration file (JSON) and its flags. A flag wins, and a list given as flags
-adds to the file's. Paths in the file are relative to the file. A relative path given without a
-configuration file (`--output reports`) is relative to the working directory. For a stdio client,
-that is the folder the client starts the server in.
-
-The configuration is read at start, so a change needs a restart. Token files and the files of
-[named views](sources.md#views) are the exception: the server reads them on every request. An unknown key or value is an error that names the key and the
-one probably meant.
+Flags override JSON settings and extend lists. Paths are relative to the configuration file.
+Without one, `--output reports` starts in the working directory (for stdio, where the client starts the server).
+Restart after changes. Token files and [named views](sources.md#views) reload on every request.
+An unknown key or value raises an error naming the key and suggesting a correction.
 
 | Key | Flag | Default | What it is |
 | --- | --- | --- | --- |
@@ -331,7 +321,7 @@ one probably meant.
 | `sources.<id>.link`, `.linkKey` | - | none | The page that shows this source's reports, for create_link; the report's key there. `http.publicUrl` + `/live/<id>` is the server's own [viewer page](records.md#records-viewer) |
 | `sources.<id>.linkParams` | - | none | The parameters a link from create_link may carry in the page's query string, such as `["customer"]` ([link parameters](../concepts/sharing.md#link-params)). Declared `params` only, never one bound to a claim, and every required one. Without the list, create_link reads the params, the link carries none, and the answer warns with `paramsNotCarried` |
 | `sources.<id>.views`, `.viewsDir` | - | none | [Named views](sources.md#views): a name to a view file or a view, and a folder of view files. Read on every request, checked at start and by `check-config` |
-| `sources.<id>.template` | - | `output.template`, else built-in | An HTML [print template](print-template.md) for render_view's html. Its path is relative to the configuration file, at most 1 MiB. Its `--pk-*` colours reach the chart ([details](print-template.md#template-design)). Read and checked at start and by `check-config`. A template with an unknown placeholder, over 1 MiB or not a regular file keeps the server from starting. A missing one starts the server with a warning (a `PROBLEM` the server starts with in `check-config`) and fails that source's html reports with `SOURCE_UNAVAILABLE` |
+| `sources.<id>.template` | - | `output.template`, else built-in | [HTML print template](#print-templates) for this source, relative to the configuration file |
 | `sources.<id>.scopes` | - | none | OAuth or token scopes a caller needs to see and use it |
 | `sources.<id>.fields.<name>.description` | - | none | The operator's words about a field (at most 500 characters), shown by describe_source at every level but `hide`. Control and direction characters are removed |
 | `sources.<id>.http` | - | none | An [HTTP source](sources.md#http): an operator's backend, its address with `{name}` for a parameter, where the rows are, paging and limits, its sign-in (`http.auth`: a secret header, client credentials or a token exchange, [backend sign-in](sources.md#http-auth)) |
@@ -350,11 +340,11 @@ one probably meant.
 | `output.baseUrl` | - | none | The address the directory is served at. File names start with 22 random characters. Results over [open sources](delivery.md) carry a `url`. Others carry none, since anyone with it could open what the model was not shown |
 | `output.downloads` | - | on over HTTP | The server's own [download links](delivery.md): `enabled`, `expiresMinutes` (60), `bind` (`signIn`, `once`, `none`), `key`, `signIn` (`clientId`, `clientSecret`, `issuer`, `scopes`) |
 | `output.upload` | - | none | [Upload to your store](delivery.md#upload): `url` or `presign`, `headers`, `link`, `linkOrigins`, `method` (PUT), `timeMs` (30000), `maxBytes`, `keepLocal` (true), `bind` (`none`), `intranet` |
-| `output.maxFiles` | - | 1000 | Reports and drafts (named `<name>.pivotkit-out.<format>`) the directory may hold. A new report deletes the oldest reports, whoever made them. Drafts are never deleted this way. A draft that waits for approval is not deleted by age either (see [REST](rest.md#running) for the trade-off) |
-| `output.maxMb` | - | 1024 | MiB of reports and drafts the directory may hold. A new report deletes the oldest reports until it fits |
-| `output.maxAgeDays` | - | 30 | Delete reports, and schedule drafts no longer waiting for approval, older than this many days from the top level of the output directory, at start and every hour. Also delete the temporary files of writes the server was killed in (older than an hour). `0`: no age limit. The default applies only to a directory of the reports' own (see [REST](rest.md#running)) |
-| `output.draftMaxAgeDays` | - | 0 (never) | Delete schedule drafts that still wait for approval when they are older than this many days, at start and every hour |
-| `output.template` | - | built-in | The [print template](print-template.md) of every html report whose source sets none: data sent in the request (`inline:`) and, over MCP, `file:` paths too. So one server has one design. The server reads and checks it as it does `sources.<id>.template`: on every html render, at start and in `check-config`. A missing one fails those html reports with `SOURCE_UNAVAILABLE` and nothing else |
+| `output.maxFiles` | - | 1000 | [Reports and drafts](rest.md#output-limits) allowed (`<name>.pivotkit-out.<format>`). New files can displace the oldest reports from any caller. Drafts stay. |
+| `output.maxMb` | - | 1024 | [MiB of reports and drafts](rest.md#output-limits) allowed |
+| `output.maxAgeDays` | - | 30 | [Days to keep reports and drafts no longer waiting](rest.md#output-limits). Only a dedicated directory gets the default. |
+| `output.draftMaxAgeDays` | - | 0 (never) | [Days to keep drafts awaiting approval](rest.md#output-limits) |
+| `output.template` | - | built-in | [HTML print template](#print-templates) for sources without one |
 | `policy` | - | see above | The server's exposure policy, with its `profiles` |
 | `policy.data`, `policy.profiles.<name>.data` | - | MCP: on | `false`: the caller may not send [its own data](#data) (`inline:`). REST needs `true` |
 | `mcp.data` | - | 500 rows, 5000 cells, 262144 bytes | `false` switches [data in the request](#data) off. `{ "rows", "cells", "bytes" }` lowers the cap. A value above the built-in one is an error |
@@ -386,13 +376,17 @@ one probably meant.
 | - | `--config file` | `$PIVOTKIT_MCP_CONFIG` | The configuration file |
 | - | `--check-config` | - | Print whether the server would start and what it would expose, then exit. It shows the sources, each field's level and why, the fields the automatic values rule gives or would give `values`, files, output and auth. Exit 1 when it finds a problem ([reading it](rest.md#check-config)). A policy rule that names no column of the data is a warning (exit 0) |
 
-Waiting schedule drafts have a cap of their own, and the server never deletes them to make room. Nor
-does it count the temporary file a killed write leaves, or delete it to make room
-([the output directory](rest.md#output-limits)). `output.maxAgeDays` removes such a file once it is
-an hour old ([retention](../privacy.md#retention)).
+<a id="print-templates"></a>**HTML reports.** `render_view` uses the source's [print template](print-template.md)
+over `output.template`. The latter also covers `inline:` and MCP `file:` data. The template's
+[`--pk-*` colours](print-template.md#template-design) reach the chart. The server checks templates at
+start, in `check-config` and on each HTML render. An unknown placeholder, a file over 1 MiB or a
+non-regular file prevents startup. A missing file gives a startup warning and a `PROBLEM` in
+`check-config`. Only HTML renders using it fail with `SOURCE_UNAVAILABLE`.
 
-The same file configures [pivotkit-server](rest.md#running), which reads `rest.*` and `http.enable`
-too. pivotkit-mcp ignores them.
+Waiting drafts have [their own cap](rest.md#output-limits). At start and hourly, either active [age limit](../privacy.md#retention)
+also removes uncounted temporary files from interrupted writes after one hour. Zero disables a limit.
+
+[pivotkit-server](rest.md#running) also reads `rest.*` and `http.enable`. pivotkit-mcp ignores both.
 
 ```json
 {
@@ -728,7 +722,7 @@ The server follows the [MCP authorization spec](https://modelcontextprotocol.io/
 | `auth.scopesSupported` | `requiredScopes` | What the metadata lists, taken as it is when set ([which scopes](#scopes)) |
 | `auth.offerSourceScopes` | false | `true`: the metadata lists the sources' scopes too |
 | `auth.scopeClaim` | `scope`, else `scp` | The claim the scopes are read from |
-| `auth.subjectClaim` | `sub` | The claim that names the person: the identity a code source's kept data, a download link and the request limits are bound to. Name a claim the provider does not let users change (not a profile field such as a nickname). A claim a person could edit would let them act as someone else or open new limits for themselves. A token without it (or with an empty one, or one over 256 characters) has no identity, and nothing is kept for it. Some providers give a different `sub` per application. For those, name another claim: for Microsoft Entra ID, for example, `oid`. Check your provider's documentation |
+| `auth.subjectClaim` | `sub` | [Claim identifying the person](#subject-claim) for cached data, downloads and limits |
 | `auth.algorithms` | RS256, PS256, ES256, EdDSA | Accepted signature algorithms |
 | `auth.jwksUri` | the issuer's | Another place for the keys (with `auth.issuers`, each entry's `jwksUri`) |
 | `auth.requireTyp` | none | Require a token type, for example `at+jwt` (rejects ID tokens where the provider marks access tokens) |
@@ -740,6 +734,12 @@ The server follows the [MCP authorization spec](https://modelcontextprotocol.io/
 | `auth.groupsClaim` | `groups` | The claim with the person's groups, a list of texts |
 | `auth.groupsSeparator` | none | Also take a text claim, split by this separator (`","`). Without it, a text claim counts as unknown. A group name that holds the separator is split in two |
 | `auth.defaultProfile` | none | The profile of a signed-in caller that no token, client, group or scope names. Without it, a signed-in person whom no client, group or scope gives a profile is refused while `groupProfiles` is set |
+
+<a id="subject-claim"></a>**Choosing `auth.subjectClaim`.** The identity binds a code source's cached
+data, download links and request limits to a person. Choose a claim users cannot edit. An editable nickname
+could let them impersonate someone else or reset their limits. Only non-empty text up to 256 characters
+gives an identity. Without one, nothing is kept. If `sub` varies by application, check your
+provider's documentation for a stable claim, such as `oid` in Microsoft Entra ID.
 
 #### A client registered in advance { #preregistered-client }
 

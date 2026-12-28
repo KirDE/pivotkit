@@ -20,6 +20,7 @@ import { cleanText } from "pivotkit-core/import";
 import { LIMITS, PivotkitError } from "pivotkit-core";
 import { OperationError } from "pivotkit-report/operations";
 import { fieldKey, resolvePolicy } from "../policy.js";
+import { settingError } from "../result-limits.js";
 import { asOfText } from "./as-of.js";
 import { bytesText } from "../text.js";
 
@@ -120,14 +121,14 @@ export function checkTableSize(data, how = {}) {
     const cells = rows * data.columns.length;
     const cap = how.cap;
     if (cap && (rows > cap.rows || cells > cap.cells)) {
-        throw new OperationError("LIMIT_EXCEEDED", `you sent ${rows} rows (${cells} cells): the limit is ${capText(cap)}; send fewer, or ask the operator to configure a source for this data`);
+        throw settingError(rows > cap.rows ? "mcp.data.rows" : "mcp.data.cells", `you sent ${rows} rows (${cells} cells): the limit is ${capText(cap)}; send fewer, or ask the operator to configure a source for this data`);
     }
     const limits = { ...LIMITS, ...(how.limits ?? {}) };
     if (data.columns.length > limits.columns) {
-        throw new OperationError("LIMIT_EXCEEDED", `you sent ${data.columns.length} columns: more than the server reads (limits.columns ${limits.columns})`);
+        throw settingError("limits.columns", `you sent ${data.columns.length} columns: more than the server reads (limits.columns ${limits.columns})`);
     }
     if (rows > limits.rows || cells > limits.importCells) {
-        throw new OperationError("LIMIT_EXCEEDED", `you sent ${rows} rows (${cells} cells): more than the server reads (limits.rows ${limits.rows}, limits.importCells ${limits.importCells})`);
+        throw settingError(rows > limits.rows ? "limits.rows" : "limits.importCells", `you sent ${rows} rows (${cells} cells): more than the server reads (limits.rows ${limits.rows}, limits.importCells ${limits.importCells})`);
     }
 }
 
@@ -156,7 +157,7 @@ export function checkTable(data, how) {
     if (how.cap) {
         const bytes = Buffer.byteLength(JSON.stringify(data));
         if (bytes > how.cap.bytes) {
-            throw new OperationError("LIMIT_EXCEEDED", `you sent ${bytesText(bytes)}: the limit is ${capText(how.cap)}; send fewer, or ask the operator to configure a source for this data`);
+            throw settingError("mcp.data.bytes", `you sent ${bytesText(bytes)}: the limit is ${capText(how.cap)}; send fewer, or ask the operator to configure a source for this data`);
         }
     }
     const seen = new Map();

@@ -151,6 +151,34 @@ test("derived fields cannot shadow columns or chain", () => {
     assert.deepEqual(errors.map((e) => [e.path, e.code]), [["derived[0]", "groupingNameTaken"], ["derived[2]", "groupingNoSource"], ["derived[3]", "binSize"]]);
 });
 
+test("issue messages quote the same short text as their parameters (#904)", () => {
+    const long = "x".repeat(900_000);
+    const short = "x".repeat(99) + "…";
+    const { issues } = normalize({ rows: [long], values: [{ field: "Units", agg: "sum", format: long }], filters: [{ field: "Region", type: "label", op: long, value: "X" }] }, data);
+    assert.deepEqual(issues.map((i) => i.code), ["unknownField", "unknownFormat", "filterTextOp"]);
+    for (const issue of issues) {
+        assert.equal(issue.params.field ?? issue.params.value, short);
+        assert.ok(issue.message.endsWith(`"${short}"`), issue.path);
+    }
+    // A long label is quoted briefly in the warning but stored in full in the view.
+    const label = long.slice(0, 250);
+    const named = normalize({ rows: ["Region", "Units"], fieldLabels: { Region: label, Units: label } }, data);
+    assert.equal(named.view.fieldLabels.Region, label);
+    assert.equal(named.issues[0].params.value, short);
+    assert.ok(named.issues[0].message.startsWith(`"${short}"`));
+});
+
+test("an issue escapes quotes in a string, without quoting a JSON value twice (#904)", () => {
+    const message = (version) => normalize({ version }, data).issues[0].message;
+    assert.equal(message('a"b'), 'unknown version "a\\"b"');
+    assert.equal(message("a\u0007b"), 'unknown version "a\\u0007b"');
+    assert.equal(message({ v: 1 }), 'unknown version {"v":1}');
+    const version = { v: "x".repeat(500) };
+    const [issue] = normalize({ version }, data).issues;
+    assert.equal(issue.message, `unknown version ${issue.params.value}`);
+    assert.equal(issue.params.value.length, 100);
+});
+
 test("computePivot normalizes what it gets, so a hostile view cannot break it", () => {
     const r = computePivot(data, { rows: ["__proto__"], values: [{ field: "constructor", agg: "toString" }], filters: "x", sort: { a: 1 } });
     assert.deepEqual(r.view.rows, []);
