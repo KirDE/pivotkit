@@ -22,9 +22,11 @@ import { optionsOf } from "./util.js";
  * Groups rows by the codes of some columns.
  * @param {import("./encode.js").Column[]} columns
  * @param {Int32Array} rows  source row indices
+ * @param {(count: number) => void} [check]  for an axis, checks its root and leaves against the
+ *   node limit. A value filter groups rows before the axes are built and passes no check.
  * @returns {{ groupOf: Int32Array, paths: number[][] }}  groupOf is indexed by position in rows
  */
-export function groupBy(columns, rows) {
+export function groupBy(columns, rows, check) {
     const groupOf = new Int32Array(rows.length);
     const paths = [];
     if (columns.length === 0) {
@@ -58,6 +60,8 @@ export function groupBy(columns, rows) {
         let g = map.get(key);
         if (g === undefined) {
             g = paths.length;
+            // The root, the leaves so far and the new leaf, before storing its path.
+            check?.(g + 2);
             const path = new Array(k);
             for (let j = 0; j < k; j++) {
                 path[j] = codeArrays[j][r];
@@ -94,10 +98,13 @@ function makeNode(id, depth, code, key, parent) {
  *   leaf node id per row position; leafCount: the distinct leaves
  */
 export function buildTree(columns, rows, limit = { max: Infinity, used: 0 }) {
-    const { groupOf, paths } = groupBy(columns, rows);
-    // every group is a leaf of its own, so the tree has at least as many nodes, plus the root above
-    // them; without fields the root is the one leaf
-    checkLimit("groups", limit.used + paths.length + (columns.length > 0 ? 1 : 0), limit.max, "groups");
+    const check = (count) => {
+        const total = limit.used + count;
+        if (total > limit.max) checkLimit("groups", total, limit.max, "groups");
+    };
+    // Every axis has a root. Without fields it is also the only leaf.
+    check(1);
+    const { groupOf, paths } = groupBy(columns, rows, check);
     const root = makeNode(0, 0, -2, null, null);
     const nodes = [root];
     // every child of the tree in one map, keyed by its parent and its code: a map per node would
@@ -114,9 +121,7 @@ export function buildTree(columns, rows, limit = { max: Infinity, used: 0 }) {
             const slot = numericKeys ? node.id * radix + code + 1 : `${node.id},${code}`;
             let child = childOf.get(slot);
             if (child === undefined) {
-                if (limit.used + nodes.length >= limit.max) {
-                    checkLimit("groups", limit.used + nodes.length + 1, limit.max, "groups");
-                }
+                check(nodes.length + 1);
                 const key = code === -1 ? null : columns[level].dict[code];
                 child = makeNode(nodes.length, level + 1, code, key, node);
                 nodes.push(child);

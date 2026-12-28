@@ -2,11 +2,13 @@
 // in linkParams into the page's query string. The view stays in the fragment. A parameter bound to a
 // claim never goes into a link, the server checks the values on every request, and list_sources
 // (GET /sources) names the allowed names.
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { linkFragment } from "pivotkit-core/link";
 import { ConfigError, callerOf, checkConfig, createContext, present, validateOptions } from "pivotkit-server";
-import { TOKEN, call, factsOf, restServer } from "./helpers.js";
+import { TOKEN, call, countPatternCpu, factsOf, restServer } from "./helpers.js";
+
+beforeEach(countPatternCpu);
 
 const LOCAL = callerOf("none", undefined);
 const VIEW = { rows: ["Customer"], values: [{ field: "Open", agg: "sum" }] };

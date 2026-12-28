@@ -74,7 +74,7 @@ test("German: Neu beginnen with Zurücksetzen and Neuer, leerer Bericht", async 
     await page.goto("?data=sales&lang=de");
     await page.getByTestId("start-over").click();
     const menu = page.getByRole("menu", { name: "Neu beginnen" });
-    await expect(menu.getByRole("menuitem")).toHaveText(["Zurücksetzen" + "Schon in der Startansicht.", "Neuer, leerer Bericht" + "Keine Felder. Rückgängig bringt den Bericht zurück. Deine Daten bleiben."]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Zurücksetzen" + "Schon in der Startansicht.", "Neuer, leerer Bericht" + "Keine Felder. Rückgängig bringt den Bericht zurück. Die Daten bleiben."]);
 });
 
 test("by keyboard: Enter, Space and the down arrow open it, the arrows move over every entry, Escape returns, Tab moves on", async ({ page }) => {
