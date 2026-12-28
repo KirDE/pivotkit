@@ -1,7 +1,7 @@
 // Compiled by `npm run test:types` against the generated declarations, through the package's own
 // exports map: the element, its properties and its events as a TypeScript user sees them.
 import { EVENTS, PivotReportElement, define, type CellClick, type ColumnarData, type DataLoad, type ExportFile, type FieldDefaults, type HelpTopicsInput, type PivotReportEventMap, type PivotView, type ReaderPlugin, type SourceEntry, type SourceSwitch, type Template, type TemplateDelete, type TemplatePublish, type TemplateSave, type TipDismiss } from "pivotkit-element";
-import { EVENTS as EVENTS_ONLY, define as defineOnly } from "pivotkit-element/element";
+import { EVENTS as EVENTS_ONLY, define as defineOnly, type HelpText, type ServerState } from "pivotkit-element/element";
 
 const el: PivotReportElement = document.createElement("pivot-report");
 const found: PivotReportElement | null = document.querySelector("pivot-report");
@@ -23,7 +23,8 @@ el.dismissedTips = ["top"];
 const help: HelpTopicsInput = { builtIn: ["filter", "export"], own: [{ id: "vpn", question: { en: "How do I reach the VPN?", de: "Wie erreiche ich das VPN?" }, answer: "Open the portal.", group: "Network", docs: "https://intranet.example/vpn", show: { target: "vpn-portal", text: { en: "The portal is here.", de: "Hier ist das Portal." } } }] };
 el.helpTopics = help;
 el.helpTopics = { builtIn: false };
-el.helpLink = { url: "https://intranet.example/reports", text: { en: "Team wiki" } };
+const linkText: HelpText = { en: "Team wiki" };
+el.helpLink = { url: "https://intranet.example/reports", text: linkText };
 el.helpLink = false;
 // @ts-expect-error an own question needs its answer
 el.helpTopics = { own: [{ id: "vpn", question: "Where?" }] };
@@ -92,7 +93,12 @@ el.addEventListener("pivot-data-load", (e) => {
     return rows + (e.detail.source?.id ?? "").length;
 });
 
-// every type an event or a property uses comes from the package root too
+el.addEventListener("pivot-server-state", (e) => {
+    const state: ServerState = e.detail;
+    return state.shown;
+});
+
+// Types of events and properties exported from the package root.
 const typed: { defaults: FieldDefaults; tip: (d: TipDismiss) => string; load: (d: DataLoad) => number; entry: SourceEntry; switched: (d: SourceSwitch) => string; plugin: ReaderPlugin; columns: ColumnarData; save: (d: TemplateSave) => string; remove: (d: TemplateDelete) => string; publish: (d: TemplatePublish) => string } = {
     defaults: { agg: "sum" },
     tip: (d) => d.id ?? "",

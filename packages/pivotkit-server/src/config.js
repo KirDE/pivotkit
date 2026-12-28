@@ -162,7 +162,7 @@ export { COMPUTE_DEFAULTS } from "./compute-defaults.js";
  * The output directory's defaults: at most 1000 files and 1024 MiB of pivotkit's, and reports older
  * than 30 days deleted (maxAgeDays; 0: no age limit; a schedule draft waits for approval and stays,
  * unless the operator sets draftMaxAgeDays). The age limit applies by default
- * only to a directory of the reports' own (context.js), never where the operator's files lie.
+ * only to a directory of the reports' own (output-dir.js), never where the operator's files lie.
  */
 export const OUTPUT_DEFAULTS = Object.freeze({ maxFiles: 1000, maxMb: 1024, maxAgeDays: 30, draftMaxAgeDays: 0 });
 

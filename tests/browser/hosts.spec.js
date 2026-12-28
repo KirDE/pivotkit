@@ -1,7 +1,8 @@
 // pivotkit-react as hosts load it: its own dist file with React from the page (import map), the
 // React version of the CI job, a host that renders again all the time, and a shadow root.
-import { chipMenu, chips, drag, expect, openZones, test, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, openZones, test, toolbar } from "./fixtures.js";
 import { mountReport } from "./chart/report.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { HISTORY_LIMIT } from "../../packages/pivotkit-react/src/view-history.js";
 
 const wanted = process.env.PIVOTKIT_REACT === "19" ? /^19\./ : /^18\./;
@@ -288,6 +289,21 @@ test.describe("inside a shadow root", () => {
 });
 
 test.describe("server rendering", () => {
+    test("on a Mac the keyboard shortcuts switch to Command after hydration", async ({ page }) => {
+        // hydrate.html builds the server HTML in this page, then hydrates it once it is in the DOM.
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, "platform", { get: () => document.getElementById("app")?.firstChild ? "MacIntel" : "Win32" });
+        });
+        for (const [query, labels] of [["", TEXTS], ["?empty&lang=de-DE", de]]) {
+            await page.goto(`pages/hydrate.html${query}`);
+            await expect(page.getByTestId("undo")).toHaveAttribute("title", `${labels.undo} (⌘Z)`);
+            await expect(page.getByTestId("undo")).toHaveAttribute("aria-keyshortcuts", "Meta+Z");
+            await expect(page.getByTestId("redo")).toHaveAttribute("title", `${labels.redo} (⌘⇧Z)`);
+            await expect(page.getByTestId("redo")).toHaveAttribute("aria-keyshortcuts", "Meta+Shift+Z");
+            if (query.includes("empty")) await expect(page.getByTestId("empty-paste")).toContainText("⌘V");
+        }
+    });
+
     test("hydration with dismissed tips in localStorage: no mismatch, the stored dismissal applies after it", async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem("pivotkit:tips:hydrate", JSON.stringify(["cells"])));
         await page.goto("pages/hydrate.html");
