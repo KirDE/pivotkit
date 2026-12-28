@@ -680,7 +680,9 @@ test("the image's docs stage pins the brand commit docs.yml builds the site with
     const site = uses.map((u) => /^eizedev\/brand\/docs-site@([0-9a-f]{40})$/.exec(u)?.[1]).filter(Boolean);
     assert.equal(site.length, 1, "docs.yml builds the site with eizedev/brand/docs-site once, pinned by commit");
     const dockerfile = readFileSync(new URL("docker/Dockerfile", root), "utf8");
-    const pinned = /^ARG BRAND_COMMIT=([0-9a-f]{40})$/m.exec(dockerfile);
+    const docs = dockerfile.split(/^FROM /m).find((stage) => / AS docs$/m.test(stage));
+    assert.ok(docs, "the image builds the site in the docs stage");
+    const pinned = /^ARG BRAND_COMMIT=([0-9a-f]{40})$/m.exec(docs);
     assert.ok(pinned, "the Dockerfile's docs stage pins BRAND_COMMIT by its full commit");
     // Dependabot raises the docs.yml pin only: the message is the whole change it leaves to do
     const files = ["requirements.txt", "site.css", "image-zoom.js", "partials/copyright.html"];
@@ -688,9 +690,15 @@ test("the image's docs stage pins the brand commit docs.yml builds the site with
     assert.equal(
         pinned[1],
         site[0],
-        `docs.yml builds the public site from eizedev/brand ${site[0]}, the image's docs stage from ${pinned[1]}. In docker/Dockerfile, set ARG BRAND_COMMIT=${site[0]} and the --checksum=sha256:... of its ADD lines to the output of: ${files.map((file) => `curl -fsSL ${fetched(file)} | sha256sum`).join(", ")}`
+        `docs.yml builds the public site from eizedev/brand ${site[0]}, the image's docs stage from ${pinned[1]}. In docker/Dockerfile, set ARG BRAND_COMMIT=${site[0]} and the SHA-256 values of its fetch lines to the output of: ${files.map((file) => `curl -fsSL ${fetched(file)} | sha256sum`).join(", ")}`
     );
-    for (const file of files) {
-        assert.match(dockerfile, new RegExp(`^ADD --checksum=sha256:[0-9a-f]{64} https://raw\\.githubusercontent\\.com/eizedev/brand/\\$\\{BRAND_COMMIT\\}/docs-site/${file.replace(".", "\\.")} `, "m"), `the docs stage fetches ${file} with its checksum`);
-    }
+    const fetches = /^RUN <<'BRAND'\n([\s\S]*?)^BRAND$/m.exec(docs);
+    assert.ok(fetches, "the docs stage checks the downloads before installing Zensical");
+    assert.ok(fetches.index < docs.indexOf("pip install"));
+    const script = fetches[1];
+    assert.ok(script.includes('https://raw.githubusercontent.com/eizedev/brand/${BRAND_COMMIT}/docs-site/$1'));
+    assert.match(script, /^set -eu$/m);
+    assert.match(script, /curl --fail --retry 2 .* --output "\$1"/);
+    assert.ok(script.includes(`printf '%s  %s\\n' "$2" "$1" | sha256sum --check --strict -`));
+    assert.deepEqual([...script.matchAll(/^fetch (\S+) [0-9a-f]{64}$/gm)].map((m) => m[1]), files);
 });

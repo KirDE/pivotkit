@@ -40,11 +40,24 @@ RUN npm ci --ignore-scripts --no-audit --no-fund --include-workspace-root --work
 # every platform.
 FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS docs
 ARG BRAND_COMMIT=9ed6cf52f6f822a7d12b2862dcde0902696b666f
-WORKDIR /src
+WORKDIR /tmp/brand
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends python3 python3-venv \
+    && apt-get install --yes --no-install-recommends python3 python3-venv ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
-ADD --checksum=sha256:4f2be5b1a53433c74604e7f40349cd8207ad96a33d3b4a6f17b977e77f094677 https://raw.githubusercontent.com/eizedev/brand/${BRAND_COMMIT}/docs-site/requirements.txt /tmp/brand/
+# Retry temporary HTTP errors before checking each file once. A bad checksum stops the build.
+RUN <<'BRAND'
+set -eu
+fetch() {
+    curl --fail --retry 2 --silent --show-error --max-time 30 --create-dirs --output "$1" \
+        "https://raw.githubusercontent.com/eizedev/brand/${BRAND_COMMIT}/docs-site/$1"
+    printf '%s  %s\n' "$2" "$1" | sha256sum --check --strict -
+}
+fetch requirements.txt 4f2be5b1a53433c74604e7f40349cd8207ad96a33d3b4a6f17b977e77f094677
+fetch site.css d3f9927a94204248694a2c4f3812092a54e740b3f7164383236f8827f42533e5
+fetch image-zoom.js 5c503180a986dfebf804cb3463c9a0456cbed7c7331b223af209a173f8243fd0
+fetch partials/copyright.html 7d34872c7a91b2958d3e74c6194e0df8282f9a044215ceeae7f403871d27256c
+BRAND
+WORKDIR /src
 RUN python3 -m venv /tmp/zensical \
     && /tmp/zensical/bin/pip install --no-cache-dir --disable-pip-version-check --require-hashes \
         --only-binary :all: --requirement /tmp/brand/requirements.txt
@@ -61,10 +74,9 @@ COPY overrides/ overrides/
 COPY docs/ docs/
 # the pages include the example manifest (pymdownx.snippets' base_path)
 COPY docker/kubernetes.example.yaml docker/
-ADD --checksum=sha256:d3f9927a94204248694a2c4f3812092a54e740b3f7164383236f8827f42533e5 https://raw.githubusercontent.com/eizedev/brand/${BRAND_COMMIT}/docs-site/site.css docs/assets/site.css
-ADD --checksum=sha256:5c503180a986dfebf804cb3463c9a0456cbed7c7331b223af209a173f8243fd0 https://raw.githubusercontent.com/eizedev/brand/${BRAND_COMMIT}/docs-site/image-zoom.js docs/assets/image-zoom.js
-ADD --checksum=sha256:7d34872c7a91b2958d3e74c6194e0df8282f9a044215ceeae7f403871d27256c https://raw.githubusercontent.com/eizedev/brand/${BRAND_COMMIT}/docs-site/partials/copyright.html overrides/partials/copyright.html
-RUN node scripts/docs-demo.js --image \
+RUN cp /tmp/brand/site.css /tmp/brand/image-zoom.js docs/assets/ \
+    && cp /tmp/brand/partials/copyright.html overrides/partials/ \
+    && node scripts/docs-demo.js --image \
     && sed -i -e 's|^site_url = .*|site_url = "http://docs.invalid/docs/"|' -e '/^repo_url = /d' \
         -e '/^repo_name = /d' -e '/^edit_uri = /d' zensical.toml \
     && /tmp/zensical/bin/zensical build --strict --clean \
