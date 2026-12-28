@@ -407,9 +407,25 @@ function startOverMenu({ labels, canReset, startEmpty, empty, onReset, onNew }) 
     };
 }
 
+/** @typedef {ReturnType<typeof import("./use-saved-views.js").useSavedViews>} SavedViews */
+/** @typedef {ReturnType<typeof import("./use-export.js").useExport>} Exporting */
+
 /**
- * @param {any} props  see PivotReport for what each one does
+ * ReportToolbar gets the switches for tips and explanations from useDismissed.
+ * @typedef {ReturnType<typeof import("./use-dismissed.js").useDismissed>["toolbar"] & {
+ *   view: import("pivotkit-core").View, labels: import("./labels.js").UiLabels, size: string, display: string, empty: boolean,
+ *   canUndo: boolean, canRedo: boolean, canReset: boolean, startEmpty: boolean,
+ *   onUndo: () => void, onRedo: () => void, onReset: () => void, onNew: () => void, onShowFields: () => void,
+ *   loadedView: { name: string, changed: boolean } | null, templates: SavedViews["entries"], templateActions: SavedViews["actions"],
+ *   onLoadTemplate: (entry: import("./templates.js").TemplateEntry) => void, viewsRequest: number, canSave: boolean,
+ *   share: import("./share-actions.js").ShareContext, chartState: ReturnType<typeof import("./use-chart-state.js").useChartState>["state"],
+ *   onExport: Exporting["run"], prepareExport: Exporting["prepare"], dataExport: Exporting["context"],
+ *   help: ReturnType<typeof import("./use-help.js").useHelp>, fields: ReturnType<typeof import("./use-fields.js").useFields>,
+ *   data: { loaded: boolean, name: string | null, rows: number, locale: string, panel: (close: () => void) => React.ReactNode } | null
+ * }} ToolbarProps
  */
+
+/** @param {ToolbarProps} props */
 export function Toolbar(props) {
     const { view, labels, size, canUndo, canRedo, canReset, startEmpty, onUndo, onRedo, onReset, onNew, loadedView, empty, templates, onLoadTemplate, templateActions, onExport, chartState, onShowFields, share } = props;
     const tips = { controls: props.tipsControls, on: props.tipsOn, onOn: props.onTipsOn, canReset: props.canResetTips, onReset: props.onResetTips };

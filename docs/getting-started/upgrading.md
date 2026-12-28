@@ -121,6 +121,14 @@ claude plugin update pivotkit-mcp@pivotkit
 
 ## What changed { #changes }
 
+### In the next release { #next }
+
+This change is on `main` and comes with the next release.
+
+| Change | Applies to you when | Action |
+| --- | --- | --- |
+| `pivotkit render --strict --numbers shown` exits 1 if a non-zero value rounds to 0 (`shownZeros`) | a script renders CSV or JSON from local data with these flags | use JSON with [`--numbers full`](../reference/cli.md#options) to keep 15 significant digits, or omit `--strict` to write the rounded values with a warning |
+
 ### From 0.19.0 to 0.19.1 { #from-0-19-0 }
 
 **It fixes a vulnerability** ([security advisory](https://github.com/eizedev/pivotkit/security/advisories/GHSA-r64w-5r7h-rfjv)).

@@ -17,11 +17,11 @@ fields, filtering and sorting, the table, charts, values, export and more.
    card at it says what to do there: **Step 1 of 3**, **Step 2 of 3**. Click the control yourself, or
    **Do it for me** on the card. **Done**, **Escape** or a click elsewhere ends it.
 
-![How do I…?: the search, the questions asked most in their groups, and All questions below them](../assets/screenshots/help-list-light.png#only-light)
-![How do I…?: the search, the questions asked most in their groups, and All questions below them](../assets/screenshots/help-list-dark.png#only-dark)
+![How do I…?: the search, the questions asked most in their groups, and All questions below them](../assets/screenshots/help-list-light.png#only-light){ loading="lazy" width="1440" height="1080" }
+![How do I…?: the search, the questions asked most in their groups, and All questions below them](../assets/screenshots/help-list-dark.png#only-dark){ loading="lazy" width="1440" height="1080" }
 
-![Show me, step 2 of 3: a field's menu with Filter ringed, the field's chip ringed as where the menu came from, the card with Do it for me beside the menu, the rest of the report dimmed](../assets/screenshots/help-show-light.png#only-light)
-![Show me, step 2 of 3: a field's menu with Filter ringed, the field's chip ringed as where the menu came from, the card with Do it for me beside the menu, the rest of the report dimmed](../assets/screenshots/help-show-dark.png#only-dark)
+![Show me, step 2 of 3: a field's menu with Filter ringed, the field's chip ringed as where the menu came from, the card with Do it for me beside the menu, the rest of the report dimmed](../assets/screenshots/help-show-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Show me, step 2 of 3: a field's menu with Filter ringed, the field's chip ringed as where the menu came from, the card with Do it for me beside the menu, the rest of the report dimmed](../assets/screenshots/help-show-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "More about Show me"
     - Nothing in the report changes until you click, or until you choose **Do it for me**. A step

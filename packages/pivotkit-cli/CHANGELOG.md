@@ -6,6 +6,15 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** On local CSV and JSON exports, `render --strict --numbers shown` now exits with 1
+  when a non-zero value rounds to 0. The new warning `shownZeros` counts these values. Use
+  JSON with `--numbers full` to keep 15 significant digits. Runs with a server are unchanged
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#next),
+  [#662](https://github.com/eizedev/pivotkit/issues/662),
+  [#1343](https://github.com/eizedev/pivotkit/pull/1343), thanks @KirDE).
+
 ## [0.12.1] - 2026-12-27
 
 ### Changed

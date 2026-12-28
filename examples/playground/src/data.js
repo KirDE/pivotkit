@@ -3,6 +3,7 @@
 // Nobel laureates and software end of life, each with templates phrased as the questions they answer. Three are made up,
 // generated from a fixed seed (the same rows on every machine and in every test run) in any size for
 // the tests and the benchmarks: IT tickets, sales, and assets per source system. No real names.
+import { FACTS } from "../data/labels.js";
 import { unpack } from "../data/sources.js";
 
 /** A loaded snapshot module: its rows and the day it was fetched ("YYYY-MM-DD"), shown as "as of". */
@@ -155,7 +156,7 @@ export function assets(n, seed = 23) {
  */
 export const REAL = {
     weather: {
-        label: "Weather of 14 cities, 2023-2025",
+        label: `Weather of ${FACTS.weather.cities}, ${FACTS.weather.years}`,
         load: () => import("../data/weather.json").then(snapshot),
         source: {
             text: "Weather data by Open-Meteo.com",
@@ -226,7 +227,7 @@ export const REAL = {
         ]
     },
     countries: {
-        label: "Countries: population, GDP, CO2, 2005-2024",
+        label: `Countries: population, GDP, CO2, ${FACTS.countries.years}`,
         load: () => import("../data/countries.json").then(snapshot),
         source: { text: "World Bank, World Development Indicators", href: "https://data.worldbank.org/", licence: "CC BY 4.0", licenceHref: "https://creativecommons.org/licenses/by/4.0/" },
         fieldDefaults: {
@@ -278,7 +279,7 @@ export const REAL = {
         ]
     },
     earthquakes: {
-        label: "Earthquakes of magnitude 4.5+, 2025",
+        label: `Earthquakes of magnitude ${FACTS.earthquakes.minMagnitude}+, ${FACTS.earthquakes.years}`,
         load: () => import("../data/earthquakes.json").then(snapshot),
         source: { text: "U.S. Geological Survey, ANSS Comprehensive Catalog", href: "https://earthquake.usgs.gov/earthquakes/search/", licence: "public domain", licenceHref: "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits" },
         fieldDefaults: {
@@ -327,7 +328,7 @@ export const REAL = {
         ]
     },
     nobel: {
-        label: "Nobel Prize laureates, 1901-2026",
+        label: `Nobel Prize laureates, ${FACTS.nobel.years}`,
         load: () => import("../data/nobel.json").then(snapshot),
         source: { text: "Nobel Prize Outreach, api.nobelprize.org", href: "https://www.nobelprize.org/about/developer-zone-2/", licence: "CC0", licenceHref: "https://creativecommons.org/publicdomain/zero/1.0/" },
         fieldDefaults: { Year: { drillFormat: "text" }, "Age at award": { agg: "average", format: "number:0" } },
@@ -374,7 +375,7 @@ export const REAL = {
         ]
     },
     endoflife: {
-        label: "Software end of life, 489 products",
+        label: `Software end of life, ${FACTS.endoflife.products}`,
         load: () => import("../data/endoflife.json").then(snapshot),
         source: {
             text: "endoflife.date",

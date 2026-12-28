@@ -95,7 +95,7 @@ read as JSON text, so give a file whose name starts with `{` as `./{name}.json`.
 | `--title <text>` | render | `html`, `xlsx`: the report's title (default the view file's name). |
 | `--chart auto\|on\|off` | render | `html`: the chart above the table (`auto`: when the view shows the chart). |
 | `--width`, `--height <px>` | render | `svg`, `html`: the chart's size (800 x 480). |
-| `--numbers full\|shown` | render | `csv`, `json`: how numbers are written. `full`, the default, keeps 15 significant digits, as the server's saved file and download do. `shown` rounds each number to the decimals the view shows, as the services' inline text does. A value `shown` writes as 0 gets no warning here. Works with a server too. |
+| `--numbers full\|shown` | render | For `csv` and `json`, locally and with a server, `full` (the default) keeps 15 significant digits. CSV always rounds percentages and "Show values as" calculations as in the table. `shown` rounds numbers to the precision the view shows. Only a local run with `shown` warns how many non-zero values round to 0 (`shownZeros`). With `--strict` this warning gives exit 1. |
 | `--flat-header` | render | `csv`: one header row instead of one per column field. Each column says its labels joined with ` / `, without the value's name when the view has one value. Works with a server too. |
 | `--bom auto\|on\|off` | render | `csv`: a byte order mark first, so Excel reads the file as UTF-8. `auto`: in a file of `-o`, not on stdout, where a program would read it as part of the first header. |
 | `--formula-guard on\|off` | render | `csv`: a `'` before text a spreadsheet would run as a formula ([the rules](../security.md#exports)). `on` is the default. `off` writes every text as it is, for a database or another program. Do not open such a file in Excel. Only without a server: a server always guards. |
@@ -476,9 +476,9 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
     - A token the operator lets render but not validate (`auth.toolScopes`) still gets the file,
       with a warning `notValidated`. The server's errors stop the file, but its warnings are not
       known, so `--strict` writes nothing.
-- **Findings and exit codes** are as without a server: errors (and warnings with `--strict`) exit 1.
-  The data's own notes (how a file was read, a data mismatch explained against local columns,
-  `noRowsKept`) come from the server's findings instead.
+- **Findings and exit codes** follow the [usual rules](#exit-codes) for the server's findings about
+  the data. One exception is `render --numbers shown`. The server sends no `shownZeros` warning with
+  the file, so rounding a non-zero value to 0 gives exit 1 with `--strict` only on local data.
 
 ### Sign in { #sign-in }
 

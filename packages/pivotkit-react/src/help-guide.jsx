@@ -444,9 +444,10 @@ export function GuideCard({ guide, root, zones, onStep, onEnd }) {
     const step = guide.steps[guide.at];
     const count = guide.steps.length;
     const last = guide.at === count - 1;
-    // the latest guide for the listeners made once per step
+    // Install this step's actions before useReader attaches its listeners. A legacy root can
+    // commit a step inside the click, before passive effects run.
     const act = useRef({ end: onEnd, next: () => {}, skip: () => {} });
-    useEffect(() => {
+    useIsoLayoutEffect(() => {
         act.current = { end: onEnd, next: () => (last ? onEnd() : onStep(guide.at + 1)), skip: () => onStep(guide.at + 1) };
     });
     const marked = useMarked(root, layer, guide, act);

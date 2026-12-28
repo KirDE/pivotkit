@@ -1,5 +1,5 @@
 /*
- * The topics of the menus in levels (levels.jsx) as data: one table per menu (a field's, a value's,
+ * The topics of the menus in levels (level-menu.jsx) as data: one table per menu (a field's, a value's,
  * Table settings, Chart settings, More) drives its first level (a row with the topic's state, or the topic's few choices right
  * there), its levels (a list of choices, or a panel with a form) and its search. A choice of a chip
  * menu says what it does as a pure change of the view (`change()`: the next view and the history's
@@ -45,7 +45,7 @@ import { TOTALS, filterState, keepsBlanks, measureChoices, quickChoice, ruleKind
  * below the other (`titled`: under its title), "menu" a row that opens a level with its choices,
  * "panel" a row that opens a level with a form (the menu's component draws it, by the topic's id),
  * "nested" a row that opens another menu in levels: the menu's `panel()` for it must render a
- * LevelMenu, which draws the level's head (levels.jsx).
+ * LevelMenu, which draws the level's head (level-menu.jsx).
  * `state` is what is set, in short, on the row's right; `changed` marks a setting that is not the
  * default; `spoken`: the row's whole name for a screen reader, where ", changed" would not say what
  * the mark means; `rule`: a rule above its row; `info` the id of an explanation next to the level's title. `hidden`: a level a choice

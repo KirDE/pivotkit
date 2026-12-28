@@ -557,16 +557,11 @@ for pages with a browser token ([the browser path](../security.md#browser-path))
 
 ## Limits { #limits }
 
-Besides pivotkit-core's [limits](../concepts/limits.md) and the workers' (`compute.*`, as for
-[MCP](mcp.md#configuration)), the REST service limits each caller. A caller is one of these:
-
-- the person an OAuth token names (its issuer and subject)
-- a static token, by its name
-- `local`, without sign-in
-
-An OAuth token without a subject counts for its client. The people of one OAuth client together get
-eight times `rest.rateLimit`. They run at most eight times `rest.concurrency` requests at once. Their
-refusals say `limit: clientRate` and `limit: clientShare` on the log line:
+The REST service applies [core limits](../concepts/limits.md), `compute.*` worker limits
+([MCP](mcp.md#configuration)) and limits per caller. A caller is an OAuth issuer and subject,
+a named static token or `local` without sign-in. A token without a subject counts for its client.
+All users of one OAuth client share eight times `rest.rateLimit` and eight times `rest.concurrency`.
+The log records refusals as `limit: clientRate` and `limit: clientShare`.
 
 | Key | Default | What it is |
 | --- | --- | --- |
@@ -591,29 +586,34 @@ details. On a network you do not trust, put a reverse proxy in front.
 
 ### The output directory { #output-limits }
 
-The output directory holds at most `output.maxFiles` files and `output.maxMb` MiB that
-pivotkit wrote. When it is full, a new report deletes the oldest reports, whoever made them, so any
-token that may render can push other callers' older reports out. A link to such a report
-(`output.baseUrl`) then answers 404, and one of the server's own links answers 410 `LINK_EXPIRED`.
+Without a configuration file, a relative `output.dir` starts in the working directory. The server warns
+when it creates the directory and parents (0700, or 0755 subject to the umask with `output.baseUrl`).
+With `output.create: false`, a missing directory is an error. `check-config` says whether it exists,
+will be created or cannot be created (an unwritable parent, a name too long or a symbolic link loop).
 
-Schedule drafts are never deleted this way. They may take at most half of `output.maxFiles` (none at
-1) and half of `output.maxMb`. A draft over that answers 409 `NO_OUTPUT`, while reports keep
-working. `output.maxAgeDays` does not delete a draft that waits for approval either.
-`output.draftMaxAgeDays` does, where you set it. So give `draft_schedule` a scope of its own too,
-and remove the drafts nobody approved.
+Use a separate `output.dir`. If it holds the configuration, a source, print template or token file,
+the server warns at start and deletes nothing. A full directory then returns 409 `NO_OUTPUT`.
+The default age limit is off there. Setting either age limit above zero prevents the server from starting.
 
-The cap counts all callers together. A caller is no stable owner: with auth `none` every caller is
-the same, and files written before a restart have none. So:
+Only top-level reports (`<name>.pivotkit-out.<format>`) and schedule drafts
+(`<name>.pivotkit-out.report.json`) count towards `output.maxFiles` and `output.maxMb` (MiB of
+1,048,576 bytes). Files you mark by hand count too and may be deleted. Unmarked files, including
+older releases' reports, and subdirectories stay untouched.
 
-- Set `output.maxFiles` well above what your callers render between two clean-ups.
-- Give `render_view` a scope of its own (`auth.toolScopes`) when not every caller needs it.
-- Keep the per-caller rate limit ([limits](#limits)).
-- Keep `output.maxAgeDays` on (30 days by default).
-- Run one server process per output directory, since each process keeps its own count.
+The server writes one file at a time and deletes the oldest reports to make room. It keeps drafts.
+Waiting drafts may use at most half of each limit (none if `output.maxFiles` is 1). A draft over either
+cap returns 409 `NO_OUTPUT`, leaving room for reports.
 
-When the server stops hard during a write, the write leaves its temporary file
-(`.<name>.pivotkit-out.<format>.<pid>-<random>.tmp`). The server neither counts it nor deletes it to
-make room. With `output.maxAgeDays: 0`, it stays until you remove it.
+At start and hourly, the server deletes reports and drafts older than `output.maxAgeDays` days unless
+`status` is `"draft"`. Waiting drafts follow `output.draftMaxAgeDays` independently. Zero disables
+each limit. Either sweep removes temporary files from interrupted writes after one hour
+(`.<name>.pivotkit-out.<format>.<pid>-<random>.tmp`). They neither count nor get deleted to make room.
+
+All callers share the limits. A render can delete anyone's report, breaking its `output.baseUrl`
+link (404) or server download link (410 `LINK_EXPIRED`). Files lose their owner on restart. With
+`auth.mode: "none"`, all callers are the same. Use one process per directory. Each keeps its own count.
+Set `output.maxFiles` well above the number of renders between clean-ups. Keep [rate limits](#limits) and the 30-day expiry.
+Give `render_view` and `draft_schedule` separate `auth.toolScopes`. Remove unapproved drafts regularly.
 
 ## Errors { #errors }
 
@@ -871,10 +871,10 @@ example in Task Manager, ends it at once.
 | `http.maxConnectionsPerAddress` | 32, none with `http.trustProxy` | Connections one address may hold (loopback excepted), counted by the socket's peer. `0` switches the bound off. Raise it where many clients share one address without a proxy, such as an office behind one NAT ([MCP](mcp.md#http) has the details) |
 | `http.answerIdleMs` | 60000 | How long a client may stop reading a waiting answer before the server closes its connection (30000 to 3600000). `0`: no limit, and a client that hangs keeps its connection ([MCP](mcp.md#http) has the details) |
 | `http.graceMs` | 25000 | How long a stop waits for running requests |
-| `output.create` | true | Make a missing `output.dir` at start, with its parents and mode 0700. When `output.baseUrl` is set, the mode is 0755 narrowed by the umask. The start logs a warning when it makes the directory. `false` makes a missing directory an error. A relative `output.dir` without a configuration file is relative to the working directory. `check-config` says whether the directory exists, will be made, or cannot be made, and why: a parent the server's user may not write, a name too long, a symbolic link loop |
-| `output.maxFiles`, `output.maxMb` | 1000, 1024 | Files pivotkit wrote and their MiB (1,048,576 bytes each) the directory may hold, at its top level: reports (`<name>.pivotkit-out.<format>`) and schedule drafts (`<name>.pivotkit-out.report.json`). A new report deletes the oldest reports until it fits, one write at a time. Drafts are counted but never deleted to make room. They may take at most half of `output.maxFiles` and half of `output.maxMb`, and a draft over that answers 409 `NO_OUTPUT`. Files without that mark (the operator's, reports of older versions) are neither counted nor deleted, nor are subdirectories. A file named with the mark by hand counts as pivotkit's, and the server may delete it. Nothing is deleted where the output directory is the configuration file's directory or holds a source, print template or token file. There a full directory answers 409 `NO_OUTPUT`, and the start warns. With `output.maxAgeDays` written explicitly, the server does not start there |
-| `output.maxAgeDays` | 30 | `0`: no age limit. Otherwise the server deletes reports (the files marked `.pivotkit-out.`) and schedule drafts no longer waiting for approval (`.pivotkit-out.report.json` whose `status` is not `"draft"`) older than this many days from the top level of the output directory, at start and every hour. It also deletes the temporary files of writes the server was killed in (`.<name>.pivotkit-out.<format>.<pid>-<random>.tmp`, older than an hour). Other files and subdirectories stay. Use a directory of its own. The server refuses to start with a limit you write when the output directory is the configuration file's directory or holds a source, print template or token file. There the default does not apply (no age limit) |
-| `output.draftMaxAgeDays` | 0 (never) | Delete schedule drafts that still wait for approval (`status` `"draft"`) when they are older than this many days, at start and every hour. It works with `output.maxAgeDays: 0` too. Like `output.maxAgeDays`, the server refuses to start with it where the output directory holds the operator's own files |
+| `output.create` | true | [Create the output directory](#output-limits) at start if missing |
+| `output.maxFiles`, `output.maxMb` | 1000, 1024 | [Limits on files and MiB](#output-limits) for reports and drafts |
+| `output.maxAgeDays` | 30 | [Days to keep reports and drafts no longer awaiting approval](#output-limits) |
+| `output.draftMaxAgeDays` | 0 (never) | [Days to keep drafts awaiting approval](#output-limits) |
 | `output.template` | built-in | The [print template](print-template.md) of every html report whose source sets none, data sent in the request too. A source's `sources.<id>.template` wins. A missing file fails html reports only, with 502 `SOURCE_UNAVAILABLE` |
 | `output.downloads` | on (plain links for open sources) | The server's own [download links](delivery.md): `enabled`, `expiresMinutes` (60), `bind` (`signIn`, `once`, `none`), `key`, `signIn` |
 | `output.upload` | none | [Upload to your store](delivery.md#upload): `url` or `presign`, `headers`, `link`, `linkOrigins`, `method`, `timeMs`, `maxBytes`, `keepLocal`, `bind`, `intranet` |
