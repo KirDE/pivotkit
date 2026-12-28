@@ -154,6 +154,13 @@ test("the plain words of a view's unused parts load only when a view has such pa
     assert.ok(text(groups.initial).includes("parts of this view could not be used"));
 });
 
+test("the first load reads the link fragment and only the link module writes one (#928)", () => {
+    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, inputsOf(g.files)]));
+    assert.ok(groups.initial.some((i) => i.endsWith("pivotkit-core/src/link-fragment.js")));
+    const writers = Object.keys(groups).filter((group) => groups[group].some((i) => i.endsWith("pivotkit-core/src/link-fragment-write.js")));
+    assert.deepEqual(writers, ["link"]);
+});
+
 test("what runs only after a click in a menu, or on a drawn chart, is not in the first load", async () => {
     // pivotkit-react's own build: which of its modules index.js loads first (the element bundles that dist/)
     const react = await esbuild.build({ ...reactOptions, write: false, metafile: true, logLevel: "silent" });
@@ -196,8 +203,8 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
     }
     // the view's description and its words (describe.js and describe-labels.js, which pivotkit-core's
     // index.js re-exports too: build.js's barrelOff) load with the HTML report; the Excel number
-    // formats (excel-format.js) with the export
-    for (const [name, group] of [["pivotkit-core/src/describe.js", "report"], ["pivotkit-core/src/describe-labels.js", "report"], ["pivotkit-core/src/excel-format.js", "export"]]) {
+    // formats (excel-format.js) with the export, and the extension check (file-name.js) with the menus
+    for (const [name, group] of [["pivotkit-core/src/describe.js", "report"], ["pivotkit-core/src/describe-labels.js", "report"], ["pivotkit-core/src/excel-format.js", "export"], ["pivotkit-core/src/file-name.js", "menus"]]) {
         assert.ok(inputsOf(groups[group]).some((i) => i.includes(name)), `${name} is not in the ${group} group`);
         assert.ok(!inputsOf(groups.initial).some((i) => i.includes(name)), `${name} is in the first load`);
     }
@@ -361,6 +368,7 @@ test("the German first-load texts and the tips' table are no part of the first l
     assert.ok(inputsOf(groups.tips).some((i) => /pivotkit-react[\\/]dist[\\/]chunks[\\/]tips-/.test(i)), "the tips' table is not a group of its own");
     assert.ok(!text(groups.initial).includes("pieSlices: 7"), "the tips' table is in the first load");
     assert.ok(text(groups.tips).includes("pieSlices: 7") || text(groups.tips).includes("pieSlices:7"), "the tips' group lacks the table");
+    assert.ok(groups.tips.some((file) => built.metafile.outputs[file].exports.includes("tipStep")), "the tips' group lacks their view changes");
     // pivotkit-react's deferred.js (German at once) is not bundled, deferred-late.js is
     assert.ok(inputsOf(groups.initial).some((i) => i.endsWith("pivotkit-react/dist/deferred-late.js")));
     assert.ok(!Object.keys(built.metafile.inputs).some((i) => i.endsWith("pivotkit-react/dist/deferred.js")), "pivotkit-react's deferred.js is bundled");
