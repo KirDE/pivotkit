@@ -17,8 +17,8 @@ copy hold the numbers as the table shows them. The CSV keeps all decimals, excep
 "show as" values, which it writes as the table shows them. Where the application offers it,
 **Source data** downloads all the rows behind the report instead of the table.
 
-![The Export menu: Excel workbook, Table as CSV for Excel, Table as CSV unchanged, HTML report and the chart images under Download; Print or save as PDF under Print; Copy table, Copy data as JSON and Copy chart image under Copy; All rows as CSV for Excel, as CSV unchanged and as JSON under Source data](../assets/screenshots/export-menu-light.png#only-light)
-![The Export menu: Excel workbook, Table as CSV for Excel, Table as CSV unchanged, HTML report and the chart images under Download; Print or save as PDF under Print; Copy table, Copy data as JSON and Copy chart image under Copy; All rows as CSV for Excel, as CSV unchanged and as JSON under Source data](../assets/screenshots/export-menu-dark.png#only-dark)
+![The Export menu: Excel workbook, Table as CSV for Excel, Table as CSV unchanged, HTML report and the chart images under Download; Print or save as PDF under Print; Copy table, Copy data as JSON and Copy chart image under Copy; All rows as CSV for Excel, as CSV unchanged and as JSON under Source data](../assets/screenshots/export-menu-light.png#only-light){ loading="lazy" width="1440" height="1080" }
+![The Export menu: Excel workbook, Table as CSV for Excel, Table as CSV unchanged, HTML report and the chart images under Download; Print or save as PDF under Print; Copy table, Copy data as JSON and Copy chart image under Copy; All rows as CSV for Excel, as CSV unchanged and as JSON under Source data](../assets/screenshots/export-menu-dark.png#only-dark){ loading="lazy" width="1440" height="1080" }
 
 | Entry | Gives | Best for |
 | --- | --- | --- |

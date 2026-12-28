@@ -21,6 +21,7 @@ import { clientAddress, hostRefusal } from "../checks.js";
 import { BODY_BYTES, SIGNED_IN, takeSignIn } from "../listen.js";
 import { present, saveLogFields } from "../present.js";
 import { bodyTooLargeText, isRestPost, limitKeyOf, restBodyBytesAt } from "../limits.js";
+import { limitOf } from "../result-limits.js";
 import { inlineLogFields } from "../sources/inline.js";
 import { callerFields, refusalReason } from "../log.js";
 import { requestId } from "../request-id.js";
@@ -228,15 +229,6 @@ async function serve(service, request, info) {
     context.log.request({ ...fields, status: response.status, ...(body?.code ? { code: body.code } : {}), ...(limit ? { limit } : {}), ms: Date.now() - started });
     return response;
 }
-
-/**
- * The limit an error was over, for the request line's `limit`: the setting's name (compute.memoryMb,
- * compute.queueMs), `source` for a source's own limit or `pattern` for a parameter's pattern check
- * that ran out of time. The rows route names its own limits on the line (records.js).
- * @param {unknown} error
- * @returns {string | undefined}
- */
-const limitOf = (error) => (error instanceof OperationError && typeof (/** @type {any} */ (error).limit) === "string" ? /** @type {any} */ (error).limit : undefined);
 
 /**
  * /openapi.json: off (rest.openapi), open, or for a signed-in caller only (the default).

@@ -9,7 +9,7 @@ import { chipMenu, expect, test, toolbar, watchConsole } from "./fixtures.js";
 
 /** A host's theme keyed on the theme the report shows: light colours, and dark ones for the dark theme. */
 const HOST_THEME = (selector) => `
-${selector} { --pk-heat-low: #fff5e6; --pk-heat-high: #b34700; --pk-scale-mid: #ffcc00; --pk-chart-1: #6b2fa0; --pk-weight-strong: 550; --pk-font-size: 15px; --pk-report-title-size: 1.6em; }
+${selector} { --pk-heat-low: #fff5e6; --pk-heat-high: #b34700; --pk-scale-mid: #ffcc00; --pk-chart-1: #6b2fa0; --pk-weight-strong: 550; --pk-font-size: 15px; --pk-report-title-size: 1.6em; --pk-space-4: 0.6em; }
 ${selector}[data-pk-theme="dark"] { --pk-heat-low: #331a00; --pk-heat-high: #ff9933; --pk-scale-mid: #553300; --pk-chart-1: #c58cf2; }`;
 
 /** The colour scale's and the data bars' colours of a downloaded workbook, as #rrggbb, low to high. */
@@ -257,6 +257,7 @@ test.describe("exports from a dark report carry the host's light colours (#217)"
         expect(tokens).toContain("--pk-heat-high:#b34700");
         expect(tokens).toContain("--pk-scale-mid:#ffcc00");
         expect(tokens).toContain("--pk-weight-strong:550");
+        expect(tokens).toContain("--pk-space-4:0.6em");
         expect(tokens).toContain("--pk-surface:#ffffff");
         // the host's font sizes in px, as the report resolves them: its text, the secondary text
         // (0.93em of 15 px, at least 14 px), its title size for the HTML report (1.6em of 15 px) and the
@@ -304,6 +305,7 @@ test.describe("exports from a dark report carry the host's light colours (#217)"
         const tokens = rootRule(html);
         expect(tokens).toContain("--pk-heat-low:#fff5e6");
         expect(tokens).toContain("--pk-scale-mid:#ffcc00");
+        expect(tokens).toContain("--pk-space-4:0.6em");
         expect(tokens).toContain("--pk-font-size:15px");
         expect(tokens).toContain("--pk-report-title-size:24px");
         // the dark colours only in the rules of a dark screen's tokens
