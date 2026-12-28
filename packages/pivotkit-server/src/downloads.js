@@ -47,7 +47,7 @@ export const DOWNLOAD_BODY_BYTES = 1024;
 const DOWNLOAD_FAMILY = Object.freeze({ path: DOWNLOADS_PATH, notFound: /** @type {const} */ ("info") });
 
 /**
- * Whether any report can get a link: an open source (registry.js closedReason), or a binding for closed ones.
+ * Whether any report can get a link: an open source (delivery-policy.js closedReason), or a binding for closed ones.
  * @param {{ bind: string }} settings
  * @param {Array<{ closed?: boolean }>} sources  registry.check()'s
  */
