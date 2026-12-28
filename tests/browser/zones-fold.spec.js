@@ -47,6 +47,42 @@ async function boxThatFits(page, url = "?data=tickets&lang=en") {
     return fits;
 }
 
+test("the column is measured on a change of its minimum, not on each render of the host", async ({ page }) => {
+    await page.goto("pages/host.html?zonesopen");
+    await page.getByTestId("pivot-table").waitFor();
+    await settled(page);
+    // Count just this column's reads, keeping the browser's own measure.
+    const reads = await page.locator(".pk-main").evaluateHandle((column) => {
+        const read = Object.getOwnPropertyDescriptor(Element.prototype, "scrollHeight").get;
+        let count = 0;
+        Object.defineProperty(column, "scrollHeight", {
+            get() {
+                count++;
+                return read.call(this);
+            }
+        });
+        return () => count;
+    });
+    const renders = async () => Number(await page.getByTestId("host-renders").textContent());
+    const before = await renders();
+    await expect.poll(renders).toBeGreaterThan(before + 4);
+    expect(await reads.evaluate((count) => count())).toBe(0);
+    // A height of the host's: the result keeps its box, but the open zones can now fit in less.
+    await page.addStyleTag({ content: ".pk-root .pk-result { --pk-result-least: 137px; }" });
+    await expect.poll(() => reads.evaluate((count) => count())).toBeGreaterThan(0);
+});
+
+test("a growing report rounds up a fractional minimum even while the result has room to spare", async ({ page }) => {
+    await page.goto("?data=sales&height=2000&grow=on");
+    await page.getByTestId("pivot-table").waitFor();
+    const tall = await settled(page);
+    const minimum = () => page.locator(".pk-root").evaluate((el) => parseFloat(el.style.minHeight));
+    const before = await minimum();
+    await page.addStyleTag({ content: `.pk-root .pk-result { --pk-result-least: ${tall.least + 37.25}px; }` });
+    await expect.poll(minimum).toBe(before + 38);
+    expect((await state(page)).result).toBe(tall.result);
+});
+
 test("desktop: zones that grow with more fields fold, though the box keeps its height", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const fits = await boxThatFits(page, DESKTOP);

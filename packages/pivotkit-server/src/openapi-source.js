@@ -678,16 +678,13 @@ function findOperation(doc, wanted, refs) {
 }
 
 /**
- * The operation's parameters as params, http.query and http.path.
- * @param {string} path  the document's path ("/customers/{customerId}/vms")
+ * An operation overrides parameters of the path item with the same location and name.
  * @param {Record<string, any>} pathItem
  * @param {Record<string, any>} operation
  * @param {Resolver} refs
- * @param {(note: string) => void} note
- * @param {Set<string>} credentialNames  query names a security scheme sends a credential in (lower case)
  */
-function parametersOf(path, pathItem, operation, refs, note, credentialNames, docs = DOCS_SITE) {
-    /** @type {Map<string, Record<string, any>>} by "in:name"; the operation's win over the path item's */
+function operationParameters(pathItem, operation, refs) {
+    /** @type {Map<string, Record<string, any>>} by "in:name" */
     const byKey = new Map();
     for (const list of [own(pathItem, "parameters"), own(operation, "parameters")]) {
         for (const [i, raw] of (Array.isArray(list) ? list : []).entries()) {
@@ -700,49 +697,124 @@ function parametersOf(path, pathItem, operation, refs, note, credentialNames, do
             byKey.set(`${where}:${name}`, parameter);
         }
     }
+    return byKey.values();
+}
+
+/**
+ * Skip an unsupported query value, refuse an unusable path.
+ * @param {Record<string, any>} parameter
+ * @param {Resolver} refs
+ * @param {(note: string) => void} note
+ * @param {Set<string>} credentialNames
+ */
+function parameterSchema(parameter, refs, note, credentialNames) {
+    const { name: original, in: where } = parameter;
+    const label = `${where} parameter ${shown(original)}`;
+    const fatal = (why) => {
+        throw new OpenApiError(`the path parameter ${shown(original)} ${why}, so the address cannot be written as an HTTP source's path`);
+    };
+    if (where === "header" || where === "cookie") {
+        note(`Skipped the ${label}: an HTTP source sends no ${where} values from a caller (static headers go to http.headers, a credential to the backend's auth).`);
+        return null;
+    }
+    if (where !== "path" && where !== "query") {
+        note(`Skipped the parameter ${shown(original)}: its "in" is ${shown(where)}, a place OpenAPI does not define.`);
+        return null;
+    }
+    if (!plainName(original)) {
+        if (where === "path") fatal("has a name that cannot be a key");
+        note(`Skipped the ${label}: its name cannot be a key of the configuration.`);
+        return null;
+    }
+    if (where === "query" && credentialNames.has(original.toLowerCase())) {
+        note(`Skipped the ${label}: the document sends a credential in it; a credential never comes from a caller.`);
+        return null;
+    }
+    const style = own(parameter, "style");
+    if ((style !== undefined && style !== (where === "path" ? "simple" : "form")) || own(parameter, "allowReserved") === true) {
+        if (where === "path") fatal(`has the style ${shown(String(style ?? "allowReserved"))}`);
+        note(`Skipped the ${label}: its style or allowReserved writes values in a way an HTTP source does not.`);
+        return null;
+    }
+    const schema = refs.schema(own(parameter, "schema"), label);
+    const type = typeOf(schema);
+    if (!schema || !PARAM_TYPES.includes(/** @type {string} */ (type))) {
+        if (where === "path") fatal(`is ${type === "array" || type === "object" ? `of type ${type}` : "of no type a parameter has"}`);
+        note(`Skipped the ${label}: ${type === "array" || type === "object" ? `an ${type} value` : "a value of no single type"} is not a parameter of an HTTP source (string, integer, number, boolean).`);
+        return null;
+    }
+    if (own(parameter, "explode") !== undefined) {
+        note(`The ${label}'s explode is left out: it makes no difference for a single value.`);
+    }
+    return { original, where, label, schema, type };
+}
+
+/** The example and list of choices may contain credentials. Decide whether to copy them together. */
+function copyChoices(declaration, parameter, schema, label, note) {
+    const secretLooking = SECRET_NAME.test(parameter.name);
+    const values = own(schema, "enum");
+    const exampleOf = own(parameter, "example") ?? own(schema, "example") ?? (Array.isArray(own(schema, "examples")) ? schema.examples[0] : undefined);
+    const secretValues = (Array.isArray(values) && values.some(looksSecret)) || looksSecret(exampleOf);
+    if (secretValues && !secretLooking) {
+        note(`The ${label}'s example or list of values looks like a credential, so neither is copied.`);
+    }
+    if (!secretLooking && !secretValues) {
+        // an enum is copied only as it stands: a value that cleaning would change is no value the API takes
+        const usable = Array.isArray(values) ? values.filter((v) => v !== null) : [];
+        if (usable.length && usable.every((v) => typeof v === "number" || typeof v === "boolean" || (typeof v === "string" && v === cleanText(v, PARAM_LIMITS.length)))) {
+            declaration.enum = usable;
+        } else if (usable.length) {
+            note(`The ${label}'s list of values is not copied: it holds values that are not plain texts, numbers or true and false.`);
+        }
+        const example = exampleOf;
+        if (example !== undefined && example !== null && typeof example !== "object") {
+            declaration.example = typeof example === "string" ? cleanText(example, PARAM_LIMITS.length) : example;
+        }
+    } else if (secretLooking) {
+        note(`The ${label}'s name looks like a credential's, so its example and list of values are not copied. A caller would send this value: if it is the API's key, remove the parameter and configure the backend's auth instead.`);
+    }
+}
+
+/** Keep only the bounds an HTTP source can express for this type. */
+function copyBounds(declaration, schema, label, note) {
+    const { type } = declaration;
+    if (type === "string") {
+        for (const key of ["minLength", "maxLength"]) {
+            const n = own(schema, key);
+            if (Number.isSafeInteger(n) && n >= 0) {
+                declaration[key] = Math.min(n, PARAM_LIMITS.length);
+                if (n > PARAM_LIMITS.length) {
+                    note(`The ${label}'s ${key} ${n} is ${PARAM_LIMITS.length}, the most a parameter's value has.`);
+                }
+            }
+        }
+    } else if (type === "integer" || type === "number") {
+        for (const key of ["minimum", "maximum"]) {
+            const n = own(schema, key);
+            if (typeof n === "number" && Number.isFinite(n)) {
+                declaration[key] = n;
+            }
+        }
+    }
+}
+
+/**
+ * The operation's parameters as params, http.query and http.path.
+ * @param {string} path  the document's path ("/customers/{customerId}/vms")
+ * @param {Record<string, any>} pathItem
+ * @param {Record<string, any>} operation
+ * @param {Resolver} refs
+ * @param {(note: string) => void} note
+ * @param {Set<string>} credentialNames  query names a security scheme sends a credential in (lower case)
+ */
+function parametersOf(path, pathItem, operation, refs, note, credentialNames, docs = DOCS_SITE) {
     /** @type {Array<{ name: string, where: "path" | "query", declaration: Record<string, any>, original: string }>} */
     const taken = [];
     const used = new Set();
-    for (const parameter of byKey.values()) {
-        const original = parameter.name;
-        const where = parameter.in;
-        const label = `${where} parameter ${shown(original)}`;
-        const fatal = (why) => {
-            throw new OpenApiError(`the path parameter ${shown(original)} ${why}, so the address cannot be written as an HTTP source's path`);
-        };
-        if (where === "header" || where === "cookie") {
-            note(`Skipped the ${label}: an HTTP source sends no ${where} values from a caller (static headers go to http.headers, a credential to the backend's auth).`);
-            continue;
-        }
-        if (where !== "path" && where !== "query") {
-            note(`Skipped the parameter ${shown(original)}: its "in" is ${shown(where)}, a place OpenAPI does not define.`);
-            continue;
-        }
-        if (!plainName(original)) {
-            if (where === "path") fatal("has a name that cannot be a key");
-            note(`Skipped the ${label}: its name cannot be a key of the configuration.`);
-            continue;
-        }
-        if (where === "query" && credentialNames.has(original.toLowerCase())) {
-            note(`Skipped the ${label}: the document sends a credential in it; a credential never comes from a caller.`);
-            continue;
-        }
-        const style = own(parameter, "style");
-        if ((style !== undefined && style !== (where === "path" ? "simple" : "form")) || own(parameter, "allowReserved") === true) {
-            if (where === "path") fatal(`has the style ${shown(String(style ?? "allowReserved"))}`);
-            note(`Skipped the ${label}: its style or allowReserved writes values in a way an HTTP source does not.`);
-            continue;
-        }
-        const schema = refs.schema(own(parameter, "schema"), label);
-        const type = typeOf(schema);
-        if (!schema || !PARAM_TYPES.includes(/** @type {string} */ (type))) {
-            if (where === "path") fatal(`is ${type === "array" || type === "object" ? `of type ${type}` : "of no type a parameter has"}`);
-            note(`Skipped the ${label}: ${type === "array" || type === "object" ? `an ${type} value` : "a value of no single type"} is not a parameter of an HTTP source (string, integer, number, boolean).`);
-            continue;
-        }
-        if (own(parameter, "explode") !== undefined) {
-            note(`The ${label}'s explode is left out: it makes no difference for a single value.`);
-        }
+    for (const parameter of operationParameters(pathItem, operation, refs)) {
+        const usable = parameterSchema(parameter, refs, note, credentialNames);
+        if (!usable) continue;
+        const { original, where, label, schema, type } = usable;
         /** @type {Record<string, any>} */
         const declaration = { type };
         if (where === "path" || own(parameter, "required") === true) {
@@ -752,52 +824,14 @@ function parametersOf(path, pathItem, operation, refs, note, credentialNames, do
         if (typeof description === "string" && cleanText(description)) {
             declaration.description = cleanText(description);
         }
-        const secretLooking = SECRET_NAME.test(original);
         if (own(schema, "pattern") !== undefined) {
             note(`The ${label}'s pattern is not copied (a document's regular expression could take very long on a caller's value); ${type === "string" ? "the safe default applies: letters, digits and . _ ~ -" : "it has no effect on this type"}. Write your own pattern if the values need more.`);
         }
         if (type === "string" && own(schema, "format") === "date") {
             declaration.format = "date";
         }
-        const values = own(schema, "enum");
-        const exampleOf = own(parameter, "example") ?? own(schema, "example") ?? (Array.isArray(own(schema, "examples")) ? schema.examples[0] : undefined);
-        const secretValues = (Array.isArray(values) && values.some(looksSecret)) || looksSecret(exampleOf);
-        if (secretValues && !secretLooking) {
-            note(`The ${label}'s example or list of values looks like a credential, so neither is copied.`);
-        }
-        if (!secretLooking && !secretValues) {
-            // an enum is copied only as it stands: a value that cleaning would change is no value the API takes
-            const usable = Array.isArray(values) ? values.filter((v) => v !== null) : [];
-            if (usable.length && usable.every((v) => typeof v === "number" || typeof v === "boolean" || (typeof v === "string" && v === cleanText(v, PARAM_LIMITS.length)))) {
-                declaration.enum = usable;
-            } else if (usable.length) {
-                note(`The ${label}'s list of values is not copied: it holds values that are not plain texts, numbers or true and false.`);
-            }
-            const example = exampleOf;
-            if (example !== undefined && example !== null && typeof example !== "object") {
-                declaration.example = typeof example === "string" ? cleanText(example, PARAM_LIMITS.length) : example;
-            }
-        } else if (secretLooking) {
-            note(`The ${label}'s name looks like a credential's, so its example and list of values are not copied. A caller would send this value: if it is the API's key, remove the parameter and configure the backend's auth instead.`);
-        }
-        if (type === "string") {
-            for (const key of ["minLength", "maxLength"]) {
-                const n = own(schema, key);
-                if (Number.isSafeInteger(n) && n >= 0) {
-                    declaration[key] = Math.min(n, PARAM_LIMITS.length);
-                    if (n > PARAM_LIMITS.length) {
-                        note(`The ${label}'s ${key} ${n} is ${PARAM_LIMITS.length}, the most a parameter's value has.`);
-                    }
-                }
-            }
-        } else if (type === "integer" || type === "number") {
-            for (const key of ["minimum", "maximum"]) {
-                const n = own(schema, key);
-                if (typeof n === "number" && Number.isFinite(n)) {
-                    declaration[key] = n;
-                }
-            }
-        }
+        copyChoices(declaration, parameter, schema, label, note);
+        copyBounds(declaration, schema, label, note);
         const name = paramNameFor(original, used);
         const { declaration: ok, dropped } = accepted(name, declaration);
         if (dropped.length) {

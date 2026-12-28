@@ -590,6 +590,30 @@ export function itemTotals(encoded, view, field, by, filters, limits) {
 }
 
 /**
+ * The totals the Filter level shows, and the totals and count for each rule on its own.
+ * @param {import("pivotkit-core").Encoded} encoded
+ * @param {any} view  normalised
+ * @param {string} field
+ * @param {{ field: string | null, agg: string }} by  the first rule's measure, or the default
+ * @param {any[]} totalRules
+ * @param {Partial<import("pivotkit-core").Limits>} [limits]
+ */
+export function ruleTotals(encoded, view, field, by, totalRules, limits) {
+    const base = view.filters.filter((f) => !(same(f.field, field) && (f.type === "value" || f.type === "top")));
+    const all = itemTotals(encoded, view, field, by, [...base, ...totalRules], limits);
+    const perRule = new Map();
+    for (const r of totalRules) {
+        // Only the measure varies for the totals before the rules. With one rule we already know
+        // what that rule keeps from the pivot for the whole field.
+        const first = totalRules.find((other) => sameRef(other.by, r.by));
+        const totals = perRule.get(first)?.totals ?? itemTotals(encoded, view, field, r.by, base, limits).totals;
+        const kept = totalRules.length === 1 ? all : itemTotals(encoded, view, field, r.by, [...base, r], limits);
+        perRule.set(r, { totals, kept: kept.totals.size });
+    }
+    return { shown: all.totals, rows: all.rows, perRule, by };
+}
+
+/**
  * The items with the lowest and the highest total.
  * @param {ReturnType<typeof itemTotals>["totals"]} totals
  * @returns {[{ item: any, total: number }, { item: any, total: number }] | null}  null when no item has a total

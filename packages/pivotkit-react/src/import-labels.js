@@ -42,7 +42,7 @@ export const en = {
     sheet: "Sheet",
     hiddenSheet: "{name} (hidden)",
     firstRows: "The first rows",
-    someColumns: "The first {shown} of {count} columns are shown; the others keep the type and decimal mark found.",
+    someColumns: "Showing the first {shown} of {count} columns. The others keep their types.",
     typeOf: "Type of {column}",
     types: { string: "Text", number: "Number", date: "Date", boolean: "Yes/No" },
     // a number column whose values fit both decimal marks: the question above its choice and the
@@ -95,7 +95,7 @@ export const en = {
         TEXT_CUT: { one: "{count} value longer than {max} characters was cut.", other: "{count} values longer than {max} characters were cut." },
         CHARACTERS_REMOVED: { one: "Control or text direction characters were removed from {count} value.", other: "Control or text direction characters were removed from {count} values." },
         DATE_ORDER: "Dates in “{column}” were read as {order}; the values fit both.",
-        DECIMAL_MARK: "Numbers in “{column}” were read with “{decimal}” as the decimal mark; some, such as “{example}”, also fit the other mark. To change it, pick what “{example}” means under the column's name, or write the numbers with the other mark in the file.",
+        DECIMAL_MARK: "“{column}” uses “{decimal}” as the decimal mark. “{example}” fits both marks.",
         VALUES_NOT_CONVERTED: { one: "{count} value in “{column}” cannot be read as {type} and is empty.", other: "{count} values in “{column}” cannot be read as {type} and are empty." },
         NUMBERS_TOO_LARGE: "Numbers in “{column}” too large to hold are empty: {count}.",
         NUMBERS_ROUNDED: "Long whole numbers in “{column}” may have lost digits: {count}. Write IDs as text in the file.",
@@ -107,7 +107,8 @@ export const en = {
         USED_RANGE: "The sheet's used range reaches row {usedRow}; the values end at row {lastRow}, the empty rows below were skipped.",
         ERROR_CELLS: "Cells with an Excel error (such as #N/A) or an impossible date are empty: {count}.",
         CELLS_LEFT_OUT: "Cells that lack content for some versions of Excel only: {count}.",
-        FORMULAS_WITHOUT_VALUE: "Formulas without a saved result are empty: {count}. Open the file in Excel, save it, then import it again."
+        FORMULAS_WITHOUT_VALUE: "Formulas without a saved result are empty: {count}. Open the file in Excel, save it, then import it again.",
+        FORMULAS_ALL_ZERO: { one: "The only formula has 0 saved as its result. The value may be missing. Open the file in Excel, save it, then import it again.", other: "All {count} formulas have 0 saved as their result. The values may be missing. Open the file in Excel, save it, then import it again." }
     },
     dateOrders: { dmy: "day/month/year", mdy: "month/day/year" }
 };
@@ -144,7 +145,7 @@ export const de = {
     sheet: "Blatt",
     hiddenSheet: "{name} (ausgeblendet)",
     firstRows: "Die ersten Zeilen",
-    someColumns: "Die ersten {shown} von {count} Spalten werden gezeigt; die anderen behalten den erkannten Typ und das erkannte Dezimalzeichen.",
+    someColumns: "Vorschau der ersten {shown} von {count} Spalten. Die anderen behalten ihren Typ.",
     typeOf: "Typ von {column}",
     types: { string: "Text", number: "Zahl", date: "Datum", boolean: "Ja/Nein" },
     markOf: "(Dezimalzeichen von {column})",
@@ -185,7 +186,7 @@ export const de = {
         TEXT_CUT: { one: "{count} Wert mit mehr als {max} Zeichen wurde gekürzt.", other: "{count} Werte mit mehr als {max} Zeichen wurden gekürzt." },
         CHARACTERS_REMOVED: { one: "Aus {count} Wert wurden Steuer- oder Richtungszeichen entfernt.", other: "Aus {count} Werten wurden Steuer- oder Richtungszeichen entfernt." },
         DATE_ORDER: "Datumswerte in „{column}“ wurden als {order} gelesen; die Werte passen zu beidem.",
-        DECIMAL_MARK: "Zahlen in „{column}“ wurden mit „{decimal}“ als Dezimalzeichen gelesen; einige, etwa „{example}“, passen auch zum anderen Zeichen. Zum Ändern wähl unter dem Namen der Spalte, was „{example}“ bedeutet, oder schreib die Zahlen in der Datei mit dem anderen Zeichen.",
+        DECIMAL_MARK: "In „{column}“ ist „{decimal}“ das Dezimalzeichen. „{example}“ ist mehrdeutig.",
         VALUES_NOT_CONVERTED: { one: "{count} Wert in „{column}“ lässt sich nicht als {type} lesen und bleibt leer.", other: "{count} Werte in „{column}“ lassen sich nicht als {type} lesen und bleiben leer." },
         NUMBERS_TOO_LARGE: "Zu große Zahlen in „{column}“ bleiben leer: {count}.",
         NUMBERS_ROUNDED: "Lange ganze Zahlen in „{column}“ haben vielleicht Stellen verloren: {count}. Schreib Kennungen in der Datei als Text.",
@@ -197,7 +198,8 @@ export const de = {
         USED_RANGE: "Der benutzte Bereich des Blatts reicht bis Zeile {usedRow}; die Werte enden in Zeile {lastRow}, die leeren Zeilen darunter wurden übersprungen.",
         ERROR_CELLS: "Zellen mit einem Excel-Fehler (etwa #NV) oder einem unmöglichen Datum bleiben leer: {count}.",
         CELLS_LEFT_OUT: "Zellen, denen Inhalt nur für manche Excel-Versionen fehlt: {count}.",
-        FORMULAS_WITHOUT_VALUE: "Formeln ohne gespeichertes Ergebnis bleiben leer: {count}. Datei in Excel öffnen und speichern, dann neu importieren."
+        FORMULAS_WITHOUT_VALUE: "Formeln ohne gespeichertes Ergebnis bleiben leer: {count}. Datei in Excel öffnen und speichern, dann neu importieren.",
+        FORMULAS_ALL_ZERO: { one: "Bei der einzigen Formel ist 0 als Ergebnis gespeichert. Vielleicht fehlt der Wert. Datei in Excel öffnen und speichern, dann neu importieren.", other: "Bei allen {count} Formeln ist 0 als Ergebnis gespeichert. Vielleicht fehlen die Werte. Datei in Excel öffnen und speichern, dann neu importieren." }
     },
     dateOrders: { dmy: "Tag/Monat/Jahr", mdy: "Monat/Tag/Jahr" }
 };
