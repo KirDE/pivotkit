@@ -34,7 +34,7 @@ test("bars: every topic a row with what is set that opens a level: Value labels,
     assert.deepEqual([byId(topics, "title").state, byId(topics, "axis").state, byId(topics, "axis").changed], ["No title", "Automatic, zoom slider off", true]);
     assert.deepEqual([byId(topics, "series").state, byId(topics, "series").changed], ["1 of 2 shown", true]);
     assert.deepEqual([byId(topics, "tooltip").state, byId(topics, "tooltip").changed], ["Automatic", false]);
-    // Series: a switch per series, in one group (a switch keeps its level open, levels.jsx)
+    // Series: a switch per series, in one group (a switch keeps its level open, level-menu.jsx)
     const series = choices(byId(topics, "series"));
     assert.deepEqual(series.map((c) => [c.text, c.checkbox, c.checked]), [["Hardware", true, true], ["Services", true, false]]);
     series[1].run();
@@ -143,7 +143,7 @@ test("Reference lines: a level after Tooltip on bars, lines and areas: Average a
     };
     const off = byId(of({ average: false, trend: false, target: null }), "lines");
     assert.deepEqual([off.title, off.kind, off.state, off.changed, off.note], ["Reference lines", "menu", "Off", false, null]);
-    // the switches, as Layout's (a switch keeps its level open, levels.jsx); the Target row opens its form
+    // the switches, as Layout's (a switch keeps its level open, level-menu.jsx); the Target row opens its form
     const [average, trend, extremes, target] = choices(off);
     assert.deepEqual([average.checkbox, average.checked, trend.checkbox, target.open, target.hint], [true, false, true, "linesTarget", "No target"]);
     // the high and low points (#574): a switch between the lines and the target
