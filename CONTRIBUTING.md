@@ -188,8 +188,16 @@ A lasting decision gets a record in `docs/decisions/`. Reversible choices with l
 A record stays `proposed` while its behaviour is not on main. The pull request that merges the
 behaviour sets it to `accepted` and sets the date.
 
-An accepted record is not edited. To change a decision, write a new record. Set the old one to
-`status: superseded` with `superseded_by: <new file>`, and link both ways.
+An accepted record is not edited. The one exception is a link to a record that amends it.
+
+To replace a decision, write a new record. Set the old one to `status: superseded` with
+`superseded_by: <new file>`, and link both ways.
+
+To change only part of a decision, write an amendment. Link the earlier record and say which
+cases change and what still applies. [0026](docs/decisions/0026-patch-releases-keep-the-minor-on-the-upgrading-page.md)
+and [0031](docs/decisions/0031-a-release-of-some-packages-keeps-the-others-sections.md) both amend
+[0018](docs/decisions/0018-upgrading-page-for-the-newest-release.md). It stays `accepted` and
+links to both amendments. Each amendment links back to 0018.
 
 ## Adding to the engine
 
