@@ -18,7 +18,7 @@ import { LimitsContext, itemsOf } from "./limits-context.js";
 import { MenuPanel } from "./lazy-menus.jsx";
 import { KEPT_ITEMS, columnText, itemRuleText, keptText, layoutCount, layoutSummary, sortGlyph, sortText, valueConditionText, valueLabels } from "./names.js";
 import { useActiveDrag, useChip, useDropTarget } from "./dnd.jsx";
-import { activeIn } from "./dom.js";
+import { activeIn, rootOf } from "./dom.js";
 import { Icon, TYPE_ICON, ZONE_ICON } from "./icons.jsx";
 import { InfoButton } from "./info.jsx";
 import { useIsoLayoutEffect } from "./iso.js";
@@ -402,11 +402,15 @@ function SectionHead({ entries, labels, locale, id, open, onFold, onSwap, canSwa
  */
 function focusChip(root, name, index, removal) {
     const zone = root?.querySelector(`[data-zone="${name}"]`);
-    const chips = zone?.querySelectorAll(".pk-chip-label");
-    if (!chips) return;
+    if (!zone) return;
+    const chips = zone.querySelectorAll(".pk-chip-label");
     if (removal) {
+        if (chips.length !== removal.count) return;
         const active = activeIn(zone);
-        if (chips.length !== removal.count || (active && active !== removal.from && active !== active.ownerDocument.body)) return;
+        const doc = zone.ownerDocument;
+        if (active && active !== removal.from && active !== doc.body) return;
+        // A shadow root also has no active element when focus moved outside the host.
+        if (!active && doc.activeElement !== doc.body && doc.activeElement !== /** @type {ShadowRoot} */ (rootOf(zone))?.host) return;
     }
     const target = /** @type {HTMLElement} */ (chips[index] ?? chips[chips.length - 1] ?? zone);
     target.focus({ preventScroll: true });

@@ -81,6 +81,24 @@ test.describe("keyboard and focus", () => {
         await expect(elsewhere).toBeFocused();
     });
 
+    test("a late removal in a shadow root leaves focus in an input outside it (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen&shadow");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.focus();
+        await page.keyboard.press("Enter");
+        const outside = page.locator("#outside");
+        await outside.focus();
+        await page.evaluate(() => window.__echoNext());
+        await expect(remove).toHaveCount(0);
+        await expect(outside).toBeFocused();
+
+        // When focus stays on Remove, the empty zone still gets it after the host answers.
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).focus();
+        await page.keyboard.press("Enter");
+        await page.evaluate(() => window.__echoNext());
+        await expect(page.locator('[data-zone="rows"]')).toBeFocused();
+    });
+
     test("a host that keeps the chip does not move focus to its label (#1552)", async ({ page }) => {
         await page.goto("pages/host.html?manualecho&zonesopen");
         const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
