@@ -62,7 +62,7 @@ export const de = {
         notJson: "das ist kein gültiges JSON - der Bericht beginnt leer",
         tooLarge: "die Ansicht ist zu groß - der Bericht beginnt leer",
         badVersion: "die Ansicht hat eine unbekannte Version - der Bericht beginnt leer",
-        newerVersion: "die Ansicht stammt aus einer neueren Version - der Bericht beginnt leer; aktualisieren Sie die Anwendung, um sie zu öffnen",
+        newerVersion: "die Ansicht stammt aus einer neueren Version - der Bericht beginnt leer. Zum Öffnen die Anwendung aktualisieren",
         noMigration: "die Ansicht lässt sich nicht auf diese Version bringen - der Bericht beginnt leer",
         unknownKey: "diese Einstellung ist hier unbekannt - sie wird ignoriert",
         notList: "das ist keine Liste - nichts davon wird verwendet",
@@ -129,7 +129,7 @@ export const de = {
         unknownLocale: "die Sprache „{value}“ ist unbekannt - die Sprache des Berichts gilt",
         unknownTimeZone: "die Zeitzone „{value}“ ist unbekannt - die Zeitzone der Daten gilt",
         timeZoneMismatch: "die Ansicht wurde für die Zeitzone {value} gemacht, die Daten sind in {zone} - Zeiten gelten in {zone}",
-        tooManyIssues: "{value} weitere Probleme sind nicht aufgeführt - beheben Sie die obigen und laden Sie die Ansicht erneut, um sie zu sehen"
+        tooManyIssues: "nicht aufgeführte Probleme ({value}) - um sie zu sehen, die oben genannten Probleme beheben und die Ansicht erneut laden"
     },
     other: "dieser Teil konnte nicht verwendet werden - er wird weggelassen"
 };

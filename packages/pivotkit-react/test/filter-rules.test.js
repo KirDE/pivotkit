@@ -7,7 +7,7 @@ import { belowLimits } from "../src/limits-context.js";
 import { fill, plural } from "../src/labels.js";
 // the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
 import "../src/deferred.js";
-import { QUICK_UNITS, RULES_MAX, RULE_TYPES, conditionKind, filterState, itemTotals, keepsBlanks, rowsInRange, setRuleBlanks, setTopFilter, setLabelFilter, textOn, totalRange, quickChoice, removeRules, resetFilter, ruleKind, ruleText, setAnchor, setItemFilter, setQuickRange, setRule, storedNumberText, setYearsCombined, yearRules } from "../src/menu-ops.js";
+import { QUICK_UNITS, RULES_MAX, RULE_TYPES, conditionKind, filterState, itemTotals, ruleTotals, keepsBlanks, rowsInRange, setRuleBlanks, setTopFilter, setLabelFilter, textOn, totalRange, quickChoice, removeRules, resetFilter, ruleKind, ruleText, setAnchor, setItemFilter, setQuickRange, setRule, storedNumberText, setYearsCombined, yearRules } from "../src/menu-ops.js";
 import { colorsDrawn, legendEntries } from "../src/chart-entries.js";
 import { shownOnly } from "../src/chart-legend.js";
 import { axisTopics, chartTopics, filterZoneTopics, searchEntries, searchHits } from "../src/menu-topics.js";
@@ -628,6 +628,28 @@ test("itemTotals counts with the host's limits; over a limit it gives no totals,
     assert.equal(itemTotals(data, view, "Item", by, [], { groups: 10 }).totals.size, 0);
     assert.equal(itemTotals(data, view, "Item", by, [], { groups: 10 }).rows, 0);
     assert.equal(itemTotals(data, view, "Item", by, []).totals.size, 50);
+});
+
+test("rules on the same measure share the unfiltered totals but count the items they keep separately", () => {
+    const by = { field: "Units", agg: "sum" };
+    const lower = { field: "Region", type: "value", by, op: ">", value: 1 };
+    const upper = { ...lower, by: { ...by }, op: "<", value: 2 };
+    const other = { ...lower, by: { field: "Price", agg: "sum" }, value: 25 };
+    const view = norm({ rows: ["Region"], values: [by], filters: [lower, upper, other] });
+    const [a, b, c] = view.filters;
+    const { shown, perRule } = ruleTotals(data, view, "Region", a.by, view.filters);
+    assert.equal(shown.size, 0);
+    assert.equal(perRule.get(a).kept, 2);
+    assert.equal(perRule.get(b).kept, 1);
+    assert.equal(perRule.get(c).kept, 1);
+    assert.equal(perRule.get(a).totals, perRule.get(b).totals);
+    assert.deepEqual(perRule.get(c).totals, itemTotals(data, view, "Region", c.by, []).totals);
+    const one = ruleTotals(data, view, "Region", a.by, [a]);
+    assert.equal(one.shown.size, 2);
+    assert.equal(one.perRule.get(a).kept, one.shown.size);
+    const limited = ruleTotals(data, view, "Region", a.by, [a], { groups: 1 });
+    assert.equal(limited.perRule.get(a).kept, 0);
+    assert.equal(limited.perRule.get(a).totals.size, 0);
 });
 
 test("belowLimits gives the fallback only for a limit the data or view is over; any other error is thrown on", async () => {
