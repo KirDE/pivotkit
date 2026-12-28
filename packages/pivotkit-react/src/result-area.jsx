@@ -32,6 +32,7 @@ function ResultSection({ id, shown, waiting, loadingIndicator, error, start, lab
     const [split, setSplit] = useState(/** @type {number} */ (SPLIT.start));
     return (
         <section className="pk-result" id={id} role="tabpanel" aria-labelledby={tabId(id, shown)}>
+            <span aria-hidden="true" className="pk-least" />
             {waiting ? (
                 // outside the boundary: a wait shows even after an error (boundary-state.js)
                 <Skeleton text={labels.loadingReport} indicator={loadingIndicator} />

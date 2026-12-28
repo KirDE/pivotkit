@@ -10,7 +10,7 @@
  * Strings stay text unless they are ISO dates, as in `encode`: JSON says what is a number.
  */
 
-import { ROW_STEP, bytesOf, checkFileLimit, createTable, fileError, fileName, readOptions } from "./import-table.js";
+import { ROW_STEP, bytesOf, checkFileLimit, createAsyncTable, fileError, fileName, readOptions } from "./import-table.js";
 import { pause } from "./util.js";
 import { decodeText } from "./import-text.js";
 import { whatIsWrong } from "./json-error.js";
@@ -163,7 +163,7 @@ export async function read(file, options) {
         throw fileError("NO_TABLE", name, "no table found: the JSON must be an array of objects, an array of arrays, { columns, rows } or { columns, data }, or an object with one of these under a property.");
     }
     const { shape, property } = found;
-    const table = createTable({ file: name, limits: o.limits, locale: o.locale, hints: { textNumbers: false } });
+    const table = createAsyncTable(name, o, { textNumbers: false });
     if (property !== null) table.note("JSON_PROPERTY", { property });
 
     const limits = o.limits;

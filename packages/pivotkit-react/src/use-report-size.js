@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { layerOpen } from "./dom.js";
 import { useIsoLayoutEffect } from "./iso.js";
-import { useBigResult, useFitHeight } from "./use-big-result.js";
+import { useBigResult } from "./use-big-result.js";
+import { useFitHeight } from "./use-fit-height.js";
 
 /** Width classes of the report (its own width, not the window's). */
 const sizeOf = (/** @type {number} */ width) => (width < 640 ? "narrow" : width < 1024 ? "medium" : "wide");
@@ -31,7 +32,7 @@ const REST_MS = 250;
  * lower than the open zones need (fit) is low too. `checkLow` gets the check for a change inside a box
  * of the same size (useFitHeight calls it), `hold` what a drop calls. Returns the cleanup.
  * @param {HTMLElement} el  the report's root
- * @param {{ fit: React.MutableRefObject<import("./use-big-result.js").FitState>, checkLow: React.MutableRefObject<() => void>,
+ * @param {{ fit: React.MutableRefObject<import("./use-fit-height.js").FitState>, checkLow: React.MutableRefObject<() => void>,
  *   hold: React.MutableRefObject<() => void>, setSize: (size: string) => void, setMeasuredShort: (short: boolean) => void,
  *   setShort: (short: boolean) => void }} report
  */
@@ -107,6 +108,8 @@ function watchSize(el, { fit, checkLow, hold, setSize, setMeasuredShort, setShor
         const how = on ? "addEventListener" : "removeEventListener";
         el[how]("pointerout", retry);
         el[how]("focusout", retry);
+        // A menu can remove its focused button without focusout, then restore focus to the toolbar.
+        el[how]("focusin", retry);
         doc[how]("pointerup", retry);
         doc[how]("pointermove", retry);
     };
@@ -211,8 +214,8 @@ export function useReportSize({ root, main, grow, layer }) {
     // a drop placed a field: the zones wait to fold until the user has left them (watchSize)
     const hold = useRef(() => {});
     const holdFold = useCallback(() => hold.current(), []);
-    // the report's least height: it grows past a host box too low for it (use-big-result.js)
-    const fit = useFitHeight(root, main, grow, () => checkLow.current());
+    // the report's least height: it grows past a host box too low for it (use-fit-height.js)
+    const fit = useFitHeight(root, main, grow, checkLow);
     const big = useBigResult(root);
     useIsoLayoutEffect(() => {
         const el = root.current;

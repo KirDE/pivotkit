@@ -42,6 +42,9 @@ export function drawnTiles(chart) {
 /** Room (px) beside a combo's plot: the margins and the numbers of its two value axes, estimated. */
 const COMBO_AXES_ROOM = 136;
 
+/** A numeric margin in pixels. */
+const margin = (value) => typeof value === "number" ? value : 0;
+
 /** A copy of an object without the given keys. */
 const without = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k)));
 
@@ -307,7 +310,7 @@ function lineLabels(series, { width, height, grid, fontSize, pixelOf }) {
     const tops = series.some((s) => s.stack) ? (series[0]?.data ?? []).map((/** @type {unknown} */ _, /** @type {number} */ i) => series.reduce((sum, s) => sum + (typeof s.data?.[i] === "number" && s.data[i] > 0 ? s.data[i] : 0), 0)) : [];
     const all = [0, ...numbers, ...tops, ...labels.map((l) => l.value)];
     const span = Math.max(...all) - Math.min(...all) || 1;
-    const plot = Math.max(1, (height - (typeof grid.top === "number" ? grid.top : 0) - (typeof grid.bottom === "number" ? grid.bottom : 0)) * 0.5);
+    const plot = Math.max(1, (height - margin(grid.top) - margin(grid.bottom)) * 0.5);
     const scale = plot / (2 * span);
     const yOf = (/** @type {number} */ v) => (pixelOf ? pixelOf(v) : -v * scale);
     const line = Math.ceil(fontSize * 1.3);
@@ -359,6 +362,55 @@ const motionOf = (style) =>
         : { animationDuration: 400 };
 
 /**
+ * A pie or ring with room for its labels, merging the smallest slices when necessary.
+ * @param {any} s  the series from toEChartsOption
+ * @param {any} legend  its chart legend, including hidden slices
+ * @param {{ width: number, height: number, fontSize: number, v: (name: string) => string, r: number, surface?: string }} how
+ */
+function pieMarks(s, legend, { width, height, fontSize, v, r, surface }) {
+    // the pie's box: below the legend (the core's top), with room for the labels above and below
+    const room = pieLabelRoom(height);
+    const top = margin(s.top) + room;
+    const bottom = margin(s.bottom) + room;
+    // numbers inside a ring too thin for them (a low or narrow chart) would spill over its edges
+    // onto the background: they are written outside, on a line to their slice, instead
+    let label = s.label;
+    // ECharts needs an explicit outside guide line on the first draw: an
+    // undefined labelLine replaces its defaults and leaves the labels unplaced.
+    let line = s.labelLine ?? { show: true };
+    const box = { width: width - margin(s.right), height: height - top - bottom };
+    if (label?.position === "inside" && label.show !== false && Array.isArray(s.radius)) {
+        if (!ringLabelsFit(s.radius, box, typeof label.formatter === "function" ? pieLabelTexts(s) : [], fontSize)) {
+            label = without(label, ["position"]);
+            line = { show: true };
+        }
+    }
+    const legendShown = Boolean(legend) && legend.show !== false;
+    // no legend names the slices: where their labels outside have no room, the smallest go into
+    // one slice "Other (n)" (otherSlices), on the screen, in an SVG and in print alike
+    const outside = label?.show !== false && label?.position !== "inside";
+    const merged = !legendShown && outside ? otherSlices({ ...s, label, labelLine: line }, box, { fontSize, color: v("--pk-chart-other") || v("--pk-muted") || undefined, hidden: legend?.selected ?? {} }) : null;
+    if (merged) s = { ...s, data: merged };
+    // labels outside: room beside the pie, on lines where they are long, left out where a side has no room (pieLabelFit)
+    const fit = pieLabelFit({ ...s, label, labelLine: line }, box, { fontSize, legend: legendShown });
+    label = fit.label ?? label;
+    return { ...s, top, bottom, ...fit, labelLine: fit.labelLine ?? line, itemStyle: { ...s.itemStyle, borderColor: surface, borderWidth: 2, borderRadius: r }, label: { ...label, color: label?.position === "inside" ? undefined : v("--pk-text") || undefined } };
+}
+
+/**
+ * Move a right legend below the chart, giving its room back to the pie or the grid.
+ * @param {any} option  toEChartsOption()'s
+ */
+function bottomLegend(option) {
+    return {
+        ...option,
+        legend: { ...without(option.legend, ["orient", "right", "top"]), bottom: 0 },
+        series: (option.series || []).map((s) => (s.type === "pie" ? { ...without(s, ["right"]), bottom: margin(s.bottom) + BOTTOM_LEGEND_ROOM } : s)),
+        ...(option.grid ? { grid: { ...without(option.grid, ["right"]), bottom: BOTTOM_LEGEND_ROOM + 8 } } : {})
+    };
+}
+
+/**
  * Mark styles on top of the core's option: rounded bar ends, 2 px lines, tooltips in the theme, built
  * as DOM nodes (chart-tooltip.js) so a strict Content-Security-Policy allows them.
  * @param {any} option  toEChartsOption()'s
@@ -384,7 +436,6 @@ const motionOf = (style) =>
  * @returns {any}  the option; `axisEvery` (not ECharts') is n when the category axis writes every n-th label
  */
 export function decorateOption(option, style, { height = 480, width = 800, categoryNames, axisLabels, tooltipFormatter, readColor, parseColor, zoom, zoomAt, timeline = false, touch = false, pixelOf, tileOf } = {}) {
-    const extra = { categoryNames, axisLabels };
     const first = (a) => (Array.isArray(a) ? a[0] : a);
     const v = (name) => style.getPropertyValue(name).trim();
     // the size the core wrote the texts at (the theme's textSize, --pk-chart-text-size): the layout
@@ -393,28 +444,22 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     // a legend on the right of a narrow chart goes to the bottom (RIGHT_LEGEND_MIN_WIDTH): the room the
     // core keeps for it on the right is given back, the room of a bottom legend taken
     const rightLegend = option.legend?.orient === "vertical" && typeof option.legend.right === "number";
-    const legendDown = rightLegend && width < RIGHT_LEGEND_MIN_WIDTH;
-    if (legendDown) {
-        option = {
-            ...option,
-            legend: { ...without(option.legend, ["orient", "right", "top"]), bottom: 0 },
-            series: (option.series || []).map((s) => (s.type === "pie" ? { ...without(s, ["right"]), bottom: (typeof s.bottom === "number" ? s.bottom : 0) + BOTTOM_LEGEND_ROOM } : s)),
-            ...(option.grid ? { grid: { ...without(option.grid, ["right"]), bottom: BOTTOM_LEGEND_ROOM + 8 } } : {})
-        };
-    }
+    if (rightLegend && width < RIGHT_LEGEND_MIN_WIDTH) option = bottomLegend(option);
     // without the stylesheet the tokens are empty and ECharts keeps its own colours
     const surface = v("--pk-surface") || undefined;
     // the marks' corners (--pk-radius-chart in px; pivotkit-react resolves it), a heatmap's cells three
     // quarters of it; the tooltip's, a DOM node in the report, as CSS (--pk-radius-card)
     const r = pxOf(v("--pk-radius-chart")) ?? DEFAULT_THEME.markRadius;
     const cell = Math.round(r * 0.75 * 100) / 100;
+    const firstX = first(option.xAxis);
+    const firstY = first(option.yAxis);
     const tooltip = {
         ...option.tooltip,
         backgroundColor: v("--pk-surface-raised") || surface,
         borderColor: v("--pk-border") || undefined,
         textStyle: { color: v("--pk-text") || undefined, fontFamily: style.getPropertyValue("font-family") || undefined, fontSize },
         extraCssText: `box-shadow: ${v("--pk-shadow") || "none"}; border-radius: ${v("--pk-radius-card") || `${DEFAULT_THEME.cardRadius}px`};`,
-        ...(tooltipFormatter ? { formatter: tooltipFormatter({ valueFormatter: option.tooltip?.valueFormatter, shareFormatter: option.tooltip?.shareFormatter, xNames: first(option.xAxis)?.data, yNames: first(option.yAxis)?.data, categoryNames: extra.categoryNames }) } : {})
+        ...(tooltipFormatter ? { formatter: tooltipFormatter({ valueFormatter: option.tooltip?.valueFormatter, shareFormatter: option.tooltip?.shareFormatter, xNames: firstX?.data, yNames: firstY?.data, categoryNames }) } : {})
     };
     // the room of a heatmap that is not cells: its grid's margins and the column names as written
     const cellFrame = (option.series || []).some((s) => s.type === "heatmap") ? heatmapFrame({ top: option.grid?.top, bottom: option.grid?.bottom, names: option.xAxis?.data ?? [], width, fontSize }) : undefined;
@@ -422,44 +467,18 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     // colour, the dot a ring of it
     const halo = surface ? { textBorderColor: surface, textBorderWidth: POINT_HALO } : {};
     const ringed = (/** @type {any} */ s) => (s.markPoint ? { ...s, markPoint: { ...s.markPoint, data: s.markPoint.data.map((/** @type {any} */ d) => ({ ...d, itemStyle: { ...d.itemStyle, ...(surface ? { borderColor: surface, borderWidth: 1.5 } : {}) }, label: { ...d.label, ...halo, rich: Object.fromEntries(Object.entries(d.label?.rich ?? {}).map(([k, r]) => [k, { ...r, ...halo }])) } })) } } : s);
+    const horizontalBars = firstY?.type === "category";
     // a bar lights up alone, as the tooltip names it alone; a line lights up as a whole
     let series = (option.series || []).map(ringed).map((s) => {
         if (s.type === "bar") {
-            const horizontal = first(option.yAxis)?.type === "category";
-            const corners = horizontal ? [0, r, r, 0] : [r, r, 0, 0];
+            const corners = horizontalBars ? [0, r, r, 0] : [r, r, 0, 0];
             return { ...s, barMaxWidth: 48, itemStyle: { ...s.itemStyle, borderRadius: s.stack ? 0 : corners, borderColor: s.stack ? surface : undefined, borderWidth: s.stack ? 1 : 0 }, emphasis: { focus: "self" } };
         }
         if (s.type === "line") {
             return { ...s, lineStyle: { ...s.lineStyle, width: 2 }, symbolSize: 7, smooth: Boolean(s.smooth), areaStyle: s.areaStyle ? { ...s.areaStyle, opacity: 0.18 } : undefined, emphasis: { focus: "series" } };
         }
         if (s.type === "pie") {
-            // the pie's box: below the legend (the core's top), with room for the labels above and below
-            const room = pieLabelRoom(height);
-            const top = (typeof s.top === "number" ? s.top : 0) + room;
-            const bottom = (typeof s.bottom === "number" ? s.bottom : 0) + room;
-            // numbers inside a ring too thin for them (a low or narrow chart) would spill over its edges
-            // onto the background: they are written outside, on a line to their slice, instead
-            let label = s.label;
-            // ECharts needs an explicit outside guide line on the first draw: an
-            // undefined labelLine replaces its defaults and leaves the labels unplaced.
-            let line = s.labelLine ?? { show: true };
-            const box = { width: width - (typeof s.right === "number" ? s.right : 0), height: height - top - bottom };
-            if (label?.position === "inside" && label.show !== false && Array.isArray(s.radius)) {
-                if (!ringLabelsFit(s.radius, box, typeof label.formatter === "function" ? pieLabelTexts(s) : [], fontSize)) {
-                    label = without(label, ["position"]);
-                    line = { show: true };
-                }
-            }
-            const legendShown = Boolean(option.legend) && option.legend.show !== false;
-            // no legend names the slices: where their labels outside have no room, the smallest go into
-            // one slice "Other (n)" (otherSlices), on the screen, in an SVG and in print alike
-            const outside = label?.show !== false && label?.position !== "inside";
-            const merged = !legendShown && outside ? otherSlices({ ...s, label, labelLine: line }, box, { fontSize, color: v("--pk-chart-other") || v("--pk-muted") || undefined, hidden: option.legend?.selected ?? {} }) : null;
-            if (merged) s = { ...s, data: merged };
-            // labels outside: room beside the pie, on lines where they are long, left out where a side has no room (pieLabelFit)
-            const fit = pieLabelFit({ ...s, label, labelLine: line }, box, { fontSize, legend: legendShown });
-            label = fit.label ?? label;
-            return { ...s, top, bottom, ...fit, labelLine: fit.labelLine ?? line, itemStyle: { ...s.itemStyle, borderColor: surface, borderWidth: 2, borderRadius: r }, label: { ...label, color: label?.position === "inside" ? undefined : v("--pk-text") || undefined } };
+            return pieMarks(s, option.legend, { width, height, fontSize, v, r, surface });
         }
         if (s.type === "treemap") {
             // the labels in the tile text's colour, a tile darkened where it needs (treemapLabels); the
@@ -480,7 +499,7 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     // the values past the end of horizontal bars keep their room on the right (valueLabelRoom)
     if (grid) grid.right += valueLabelRoom(series, fontSize);
     // the labels of lying reference lines: right of the plot, kept apart, with room
-    const lines = grid && first(option.yAxis)?.type === "value" ? lineLabels(series, { width, height, grid, fontSize, pixelOf }) : null;
+    const lines = grid && firstY?.type === "value" ? lineLabels(series, { width, height, grid, fontSize, pixelOf }) : null;
     // upright lines (horizontal bars) have a row each above the plot; a narrow chart writes their names where they fit
     if (grid && !lines && width < LINE_VALUE_MIN_WIDTH) series = uprightWords(series, width, fontSize);
     if (lines) {
@@ -488,18 +507,17 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
         series = lines.series;
     }
     // the labels of the high and low points: inside the plot (the value axis reaches past them) and apart
-    const horizontalBars = first(option.yAxis)?.type === "category";
     const valueKey = horizontalBars ? "xAxis" : "yAxis";
-    const points = grid ? pointLabels(series, { width, height, grid, fontSize, horizontal: horizontalBars, axis: first(option[valueKey]), pixelOf, legend: option.legend }) : null;
+    const valueAxis = horizontalBars ? firstX : firstY;
+    const points = grid ? pointLabels(series, { width, height, grid, fontSize, horizontal: horizontalBars, axis: valueAxis, pixelOf, legend: option.legend }) : null;
     /** @type {Record<string, any>} */
     const reach = {};
     if (points) {
         series = points.series;
-        const own = first(option[valueKey]);
-        reach[valueKey] = { ...own, ...(points.dataMin !== undefined ? { dataMin: points.dataMin } : {}), ...(points.dataMax !== undefined ? { dataMax: points.dataMax } : {}) };
+        reach[valueKey] = { ...valueAxis, ...(points.dataMin !== undefined ? { dataMin: points.dataMin } : {}), ...(points.dataMax !== undefined ? { dataMax: points.dataMax } : {}) };
     }
     // a heatmap names every column: slanted where they would overlap (columnLabelLayout)
-    const heatmap = series.some((s) => s.type === "heatmap") && option.xAxis?.axisLabel;
+    const heatmap = cellFrame && option.xAxis?.axisLabel;
     const xAxis = heatmap ? { ...option.xAxis, axisLabel: { ...option.xAxis.axisLabel, ...columnLabelLayout(option.xAxis.data ?? [], width, fontSize) } } : option.xAxis;
     // and its rows: every name where a line fits each row, else every n-th (rowLabelInterval)
     const yAxis = heatmap && option.yAxis ? { ...option.yAxis, axisLabel: { ...option.yAxis.axisLabel, interval: rowLabelInterval(option.yAxis.data?.length ?? 0, height, fontSize, cellFrame) } } : option.yAxis;
@@ -518,18 +536,18 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     let axisEvery = 1;
     /** @type {object | null} the zoom slider (chart-zoom.js) */
     let slider = null;
-    const along = !heatmap && series.some((s) => s.type === "bar" || s.type === "line") ? (first(option.yAxis)?.type === "category" ? "yAxis" : first(option.xAxis)?.type === "category" ? "xAxis" : null) : null;
+    const along = !heatmap && series.some((s) => s.type === "bar" || s.type === "line") ? (horizontalBars ? "yAxis" : firstX?.type === "category" ? "xAxis" : null) : null;
     if (along) {
         let list = Array.isArray(axes[along]) ? axes[along] : [axes[along]];
         // "auto" group labels need room: below it the axis writes the whole names instead
         const group = list[1]?.groups ? list[1] : null;
-        if (group && group.groupsAuto && !groupLabelsFit(list[0].data?.length ?? 0, group.groupSize ?? 1, { width, height, horizontal: along === "yAxis" })) {
-            list = [{ ...list[0], data: extra.categoryNames ?? list[0].data }];
+        if (group && group.groupsAuto && !groupLabelsFit(list[0].data?.length ?? 0, group.groupSize ?? 1, { width, height, horizontal: horizontalBars })) {
+            list = [{ ...list[0], data: categoryNames ?? list[0].data }];
         }
         const names = list[0].data ?? [];
         // the height that is neither plot nor category labels: the grid's margins and a line of group labels
-        const reserved = (typeof grid?.top === "number" ? grid.top : 0) + (typeof grid?.bottom === "number" ? grid.bottom : 0) + (list[1]?.groups ? groupLabelLine(fontSize) : 0);
-        const box = { width, height, horizontal: along === "yAxis", mode: extra.axisLabels, fontSize, reserved };
+        const reserved = margin(grid?.top) + margin(grid?.bottom) + (list[1]?.groups ? groupLabelLine(fontSize) : 0);
+        const box = { width, height, horizontal: horizontalBars, mode: axisLabels, fontSize, reserved };
         let layout = categoryLabelLayout(names, box);
         // a zoom slider shows a window of the categories: their labels are laid out for the window
         const shown = zoomWindow(zoom, names.length, layout.every);
@@ -538,29 +556,28 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
         const range = shown ? zoomRange(names.length, shown, zoomAt, timeline) : null;
         if (range) {
             // the slider takes its room from the height the labels may take
-            const room = { ...box, reserved: reserved + (along === "yAxis" ? 0 : sliderSize + ZOOM_SLIDER.gap) };
+            const room = { ...box, reserved: reserved + (horizontalBars ? 0 : sliderSize + ZOOM_SLIDER.gap) };
             const count = range.end - range.start + 1;
             layout = categoryLabelLayout(count < names.length ? longestNames(names, count) : names, room);
         }
         axisEvery = layout.every;
         const longest = Math.min(layout.width, categoryLabelWidth(names, fontSize));
-        const offset = groupLabelOffset({ beside: along === "yAxis", slanted: Boolean(layout.rotate), longest, fontSize });
+        const offset = groupLabelOffset({ beside: horizontalBars, slanted: Boolean(layout.rotate), longest, fontSize });
         const main = { ...list[0], axisLabel: { ...list[0].axisLabel, rotate: layout.rotate, interval: layout.interval, width: layout.width, overflow: layout.overflow } };
         // a group's name is cut to the room of its smallest group, so two names never run into each other
-        const slot = categorySlot(names.length, { width, height, horizontal: along === "yAxis" });
-        const groupWidth = along === "yAxis" ? CATEGORY_LABEL_WIDTH : Math.max(24, Math.round(slot * (list[1]?.groupSize ?? 1)) - 8);
+        const slot = categorySlot(names.length, { width, height, horizontal: horizontalBars });
+        const groupWidth = horizontalBars ? CATEGORY_LABEL_WIDTH : Math.max(24, Math.round(slot * (list[1]?.groupSize ?? 1)) - 8);
         const rest = list.slice(1).map((a) => (a.groups ? { ...a, offset, axisTick: { ...a.axisTick, length: offset }, axisLabel: { ...a.axisLabel, width: groupWidth, overflow: "truncate" } } : a));
         axes = { ...axes, [along]: rest.length ? [main, ...rest] : main };
         if (range && grid) {
-            const beside = along === "yAxis";
             // beyond a legend on that side; the plot gives the slider its room
-            const offset = beside ? (rightLegend && !legendDown && typeof option.grid?.right === "number" ? option.grid.right - 4 : 4) : option.legend && option.legend.bottom === 0 ? BOTTOM_LEGEND_ROOM : 4;
+            const offset = horizontalBars ? (rightLegend && typeof option.grid?.right === "number" ? option.grid.right - 4 : 4) : option.legend && option.legend.bottom === 0 ? BOTTOM_LEGEND_ROOM : 4;
             const color = (name) => (readColor ? (readColor(v(name)) ?? undefined) : v(name) || undefined);
-            slider = zoomSlider({ beside, axes: 1 + rest.length, range, offset, size: sliderSize, fontSize, colors: { line: color("--pk-border"), fill: color("--pk-accent-soft"), handle: color("--pk-accent"), text: color("--pk-muted") } });
-            grid[beside ? "right" : "bottom"] += sliderSize + ZOOM_SLIDER.gap;
+            slider = zoomSlider({ beside: horizontalBars, axes: 1 + rest.length, range, offset, size: sliderSize, fontSize, colors: { line: color("--pk-border"), fill: color("--pk-accent-soft"), handle: color("--pk-accent"), text: color("--pk-muted") } });
+            grid[horizontalBars ? "right" : "bottom"] += sliderSize + ZOOM_SLIDER.gap;
         }
         // horizontal bars: fewer ticks where the value axis's labels would run into each other
-        const value = along === "yAxis" && !Array.isArray(axes.xAxis) && axes.xAxis?.type === "value" ? axes.xAxis : null;
+        const value = horizontalBars && !Array.isArray(axes.xAxis) && axes.xAxis?.type === "value" ? axes.xAxis : null;
         if (value && grid && typeof value.axisLabel?.formatter === "function") {
             const beside = rest.length ? offset + CATEGORY_LABEL_WIDTH : longest + AXIS_LABEL_MARGIN;
             const plotWidth = width - grid.left - grid.right - beside;

@@ -9,33 +9,33 @@ take them from.
 
 pivotkit's code is MIT licensed; these data files are not code and keep the licence of their source.
 
-| File | Rows | Source | Licence | Attribution |
+| File | One row per | Source | Licence | Attribution |
 | --- | --- | --- | --- | --- |
-| `weather.json` | 15,344 | [Open-Meteo](https://open-meteo.com/) Historical Weather API ("best match": ECMWF IFS, ERA5, ERA5-Land) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "Weather data by Open-Meteo.com", linked to open-meteo.com, next to the data, and the Copernicus attribution below |
-| `countries.json` | 4,340 | [World Bank](https://data.worldbank.org/), World Development Indicators | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "World Bank, World Development Indicators" |
-| `earthquakes.json` | 8,559 | [U.S. Geological Survey](https://earthquake.usgs.gov/), ANSS Comprehensive Earthquake Catalog (ComCat) | U.S. public domain | "U.S. Geological Survey" (credit asked for, not required) |
-| `nobel.json` | 1,036 | [Nobel Prize Outreach](https://www.nobelprize.org/about/developer-zone-2/), api.nobelprize.org 2.1 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | "Nobel Prize Outreach, api.nobelprize.org" (citing the source is encouraged) |
-| `endoflife.json` | 9,374 | [endoflife.date](https://endoflife.date/), API v1 (schema 1.2.1) | [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) | "endoflife.date" with the copyright notice "Copyright 2020 endoflife.date contributors" and the MIT licence text (below) |
-| `endoflife-openapi.json` | (4 schemas) | the `ProductVersion`, `ProductRelease`, `ProductSummary` and `UnknownProperties` schemas of [endoflife.date's OpenAPI document](https://endoflife.date/docs/api/v1/openapi.yml), version 1.2.1, converted from YAML to JSON; unchanged (the playground adds an `x-pivotkit-views` example to its copy in memory, `src/shared-views.js`) | [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) | as `endoflife.json` |
+| `weather.json` | City and day | [Open-Meteo](https://open-meteo.com/) Historical Weather API ("best match": ECMWF IFS, ERA5, ERA5-Land) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "Weather data by Open-Meteo.com", linked to open-meteo.com, next to the data, and the Copernicus attribution below |
+| `countries.json` | Country and year | [World Bank](https://data.worldbank.org/), World Development Indicators | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "World Bank, World Development Indicators" |
+| `earthquakes.json` | Earthquake | [U.S. Geological Survey](https://earthquake.usgs.gov/), ANSS Comprehensive Earthquake Catalog (ComCat) | U.S. public domain | "U.S. Geological Survey" (credit asked for, not required) |
+| `nobel.json` | Prize of a laureate | [Nobel Prize Outreach](https://www.nobelprize.org/about/developer-zone-2/), api.nobelprize.org 2.1 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | "Nobel Prize Outreach, api.nobelprize.org" (citing the source is encouraged) |
+| `endoflife.json` | Product and release cycle | [endoflife.date](https://endoflife.date/), API v1 (schema 1.2.1) | [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) | "endoflife.date" with the copyright notice "Copyright 2020 endoflife.date contributors" and the MIT licence text (below) |
+| `endoflife-openapi.json` | Schemas only | the `ProductVersion`, `ProductRelease`, `ProductSummary` and `UnknownProperties` schemas of [endoflife.date's OpenAPI document](https://endoflife.date/docs/api/v1/openapi.yml), version 1.2.1, converted from YAML to JSON; unchanged (the playground adds an `x-pivotkit-views` example to its copy in memory, `src/shared-views.js`) | [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) | as `endoflife.json` |
 
-Fetched on 2026-11-07 (the `fetched` key of each file). The terms below were read on that day; they
+Each snapshot gives its fetch date in `fetched`. The terms below were read on 2026-11-07. They
 can change, so read them again before you fetch.
 
 ## Changes made to the data
 
 CC BY asks to say what was changed. The changes are the mapping functions in `sources.js`:
 
-- Weather: the five daily variables of 14 cities for 2023-01-01 to 2025-12-31 in each city's time
-  zone; sunshine converted from seconds to hours (one decimal); added: city, country, continent, the
+- Weather: the five daily variables in each city's time zone. Sunshine converted from
+  seconds to hours (one decimal). Added city, country, continent, the
   meteorological season (swapped south of the equator) and "Rain day" (1 for at least 1 mm of rain).
-- Countries: three indicators for 2005 to 2024 joined per country and year with the region and
+- Countries: three indicators joined per country and year with the region and
   income group of the country list; aggregates (World, regions, income groups) left out; GDP rounded
   to whole US dollars; trailing spaces of a few region names removed.
-- Earthquakes: magnitude 4.5 and more, 2025-01-01 to 2025-12-31 UTC, event type earthquake; time to
-  the second, depth to 0.1 km, coordinates to 0.01 degree; "Region" is the place name after its last
+- Earthquakes: event type earthquake, UTC time to the second, depth to 0.1 km,
+  coordinates to 0.01 degree. "Region" is the place name after its last
   comma, without the year and "Earthquake" of named events.
-- Nobel laureates: one row per prize of a laureate (persons and organizations), to the prizes of 2026;
-  "Country" is the birth country of a person or the founding country of an organization, in today's
+- Nobel laureates: one row per prize of a laureate (persons and organisations).
+  "Country" is the birth country of a person or the founding country of an organisation, in today's
   borders as the API names it; "Age at award" is the award year minus the birth year; "Share" is the
   portion of the prize (1/3 is 0.333...).
 - Software end of life: one row per release cycle of every product; the category slug as a label
@@ -144,8 +144,8 @@ an index into `dicts`; `unpack()` in `sources.js` turns it back into an array of
 - Mixed types: `eolFrom`, `eoasFrom` and `latest.date` are a date or null (not known); `isEol`,
   `isMaintained` and `isLts` are always booleans; `eoasFrom` is missing for a product without an
   active-support phase. The mapping keeps a date column a date or blank, never a boolean. "EOL" can
-  be Yes with a blank "EOL date" (551 cycles: EOL, date not recorded). The API decides "EOL" and
-  "Maintained" on the day it generates the response (`generated_at`, 2026-11-07 for this snapshot),
+  be Yes with a blank "EOL date" (date not recorded). The API decides "EOL" and
+  "Maintained" on the day it generates the response (`generated_at`),
   and "Days to EOL" counts from that day; a cycle whose end of life is that day is not yet EOL.
 
 ## Field descriptions (`src/descriptions.js`)
@@ -161,9 +161,13 @@ schemas of the YAML document above, converted once with
 ## Fetching again
 
 ```bash
-npm run docs:data              # all five
-npm run docs:data -- weather   # one or more by name
+npm run docs:data                        # all five
+npm run docs:data -- weather             # one or more by name
+node scripts/docs-data.js --labels-only  # use the snapshots on disk, without fetching anything
 ```
+
+The script rebuilds [labels.js](labels.js) from all five snapshots after a fetch.
+This lets the Data menu show the counts and years before you pick a data set.
 
 The script sends a generic User-Agent and no contact details. Look at the diff before committing: a
 new fetch can bring revised numbers (the World Bank and USGS revise past values), and the browser
