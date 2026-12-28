@@ -262,7 +262,8 @@ export function plainText(value, max, { id = false } = {}) {
     if (typeof value !== "string") {
         return undefined;
     }
-    const spaced = value.slice(0, max * 4).replace(SPACED, " ").replace(HIDDEN_ALL, "");
+    // As in shown(), remove invisible characters first so the controls around one make one space.
+    const spaced = value.slice(0, max * 4).replace(HIDDEN_ALL, "").replace(SPACED, " ");
     const text = (id ? spaced : spaced.replace(/\s+/g, " ")).trim();
     if (!text) {
         return undefined;

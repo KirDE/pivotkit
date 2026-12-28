@@ -6,6 +6,13 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- A view file checks a field's type against its saved name, even when two names look alike after
+  a line break becomes a space ([#1638](https://github.com/eizedev/pivotkit/issues/1638)).
+  Invisible characters between control characters no longer leave an extra space in the displayed
+  name. Spaces written in the name stay as given ([#1069](https://github.com/eizedev/pivotkit/issues/1069)).
+
 ## [0.16.1] - 2026-12-27
 
 ### Security

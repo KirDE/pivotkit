@@ -186,6 +186,45 @@ test("a view file's name, description, source name and generator keep their inne
     assert.deepEqual([read.name, read.description, read.source?.name, read.generator?.name], [long.slice(0, VIEW_FILE_LIMITS.name), "line1 line2   x", "Sales   2026", "my   app"]);
 });
 
+test("the type check uses the field's name as saved, even when two names read alike as plain text", () => {
+    const field = "Net\nSales";
+    const original = encode([{ [field]: "North", Units: 1 }]);
+    const saved = normalize({ rows: [field], values: [{ field: "Units", agg: "sum" }] }, original).view;
+    const text = viewFileText(toViewFile(saved, { data: original }));
+    const check = (row) => fromViewFile(text, { data: encode([{ ...row, Units: 1 }]) });
+
+    const same = check({ [field]: "North", "Net Sales": 2 });
+    assert.equal(same.compatible.ok, true);
+    assert.deepEqual(same.compatible.needs, [field, "Units"]);
+    assert.equal(same.source.fields[0].name, "Net Sales");
+    const changed = check({ "NET\nSALES": 2 });
+    assert.equal(changed.compatible.ok, false);
+    assert.deepEqual(changed.compatible.changed, [{ name: "Net Sales", type: "string", dataType: "number" }]);
+});
+
+test("a field name longer than the file limit does not borrow the type of its prefix", () => {
+    const prefix = "x".repeat(VIEW_FILE_LIMITS.name);
+    const file = toViewFile({ rows: [prefix] }, { source: { id: "s" } });
+    file.source.fields = [{ name: prefix + "y", type: "string" }];
+    const read = fromViewFile(file, { data: encode([{ [prefix]: 42 }]) });
+    assert.equal(read.source.fields[0].name, prefix);
+    assert.deepEqual(read.compatible.changed, []);
+});
+
+test("invisible characters do not split a run of controls or join two distinct field names", () => {
+    const field = "a\u0007\u00ad\nb";
+    const original = encode([{ [field]: "North", "a  b": "East", "a b": "West", Units: 1 }]);
+    const saved = normalize({ rows: [field, "a  b", "a b"], values: [{ field: "Units", agg: "sum" }] }, original).view;
+    const file = toViewFile(saved, { data: original, name: field, source: { id: "a  b" } });
+    assert.equal(file.name, "a b");
+    const read = fromViewFile(file, { data: original, sourceId: "a  b" });
+    assert.equal(read.compatible.ok, true);
+    assert.equal(read.compatible.source, "same");
+    assert.deepEqual(read.source.fields.map((f) => f.name), ["a b", "a  b", "a b", "Units"]);
+    assert.deepEqual(read.view.rows, [field, "a  b", "a b"]);
+    assert.deepEqual(normalize(read.view, original).view.rows, read.view.rows);
+});
+
 test("with the data it says whether the view fits: same source, every field there with its type", () => {
     const file = toViewFile(view, { name: "Units", source: { id: "sales" }, data });
     assert.deepEqual(fromViewFile(file, { data, sourceId: "sales" }).compatible, { ok: true, source: "same", missing: [], changed: [], needs: ["Region", "Date", "Product", "Units", "Rep", "Price"] });
