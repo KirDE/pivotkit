@@ -6,11 +6,6 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
-### Added
-
-- For a number column past the first 60, you can choose its decimal mark in the preview’s note
-  ([#952](https://github.com/eizedev/pivotkit/issues/952)).
-
 ## [0.19.1] - 2026-12-27
 
 ### Changed
