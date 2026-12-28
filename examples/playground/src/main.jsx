@@ -90,10 +90,10 @@ function writeView(view, sourceId) {
     const hash = [kept, text ? `${LINK_PARAM}=${text}` : ""].filter(Boolean).join("&");
     history.replaceState(history.state, "", `${location.pathname}${location.search}${hash ? `#${hash}` : ""}`);
 }
-// Fill the window and let the page scroll when the open layout needs more room.
+// Only the narrow layout stacks the zones and can need more room than the window.
 // ?height=480 simulates a fixed host card. Only ?grow=on lets the report outgrow that card.
 const fixedHeight = /^\d{3,4}$/.test(params.get("height") ?? "") ? Number(params.get("height")) : null;
-const grow = fixedHeight === null || params.get("grow") === "on" ? "on" : undefined;
+const grow = params.get("grow") === "on" ? "on" : undefined;
 
 function stored(key, fallback) {
     try {
@@ -203,12 +203,15 @@ function App() {
     // credit line or controls that wrap, the footer, the page's padding and gaps (#838). Measured as
     // the page's height less the report's, so it stays the same when the report's height follows it.
     const head = useRef(/** @type {HTMLElement | null} */ (null));
+    const [narrow, setNarrow] = useState(false);
     useLayoutEffect(() => {
         const page = head.current?.parentElement;
         if (!page) return undefined;
         const measure = () => {
             const report = page.querySelector(":scope > .pk-root");
-            if (report) page.style.setProperty("--pg-head-h", `${Math.ceil(page.getBoundingClientRect().height - report.getBoundingClientRect().height)}px`);
+            if (!report) return;
+            setNarrow(report.getAttribute("data-pk-size") === "narrow");
+            page.style.setProperty("--pg-head-h", `${Math.ceil(page.getBoundingClientRect().height - report.getBoundingClientRect().height)}px`);
         };
         measure();
         // a frame later: the new height resizes the page it observes, which WebKit reports as a loop
@@ -335,7 +338,8 @@ function App() {
                 onCellClick={(c) => setLastClick({ row: c.row, col: c.col, count: c.count })}
                 locale={locale}
                 height={fixedHeight ?? "max(560px, 100vh - var(--pg-head-h))"}
-                grow={grow}
+                grow={fixedHeight === null && narrow ? "on" : grow}
+                className={fixedHeight ? "pg-fixed" : undefined}
                 fileName={exportName(file, dataset)}
                 // Export → Source data: the rows a view file renders again on the command line
                 exportData
