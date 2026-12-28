@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { BY_REGION, TOKEN, call, restServer, workspace } from "./helpers.js";
 
+// One value and no groups, so only the policy decides if it can be returned inline.
+const INLINE_TOTAL = { view: { values: BY_REGION.values }, format: "csv", save: false };
+
 /** One call per operation: the MCP tool's arguments, the REST route and its body. */
 const CALLS = [
     { tool: "list_sources", args: {}, route: "GET /sources" },
@@ -19,6 +22,7 @@ const CALLS = [
     { tool: "describe_view", args: { source: "sales", view: BY_REGION }, route: "POST /views/describe" },
     { tool: "render_view", args: { source: "sales", view: BY_REGION, format: "csv" }, route: "POST /views/render" },
     { tool: "render_view", args: { source: "open", view: BY_REGION, format: "csv" }, route: "POST /views/render" },
+    { tool: "render_view", args: { source: "open", ...INLINE_TOTAL }, route: "POST /views/render" },
     { tool: "create_link", args: { source: "sales", view: BY_REGION }, route: "POST /views/link" },
     { tool: "describe_source", args: { source: "listed" }, route: "GET /sources/listed" },
     { tool: "validate_view", args: { source: "listed", view: { rows: ["Region"], filters: [{ field: "Region", type: "in", items: ["north", "Nort"], blanks: "exclude" }] } }, route: "POST /views/validate" },
@@ -78,6 +82,8 @@ const REFUSALS = [
     { tool: "describe_source", args: { source: "nope" }, route: "GET /sources/nope", code: "SOURCE_NOT_FOUND", status: 404 },
     // a source the caller's token has no scope for is not there for it, the same answer
     { tool: "describe_source", args: { source: "pay" }, route: "GET /sources/pay", code: "SOURCE_NOT_FOUND", status: 404 },
+    // The source is visible. A field at values allows a list of items but no numbers inline.
+    { tool: "render_view", args: { source: "listed", ...INLINE_TOTAL }, route: "POST /views/render", code: "NOT_ALLOWED", status: 403 },
     { tool: "render_view", args: { source: "sales", view: BY_REGION, layout: { rows: ["Region"] }, format: "csv" }, route: "POST /views/render", code: "INVALID_INPUT", status: 400 },
     { tool: "render_view", args: { source: "sales", view: { rows: ["Customer"] }, format: "csv" }, route: "POST /views/render", code: "LIMIT_EXCEEDED", status: 413 },
     { tool: "create_link", args: { source: "sales", view: BY_REGION }, route: "POST /views/link", code: "NO_LINK", status: 409 }
@@ -87,7 +93,12 @@ test("every kind of refusal: the MCP tool's error and the REST problem have the 
     const dir = workspace();
     const server = await restServer(
         {
-            sources: { sales: { file: "data/sales.csv", policy: { default: "show" } }, pay: { file: "data/sales.csv", scopes: ["payroll"], policy: { default: "show" } } },
+            sources: {
+                sales: { file: "data/sales.csv", policy: { default: "show" } },
+                pay: { file: "data/sales.csv", scopes: ["payroll"], policy: { default: "show" } },
+                listed: { file: "data/sales.csv", policy: { default: "show", fields: { Sales: "values" } } }
+            },
+            rest: { inline: true },
             output: { dir: "out" },
             limits: { groups: 3 },
             auth: { mode: "token", tokens: [{ name: "reader", env: "READER_TOKEN", scopes: [] }] },

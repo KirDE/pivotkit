@@ -151,6 +151,34 @@ test("derived fields cannot shadow columns or chain", () => {
     assert.deepEqual(errors.map((e) => [e.path, e.code]), [["derived[0]", "groupingNameTaken"], ["derived[2]", "groupingNoSource"], ["derived[3]", "binSize"]]);
 });
 
+test("issue messages quote the same short text as their parameters (#904)", () => {
+    const long = "x".repeat(900_000);
+    const short = "x".repeat(99) + "…";
+    const { issues } = normalize({ rows: [long], values: [{ field: "Units", agg: "sum", format: long }], filters: [{ field: "Region", type: "label", op: long, value: "X" }] }, data);
+    assert.deepEqual(issues.map((i) => i.code), ["unknownField", "unknownFormat", "filterTextOp"]);
+    for (const issue of issues) {
+        assert.equal(issue.params.field ?? issue.params.value, short);
+        assert.ok(issue.message.endsWith(`"${short}"`), issue.path);
+    }
+    // A long label is quoted briefly in the warning but stored in full in the view.
+    const label = long.slice(0, 250);
+    const named = normalize({ rows: ["Region", "Units"], fieldLabels: { Region: label, Units: label } }, data);
+    assert.equal(named.view.fieldLabels.Region, label);
+    assert.equal(named.issues[0].params.value, short);
+    assert.ok(named.issues[0].message.startsWith(`"${short}"`));
+});
+
+test("an issue escapes quotes in a string, without quoting a JSON value twice (#904)", () => {
+    const message = (version) => normalize({ version }, data).issues[0].message;
+    assert.equal(message('a"b'), 'unknown version "a\\"b"');
+    assert.equal(message("a\u0007b"), 'unknown version "a\\u0007b"');
+    assert.equal(message({ v: 1 }), 'unknown version {"v":1}');
+    const version = { v: "x".repeat(500) };
+    const [issue] = normalize({ version }, data).issues;
+    assert.equal(issue.message, `unknown version ${issue.params.value}`);
+    assert.equal(issue.params.value.length, 100);
+});
+
 test("computePivot normalizes what it gets, so a hostile view cannot break it", () => {
     const r = computePivot(data, { rows: ["__proto__"], values: [{ field: "constructor", agg: "toString" }], filters: "x", sort: { a: 1 } });
     assert.deepEqual(r.view.rows, []);
@@ -308,6 +336,9 @@ test("a custom sort order: listed items first in their order, the rest by label,
     const n = normalize({ rows: ["Units"], sort: [{ field: "Units", by: "custom", items: [5, "3", "x", 5] }] }, data);
     assert.deepEqual(n.view.sort, [{ field: "Units", by: "custom", order: "asc", items: [5, 3] }]);
     assert.deepEqual(n.issues.map((i) => i.path), ["sort[0].items"]);
+    // more items than limits.items are cut, and said
+    const many = normalize({ rows: ["Region"], sort: [{ field: "Region", by: "custom", items: ["West", "North", "South"] }] }, data, { limits: { items: 2 } });
+    assert.deepEqual([many.view.sort[0].items, many.issues.map((i) => [i.path, i.code, i.params.max])], [["West", "North"], [["sort[0].items", "tooManyItems", 2]]]);
     // items that are no list drop the sort
     const none = normalize({ rows: ["Region"], sort: [{ field: "Region", by: "custom", items: "West" }] }, data);
     assert.deepEqual([none.view.sort, none.issues.map((i) => [i.path, i.code])], [[], [["sort[0].items", "notList"]]]);

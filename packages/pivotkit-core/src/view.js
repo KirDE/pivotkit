@@ -21,7 +21,7 @@ import { SHOW_AS } from "./show-as.js";
 import { textKey } from "./text-key.js";
 import { foldText } from "./text-match.js";
 import { canonicalTimeZone } from "./time.js";
-import { canonicalLocale, finite, get, isPlainObject, optionsOf, shown } from "./util.js";
+import { canonicalLocale, finite, get, isPlainObject, optionsOf, quoted, shown } from "./util.js";
 
 export const VIEW_VERSION = 2;
 
@@ -275,7 +275,7 @@ export function runMigrations(raw, steps, target) {
     }
     const version = get(raw, "version") ?? 1;
     if (!Number.isInteger(version) || version < 1) {
-        return { view: null, issues: [issueOf("version", `unknown version ${JSON.stringify(version)}`, "badVersion", { value: shown(version) })] };
+        return { view: null, issues: [issueOf("version", `unknown version ${quoted(version)}`, "badVersion", { value: shown(version) })] };
     }
     if (version > target) {
         return {
@@ -308,7 +308,7 @@ function oneOf(value, allowed, fallback) {
 function choice(value, allowed, fallback, ctx, path, warn) {
     const out = oneOf(value, allowed, fallback);
     if (value !== undefined && out !== value && !(warn && value === null)) {
-        (warn ? ctx.warn : ctx.issue)(path, `unknown ${path.split(".").pop()} ${JSON.stringify(value)}`, "unknownSetting", { value: shown(value) });
+        (warn ? ctx.warn : ctx.issue)(path, `unknown ${path.split(".").pop()} ${quoted(value)}`, "unknownSetting", { value: shown(value) });
     }
     return out;
 }
@@ -465,7 +465,7 @@ function conditionalOf(cond, path, ctx) {
         }
         return { type, color: ok ? color : null };
     }
-    ctx.issue(path, `unknown conditional format ${JSON.stringify(type)}`, "unknownConditional", { value: shown(type) });
+    ctx.issue(path, `unknown conditional format ${quoted(type)}`, "unknownConditional", { value: shown(type) });
     return null;
 }
 
@@ -475,7 +475,7 @@ function showAsOf(showAs, ref, path, ctx) {
     const type = get(s, "type");
     const def = typeof type === "string" && Object.hasOwn(SHOW_AS, type) ? SHOW_AS[type] : null;
     if (!def) {
-        ctx.issue(path, `unknown show-as ${JSON.stringify(type)}`, "unknownShowAs", { value: shown(type) });
+        ctx.issue(path, `unknown show-as ${quoted(type)}`, "unknownShowAs", { value: shown(type) });
         return null;
     }
     if (def.additive && !aggregatorOf(ref.agg).additive) {
@@ -499,7 +499,7 @@ function valuesSection(raw, view, ctx) {
             if (isFormat(format)) {
                 spec.format = format.trim().toLowerCase();
             } else {
-                ctx.issue(`${path}.format`, `unknown format ${JSON.stringify(format)}`, "unknownFormat", { value: shown(format) });
+                ctx.issue(`${path}.format`, `unknown format ${quoted(format)}`, "unknownFormat", { value: shown(format) });
             }
         }
         const label = get(v, "label");
@@ -514,7 +514,7 @@ function valuesSection(raw, view, ctx) {
             if (numericResult) {
                 spec.showAs = showAsOf(showAs, ref, `${path}.showAs`, ctx);
             } else {
-                ctx.issue(`${path}.showAs`, `${ref.agg} has no number to show as ${JSON.stringify(get(showAs, "type") ?? showAs)}`, "showAsNotNumber", { agg: ref.agg });
+                ctx.issue(`${path}.showAs`, `${ref.agg} has no number to show as ${quoted(get(showAs, "type") ?? showAs)}`, "showAsNotNumber", { agg: ref.agg });
             }
         }
         const cond = get(v, "conditional");
@@ -540,7 +540,7 @@ function filtersSection(raw, view, ctx) {
         }
         if (!def) {
             const renamed = typeof type === "string" && Object.hasOwn(FILTER_TYPES_V1, type) ? { suggestion: FILTER_TYPES_V1[type] } : ctx.suggest(type, Object.keys(FILTERS));
-            return ctx.issue(path, type === undefined ? `a filter needs a type: one of ${Object.keys(FILTERS).join(", ")}` : `unknown filter type ${JSON.stringify(type)}; the types: ${Object.keys(FILTERS).join(", ")}`, "unknownFilterType", { value: shown(type), ...renamed });
+            return ctx.issue(path, type === undefined ? `a filter needs a type: one of ${Object.keys(FILTERS).join(", ")}` : `unknown filter type ${quoted(type)}; the types: ${Object.keys(FILTERS).join(", ")}`, "unknownFilterType", { value: shown(type), ...renamed });
         }
         ctx.keys(flt, def.keys, path);
         if (!fieldKinds(f, view).some((kind) => def.fields.includes(kind))) {
@@ -665,11 +665,11 @@ function collapsedSection(raw, view, ctx) {
         listOf(raw, `collapsed.${axis}`, ctx.limits.collapsed, ctx, (p) => {
             // the deepest level has nothing to collapse
             if (!Array.isArray(p) || p.length === 0 || p.length >= types.length) {
-                return ctx.issue(`collapsed.${axis}`, `path ${JSON.stringify(p)} does not fit the ${axis}`, "collapsedPath");
+                return ctx.issue(`collapsed.${axis}`, `path ${quoted(p)} does not fit the ${axis}`, "collapsedPath");
             }
             const converted = p.map((v, level) => itemFor(types[level], v));
             if (converted.includes(undefined)) {
-                return ctx.issue(`collapsed.${axis}`, `path ${JSON.stringify(p)} does not fit the field types`, "collapsedPath");
+                return ctx.issue(`collapsed.${axis}`, `path ${quoted(p)} does not fit the field types`, "collapsedPath");
             }
             const key = JSON.stringify(converted);
             if (!seen.has(key)) {
@@ -735,7 +735,7 @@ function displaySection(raw, view, ctx) {
             }
             // a key an entry does not have is said (unknownKey), the entry still used
             ctx.keys(c, VIEW_KEYS.color, path);
-            return { id: name.toLowerCase(), value: { name, color } };
+            return { id: textKey(name.toLowerCase()), value: { name, color } };
         }),
         tooltipShare: flag("tooltipShare")
     };
@@ -769,7 +769,7 @@ function formattingSection(raw, view, ctx) {
     if (locale !== undefined && locale !== null) {
         view.formatting.locale = canonicalLocale(locale);
         if (view.formatting.locale === null) {
-            ctx.issue("formatting.locale", `unknown locale ${JSON.stringify(locale)}`, "unknownLocale", { value: shown(locale) });
+            ctx.issue("formatting.locale", `unknown locale ${quoted(locale)}`, "unknownLocale", { value: shown(locale) });
         }
     }
     const weekStart = get(formatting, "weekStart");
@@ -784,7 +784,7 @@ function formattingSection(raw, view, ctx) {
     if (timeZone !== undefined && timeZone !== null) {
         view.formatting.timeZone = canonicalTimeZone(timeZone);
         if (view.formatting.timeZone === null) {
-            ctx.issue("formatting.timeZone", `unknown time zone ${JSON.stringify(timeZone)}`, "unknownTimeZone", { value: shown(timeZone) });
+            ctx.issue("formatting.timeZone", `unknown time zone ${quoted(timeZone)}`, "unknownTimeZone", { value: shown(timeZone) });
         }
     }
 }
@@ -848,7 +848,8 @@ function fieldLabelsSection(raw, view, ctx) {
         const other = placed.has(name) ? byName.get(alike(text))?.find((n) => n !== name) : undefined;
         if (other !== undefined) {
             // the other field's own name reads as the name itself: said once
-            const said = Object.hasOwn(out, other) ? `"${text}" is also the view's name for "${other}"` : `another field of the report is called "${text}" too`;
+            const label = text.length > 100 ? shown(text) : text;
+            const said = Object.hasOwn(out, other) ? `"${label}" is also the view's name for "${other}"` : `another field of the report is called "${label}" too`;
             ctx.warn(/** @type {string} */ (pathOf.get(name)), `${said}; the two headers read alike`, "labelTaken", { field: name, value: shown(text) });
         }
     }
@@ -926,7 +927,7 @@ function context(schema, limits, add, strict, itemHints, suggest) {
         unknownField: (path, name) =>
             name === undefined
                 ? ctx.issue(path, "names no field", "unknownField", { field: "" })
-                : ctx.issue(path, `unknown field ${JSON.stringify(name)}`, "unknownField", { field: shown(name), ...suggest(name, fieldNames) }),
+                : ctx.issue(path, `unknown field ${quoted(name)}`, "unknownField", { field: shown(name), ...suggest(name, fieldNames) }),
         /** Warns about each key of `obj` (a part of the view) that is not of `allowed`. */
         keys: (obj, allowed, path) => {
             if (!isPlainObject(obj)) {
@@ -961,7 +962,7 @@ function context(schema, limits, add, strict, itemHints, suggest) {
             const match = items && !items.exact.has(textKey(item)) ? items.byFold.get(textKey(foldText(item))) : undefined;
             if (match !== undefined) {
                 // the item meant is the suggestion, which front ends show as their "did you mean"
-                ctx.warn(path, `item ${JSON.stringify(item)} is no item of "${field.name}": the data spells it otherwise`, "itemCase", { field: field.name, value: shown(item), suggestion: match });
+                ctx.warn(path, `item ${quoted(item)} is no item of "${field.name}": the data spells it otherwise`, "itemCase", { field: field.name, value: shown(item), suggestion: match });
             }
         },
         text: (value) => {
@@ -984,7 +985,7 @@ function context(schema, limits, add, strict, itemHints, suggest) {
             const fieldName = get(ref, "field");
             const f = fieldName === null || fieldName === undefined ? null : ctx.resolve(fieldName);
             if (!aggregatorOf(agg)) {
-                ctx.issue(path, `unknown aggregator ${JSON.stringify(agg)}`, "unknownAggregator", { value: shown(agg), ...suggestAggregator(agg, suggest) });
+                ctx.issue(path, `unknown aggregator ${quoted(agg)}`, "unknownAggregator", { value: shown(agg), ...suggestAggregator(agg, suggest) });
                 return null;
             }
             if (f === undefined) {

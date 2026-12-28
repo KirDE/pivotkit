@@ -5,7 +5,7 @@
  * what it knows (use-share-link.js: the share context), the menu its texts (with the menus' own).
  */
 
-import { linkFragment, sluggable, toViewFile, viewFileName, viewFileText, withLinkFragment, withoutExtension } from "pivotkit-core";
+import { linkFragment, sluggable, toViewFile, viewFileName, viewFileText, withoutExtension } from "pivotkit-core";
 import { copyText, safeFileName, saveBlob } from "./files.js";
 import { fill } from "./labels.js";
 import { linkNow, loadCheck, loadLink, paramsText, shareBase, viewFromObject, withQuery } from "./share.js";
@@ -60,16 +60,18 @@ export function shareActions(ctx, labels) {
             if (target === null) {
                 return;
             }
+            let link;
             let text;
             try {
-                text = (linkNow() ?? (await loadLink())).encodeViewLink(toViewFile(view, { name: viewName ?? undefined, source: { id: sourceId, ...params } }, { link: true }));
+                link = linkNow() ?? (await loadLink());
+                text = link.encodeViewLink(toViewFile(view, { name: viewName ?? undefined, source: { id: sourceId, ...params } }, { link: true }));
             } catch (e) {
                 announce(e && /** @type {any} */ (e).code === "LIMIT_EXCEEDED" ? labels.toastLinkTooLong : fill(labels.error, { message: String(e) }), { tone: "error" });
                 return;
             }
             // a report with a server: the link keeps the parameters it read and its access level
             const kept = ctx.keepQuery ?? [];
-            const ok = await copyText(withLinkFragment(withQuery(target, kept), linkKey, text), ctx.root.current);
+            const ok = await copyText(link.withLinkFragment(withQuery(target, kept), linkKey, text), ctx.root.current);
             const named = paramsText(kept, ctx.keepTitles);
             announce(ok ? (named ? fill(labels.toastLinkCopiedWith, { params: named }) : labels.toastLinkCopied) : labels.toastCopyFailed, ok ? undefined : { tone: "error" });
         },

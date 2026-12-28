@@ -46,7 +46,7 @@ function codeLength(line) {
 
 /**
  * The px lengths set from code today, by file: the chart's layout (pivotkit-core's chart modules and
- * pivotkit-react's chart helpers), the HTML report's stylesheet (pivotkit-report's report-css.js) and
+ * pivotkit-react's chart helpers), the HTML report's chart size (pivotkit-report's render.js) and
  * a few measures of the UI's code. A file may only have fewer: lower its count, or remove it, when a
  * length becomes a token (#1431). A file not listed has none.
  */
@@ -61,8 +61,7 @@ const KNOWN_LENGTHS = Object.freeze({
     "pivotkit-react/src/chart-decorate.js": 1,
     // the tooltip's series marker
     "pivotkit-react/src/chart-tooltip.js": 2,
-    // the HTML report's own stylesheet and its chart's size
-    "pivotkit-report/src/report-css.js": 9,
+    // the HTML report's chart size
     "pivotkit-report/src/render.js": 1,
     // measures the UI's code computes with: a popover's room and gaps to the window and its anchor,
     // the help's card and the hole around what it marks, the first guess of the table's height, the
