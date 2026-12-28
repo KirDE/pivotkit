@@ -144,6 +144,21 @@ test("keys are read as own properties: __proto__ and inherited keys never count"
     assert.equal(fromViewFile(inherited).envelope, false);
 });
 
+test("view names keep whole characters at the length limit, on reading and writing (#904)", () => {
+    const prefix = "a".repeat(VIEW_FILE_LIMITS.name - 2);
+    for (const [name, expected] of [[prefix + "b😀!", prefix + "b"], [prefix + "😀!", prefix + "😀"]]) {
+        const read = fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: VIEW_FILE_VERSION, name, view });
+        assert.equal(read.name, expected);
+        assert.equal(toViewFile(view, { name }).name, expected);
+    }
+});
+
+test("an issue's field name keeps whole characters before the ellipsis (#904)", () => {
+    const prefix = "a".repeat(98);
+    const [issue] = normalize({ rows: [prefix + "😀!"] }, data).issues;
+    assert.equal(issue.params.field, prefix + "…");
+});
+
 test("names, descriptions and the source are plain text, capped; a broken envelope part is left out with an issue", () => {
     const read = fromViewFile({
         format: VIEW_FILE_FORMAT,

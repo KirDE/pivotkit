@@ -6,6 +6,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- A long view name, schema label or field name in an issue message keeps whole characters
+  at the length limit ([#904](https://github.com/eizedev/pivotkit/issues/904)).
+
 ## [0.16.1] - 2026-12-27
 
 ### Security
