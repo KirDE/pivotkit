@@ -153,6 +153,7 @@ const shadowStyles = {
  *   (pivotkit-react's echarts.js, pivotkit-report's svg.js), so the option's code goes to the chart group.
  * - link-fragment-write.js (withLinkFragment): Copy link takes it from pivotkit-core/link with the
  *   encoder. Only reading a fragment (link-fragment.js) belongs in the first load.
+ * - file-name.js (withoutOwnExtension): the menus and the HTML report name files for export.
  * - describe.js (describeView and the rest) and describe-labels.js (its English and German words):
  *   only pivotkit-report uses them.
  * - chart-theme.js (chartThemeFrom), chart-line-rules.js (referenceLineRules), defaults.js (COLOR_SCALES,
@@ -166,6 +167,7 @@ const shadowStyles = {
  * would not: none exists, keep it so.
  */
 const BARREL_OFF = Object.freeze({
+    names: 'export { withoutOwnExtension } from "./file-name.js";\n',
     chart: 'export { toEChartsOption } from "./chart.js";\n',
     link: 'export { withLinkFragment } from "./link-fragment-write.js";\n',
     report: 'export { describeSource, describeView, DESCRIBE_LIMITS } from "./describe.js";\nexport { DESCRIBE_LABELS, describeLabels } from "./describe-labels.js";\n',

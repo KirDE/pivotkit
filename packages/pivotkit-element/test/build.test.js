@@ -203,8 +203,8 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
     }
     // the view's description and its words (describe.js and describe-labels.js, which pivotkit-core's
     // index.js re-exports too: build.js's barrelOff) load with the HTML report; the Excel number
-    // formats (excel-format.js) with the export
-    for (const [name, group] of [["pivotkit-core/src/describe.js", "report"], ["pivotkit-core/src/describe-labels.js", "report"], ["pivotkit-core/src/excel-format.js", "export"]]) {
+    // formats (excel-format.js) with the export, and the extension check (file-name.js) with the menus
+    for (const [name, group] of [["pivotkit-core/src/describe.js", "report"], ["pivotkit-core/src/describe-labels.js", "report"], ["pivotkit-core/src/excel-format.js", "export"], ["pivotkit-core/src/file-name.js", "menus"]]) {
         assert.ok(inputsOf(groups[group]).some((i) => i.includes(name)), `${name} is not in the ${group} group`);
         assert.ok(!inputsOf(groups.initial).some((i) => i.includes(name)), `${name} is in the first load`);
     }
