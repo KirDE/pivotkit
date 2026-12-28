@@ -84,7 +84,7 @@
             "packages/pivotkit-server/src/options/upload.js Function 'compile'": [34],
             "packages/pivotkit-server/src/packed.js Function 'packColumn'": [26],
             "packages/pivotkit-server/src/policy.js Function 'resolvePolicy'": [37],
-            "packages/pivotkit-server/src/present.js Async method 'render_view'": [61],
+            "packages/pivotkit-server/src/present.js Async method 'render_view'": [55],
             "packages/pivotkit-server/src/rest/multipart.js Async function 'readMultipart'": [27],
             "packages/pivotkit-server/src/rest/openapi.js Function 'openApiDocument'": [43],
             "packages/pivotkit-server/src/runner.js Async function 'run'": [37],

@@ -40,6 +40,7 @@ import { isPacked, packedBytes } from "../packed.js";
 import { httpSettingsOf } from "../options/http.js";
 import { fieldKey, levelOf } from "../policy.js";
 import { requestId } from "../request-id.js";
+import { settingError } from "../result-limits.js";
 import { jsonDepth } from "../input-depth.js";
 import { asOfText } from "./as-of.js";
 import { backendHeaders, dropToken } from "./auth.js";
@@ -440,7 +441,7 @@ const sourceLimit = (error) => ownError(Object.assign(error, { limit: "source" }
 const morePages = (id, max) => sourceLimit(new OperationError("LIMIT_EXCEEDED", `the source ${id} has more than ${max} pages (http.maxPages)`));
 
 /** A streamed answer past limits.rows, said at its first row over it: the total is not counted. */
-const moreRows = (max) => ownError(new OperationError("LIMIT_EXCEEDED", `more rows than the limit of ${max.toLocaleString("en-US")} (limits.rows)`));
+const moreRows = (max) => ownError(settingError("limits.rows", `more rows than the limit of ${max.toLocaleString("en-US")} (limits.rows)`));
 
 /**
  * Whether a JSON answer is read while it streams: not where the asOf or next pointer reaches into
