@@ -9,6 +9,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { fieldInfoOf, typesOf } from "./field-info.js";
 import { hasLabels, onLabels, removedLabels, resolveLabels } from "./labels.js";
 import { importLimitsOf } from "./import-limits.js";
+import { stableKey } from "./prop-key.js";
 import { isHostOrder } from "./view-ops.js";
 import { warnOnce } from "./warn-once.js";
 import { zonesStart } from "./use-zone-fold.js";
@@ -27,11 +28,11 @@ const named = (value) => (typeof value === "string" && value ? value : undefined
 
 /**
  * The host's custom orders (fieldDefaults.order) as a lookup by field name, or undefined without any.
- * @param {string} ordersKey  the orders as JSON, [field, order][]
+ * @param {string} ordersKey  the orders as JSON, [field, order][] or null
  */
 function ordersOf(ordersKey) {
-    const orders = /** @type {[string, unknown[]][]} */ (JSON.parse(ordersKey));
-    if (!orders.length) {
+    const orders = /** @type {[string, unknown[]][] | null} */ (JSON.parse(ordersKey));
+    if (!orders?.length) {
         return undefined;
     }
     return (/** @type {string} */ field) => orders.find(([name]) => name.toLowerCase() === field.toLowerCase())?.[1];
@@ -45,9 +46,9 @@ export function useHostProps(props) {
     // past its box only without a height of the host's (or when the host asks for it): a card with a
     // height keeps the report inside, its result scrolls
     const grow = props.grow === "on" || (props.grow !== "off" && props.height === undefined);
-    const labelsKey = JSON.stringify(customLabels ?? null);
+    const labelsKey = stableKey(customLabels);
     usePropWarnings({ fieldList: props.fieldList, labelsKey, zones: props.zones });
-    const defaultsKey = JSON.stringify(fieldDefaults ?? null);
+    const defaultsKey = stableKey(fieldDefaults);
     // what the host says about its fields: display names, descriptions, links; nothing changes without it
     const info = useMemo(() => fieldInfoOf(JSON.parse(defaultsKey)), [defaultsKey]);
     // English while the language's texts are not here; texts that arrive after English stood in for
@@ -63,7 +64,7 @@ export function useHostProps(props) {
     const importLimitsKey = JSON.stringify(importLimitsProp ?? null);
     const fileLimits = useMemo(() => /** @type {object | undefined} */ (importLimitsOf(hostLimits, JSON.parse(importLimitsKey))), [hostLimits, importLimitsKey]);
     // the host's custom orders (fieldDefaults.order), compared by value: every view shown sorts by them
-    const ordersKey = JSON.stringify(
+    const ordersKey = stableKey(
         fieldDefaults && typeof fieldDefaults === "object"
             ? Object.entries(fieldDefaults).filter(([, d]) => d && isHostOrder(d.order)).map(([field, d]) => [field, d.order])
             : []

@@ -10,9 +10,11 @@ import { chartSummary } from "../src/chart-summary.js";
 import { LABELS, errorText, fill, hostFailure, plural, removedLabels, resolveLabels, rowCount } from "../src/labels.js";
 // the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
 import "../src/deferred.js";
-import { HELP_TEXTS, HELP_TOPICS, helpNames, helpText } from "../src/help-topics.js";
+import { CARD, HELP_TEXTS, HELP_TOPICS, helpNames, helpText } from "../src/help-topics.js";
+import { de as importDe } from "../src/import-labels.js";
 import { de as menuDe } from "../src/menu-labels-de.js";
 import { addMenuTexts, en as menuEn, menuLabels } from "../src/menu-labels.js";
+import { de as serverDe } from "../src/server-labels.js";
 import { de as unusedDe } from "../src/unused-texts-de.js";
 import { MENU, keys } from "./helpers.js";
 
@@ -163,6 +165,18 @@ test("a limit of the core is a message in words with what to change, any other e
     }
 });
 
+const strings = (v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
+
+test("German instructions use the infinitive without addressing the reader as du or Sie (#849)", () => {
+    // Look for polite requests like „laden Sie“, not a bare „Sie“ („Sie wurde …“ refers to a view).
+    const address = /\b(?:[Dd]u|[Dd]ich|[Dd]ir|[Dd]ein(?:e[mnrs]?)?|Ihr(?:e[mnrs]?)?|Ihnen|\p{L}+n\s+Sie|Sie\s+(?:können|müssen|sollten))\b/u;
+    // Common commands in the instructions, not the reader's questions („Wie füge ich …?“).
+    const command = /(?<!\p{L})(?:nimm|klicke|füge|wähle?|schreibe?|öffne|kopiere|drücke|wechsle|ziehe|gib|entferne|tippe|setze|gehe|speichere)(?!\p{L})/iu;
+    const instructions = [LABELS.de, menuDe, unusedDe, importDe, serverDe, HELP_TEXTS.de, ...Object.values(CARD).map((c) => c.de), ...HELP_TOPICS.flatMap((t) => t.steps.map((s) => s.de))].flatMap(strings);
+    for (const text of [...instructions, ...HELP_TOPICS.map((t) => t.question.de)]) assert.doesNotMatch(text, address, text);
+    for (const text of instructions) assert.doesNotMatch(text, command, text);
+});
+
 test("German texts put a zone's name after „Bereich“: it needs no declension, and a zone a host renames fits too (#1146)", () => {
     const de = LABELS.de;
     // first-load texts and the menus' texts that name a zone
@@ -175,7 +189,6 @@ test("German texts put a zone's name after „Bereich“: it needs no declension
         assert.match(fill(de.movedFrom, { field: "Region", from: "Kennzahlen", zone }), new RegExp(`aus dem Bereich Kennzahlen in den Bereich ${zone} `));
     }
     // no German text puts a zone's name right after a preposition, so the next one fails here too
-    const strings = (v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
     for (const text of [...strings(de), ...strings(menuDe)].filter((t) => /\{(?:zone|from)\}/.test(t) && !/\{to\}/.test(t))) {
         assert.doesNotMatch(text, /\b(?:in|im|zu|zum|aus|neben|nach|von|über|bei|mit|am Ende von)\s+\{(?:zone|from)\}/i, text);
     }

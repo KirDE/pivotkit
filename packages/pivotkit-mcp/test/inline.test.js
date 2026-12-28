@@ -32,6 +32,11 @@ test("MCP over HTTP: data offered and described; the cap answers in pivotkit's w
         const over = await call(client, "describe_source", { source: "inline:", data: tableOf(600, 10) });
         assert.equal(over.isError, true);
         assert.match(over.text, /^LIMIT_EXCEEDED: you sent 600 rows \(6000 cells\): the limit is 500 rows \/ 5000 cells \/ 256 KiB/);
+        const cells = await call(client, "describe_source", { source: "inline:", data: tableOf(500, 11) });
+        const bytes = await call(client, "describe_source", { source: "inline:", data: { columns: ["Region"], rows: Array.from({ length: 10 }, () => ["North".repeat(6000)]), rowCount: 10 } });
+        assert.match(cells.text, /^LIMIT_EXCEEDED: you sent 500 rows \(5500 cells\)/);
+        assert.match(bytes.text, /^LIMIT_EXCEEDED: you sent .* KiB/);
+        assert.deepEqual(server.log.filter((l) => l.event === "call" && l.code === "LIMIT_EXCEEDED").map((l) => l.limit), ["mcp.data.rows", "mcp.data.cells", "mcp.data.bytes"]);
         // far over it: the SDK refuses the call before pivotkit sees it
         const far = await client.callTool({ name: "describe_source", arguments: { source: "inline:", data: tableOf(2000, 10) } }).catch((e) => e);
         assert.match(String(far?.message ?? JSON.stringify(far)), /more than the maximum of 10000 elements/);

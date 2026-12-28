@@ -364,7 +364,7 @@ test.describe("a touch screen", () => {
         await expect(panel).toBeVisible();
         // one call, also after the click a phone sends after the tap
         await page.waitForTimeout(400);
-        expect(await page.evaluate(() => window.__cellClicks)).toEqual([{ row: ["North"], col: ["Software"], count: 1 }]);
+        expect(await page.evaluate(() => window.__cellClicks)).toEqual([{ row: ["North"], col: ["Software"], count: 1, value: 30 }]);
         // a press that starts on the panel and ends on the scrim keeps the panel open
         const p = await panel.boundingBox();
         const scrim = await page.locator(".pk-drill-scrim").boundingBox();

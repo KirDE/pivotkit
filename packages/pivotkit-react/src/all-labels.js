@@ -4,7 +4,7 @@
  * main entry) keeps only its own texts; the menus load theirs with them (menu-labels.js), the texts of
  * a view's unused parts (`unused`, unused-texts.js) load when a view has such parts, those of loading
  * data (`dataImport`, import-labels.js) with the import UI, those of a report with a server (`server`,
- * server-labels.js) with its network code.
+ * server-labels.js) with its network code, and the help's texts with the help (help-topics.js).
  */
 
 import { en as firstEn } from "./labels.js";
@@ -15,6 +15,17 @@ import { de as unusedDe } from "./unused-texts-de.js";
 import { en as unusedEn } from "./unused-texts.js";
 import { de as importDe, en as importEn } from "./import-labels.js";
 import { de as serverDe, en as serverEn } from "./server-labels.js";
+import { HELP_TEXTS as panelTexts, HELP_TOPICS } from "./help-topics.js";
 
 /** @type {Readonly<{ en: import("./labels.js").UiLabels, de: import("./labels.js").UiLabels }>} */
 export const LABELS = Object.freeze({ en: { ...firstEn, ...en, unused: unusedEn, dataImport: importEn, server: serverEn }, de: { ...firstDe, ...de, unused: unusedDe, dataImport: importDe, server: serverDe } });
+
+/** @param {"en" | "de"} lang */
+function helpTexts(lang) {
+    const texts = panelTexts[lang];
+    const questions = Object.fromEntries(HELP_TOPICS.map(({ id, question }) => [id, question[lang]]));
+    return Object.freeze({ ...texts, groups: Object.freeze({ ...texts.groups }), questions: Object.freeze(questions) });
+}
+
+/** The help's built-in texts and questions by topic id, for a host checking its documentation. */
+export const HELP_TEXTS = Object.freeze({ en: helpTexts("en"), de: helpTexts("de") });

@@ -3,7 +3,7 @@
 // sort is chosen (on the others on hover and focus, #920), and the arrows widen nothing on a wide
 // screen. A header's arrow follows the last word of its name, also on a name in two lines.
 import { encodeViewLink } from "pivotkit-core/link";
-import { animationsSettled, expect, test, weatherLongName } from "./fixtures.js";
+import { animationsSettled, expect, pinFont, test, weatherLongName } from "./fixtures.js";
 
 /** Revenue by region and channel: the regions in Rows, the channels in Columns. */
 const VIEW = { rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg: "sum" }] };
@@ -33,6 +33,17 @@ test("a column's header sorts the rows by that column: largest first, smallest f
     expect(asc).toEqual([...asc].sort((a, b) => a - b));
     await online.click();
     expect(await rowNames(page)).toEqual(before);
+});
+
+test("the sort hint and announcement follow a column's new name after a language change", async ({ page }) => {
+    await page.goto("?data=weather&lang=en");
+    const head = page.locator(".pk-table thead");
+    await head.getByRole("button", { name: /^Oct\b/ }).click();
+    await page.getByTestId("pg-lang").selectOption("de");
+    const october = head.getByRole("button", { name: /^Okt\b/ });
+    await expect(october).toHaveAttribute("title", /\bOkt\b/);
+    await october.click();
+    await expect(page.getByTestId("sort-status")).toContainText("Okt");
 });
 
 test("the column field's name sorts the columns Z to A and back; every header shows the up-down mark at rest, the sorted one its arrow", async ({ page }) => {
@@ -77,9 +88,10 @@ for (const width of [1440, 390]) {
 }
 
 test("twelve months at 1440 px: no header wider than without the arrows and the room at their end", async ({ page }) => {
-    // the room a header that sorts keeps at its end for its arrow widens nothing on a wide screen (#70)
+    // In this font the values leave room for every month and its arrow, including May (#70, #810).
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("?data=weather&lang=en");
+    await pinFont(page);
     await expect(page.locator(".pk-table thead .pk-th-arrow").first()).toBeVisible();
     await animationsSettled(page);
     const widths = () => page.locator(".pk-table thead th").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width)));
@@ -96,6 +108,7 @@ for (const width of [1440, 390]) {
     test(`a header's arrow follows the last word of its name, on one line and on two, with a gap to the cell's edge (${width} px)`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(weatherLongName("&lang=en"));
+        await pinFont(page);
         await expect(page.locator(".pk-table thead .pk-th-arrow").first()).toBeVisible();
         await animationsSettled(page);
         const headers = await page.locator(".pk-table thead th:has(.pk-th-sort)").evaluateAll((ths) =>

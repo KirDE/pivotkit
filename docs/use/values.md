@@ -14,8 +14,8 @@ also the same field twice, such as the sum and the average of a cost.
 Open a value's menu with the arrow on its chip. Its first level shows what is set; each row opens
 its choices. A dot marks a setting that differs from the start.
 
-![The menu of a value: its first level with Summarize by, Show as and Number format and what each is set to, Highlight side by side, Name, Move to and Remove field](../assets/screenshots/value-menu-light.png#only-light)
-![The menu of a value: its first level with Summarize by, Show as and Number format and what each is set to, Highlight side by side, Name, Move to and Remove field](../assets/screenshots/value-menu-dark.png#only-dark)
+![The menu of a value: its first level with Summarize by, Show as and Number format and what each is set to, Highlight side by side, Name, Move to and Remove field](../assets/screenshots/value-menu-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The menu of a value: its first level with Summarize by, Show as and Number format and what each is set to, Highlight side by side, Name, Move to and Remove field](../assets/screenshots/value-menu-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 | Row | What you set |
 | --- | --- |
@@ -125,8 +125,8 @@ up to 62 days by day, up to two years by month, up to six years by quarter, long
 says it: "Created by month". **Group** in the chip's menu changes the unit; each choice shows an
 example from your data.
 
-![The Group level of a date: the data range, one item per period from year to day, the same period with the years combined, each with an example from the data](../assets/screenshots/group-level-light.png#only-light)
-![The Group level of a date: the data range, one item per period from year to day, the same period with the years combined, each with an example from the data](../assets/screenshots/group-level-dark.png#only-dark)
+![The Group level of a date: the data range, one item per period from year to day, the same period with the years combined, each with an example from the data](../assets/screenshots/group-level-light.png#only-light){ loading="lazy" width="1440" height="1000" }
+![The Group level of a date: the data range, one item per period from year to day, the same period with the years combined, each with an example from the data](../assets/screenshots/group-level-dark.png#only-dark){ loading="lazy" width="1440" height="1000" }
 
 | One item per period | Label | Same period, years combined | Label |
 | --- | --- | --- | --- |
@@ -146,8 +146,8 @@ example from your data.
 its first and last date next to the row count: "Data before filters: Jan 1, 2023 – Dec 31, 2025". The date's **i** in the field list says
 the same.
 
-![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-light.png#only-light)
-![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-dark.png#only-dark)
+![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-light.png#only-light){ loading="lazy" }
+![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-dark.png#only-dark){ loading="lazy" }
 
 ??? note "Details: date ranges, combined years and exports"
     - With more than one date in the report, the footer names the field before each range.
@@ -170,8 +170,8 @@ A date in Filters is grouped by the span of its dates, as on Rows.
 second time to Columns (**Add to Columns** in the field list's menu) and group that one by **Quarter
 of year**. Each row is a year, and each column compares the same quarter across the years.
 
-![Years as rows and the quarters of the year as columns: the average temperature of 2023, 2024 and 2025 side by side](../assets/screenshots/date-years-light.png#only-light)
-![Years as rows and the quarters of the year as columns: the average temperature of 2023, 2024 and 2025 side by side](../assets/screenshots/date-years-dark.png#only-dark)
+![Years as rows and the quarters of the year as columns: the average temperature of 2023, 2024 and 2025 side by side](../assets/screenshots/date-years-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Years as rows and the quarters of the year as columns: the average temperature of 2023, 2024 and 2025 side by side](../assets/screenshots/date-years-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ### Number ranges { #number-ranges }
 
