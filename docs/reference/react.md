@@ -7,7 +7,7 @@ description: Every prop of <PivotReport>, the package's exports and its performa
 
 ```jsx
 import { PivotReport } from "pivotkit-react";
-import { LABELS } from "pivotkit-react/labels";
+import { HELP_TEXTS, LABELS } from "pivotkit-react/labels";
 import "pivotkit-react/styles.css";
 ```
 
@@ -91,8 +91,8 @@ Exports: `PivotReport` and these types:
 The stylesheet is `pivotkit-react/styles.css`. It ships its own type declaration, so a strict
 TypeScript project imports it without a bundler's CSS types.
 
-`pivotkit-react/labels` exports `LABELS` (`{ en, de }`, every text). It is a subpath of its own
-because the menus' texts load with the menus. That keeps the report's first load small.
+`pivotkit-react/labels` exports the report's `LABELS` and the help's read-only `HELP_TEXTS`.
+Both have [English and German texts](localisation.md#built-in-languages).
 
 ## Props in detail
 
