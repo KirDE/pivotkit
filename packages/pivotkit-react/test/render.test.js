@@ -58,6 +58,23 @@ test("German labels and locale, and the empty state with its three steps", () =>
     assert.match(html, /aria-label="Zeilen"/);
 });
 
+test("a cycle or BigInt in the host's labels, field defaults or custom order cannot blank a report", () => {
+    const cycle = {};
+    cycle.self = cycle;
+    const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
+    for (const bad of [cycle, 1n]) {
+        for (const props of [{ labels: { report: bad } }, { fieldDefaults: { Region: { label: bad } } }, { fieldDefaults: { Region: { order: [bad] } } }]) {
+            const { html, errors } = render({ data: rows, view, ...props });
+            assert.deepEqual(errors, []);
+            assert.match(html, /Sum of Units/);
+            assert.match(html, /<td[^>]*>12<\/td>/);
+        }
+        const { html, errors } = render({ loading: true, labels: { loadingReport: bad } });
+        assert.deepEqual(errors, []);
+        assert.match(html, /Loading the report…/);
+    }
+});
+
 test("a view that makes too many cells shows the limit message instead of throwing", () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ A: `a${i}`, B: `b${i}`, V: i }));
     const { html } = render({ data: many, view: { rows: ["A"], cols: ["B"], values: [{ field: "V", agg: "sum" }] }, limits: { cells: 100 } });

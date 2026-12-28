@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- A cycle or `BigInt` in `labels`, field details or a custom sort order no longer stops the report
+  from rendering. The report ignores the override it cannot read.
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed
