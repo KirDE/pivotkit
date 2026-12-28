@@ -21,7 +21,10 @@ nav = [
   { "Home" = "index.md" },
   { "Features" = "features.md" },
   { "Try pivotkit" = "demo.md" },
-  { "Comparison" = "compare.md" },
+  { "Comparison" = [
+    { "Overview" = "compare.md" },
+    { "By task" = "compare-tasks.md" },
+  ] },
   { "Use a report" = [
     { "Where to start" = "use/index.md" },
     { "Quick start" = "use/quick-start.md" },
@@ -205,7 +208,7 @@ listed here in one file.
 """
 
 [project.plugins.llmstxt.sections]
-"Start" = ["index.md", "compare.md", "features.md", "faq.md", "security.md", "model-data.md", "privacy.md", "compatibility.md", "browser-support.md", "versioning.md", "demo.md"]
+"Start" = ["index.md", "compare.md", "compare-tasks.md", "features.md", "faq.md", "security.md", "model-data.md", "privacy.md", "compatibility.md", "browser-support.md", "versioning.md", "demo.md"]
 "Use a report (for the people who build reports)" = ["use/*.md", "learn.md"]
 "Embed pivotkit (for developers)" = ["embed/*.md", "getting-started/*.md"]
 "Concepts" = ["concepts/*.md"]
