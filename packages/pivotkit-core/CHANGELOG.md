@@ -10,6 +10,61 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
   JSON and CSV with `formulaGuard: false` keep them.
+- Cancel works between columns while the CSV and JSON readers find the types and convert the values.
+  A plugin's `createTable().finish()` stays synchronous
+  ([#1561](https://github.com/eizedev/pivotkit/issues/1561)).
+- `toGrid` no longer stops with `RangeError: Maximum call stack size exceeded` for a table with more than
+  about 120,000 merged cells ([#1680](https://github.com/eizedev/pivotkit/issues/1680)).
+
+## [0.17.0] - 2026-12-28
+
+### Added
+
+- The note code `FORMULAS_ALL_ZERO`: how many formulas a workbook's sheet has when all are saved as 0 and the
+  values may be missing ([#1562](https://github.com/eizedev/pivotkit/issues/1562)).
+- `listOf(row, col, i)` of a pivot result: the values behind a cell with a list of distinct values
+  ([#1563](https://github.com/eizedev/pivotkit/issues/1563)).
+- `ENGLISH_REPORT_LABELS`: the English texts of `REPORT_LABELS` alone, for a bundle without the German ones.
+
+### Changed
+
+- `toXlsx` and `rowsToXlsx` no longer cut a text silently at the 32,767 characters of an Excel cell. A list
+  of distinct values ends with its last whole value and "… (2,270 more)", any other text with "…". The new
+  option `onCut` gets the number of cells and the address of the first. The label `listMore` holds the words
+  ([#1563](https://github.com/eizedev/pivotkit/issues/1563)).
+- Tables with very long texts compute faster, also without a custom sort order. `toGrid` worked through
+  such a text again for every group that has groups inside, and `computePivot` did so for every group
+  with a custom order. A workbook with 15,600 rows that repeat one text of 32,767 characters took about
+  7 s per table with eight row fields, and now takes less than 0.1 s.
+
+### Fixed
+
+- For a value, `computePivot` ranks a field's distinct values only with `first`, `last` or
+  `listUnique`. A count or sum over a field with many distinct values skips that work
+  ([#904](https://github.com/eizedev/pivotkit/issues/904),
+  [#1616](https://github.com/eizedev/pivotkit/pull/1616), thanks @KirDE).
+- A pivot stops grouping as soon as the root and distinct leaves would exceed `limits.groups`.
+  The reported count is the first one over the limit
+  ([#904](https://github.com/eizedev/pivotkit/issues/904),
+  [#1622](https://github.com/eizedev/pivotkit/pull/1622), thanks @KirDE).
+- A long view name, schema label or field name in an issue message keeps whole characters
+  at the length limit ([#904](https://github.com/eizedev/pivotkit/issues/904),
+  [#1620](https://github.com/eizedev/pivotkit/pull/1620), thanks @KirDE).
+- View issues shorten long input values in messages as well as in parameters. A very long
+  field name or format could fill the message
+  ([#904](https://github.com/eizedev/pivotkit/issues/904),
+  [#1624](https://github.com/eizedev/pivotkit/pull/1624), thanks @KirDE).
+- Reading a view file reports a changed type of a column with a line break in its name. A column
+  whose name only looks the same no longer causes a false report
+  ([#1638](https://github.com/eizedev/pivotkit/issues/1638)).
+  Invisible characters between control characters no longer leave an extra space in a displayed
+  name ([#1069](https://github.com/eizedev/pivotkit/issues/1069),
+  [#1642](https://github.com/eizedev/pivotkit/pull/1642), thanks @KirDE).
+
+### Security
+
+- This release fixes a vulnerability. Update every pivotkit package you use. Details:
+  [security advisory](https://github.com/eizedev/pivotkit/security/advisories/GHSA-w7qv-76v5-wjqp).
 
 ## [0.16.1] - 2026-12-27
 
@@ -55,7 +110,7 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
   names, so `order: "desc"` reverses the calendar and a month the data gets later falls into place.
   The view version stays 2, but an earlier release takes such a sort for an error (`sortNoItems`): its
   report shows the months forwards, and its server, MCP tools and CLI refuse the view. Update those
-  first ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)). `describeView` says it with the new word `sortOwn`
+  first ([upgrading](https://github.com/eizedev/pivotkit/blob/8826c179fbbf6be759aedd8762506db167f720d0/docs/getting-started/upgrading.md?plain=1#L141)). `describeView` says it with the new word `sortOwn`
   ([#1410](https://github.com/eizedev/pivotkit/issues/1410)).
 
 ### Changed
@@ -69,10 +124,10 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
   text. `toXlsx` still writes such a heading as a number. A list of distinct numbers has `; ` between
   its items in such a locale: `1; 1,5; 2`, and so has a list of number ranges. A view still names such
   an item as `1.5` in every language: in a text filter with `on: "label"`, in `chart.hidden` and in
-  `chart.colors`. A `colorMap` may use either spelling ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18), [#1481](https://github.com/eizedev/pivotkit/issues/1481)).
+  `chart.colors`. A `colorMap` may use either spelling ([upgrading](https://github.com/eizedev/pivotkit/blob/8826c179fbbf6be759aedd8762506db167f720d0/docs/getting-started/upgrading.md?plain=1#L141), [#1481](https://github.com/eizedev/pivotkit/issues/1481)).
 - **Breaking:** the note `SEPARATOR` of a loaded file has only the character in its `params`, as
   `separator`. The English word for it, `name`, is gone: a front end in another language could not use
-  it. The note's `message` says the same as before ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18),
+  it. The note's `message` says the same as before ([upgrading](https://github.com/eizedev/pivotkit/blob/8826c179fbbf6be759aedd8762506db167f720d0/docs/getting-started/upgrading.md?plain=1#L141),
   [#940](https://github.com/eizedev/pivotkit/issues/940),
   [#945](https://github.com/eizedev/pivotkit/pull/945), thanks @harshita-jangra).
 - The message for a file over a limit ends with "or raise this limit". It said "or a host can raise this
@@ -101,7 +156,7 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
   off the look-up of a field's items, per field and issue (`itemCase`, `sortNoItems`). A host that shows
   the issues of these functions to people who may not see a field's values needs it: an issue tells
   whether a value is in the data. pivotkit-report 0.12.0 uses it for its operations
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/8826c179fbbf6be759aedd8762506db167f720d0/docs/getting-started/upgrading.md?plain=1#L141)).
 - A long name that every column of a loaded file has is numbered at once: 1,000 such columns took two seconds.
 - A text that many cells of a workbook share is cleaned and cut once, not once per cell. A crafted
   workbook of a few kilobytes could take minutes and use up the memory. Affected: every version up to
@@ -129,7 +184,7 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
   - **Breaking:** `toCsv`, `toCsvBytes`, `rowsToCsv` and `rowsToCsvBytes` throw `INVALID_ARGUMENT` for a
     `separator` that is empty or no text, or holds a quote, a line break, `=`, `+`, `-`, `@` or the minus
     sign `−`, also in full-width form: `""`, `" - "`, `"->"` and `"＠"` worked before. Use `,`, `;`, `|` or a tab
-    ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+    ([upgrading](https://github.com/eizedev/pivotkit/blob/8826c179fbbf6be759aedd8762506db167f720d0/docs/getting-started/upgrading.md?plain=1#L141)).
   - A number that holds the separator is in quotes.
   - A first cell that starts with `sep=` gets a `'`: a spreadsheet read it as the file's separator. One that
     starts with `ID` is in quotes when the file has no byte order mark: Excel took the file for SYLK.
@@ -1088,7 +1143,8 @@ First release.
   a cell, so a UI can leave a blank cell without rows unclickable.
 - `grid.showAs`: per value its "show values as" type, or null.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.16.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.17.0...HEAD
+[0.17.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.16.1...pivotkit-core@0.17.0
 [0.16.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.16.0...pivotkit-core@0.16.1
 [0.16.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.15.1...pivotkit-core@0.16.0
 [0.15.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.15.0...pivotkit-core@0.15.1

@@ -39,9 +39,10 @@ leave one out, list the others. An own question is an object:
   every language's. Give English text as `{ en }`, and a German report marks it English. A line break in the answer starts a paragraph.
 - `group`: a built-in group's id (`fields`, `filter`, `table`, `chart`, `values`, `export`) or a
   heading of its own (at most 60 characters). A heading that is a built-in group's name in English
-  or German, in any case ("Fields", "Felder"), is that group. Without it, the question goes under General. The
-  host's own headings come first, in the order of their first question, then the built-in groups.
-  In a built-in group, the host's own questions come first.
+  or German joins that group in any letter case ("FIELDS", "Felder"), whatever the browser language.
+  Other headings match by their exact English text. "Mine" and "mine" give two groups.
+  With no heading, the question goes under General. The host's own headings come first, in the
+  order of their first question, then the built-in groups with the host's questions first in each.
 - `docs`: the address of "Read more in the docs", or `false` for none. Without it, a `docsUrl`
   function gives the address for the question's id. A base URL or `false` in `docsUrl` does not
   apply to own questions.

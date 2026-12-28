@@ -282,6 +282,7 @@ file had it. A field that is given must be right. This holds for `hints` too: `d
 | `ERROR_CELLS` | Cells with an Excel error (`#N/A`), or with a number in a date format that is no date: a negative one with a time, such as a duration below zero, or one after the year 9999. They are empty. | `count` |
 | `CELLS_LEFT_OUT` | A workbook's cells that are left out, or lack a part of their text, because it is in markup for some versions of Excel only (`mc:AlternateContent`) | `count` |
 | `FORMULAS_WITHOUT_VALUE` | Formulas of a workbook that a program saved without their result, in any row and in the columns a table may have (`limits.columns`). They are empty, and a row with nothing else is left out: [what to do](../use/load-data.md#empty-column). | `count` |
+| `FORMULAS_ALL_ZERO` | Every formula of a sheet is saved as 0, and the workbook has the mark of [XlsxWriter](https://xlsxwriter.readthedocs.io/working_with_formulas.html), which saves 0 for a result it does not know: `fullCalcOnLoad` and `calcId="124519"` in `calcPr`. pivotkit-server gives the note only for a source whose fields are all `show`. The table keeps the 0: [what to do](../use/load-data.md#empty-column). | `count` |
 
 `message` is the English text (`noteMessage(code, params)`). A UI shows its own text per code.
 `params` can quote the file, such as a sheet name, a JSON key or a separator. They are cleaned and at
@@ -364,11 +365,12 @@ plugin, and the message names the plugin and the field.
 - `type`: columns, for a plugin that checks its columns' types in a step of its own. The built-in
   readers do not report it.
 
-`signal`, an `AbortSignal`, stops a read between steps with the signal's `AbortError`. The readers
-give the event loop a turn between steps: CSV and JSON every 16,384 rows, a workbook about every 100 ms.
-So a page stays responsive enough to show progress and a Cancel button. The last step, which finds the
-columns' types, runs in one piece. For files of tens of megabytes, a host can run `readFile` in a module worker of its
-own. The readers use no DOM, and the table is plain arrays, which `postMessage` copies.
+`signal`, an `AbortSignal`, stops a read between steps with the signal's `AbortError`. To let the page
+show progress and respond to Cancel, CSV and JSON readers give the event loop a turn every 16,384 rows,
+the workbook reader about every 100 ms. When finding the types and converting the values, all three
+check `signal` between columns and give the page a turn once 100 ms have passed. A single column can
+take longer. For files of tens of megabytes, a host can run `readFile` in a module worker of its own.
+The readers use no DOM, and the table is plain arrays, which `postMessage` copies.
 
 The readers start no worker themselves. The report runs the built-in ones in a worker where the host
 gives one ([`importWorker`](react.md#prop-importworker)). pivotkit-element brings its own,

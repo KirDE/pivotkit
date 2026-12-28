@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PivotkitError } from "pivotkit-core";
+import { BIDI_CONTROLS as exportControls } from "pivotkit-core/internal";
+import { BIDI_CONTROLS } from "../src/texts.js";
 import { cleanSvg, render } from "pivotkit-report";
 import { FIXED, HOSTILE, HOSTILE_ROWS, bodyCells, echarts, startTags, svgTexts } from "./fixtures.js";
 
@@ -82,6 +84,10 @@ test("cleanSvg refuses what a chart never draws, and turns style attributes into
     assert.equal(cleanSvg(svg("<style>.a{}</style><g></g><style>.b{}</style><rect/>")), svg("<g></g><rect/>"));
     // a numeric reference to a character XML does not allow would make the SVG unreadable: left out
     assert.equal(cleanSvg(svg("<text>a&#0;b&#x1F;c&#xD800;d&#65;&#x20AC;&#10;</text>")), svg("<text>abcd&#65;&#x20AC;&#10;</text>"));
+});
+
+test("pivotkit-report's bidi controls are pivotkit-core's export set", () => {
+    assert.equal(String(BIDI_CONTROLS), String(exportControls));
 });
 
 test("bidi controls in cells and the title are left out of every text format, as the import leaves them out", async () => {

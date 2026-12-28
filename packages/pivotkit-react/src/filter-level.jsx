@@ -42,7 +42,7 @@ import {
     conditionKind,
     dateFromInput,
     isNumberField,
-    itemTotals,
+    ruleTotals,
     keepsBlanks,
     quickChoice,
     relativeRule,
@@ -943,9 +943,6 @@ function RuleEditor({ ctx, rules, focusFirst, quickLine, results, blanks }) {
     );
 }
 
-/** The filters of the view without a field's own of the given types. */
-const without = (view, field, types) => view.filters.filter((f) => !(typeof f.field === "string" && f.field.toLowerCase() === field.toLowerCase() && types.includes(f.type)));
-
 /**
  * Whether the focus is on a control of the level that a person can still use: inside it, or in a
  * popover opened from the level's menu (a rule's item picker, #964).
@@ -1046,26 +1043,17 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     const timeZone = encoded.timeZone;
     const noun = nounOf(fk, labels);
     const lang = { lang: labels.lang, locale };
-    // the memos below follow the view by its content: the rules, the quick choice and the measures are
-    // read from it, so they are left out of the dependencies (the exhaustive-deps disables)
-    const keyOfView = JSON.stringify(view);
+    // useViewHistory keeps the same view until its normalised JSON changes. The rules and quick
+    // choice below come from that view (the exhaustive-deps disables).
     // what the table shows of the field, and the totals the rules on totals compare: pivots of the
     // field alone (its Grand Total scope), with the view's other filters
     const totals = useMemo(() => {
         if (!info) {
             return null;
         }
-        const base = without(view, field, ["value", "top"]);
         const by = totalRules[0]?.by ?? measuresOf(view, types, labels, undefined).choices[0];
-        const all = itemTotals(encoded, view, field, by, [...base, ...totalRules], limits);
-        const perRule = new Map();
-        for (const r of totalRules) {
-            const plain = itemTotals(encoded, view, field, r.by, base, limits);
-            const kept = itemTotals(encoded, view, field, r.by, [...base, r], limits);
-            perRule.set(r, { totals: plain.totals, kept: kept.totals.size });
-        }
-        return { shown: all.totals, rows: all.rows, perRule, by };
-    }, [encoded, keyOfView, field, info, limits]); // eslint-disable-line react-hooks/exhaustive-deps
+        return ruleTotals(encoded, view, field, by, totalRules, limits);
+    }, [encoded, view, field, info, limits]); // eslint-disable-line react-hooks/exhaustive-deps
     // what each rule on the items keeps, by itself
     const itemResults = useMemo(() => {
         const out = new Map();
@@ -1079,7 +1067,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
             out.set("quick", new Set(kept ? kept.items.filter((i) => !i.kept).map((i) => keyOf(i.value)) : []));
         }
         return out;
-    }, [encoded, keyOfView, field, locale, labels, limits]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [encoded, view, field, locale, labels, limits]); // eslint-disable-line react-hooks/exhaustive-deps
     if (!info || !totals) {
         return null;
     }

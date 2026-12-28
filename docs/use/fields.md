@@ -86,8 +86,8 @@ its menu has **Add to Values again**.
         The chip says so: "Created by month". See
         [dates and number ranges](values.md#dates-and-number-ranges).
 
-![+ Add of Rows open: a search, every field with its type, Category marked Columns, Region and Country unavailable as they are in Rows](../assets/screenshots/add-menu-light.png#only-light)
-![+ Add of Rows open: a search, every field with its type, Category marked Columns, Region and Country unavailable as they are in Rows](../assets/screenshots/add-menu-dark.png#only-dark)
+![+ Add of Rows open: a search, every field with its type, Category marked Columns, Region and Country unavailable as they are in Rows](../assets/screenshots/add-menu-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![+ Add of Rows open: a search, every field with its type, Category marked Columns, Region and Country unavailable as they are in Rows](../assets/screenshots/add-menu-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## What a field means
 
@@ -107,8 +107,8 @@ Escape closes it.
     - The application may give a field a clearer name than the data's. The report uses that name
       everywhere, also in the exported files.
 
-![A field's description next to the field list: what the World Bank counts as population, with Learn more](../assets/screenshots/field-info-light.png#only-light)
-![A field's description next to the field list: what the World Bank counts as population, with Learn more](../assets/screenshots/field-info-dark.png#only-dark)
+![A field's description next to the field list: what the World Bank counts as population, with Learn more](../assets/screenshots/field-info-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A field's description next to the field list: what the World Bank counts as population, with Learn more](../assets/screenshots/field-info-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 !!! note "For developers"
     Labels, descriptions and links come from `fieldDefaults` or a JSON Schema or OpenAPI document.
@@ -150,8 +150,8 @@ A row opens the topic's own level in the menu's place. The level's title names t
 that differs from the one the report starts with has a dot before it: "Filter · ● 4 of 12". A
 screen reader hears ", changed" after it.
 
-![A field's menu: sort A to Z and Z to A side by side, sort by the value, Default order, then Filter, Top items and Move to, each with what is set](../assets/screenshots/field-menu-light.png#only-light)
-![A field's menu: sort A to Z and Z to A side by side, sort by the value, Default order, then Filter, Top items and Move to, each with what is set](../assets/screenshots/field-menu-dark.png#only-dark)
+![A field's menu: sort A to Z and Z to A side by side, sort by the value, Default order, then Filter, Top items and Move to, each with what is set](../assets/screenshots/field-menu-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A field's menu: sort A to Z and Z to A side by side, sort by the value, Default order, then Filter, Top items and Move to, each with what is set](../assets/screenshots/field-menu-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 | Topic | What it offers |
 | --- | --- |
@@ -222,8 +222,8 @@ The menu of a value is on [Values and formats](values.md#the-menu-of-a-value).
       header's tooltip says what it adds up. While a Total column shows, a tip says the same, with
       **Hide column subtotals**. On a phone there is no tooltip, so you read it in the tip.
 
-    ![Tickets per team by priority and channel with column subtotals: a line before each Total column, and the tip that says what it adds up](../assets/screenshots/column-subtotals-light.png#only-light)
-    ![Tickets per team by priority and channel with column subtotals: a line before each Total column, and the tip that says what it adds up](../assets/screenshots/column-subtotals-dark.png#only-dark)
+    ![Tickets per team by priority and channel with column subtotals: a line before each Total column, and the tip that says what it adds up](../assets/screenshots/column-subtotals-light.png#only-light){ loading="lazy" width="1440" height="900" }
+    ![Tickets per team by priority and channel with column subtotals: a line before each Total column, and the tip that says what it adds up](../assets/screenshots/column-subtotals-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "Headers, labels and long tables"
     - The header and the row labels stay in place while you scroll.
@@ -241,8 +241,8 @@ The menu of a value is on [Values and formats](values.md#the-menu-of-a-value).
       a label you tap. The status line follows the focus as you use the arrow keys, and clears when
       that row scrolls out of view or the focus leaves the table. The cut label's tooltip shows it too.
 
-![Table settings: the totals, each with an "i", a total that changes nothing greyed out with what it needs, then Expand all and Collapse all](../assets/screenshots/explanations-light.png#only-light)
-![Table settings: the totals, each with an "i", a total that changes nothing greyed out with what it needs, then Expand all and Collapse all](../assets/screenshots/explanations-dark.png#only-dark)
+![Table settings: the totals, each with an "i", a total that changes nothing greyed out with what it needs, then Expand all and Collapse all](../assets/screenshots/explanations-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Table settings: the totals, each with an "i", a total that changes nothing greyed out with what it needs, then Expand all and Collapse all](../assets/screenshots/explanations-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 !!! note "For developers"
     How the table's columns follow the report's width, the least widths, and the least heights are
