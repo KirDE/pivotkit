@@ -1,7 +1,7 @@
 // Files the report writes (files.js): a safe file name, and a data: URL as a Blob.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { BIDI_CONTROLS as exportControls } from "pivotkit-core/internal";
 import { BIDI_CONTROLS, dataUrlToBlob, fileNameWith, safeFileName } from "../src/files.js";
 import { cpuClock } from "../../../tests/cpu-time.js";
 
@@ -26,6 +26,7 @@ test("file names: no path, no reserved characters or names", () => {
     assert.equal(safeFileName("sales\u202Evsc.exe"), "salesvsc.exe");
     assert.equal(safeFileName("\u061c\u200e\u200f\u202a\u2066.x\u2069"), "x");
     assert.equal(safeFileName("N\u200eUL"), "pivot");
+    assert.equal(safeFileName("N\u206a\u206b\u206c\u206d\u206e\u206fUL"), "pivot");
     assert.equal(safeFileName("com1-sales"), "com1-sales");
     assert.equal(safeFileName(""), "pivot");
     assert.equal(safeFileName(42), "pivot");
@@ -33,10 +34,7 @@ test("file names: no path, no reserved characters or names", () => {
 });
 
 test("pivotkit-react's bidi controls are pivotkit-core's export set", () => {
-    const core = readFileSync(new URL("../../pivotkit-core/src/csv.js", import.meta.url), "utf8");
-    const set = /const BIDI_CONTROLS = (\/\[[^\]]+\]\/g);/.exec(core)?.[1];
-    assert.ok(set, "BIDI_CONTROLS in pivotkit-core/src/csv.js");
-    assert.equal(String(BIDI_CONTROLS), set);
+    assert.equal(String(BIDI_CONTROLS), String(exportControls));
 });
 
 test("a file's name gets its format's extension once, in any case of the name (#1420)", () => {

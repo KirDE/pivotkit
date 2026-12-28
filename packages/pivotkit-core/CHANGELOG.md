@@ -6,6 +6,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
+  JSON and CSV with `formulaGuard: false` keep them.
+
 ## [0.16.1] - 2026-12-27
 
 ### Security

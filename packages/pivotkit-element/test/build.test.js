@@ -207,6 +207,8 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
     for (const group of ["initial", "chart", "report"]) {
         assert.ok(!inputsOf(groups[group]).some((i) => i.includes("pivotkit-core/src/view-file-write.js")), `view-file-write.js is in the ${group} group`);
     }
+    // The report's texts need only the direction characters from the core's internal entry.
+    assert.ok(!inputsOf(groups.report).some((i) => i.includes("pivotkit-core/src/unique-names.js")), "the report loads the import's column naming code");
     // the chart data stays first: the chart's text alternative and the tips read it (chart-series.js)
     assert.ok(inputsOf(groups.initial).some((i) => i.includes("pivotkit-core/src/chart-series.js")), "chart-series.js is not in the first load");
     // what stays first: the header sort's texts and its aria-sort (table.jsx renders it)
