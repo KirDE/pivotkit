@@ -8,8 +8,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
-- A host's help heading such as `FIELDS` joins the built-in Fields group even in a browser
-  with Turkish case rules ([#1660](https://github.com/eizedev/pivotkit/issues/1660)).
+- An export file name keeps the last whole character that fits within the 120-unit limit
+  ([#1625](https://github.com/eizedev/pivotkit/issues/1625)).
 
 ## [0.19.1] - 2026-12-27
 

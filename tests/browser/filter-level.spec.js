@@ -708,16 +708,17 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         parts = await chipParts(page, SHORT);
         expect(parts.badges).toEqual([{ text: "35 of 36", whole: true }, { text: `last ${yearsN} years (2025; ${yearsN === 2 ? "2026 has" : `2026–${thisYear} have`} no data)`, whole: true }]);
         await titleIsName(page, SHORT, parts.title);
-        // a phone, the same state on the long field name: the name keeps several words and the rule
-        // ends in "…" at its floor, the title still whole
+        // a phone: a single year can fit the badge even at its floor in some fonts (#810).
+        // Two years make it give way to the name. The title still gives the whole rule.
         await page.setViewportSize({ width: 390, height: 844 });
-        await openView(page, "weather", cyclic({ filters: [wholeYear(2025), { field: CYCLIC, type: "exclude", items: [1, 2] }] }));
+        await openView(page, "weather", cyclic({ filters: [rule("between", "2024-01-01", { value2: "2025-12-31" }), { field: CYCLIC, type: "exclude", items: [1, 2] }] }));
         if (!(await page.getByTestId(`chip-menu-${CYCLIC}`).isVisible())) await page.getByTestId("layout-summary").click();
         parts = await chipParts(page, CYCLIC);
         expect(parts.badges[0]).toEqual({ text: "10 of 12", whole: true });
         expect(parts.cut).toEqual([{ whole: false, overflow: "ellipsis" }]);
         expect(parts.name.ems).toBeGreaterThan(5);
         expect(parts.name.overflow).toBe("ellipsis");
-        expect(parts.title).toBe(`${CYCLIC}, filtered 10 of 12, 2025`);
+        expect(parts.title).toBe(`${CYCLIC} · 2024–2025 combined, filtered 10 of 12, 2024 to 2025`);
+        await titleIsName(page, CYCLIC, parts.title);
     });
 });

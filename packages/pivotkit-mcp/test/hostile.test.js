@@ -176,6 +176,7 @@ test("more calls than workers: a call that waits longer than queueMs is BUSY, an
             answers.push(await call(client, "describe_source", { source: "sales" }));
         }
         assert.match(String(answers.at(-1)?.text), /^BUSY: the server is busy/);
+        assert.equal(server.log.find((l) => l.event === "call" && l.code === "BUSY")?.limit, "compute.queueMs");
         assert.ok(answers.slice(0, -1).every((a) => !a.isError), "the calls before it ran");
         assert.equal((await heavy).isError, false);
         assert.equal((await call(client, "describe_source", { source: "sales" })).isError, false);

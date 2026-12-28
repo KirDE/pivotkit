@@ -71,7 +71,7 @@ There are two kinds of limits:
 | Limit | Default | Counts | When |
 | --- | --- | --- | --- |
 | `rows` | 1,000,000 | Rows `encode` accepts, and rows of a loaded file. | Before any column is built. For a file, as its rows are read. |
-| `groups` | 500,000 | Nodes of the row and column key trees of `computePivot` together: every item, every subtotal and the two grand totals. | The distinct leaves of an axis, once `computePivot` has grouped the rows and before the first node is made. Then each node before it is made. |
+| `groups` | 500,000 | Nodes of the row and column key trees of `computePivot` together: every item, every subtotal and the two grand totals. | After filtering, the root of each axis and each distinct leaf as the rows are grouped. Then each node before it is made. |
 | `pivotCells` | 2,000,000 | Cells `computePivot` aggregates. For each distinct pair of row leaf and column leaf in the filtered rows: (row fields + 1) x (column fields + 1), its subtotals and totals included. | A lower bound (the leaves of the larger axis times that product) before the cell index is built. Then each pair before it is stored. |
 | `work` | 100,000,000 | Cell updates of `computePivot`: filtered rows x (row fields + 1) x (column fields + 1) x measures. Measures are the values plus the values a sort uses, each once. A `median`, `countUnique` or `listUnique` counts 10 times, because it keeps an entry per row and cell. | Exactly, after the filters and before the key trees are built. |
 | `listText` | 25,000,000 | The lists a report builds, on the screen too: characters of all List Unique values of `computePivot`, every cell, subtotal and total, the separators too. A list that several values show counts for each. | As the lists grow, before one is joined. |

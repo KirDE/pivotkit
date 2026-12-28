@@ -6,6 +6,12 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- Only `first`, `last` and `listUnique` ask `computePivot` to rank a field's distinct values.
+  A count or sum over a field with many distinct values skips that work
+  ([#904](https://github.com/eizedev/pivotkit/issues/904)).
+
 ## [0.16.1] - 2026-12-27
 
 ### Security
