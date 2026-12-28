@@ -9,6 +9,9 @@ date: 2026-11-23
 
 Source: [#745](https://github.com/eizedev/pivotkit/pull/745)
 
+Amended by [0026](0026-patch-releases-keep-the-minor-on-the-upgrading-page.md) for patch releases
+and [0031](0031-a-release-of-some-packages-keeps-the-others-sections.md) for releases of some packages.
+
 ## Context and Problem Statement
 
 [0012](0012-versioning-policy.md) says that the upgrading page lists every break. The page then
