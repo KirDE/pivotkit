@@ -14,6 +14,7 @@
 import { PivotkitError } from "./errors.js";
 import { resolveLimits } from "./limits.js";
 import { isDateMs, parseIso } from "./time.js";
+import { createTurns } from "./turns.js";
 import { createUniqueNames } from "./unique-names.js";
 import { CONTROLS, HIDDEN } from "./util.js";
 
@@ -707,17 +708,57 @@ function headerAt(width, cells) {
 }
 
 /**
+ * @typedef {object} TableOptions
+ * @property {string} file  the file name for messages
+ * @property {import("./limits.js").Limits} limits
+ * @property {Partial<ImportHints>} [hints]
+ * @property {string} [locale]
+ */
+
+/**
  * Builds a table row by row. A reader calls `header()` when its format names the columns (JSON),
  * else the header is found in the first 50 rows (`headerAt`); the rows above it are a title block and
- * are skipped.
- *
- * @param {object} options
- * @param {string} options.file  the file name for messages
- * @param {import("./limits.js").Limits} options.limits
- * @param {Partial<ImportHints>} [options.hints]
- * @param {string} [options.locale]
+ * are skipped. A plugin's `finish()` gives the table synchronously.
+ * @param {TableOptions} options
  */
 export function createTable(options) {
+    return tableBuilder(options, finish);
+}
+
+/**
+ * The same builder for the built-in readers. Give the page a turn between columns on a long read.
+ * @param {string} file
+ * @param {ReturnType<typeof readOptions>} options
+ * @param {Partial<ImportHints>} hints
+ */
+export function createAsyncTable(file, options, hints) {
+    return tableBuilder({ ...options, file, hints }, async function finishAsync(steps) {
+        const between = createTurns(options.signal);
+        for (;;) {
+            await between();
+            const step = steps.next();
+            if (step.done) return step.value;
+        }
+    });
+}
+
+/**
+ * @param {Generator<void, ImportTable>} steps
+ * @returns {ImportTable}
+ */
+function finish(steps) {
+    for (;;) {
+        const step = steps.next();
+        if (step.done) return step.value;
+    }
+}
+
+/**
+ * @template T
+ * @param {TableOptions} options
+ * @param {(steps: Generator<void, ImportTable>) => T} complete
+ */
+function tableBuilder(options, complete) {
     const { file, limits } = options;
     const hints = tableHints(options.hints, options.locale);
     /** @type {ImportNote[]} */
@@ -841,11 +882,12 @@ export function createTable(options) {
         /**
          * The table, typed: the inferred types, or `types` where given.
          * @param {ReadOptions["types"]} [types]
-         * @returns {ImportTable}
+         * @returns {T}
          */
         finish(types) {
             if (sample !== null) flushSample();
-            return finishTable({ header: header ?? [], columns, rowCount, notes, counts, hints, limits, types, longRows: longRowsOf(wideRows, shape, namedWidth) });
+            const steps = finishTable({ header: header ?? [], columns, rowCount, notes, counts, hints, limits, types, longRows: longRowsOf(wideRows, shape, namedWidth) });
+            return complete(steps);
         }
     };
 }
@@ -926,27 +968,25 @@ function finishTable({ header, columns, rowCount, notes, counts, hints, limits, 
         unnamed,
         longRows
     };
-    const inferred = raw.map((values) => inferColumn(values, hints));
-    table.detected = inferred.map((x) => x.type);
-    return applyTypes(table, types, inferred);
+    return applyTypes(table, types);
 }
 
 /**
- * The table with its columns typed: `types` (by position, or by name case-insensitively) where given,
- * else the inferred type; a number column with a mark in `marks` reads its text in that mark alone.
+ * The table with its columns typed. On the first read, record each inferred type. On a later
+ * retype, keep the current type unless given another. A number column with a mark in `marks`
+ * reads its text in that mark alone. Inference and conversion each yield after a column.
  * @param {ImportTable} table
  * @param {ReadOptions["types"]} types
- * @param {Array<ReturnType<typeof inferColumn>>} [inferred]
  * @param {Array<"." | "," | undefined>} [marks]  the decimal mark picked per column, by position
- * @returns {ImportTable}
+ * @returns {Generator<void, ImportTable>}
  */
-function applyTypes(table, types, inferred, marks = []) {
+function* applyTypes(table, types, marks = []) {
     const wanted = /** @type {Array<ImportType | undefined>} */ (byPosition(table.columns, types, IMPORT_TYPES));
     const notes = table.notes.filter((x) => !COLUMN_NOTES.has(x.code));
     const outTypes = [];
     const data = [];
     for (let c = 0; c < table.columns.length; c++) {
-        const type = wanted[c] ?? table.detected[c];
+        let type = wanted[c] ?? table.types[c] ?? table.detected[c];
         const mark = type === "number" ? marks[c] : undefined;
         if (table.types[c] === type && table.data[c] !== undefined && !mark) {
             // the column keeps its type: its values and its notes stay as they are
@@ -955,10 +995,18 @@ function applyTypes(table, types, inferred, marks = []) {
             notes.push(...table.notes.filter((x) => COLUMN_NOTES.has(x.code) && x.params.column === table.columns[c]));
             continue;
         }
-        const typed = typeColumn(table, c, type, inferred?.[c], mark);
+        let own;
+        if (!table.detected[c] || type === table.detected[c]) {
+            own = inferColumn(table.raw[c], table.hints);
+            table.detected[c] ??= own.type;
+            type ??= own.type;
+            yield;
+        }
+        const typed = typeColumn(table, c, type, own, mark);
         notes.push(...typed.notes);
         outTypes.push(type);
         data.push(typed.values);
+        yield;
     }
     return { ...table, types: outTypes, data, notes };
 }
@@ -1057,8 +1105,5 @@ export function retype(table, types, options = {}) {
     if (!table || !Array.isArray(table.columns) || !Array.isArray(table.raw) || table.raw.length !== table.columns.length) {
         throw new PivotkitError("INVALID_ARGUMENT", "retype(table, types): table must be a table read by a reader, with its raw values");
     }
-    const wanted = /** @type {Array<ImportType | undefined>} */ (byPosition(table.columns, types, IMPORT_TYPES));
-    const merged = table.columns.map((_, c) => wanted[c] ?? table.types[c] ?? table.detected[c]);
-    const inferred = table.raw.map((values, c) => (merged[c] === table.detected[c] ? inferColumn(values, table.hints) : undefined));
-    return applyTypes(table, merged, inferred, byPosition(table.columns, options?.decimal, MARKS));
+    return finish(applyTypes(table, types, byPosition(table.columns, options?.decimal, MARKS)));
 }

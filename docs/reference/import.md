@@ -364,11 +364,12 @@ plugin, and the message names the plugin and the field.
 - `type`: columns, for a plugin that checks its columns' types in a step of its own. The built-in
   readers do not report it.
 
-`signal`, an `AbortSignal`, stops a read between steps with the signal's `AbortError`. The readers
-give the event loop a turn between steps: CSV and JSON every 16,384 rows, a workbook about every 100 ms.
-So a page stays responsive enough to show progress and a Cancel button. The last step, which finds the
-columns' types, runs in one piece. For files of tens of megabytes, a host can run `readFile` in a module worker of its
-own. The readers use no DOM, and the table is plain arrays, which `postMessage` copies.
+`signal`, an `AbortSignal`, stops a read between steps with the signal's `AbortError`. To let the page
+show progress and respond to Cancel, CSV and JSON readers give the event loop a turn every 16,384 rows,
+the workbook reader about every 100 ms. When finding the types and converting the values, all three
+check `signal` between columns and give the page a turn once 100 ms have passed. A single column can
+take longer. For files of tens of megabytes, a host can run `readFile` in a module worker of its own.
+The readers use no DOM, and the table is plain arrays, which `postMessage` copies.
 
 The readers start no worker themselves. The report runs the built-in ones in a worker where the host
 gives one ([`importWorker`](react.md#prop-importworker)). pivotkit-element brings its own,

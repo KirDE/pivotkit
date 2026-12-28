@@ -6,21 +6,20 @@
  *    file size, the number of parts and what they unpack to are checked before anything is unpacked.
  * 2. The cell formats (styles.js), the sheet (sheet.js, rows.js) and the shared strings its cells name
  *    (shared-strings.js), each part unpacked and read piece by piece (part.js, xml-reader.js).
- * 3. pivotkit-core's `createTable` finds the header, cleans the values and infers the types, as for
+ * 3. pivotkit-core's table builder finds the header, cleans the values and infers the types, as for
  *    CSV and JSON.
  *
  * It starts no worker: no `blob:` worker, which a strict Content-Security-Policy would block.
  */
 
-import { bytesOf, createTable, fileError, fileName, limitError, readOptions } from "pivotkit-core/import";
-import { localeDecimal } from "pivotkit-core/internal";
+import { bytesOf, fileError, fileName, limitError, readOptions } from "pivotkit-core/import";
+import { createAsyncTable, createTurns, localeDecimal } from "pivotkit-core/internal";
 import { readPart } from "./part.js";
 import { createRows } from "./rows.js";
 import { createSharedStrings } from "./shared-strings.js";
 import { createSheet } from "./sheet.js";
 import { NO_DATE, createStyles } from "./styles.js";
 import { parseIndex } from "./text.js";
-import { createTurns } from "./turns.js";
 import { openWorkbook } from "./workbook.js";
 
 /**
@@ -80,7 +79,7 @@ const NOWHERE = Object.freeze({ value() {}, shared() {} });
  * @param {Awaited<ReturnType<typeof openWorkbook>>} workbook
  * @param {{ path: string, name: string }} sheet
  * @param {import("pivotkit-core").Limits} limits
- * @param {ReturnType<typeof createTable>["text"]} clean
+ * @param {ReturnType<typeof createAsyncTable>["text"]} clean
  * @param {(done: number, total: number) => void} onUnpack
  */
 async function readRows(workbook, sheet, limits, clean, onUnpack) {
@@ -143,7 +142,7 @@ export async function read(file, options) {
     o.onProgress?.({ phase: "read", done: bytes.length, total: bytes.length });
     const workbook = await openWorkbook(bytes, name, o.limits, between);
     const sheet = pickSheet(workbook.sheets, o.sheet, name);
-    const table = createTable({ file: name, limits: o.limits, locale: o.locale, hints: { decimal: localeDecimal(o.locale), serialDates: true } });
+    const table = createAsyncTable(name, o, { decimal: localeDecimal(o.locale), serialDates: true });
     const { rows, width, lastRow, lastValueRow, errors, leftOut, unsaved } = await readRows(workbook, sheet, o.limits, table.text, (done, total) => o.onProgress?.({ phase: "unpack", done, total }));
 
     table.note("SHEET", { sheet: sheet.name, count: workbook.sheets.length, visible: workbook.sheets.filter((s) => s.visible).length });

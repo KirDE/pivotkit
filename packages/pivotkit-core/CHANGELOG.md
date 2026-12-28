@@ -6,6 +6,12 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- Cancel works between columns while the CSV and JSON readers find the types and convert the values.
+  A plugin's `createTable().finish()` stays synchronous
+  ([#1561](https://github.com/eizedev/pivotkit/issues/1561)).
+
 ## [0.16.1] - 2026-12-27
 
 ### Security
