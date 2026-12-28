@@ -4,7 +4,7 @@
 // snapshot with plain JavaScript, relative to today as the browser sees it (the data is in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, tableRows, test } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const eol = unpack(JSON.parse(readFileSync(new URL("../../examples/playground/data/endoflife.json", import.meta.url), "utf8")));
@@ -311,7 +311,7 @@ test.describe("the Filter level of a date field", () => {
     });
 });
 
-for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`signed expanded-year rules remain visible and editable #97: ${theme}, ${width}`, async ({ page }, testInfo) => {
+for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`signed expanded-year rules remain visible and editable #97: ${theme}, ${width}`, async ({ page }) => {
     await page.setViewportSize({width, height:900});
     await page.emulateMedia({colorScheme: theme});
     await page.goto("pages/host.html");
@@ -338,10 +338,10 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`si
     await expect.poll(() => page.evaluate(() => window.__expandedRule?.filters[0]?.op)).toBe("<=");
     await value.fill("-000001-01-01");
     await expect.poll(() => page.evaluate(() => window.__expandedRule?.filters[0]?.value)).toBe("-000001-01-01");
-    await page.locator(".pk-chip-menu").screenshot({path:testInfo.outputPath("expanded-year-rule.png")});
+    await reviewShot(page.locator(".pk-chip-menu"), "expanded-year-rule.png");
 });
 
-for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`saved year-zero rules remain visible without year-zero data #97: ${theme}, ${width}`, async ({ page }, testInfo) => {
+for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`saved year-zero rules remain visible without year-zero data #97: ${theme}, ${width}`, async ({ page }) => {
     await page.setViewportSize({width, height:900});
     await page.emulateMedia({colorScheme: theme});
     await page.goto("pages/host.html");
@@ -368,7 +368,7 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`sa
     await expect.poll(() => page.evaluate(() => window.__expandedRule?.filters[0]?.op)).toBe("<=");
     await value.fill("-000001-01-01");
     await expect.poll(() => page.evaluate(() => window.__expandedRule?.filters[0]?.value)).toBe("-000001-01-01");
-    await page.locator(".pk-chip-menu").screenshot({path:testInfo.outputPath("year-zero-rule.png")});
+    await reviewShot(page.locator(".pk-chip-menu"), "year-zero-rule.png");
 });
 
 test("the date rule's text field shows its format, and marks a text that is no day once the typing stops #1052", async ({ page }) => {

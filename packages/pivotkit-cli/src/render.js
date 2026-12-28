@@ -6,7 +6,7 @@
  */
 
 import { resolve as resolvePath } from "node:path";
-import { encode, outsideLimits, viewFileText } from "pivotkit-core";
+import { LIMITS, encode, outsideLimits, viewFileText } from "pivotkit-core";
 import { CliError, asCliError, printable, shortName, writeSafe } from "pivotkit-node/files";
 import { readData, withViewTypes } from "./data.js";
 import { explained, withDataHint, withJsonPosition } from "./explain.js";
@@ -35,14 +35,19 @@ export async function renderCommand(positionals, values, ctx) {
     const { made, view, data } = await renderSource(positionals, values, ctx);
     const findings = [...data.notes, ...(made?.findings ?? /** @type {any} */ (view).findings ?? []), ...ignoredOptions(values, format)];
     const env = await renderEnv(values, ctx, data, { format, fromLayout: Boolean(made) });
-    const input = { source: data.name, view: view.view, format, ...renderInputs(values) };
-    const { result, file: rendered } = await runOperation("render_view", input, env, values.template);
+    // Ask for the same count of rounded zeros as the services' inline answer (#662).
+    const countZeros = values.numbers === "shown" && (format === "csv" || format === "json");
+    const input = { source: data.name, view: view.view, format, ...renderInputs(values), ...(countZeros ? { inline: { numbers: "shown" } } : {}) };
+    const { result, file: rendered, inline } = await runOperation("render_view", input, env, values.template);
     // the view's findings (the data's notes are in already), explained against the data
     const viewFindings = result.findings.filter((f) => !data.notes.includes(f));
     findings.push(...withDataHint(withJsonPosition(explained(viewFindings, view.view, data), view.view), view, "render"));
     const noRows = noRowsKept(result.summary, findings, view, data);
     if (noRows) {
         findings.push(noRows);
+    }
+    if (inline?.zeros) {
+        findings.push(shownZeros(inline.zeros));
     }
     const failed = findings.some((f) => f.severity === "error" || (values.strict && f.severity === "warning"));
     const writes = Boolean(rendered) && !(failed && !values.lenient);
@@ -127,12 +132,19 @@ async function renderEnv(values, ctx, data, { format, fromLayout }) {
     const echarts = format === "svg" || format === "html" ? await import("echarts") : undefined;
     const width = intOption("width", values.width, 100, 8000);
     const height = intOption("height", values.height, 100, 8000);
+    const env = operationEnv(ctx, data);
+    // The file keeps the requested limit. The count also builds a JSON text, which can be
+    // longer than the CSV. Keep the usual bound on that internal text even for a shorter file.
+    if (format === "csv" && values.numbers === "shown" && env.limits?.exportText !== undefined && env.limits.exportText < LIMITS.exportText) {
+        env.limits = { ...env.limits, exportText: LIMITS.exportText };
+    }
     return {
-        ...operationEnv(ctx, data),
+        ...env,
         // a view from the layout flags: an item of --filter that is none of the field's values is a warning with the one meant
         ...(fromLayout ? { unknownItems: true } : {}),
         ...(echarts ? { echarts } : {}),
         renderOptions: {
+            ...limitsOption(ctx.limits),
             strict: !values.lenient,
             ...(template !== undefined ? { template } : {}),
             // a byte order mark lets Excel read a CSV file as UTF-8; a program reading stdout gets none
@@ -140,6 +152,16 @@ async function renderEnv(values, ctx, data, { format, fromLayout }) {
             ...(width || height ? { size: { ...(width ? { width } : {}), ...(height ? { height } : {}) } } : {})
         }
     };
+}
+
+/**
+ * --numbers shown wrote values as 0 that are not 0 (a sum of 0.001 at two decimals): a warning says
+ * how many, as the services' answer does.
+ * @param {number} zeros
+ */
+function shownZeros(zeros) {
+    const one = zeros === 1;
+    return { severity: "warning", code: "shownZeros", path: "", message: `${zeros} non-zero value${one ? " rounds" : "s round"} to 0 at the precision shown. Use JSON with --numbers full to keep 15 significant digits` };
 }
 
 /**

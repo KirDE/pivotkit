@@ -66,9 +66,9 @@ On an upgrade, a page that is still open keeps the old `index.js` and loads the 
 | `dataKey` |  | `string` or `number` |  | The identity of `data`: a new array with the same key is not encoded again. |
 | `view` | `view` (JSON) | view |  | Controlled: the view to show, see below. |
 | `defaultView` | `default-view` (JSON) | view | empty | Uncontrolled: the start view, see below. |
-| `templates` |  | `{ name?, view?, file?, scope?, deletable? }[]` | `[]` | The templates of the Views menu in two groups by `scope`, "Shared views" and "My views" (without `scope` a `deletable` entry is the user's own). [More](#prop-templates) |
+| `templates` |  | `{ name?, view?, file?, scope?, deletable? }[]` | `[]` | Shared and personal views in the Views menu. [More](#prop-templates) |
 | `saveTemplates` | `save-templates` (boolean) | `boolean` | `false` | Offers "Save current view" (Save as… once a view is loaded) and Save on the user's own views of `templates`. A save is a `pivot-template-save` event with the name to keep, an existing one to replace. It wins over `template-store`. |
-| `templateStore` | `template-store` | `"browser"` | off | `"browser"`: the element keeps the user's own views in `localStorage` under `pivotkit:views:<storage-key>`, per data (`source-id`): only this browser and device, lost when the site's data is cleared. At most 100 views. [More](#prop-templatestore) |
+| `templateStore` | `template-store` | `"browser"` | off | Keep personal views in this browser. [More](#prop-templatestore) |
 | `canPublish` | `can-publish` (boolean) | `boolean` | `false` | Offers "Publish as shared view" on the user's views and Save on a shared view loaded (without it Save is greyed out there: "Shared view: you cannot change it. Use Save as."). Both are a `pivot-template-publish` event. The element only shows what the page allows: the server must check who may save, publish or delete. |
 | `fieldDefaults` |  | `{ [field]: { agg?, format?, drillFormat?, order?, label?, description?, href?, type? } }` |  | The aggregator and format a field gets in Values (another aggregator in the value's menu keeps the format while the result is in the field's unit, not for a count). [More](#prop-fielddefaults) |
 | `labels` |  | partial labels |  | Texts merged over the language's labels (the keys are in pivotkit-react's `LABELS.en`). |
@@ -80,7 +80,7 @@ On an upgrade, a page that is still open keeps the old `index.js` and loads the 
 | `fileName` | `file-name` | `string` | `"pivot"` | Name of exported files. Each export adds its format's extension, unless the name already ends with it. The element makes it safe. |
 | `label` | `label` | `string` | `labels.report` | The name of the report's region landmark. Give each report on a page its own (`label="Tickets"`). |
 | `drillDown` | `drill-down` | `boolean` | `true` | The panel with the rows behind a clicked value. `drill-down="false"` turns it off. The chart's menu keeps **Show the rows**: it sends `pivot-cell-click`. |
-| `exportData` | `export-data` | `boolean \| { columns?: string[] }` | `false` | Export → Source data: every row and column of the data as a CSV or JSON file (`pivot-data.csv`), for the user's own analysis or the command line. It also gives the drill-down its copy and download. Set it as a boolean attribute (`<pivot-report export-data>`), or a JSON object for some columns only, which the drill-down's exports keep to as well (`export-data='{"columns":["Region","Revenue"]}'`, or the property). Text it cannot read is off and said once in the console. As the React prop [`exportData`](react.md#prop-exportdata). It holds columns no view places and rows the filters leave out: [Security](../security.md#source-data). |
+| `exportData` | `export-data` | `boolean \| { columns?: string[] }` | `false` | Export source data and enable drill-down exports. [More](#prop-exportdata) |
 | `drillDownExport` | `drill-down-export` | `boolean` | `false` | The drill-down's copy and download while `export-data` is off, with every column (`<pivot-report drill-down-export>`). As the React prop [`drillDownExport`](react.md#prop-drilldownexport). |
 | `unchangedCsv` | `unchanged-csv` | `boolean` | `true` | The menus' **CSV, unchanged** next to **CSV for Excel**. `unchanged-csv="false"` leaves it out, and so does any other value but `""` and `"true"`. The property is off for anything but `true` and `undefined`, `null` too. As the React prop [`unchangedCsv`](react.md#props). |
 | `drillDownLimit` | `drill-down-limit` | `number` | `1000` | Rows passed to the panel and to `pivot-cell-click`. The panel's exports hold these rows and say when there are more ("1,000 of 4,212 rows"). |
@@ -94,7 +94,7 @@ On an upgrade, a page that is still open keeps the old `index.js` and loads the 
 | `docsUrl` | `docs-url` | `string`, `false` or a function | the pivotkit docs | Where the help's "Read more in the docs" links go: a base URL (the page's path and anchor follow it), `"false"` for none, or as a property a function of the topic's id that returns the URL, `undefined` for that question's default link, or `null` for none. An own question's `docs` wins over it. |
 | `helpLink` | `help-link` | `string`, `false` or `{ url?, text? }` | `docs-url`'s base | The link to the documentation below the help's list: an address, `"false"` for none, or as a property `{ url, text }` with a text of its own. Without it, it follows `docs-url`. As the React prop [`helpLink`](help.md). |
 | `helpTopics` |  | `{ builtIn?, own? }` | every built-in question | The help's questions: `builtIn` `true`, `false` or a list of ids, `own` the page's own questions, listed first. An own question's `show: { target, text? }` gives it Show me, which rings the page's element with the id `target`: in the page around the element, or in the shadow root that holds it, not in another shadow root ([the rule](help.md)). As the React prop [`helpTopics`](help.md). |
-| `sourceId` | `source-id` | `string` |  | The id of the data shown ("sales"): it goes into the [view files](view-file.md) and links the report shares, and a view made for another source asks before it loads ([Sharing](../concepts/sharing.md#the-source-of-a-view-for-developers)). [More](#prop-sourceid) |
+| `sourceId` | `source-id` | `string` |  | Identifies the data in shared views and links. [More](#prop-sourceid) |
 | `sourceName` | `source-name` | `string` |  | The name of the data for people ("Sales 2026"), with `source-id`. |
 | `schemaUrl` | `schema-url` | `string` |  | The `$schema` of the view files the report writes: a URL (a self-hosted copy of the schema), `""` for none. Unset: pivotkit's published schema. |
 | `grow` | `grow` | `"on"` or `"off"` |  | `"on"`: the report grows past its height to keep the result's least height (the page scrolls). `"off"`: it stays inside and the table scrolls. Unset: `"on"` without a `height` attribute, `"off"` with one. |
@@ -106,11 +106,11 @@ On an upgrade, a page that is still open keeps the old `index.js` and loads the 
 | `shareLink` | `share-link` | `boolean` or `string` | off | "Copy link" and opening shared links: the attribute alone (or `"true"`) links to the page's address without its query and with its fragment, a value is the base URL as it is, `"false"` is off. Give a base URL when the page's fragment can hold a token ([Sharing](../concepts/sharing.md)). |
 | `persistView` | `persist-view` | `"session"` |  | `"session"` keeps the view for this tab (`sessionStorage`, per `storage-key`), except while a loaded file is shown ([Sharing](../concepts/sharing.md#keeping-the-view-per-tab)). |
 | `loading` | `loading` (boolean) | `boolean` | `false` | The page is loading the data: the skeleton before the first data, the result covered on later loads. |
-| `loadingIndicator` | `loading-indicator` | `"none"` or `false` |  | The page's own indicator in place of the skeleton's grey shapes: a child element with `slot="loading"`, centred, styled by the page, shown only while the report waits (before the script loads, it is plain page content). Give it `aria-hidden="true"` and no `role`. `"none"`, or the property `false`, shows nothing there, also over such a child; any other value is ignored. The status message stays. As the React prop [`loadingIndicator`](react.md#prop-loading). |
+| `loadingIndicator` | `loading-indicator` | `"none"` or `false` |  | Replace or hide the loading shapes. [More](#prop-loading) |
 | `allowImport` | `allow-import` (boolean) | `boolean` | `false` | People may load a file into the report in the browser: a **Data** button, a file dropped or cells pasted onto the report, a preview first. Nothing is uploaded. [More](#prop-allowimport) |
 | `importLimits` |  | `Partial<Limits>` | `limits` | The limits of a file loaded with `allow-import`, merged key by key over `limits`. The page's data keeps `limits`. As the [`importLimits`](react.md#prop-importlimits) prop. |
 | `plugins` |  | `ReaderPlugin[]` |  | Reader plugins for more formats with `allow-import`: [pivotkit-xlsx](plugins.md#pivotkit-xlsx) for Excel. CSV, TSV, text and JSON are built in. |
-| `importWorkerUrl` |  | `string \| URL \| null` | `null`: next to the element's code | Where the import worker of `allow-import` (`dist/import-worker.js`) is served, relative to the page and of the page's origin: for an app that bundles the element and serves the file at a path of its own. A URL of another origin is refused (said once in the console), and files are read on the page. [More](#prop-allowimport) |
+| `importWorkerUrl` |  | `string \| URL \| null` | `null`: next to the element's code | Serve the import worker at a custom path on the same origin. [More](#the-import-worker) |
 | `serverUrl` | `server-url` | `string` |  | The pivotkit-server the report reads its rows from, in place of `data`, with `server-source` and `getToken`. The page names it; a link never does. [More](live-rows.md#element) |
 | `serverSource` | `server-source` | `string` |  | The source whose rows the report reads ("sales"). |
 | `serverParams` | `server-params` | `string` |  | The source's parameters the page's query string may set, comma-separated (`server-params="customer, year"`). None by default. |
@@ -149,20 +149,13 @@ report, and the table scrolls inside it.
 
 ## Properties in detail
 
-This section describes in full the properties whose line in the table ends in "More".
-
 ### `templates` { #prop-templates }
 
-Type: `{ name?, view?, file?, scope?, deletable? }[]`; default: `[]`.
-
-The templates of the Views menu, in two groups by `scope`: "Shared views" and "My views". Without
-`scope`, a `deletable` entry is the user's own. Each template holds a `view` or a view file in
-`file`. The empty state also offers the first three. See [Templates and shared
-views](../concepts/templates.md).
+The Views menu groups templates by `scope` into "Shared views" and "My views". Without `scope`,
+a `deletable` entry is personal. Each entry holds a `view` or a view file in `file`. The empty
+state also offers the first three. See [Templates and shared views](../concepts/templates.md).
 
 ### `templateStore` { #prop-templatestore }
-
-Attribute: `template-store`. Type: `"browser"`; default: off.
 
 With `"browser"`, the element keeps the user's own views in `localStorage` under
 `pivotkit:views:<storage-key>`, per data (`source-id`):
@@ -175,24 +168,35 @@ The element sends no event for the store's saves and deletes.
 
 ### `fieldDefaults` { #prop-fielddefaults }
 
-Type: `{ [field]: { agg?, format?, drillFormat?, order?, label?, description?, href?, type? } }`.
-
 The keys work as in pivotkit-react's [`fieldDefaults`](react.md#prop-fielddefaults). They set the
 aggregator and formats a field gets, its order of items, its display name, description, link and
 column type. A number field without `agg`, `format` and `drillFormat` can be an
 [identifier field](../concepts/fields.md#identifier-fields).
 
-### `height` { #prop-height }
+### `exportData` { #prop-exportdata }
 
-Attribute: `height`. Type: `number` or `string`; default: `640`.
+`<pivot-report export-data>` adds **Export → Source data** for analysis or command-line use.
+The CSV or JSON file (such as `pivot-data.csv`) includes every row and column, even filtered
+rows and unused columns. See [Security](../security.md#source-data).
+Limit columns with `export-data='{"columns":["Region","Revenue"]}'` or the `exportData` property,
+as in [React](react.md#prop-exportdata). The limit also applies to drill-down copy and download.
+An unreadable attribute disables the option and logs one console warning.
+
+### `loadingIndicator` { #prop-loading }
+
+Give a child `slot="loading"`, `aria-hidden="true"` and no `role`. The page styles it.
+Before the script loads it is ordinary page content. The report centres it in place of the
+grey shapes while waiting. Set `loading-indicator="none"` or `loadingIndicator = false` to hide
+both shapes and child. Other values are ignored. The status message stays, as with React's
+[`loadingIndicator`](react.md#prop-loading).
+
+### `height` { #prop-height }
 
 Pixels (`height="480"`) or a CSS length. `"100%"` fills the element, which then needs a height from
 the page (`pivot-report { height: 70vh }`). When the height is lower than the report needs, the
 report grows ([layout](react-layout.md#layout)).
 
 ### `storageKey` { #prop-storagekey }
-
-Attribute: `storage-key`. Type: `string`.
 
 Remembers dismissed tips and the help switches in `localStorage` under `pivotkit:tips:<key>`. Give
 each element on a page its own key. Without it, dismissed tips and the help switches last only until the
@@ -205,15 +209,11 @@ page is loaded again.
 
 ### `sourceId` { #prop-sourceid }
 
-Attribute: `source-id`. Type: `string`.
-
 The id of the data shown, such as "sales". It goes into the [view files](view-file.md) and links the
 report shares. A view made for another source asks before it loads
 ([Sharing](../concepts/sharing.md#the-source-of-a-view-for-developers)).
 
 ### `allowImport` { #prop-allowimport }
-
-Attribute: `allow-import`. Type: `boolean`; default: `false`.
 
 People may load a CSV, TSV, text or JSON file into the report. With `plugins`, other formats work
 too. The report offers:
@@ -547,34 +547,34 @@ much they check:
 
 ## Bundle size
 
-The table shows what a page loads. It was measured on 2026-12-23 with `npm run size -w pivotkit-element`
-on Node 24.22.1, esbuild 0.28.2 and gzip level 9 per file. CI measures on `SIZE_NODE` in `build.js`. Sizes
-add up per group. They are approximate and change with every dependency update.
+From a checkout of the [repository](https://github.com/eizedev/pivotkit), run
+`npm run size -w pivotkit-element` after `npm ci`. The command builds the element and prints
+the file count, size and gzip size of each group. It compresses each file separately at level 9.
 
-CI fails when a group is over `SIZE_BUDGET_KIB` in `build.js`:
+| Group | When it loads |
+| --- | --- |
+| `initial` | On opening the report in any language, including React, the table and their styles |
+| `lang` | Before the first render of a German report, for the German interface |
+| `tips` | Right after the first render, for the tips above the result |
+| `menus` | Right after the first render, for menu panels, their styles and English texts |
+| `texts` | With the menus of a German report, for their German texts |
+| `server` | Before the first read with `server-url` |
+| `unused` | When a view has unused parts to explain |
+| `drag` | On the first hover, press or focus on a draggable item |
+| `chart` | On the first chart, including ECharts |
+| `export` | On export or copy, starting when the Export menu or the drill-down opens |
+| `report` | For an HTML report, SVG or print, in addition to the chart group |
+| `link` | When copying or opening a shared link |
+| `import` | With `allow-import`, on first use of the Data menu, drop, paste or **Load data…** |
+| `help` | When opening the help, in addition to the menus |
+| `template` | Measured separately for print template styles, which the element never loads |
 
-- The first load's budget is a hard line: a feature that needs room there makes it by moving
-  something out of the first load.
-- The budgets of the groups loaded later leave a little room above what CI measures.
-- Another Node release, or one with the system's zlib (Homebrew's), measures other sizes. The command says so.
+The separate CSV and JSON worker, `dist/import-worker.js`, is outside these measurements.
 
-| Loaded | Files | Size | gzip |
-| --- | ---: | ---: | ---: |
-| First (`index.js` and its static imports: React, ReactDOM, pivotkit-react, pivotkit-core, the styles the first render uses) | 17 | 522 KiB | 174.3 KiB |
-| Before the first render of a German report only (the German texts of the first render) | 1 | 19 KiB | 6.4 KiB |
-| Right after the first render (the tips' table) | 1 | 4 KiB | 1.6 KiB |
-| On the first pointer over, press on or focus of a field, chip or header (drag and drop's library, @dnd-kit) | 1 | 99 KiB | 33 KiB |
-| On the first chart (ECharts with bar, line, pie (also the donut), heatmap, treemap, the components they use, the title, the zoom slider, the reference lines' markLine and the high and low points' markPoint among them, the canvas renderer, pivotkit-core's ECharts option and the layout of the chart's labels) | 4 | 767 KiB | 264.9 KiB |
-| On the first export or copy (pivotkit-core's export, and fflate as a chunk it shares with the link; the Export menu and the drill-down's start loading it when they open) | 4 | 34 KiB | 14.8 KiB |
-| On the first HTML report, chart as SVG or print, and when Print is pointed at or focused (pivotkit-report, ECharts' SVG renderer and pivotkit-core's view description, beyond the chart group) | 3 | 82 KiB | 32.4 KiB |
-| On the first shared link, Copy link or loaded link (pivotkit-core's link with fflate) | 2 | 15 KiB | 7.4 KiB |
-| Right after the first render (the menus' panels with their levels, the Filter level with its summary, quick choices, items and rules, the Export menu, the drill-down's panel and its table, sharing's copy, download and load, the English texts and the style rules only they use) | 5 | 206 KiB | 66.9 KiB |
-| With the menus, for a German report only (the menus' German texts) | 1 | 28 KiB | 9.6 KiB |
-| When a view has unused parts (their plain words: English, and German for a German report) | 2 | 18 KiB | 6.2 KiB |
-| With `allow-import`, on the first use of the Data menu, a drop, a paste or the empty report's Load data… (the import UI with its English and German texts, pivotkit-core's readers) | 6 | 68 KiB | 27 KiB |
-| With `allow-import`, the worker of a CSV or JSON file (`dist/import-worker.js`, one file; measured on a local build, as CI does not print it) | 1 | 32 KiB | 12.7 KiB |
-| With `server-url`, before the first read (the rows' state, the network code, the states with their English and German texts) | 1 | 25 KiB | 8.4 KiB |
-| Total of the first load and the two groups right after the first render | 23 | 732 KiB | 242.8 KiB |
+CI checks each group's gzip size against `SIZE_BUDGET_KIB` in
+[`build.js`](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-element/build.js).
+To reproduce its figures, use the official Node build named by `SIZE_NODE` there. Another Node or
+zlib release can give different sizes.
 
 A page that copies `dist/` by hand deploys all of it, `dist/chunks/` included:
 

@@ -65,7 +65,7 @@ export const isViewName = (value) => typeof value === "string" && VIEW_NAME.test
  * @property {string} name
  * @property {string} title  the view file's name, else the view's name
  * @property {string} description
- * @property {Record<string, unknown>} doc  what an operation gets as `view`: the file as written, a bare view with its title
+ * @property {Record<string, unknown> | null} doc  the file as written or a bare view with its title, null on a listing
  * @property {Record<string, any>} view  the view itself, not normalized
  * @property {string[]} needs  the data's fields it uses, as the view spells them (viewFileFields)
  * @property {string | null} file  the file as check-config names it; null for a view written in the configuration
@@ -111,9 +111,10 @@ function readProblem(error, shown) {
  * @param {string} name
  * @param {string | Record<string, unknown>} given
  * @param {string | null} file
+ * @param {boolean} withDoc  a request for a single view
  * @returns {{ view: NamedView } | { problem: string }}
  */
-function namedOf(name, given, file) {
+function namedOf(name, given, file, withDoc) {
     const read = fromViewFile(given);
     if (read.failed || !read.view) {
         return { problem: `not a view (${read.issues.at(-1)?.message ?? read.failed})` };
@@ -124,10 +125,19 @@ function namedOf(name, given, file) {
     if (shape) {
         return { problem: `not a view (${shape})` };
     }
-    const doc = typeof given === "string" ? JSON.parse(given) : given;
     const title = read.name || name;
-    // a bare view takes its title along, so a link and a draft are named after it
-    return { view: { name, title, description: read.description, doc: read.envelope || read.name ? doc : { name: title, view: read.view }, view: read.view, needs: viewFileFields(read.view), file } };
+    // fromViewFile has read and checked the file. A listing needs no second copy of the
+    // original document, which may differ from the view after reading.
+    let doc = null;
+    if (withDoc) {
+        if (read.envelope || read.name) {
+            doc = typeof given === "string" ? JSON.parse(given) : given;
+        } else {
+            // A bare view takes its title along, so a link and a draft are named after it.
+            doc = { name: title, view: read.view };
+        }
+    }
+    return { view: { name, title, description: read.description, doc, view: read.view, needs: viewFileFields(read.view), file } };
 }
 
 /**
@@ -210,7 +220,9 @@ export async function viewsOf(options, id, how = {}) {
             continue;
         }
         try {
-            const built = typeof entry === "string" ? namedOf(name, await readViewFile(pathOf(options, entry)), entry) : namedOf(name, entry, null);
+            const file = typeof entry === "string" ? entry : null;
+            const given = file === null ? entry : await readViewFile(pathOf(options, file));
+            const built = namedOf(name, given, file, how.only !== undefined);
             if ("problem" in built) {
                 problems.push({ key, name, text: shown ? `${basename(shown)}: ${built.problem}` : built.problem, missing: false });
             } else {

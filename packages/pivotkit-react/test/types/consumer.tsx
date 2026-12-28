@@ -2,7 +2,7 @@
 // exports map: the published types must describe the component as a TypeScript user sees it.
 import React from "react";
 import { NOTICE_IDS, PivotReport, TIP_IDS, type CellClick, type DataLoad, type ExportFile, type FieldDefaults, type HelpTopicsInput, type PartialLabels, type PivotReportProps, type PivotView, type Template, type ViewInput } from "pivotkit-react";
-import { LABELS } from "pivotkit-react/labels";
+import { HELP_TEXTS, LABELS } from "pivotkit-react/labels";
 import "pivotkit-react/styles.css"; // the stylesheet as a strict project imports it, without a bundler's CSS types (TS2882 without its declaration)
 import type { View } from "pivotkit-core";
 
@@ -16,6 +16,14 @@ const allowed: string[] = configured.filter((id) => TIP_IDS.includes(id));
 const rejected: string[] = configured.filter((id) => !TIP_IDS.includes(id)).map((id) => (NOTICE_IDS.includes(id) ? `${id}: a notice, always shown` : `${id}: no tip`));
 const props: PivotReportProps = { data: [{ Region: "North", Units: 3 }], templates, theme: "dark", locale: "de-DE", height: 480, limits: { cells: 10_000 }, importLimits: { rows: 1_000 } };
 const de: string = LABELS.de.zones.rows;
+const helpText: string = HELP_TEXTS.en.showMe;
+const question: string = HELP_TEXTS.de.questions["add-field"];
+// @ts-expect-error the help's own texts are read-only
+HELP_TEXTS.en.showMe = "Show";
+// @ts-expect-error so are the groups and the built-in questions
+HELP_TEXTS.en.groups.filter = "Filter";
+// @ts-expect-error a host adds its own questions through helpTopics
+HELP_TEXTS.de.questions.filter = "Filtern?";
 const helpTopics: HelpTopicsInput = { builtIn: ["filter"], own: [{ id: "vpn", question: "How do I reach the VPN?", answer: { en: "Open the portal.", de: "Öffne das Portal." }, group: "filter", docs: false, show: { target: "vpn-portal" } }] };
 const menuText: string = LABELS.en.cancel;
 const start: PivotView = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
