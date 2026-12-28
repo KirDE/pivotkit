@@ -1,9 +1,10 @@
 // A click on a bar, slice or cell of the chart opens a small menu at it (#53): "Show the rows" first,
 // then "Only …" and "Without …" for its category and its series. A filter is one step: the chip shows
 // it and Undo takes it back. A double click opens the rows at once. The keys work in the menu.
-import { test, expect } from "../fixtures.js";
+import { TEXTS, expect, test, textOf } from "../fixtures.js";
 import { HARDWARE, NORTH, SOFTWARE, barMiddle, cellMiddle, hover, linePoint, mount, pointOf, sliceMiddle, tooltipOf } from "./report.js";
 
+const onlyName = (item, field) => `${textOf("pointOnly", { item })} ${field}`;
 const menu = (page) => page.getByRole("menu");
 const lastView = (page) => page.evaluate(() => window.__views.at(-1));
 /** The categories the chart draws now, in order. */
@@ -44,7 +45,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
         const only = menu(page).getByTestId("point-only-row");
-        await expect(only).toHaveAccessibleName("Only North Region");
+        await expect(only).toHaveAccessibleName(onlyName("North", "Region"));
         await expect(only).toHaveAccessibleDescription("");
     });
 
@@ -144,8 +145,8 @@ test.describe("the menu at a clicked point of the chart", () => {
         const chartEl = await mount(page, {}, { rows: sales, view, cellClicks: true });
         const at = await pointOf(chartEl, linePoint, { index: 1, value: 20 });
         await page.mouse.click(at.x, at.y);
-        await expect(menu(page).getByTestId("point-only-row")).toHaveAccessibleName("Only North Region");
-        await expect(menu(page).getByTestId("point-only-col")).toHaveAccessibleName("Only Feb 2026 Month");
+        await expect(menu(page).getByTestId("point-only-row")).toHaveAccessibleName(onlyName("North", "Region"));
+        await expect(menu(page).getByTestId("point-only-col")).toHaveAccessibleName(onlyName("Feb 2026", "Month"));
         await menu(page).getByTestId("point-rows").click();
         await expect.poll(() => page.evaluate(() => window.__cellClicks)).toEqual([{ row: ["North"], col: [202602], count: 2, value: 20 }]);
     });
@@ -155,7 +156,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         const chartEl = await mount(page, { type: "bar" }, { rows: sales, view });
         const at = await pointOf(chartEl, barMiddle, { series: 0, index: 1 });
         await page.mouse.click(at.x, at.y);
-        await menu(page).getByRole("menuitem", { name: "Only Feb 2026 Month" }).click();
+        await menu(page).getByRole("menuitem", { name: onlyName("Feb 2026", "Month") }).click();
         await expect.poll(() => categories(chartEl)).toEqual(["Feb 2026"]);
         expect((await lastView(page)).filters.map((f) => [f.field, f.type])).toEqual([["Month", "in"]]);
     });
@@ -164,7 +165,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         const chartEl = await mount(page, { type: "bar", stacked: true, stackPercent: true }, { cellClicks: true });
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await hover(page, at);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30 50.0%", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30 50.0%", `${TEXTS.chartTotal} 60`]);
         await page.mouse.click(at.x, at.y);
         await menu(page).getByTestId("point-rows").click();
         await expect.poll(() => page.evaluate(() => window.__cellClicks)).toEqual([{ row: ["North"], col: ["Software"], count: 1, value: 30 }]);
