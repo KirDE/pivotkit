@@ -18,13 +18,6 @@ A maintainer collects the changes of a release on a local branch `release/<versi
 change, and has the finished branch reviewed as a whole. A contributor's pull request is merged by
 itself and does not wait for a release.
 
-Check the Node release used for the element's [bundle sizes](docs/reference/element.md#bundle-size)
-against the [latest Node 24 release](https://nodejs.org/dist/latest-v24.x/). When moving to a
-newer build, update `SIZE_NODE` in `packages/pivotkit-element/build.js` and the size step's
-`node-version` in `.github/workflows/ci.yml` together. Run `npm run size -w pivotkit-element`
-on both official builds with the same checkout and dependencies. Compare every group's gzip
-size with its budget. The bundled zlib can change between Node releases.
-
 Before the upload, the maintainer follows the getting-started pages with the packed packages, takes
 the screenshots again and, for far-reaching changes to pivotkit-react, checks the
 [pivot module on PSU](AGENTS.md#pull-requests-and-interfaces).

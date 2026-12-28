@@ -551,13 +551,13 @@ From a checkout of the [repository](https://github.com/eizedev/pivotkit), run
 `npm run size -w pivotkit-element` after `npm ci`. The command builds the element and prints
 the file count, size and gzip size of each group. It compresses each file separately at level 9.
 
-For the cost of opening an English report, start with `initial`. Add `tips` and `menus` for the
-files fetched right after the first render. A German report also loads `lang` before the first
-render and `texts` with the menus.
-
 | Group | When it loads |
 | --- | --- |
-| `initial` | On opening the report, including React, the table and their styles |
+| `initial` | On opening the report in any language, including React, the table and their styles |
+| `lang` | Before the first render of a German report, for the German interface |
+| `tips` | Right after the first render, for the tips above the result |
+| `menus` | Right after the first render, for menu panels, their styles and English texts |
+| `texts` | With the menus of a German report, for their German texts |
 | `server` | Before the first read with `server-url` |
 | `unused` | When a view has unused parts to explain |
 | `drag` | On the first hover, press or focus on a draggable item |
@@ -567,8 +567,8 @@ render and `texts` with the menus.
 | `link` | When copying or opening a shared link |
 | `import` | With `allow-import`, on first use of the Data menu, drop, paste or **Load data…** |
 | `help` | When opening the help, in addition to the menus |
+| `template` | Measured separately for print template styles, which the element never loads |
 
-The command also measures `template` (print template styles the element never loads).
 The separate CSV and JSON worker, `dist/import-worker.js`, is outside these measurements.
 
 CI checks each group's gzip size against `SIZE_BUDGET_KIB` in
