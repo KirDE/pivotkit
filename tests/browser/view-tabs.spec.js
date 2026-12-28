@@ -4,7 +4,7 @@
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
 import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, expect, test, textOf, toolbar, twoFrames, watchConsole } from "./fixtures.js";
+import { TEXTS, expect, pinFont, test, textOf, toolbar, twoFrames, watchConsole } from "./fixtures.js";
 
 /** The test id of the element with the focus, through shadow roots. */
 const focused = (page) =>
@@ -261,7 +261,13 @@ for (const [lang, width, touch, height] of SMALL) {
     test.describe(touch ? "a touch screen" : "a mouse", () => {
         test.use({ hasTouch: touch });
         test(`a report too small for one line (${lang}, ${width} px): every tab and button whole, in the row and apart; the tab shown on the rule; the tabs keep their icons; Tab goes tabs, then the buttons (#706, #943)`, async ({ page, browserName }) => {
-            await openRow(page, lang, width, height);
+            await openRow(page, lang, touch ? 390 : width, height);
+            if (touch) {
+                // Narrower system fonts can fit on one line even at 320 px. Measure the wider font before shrinking.
+                await pinFont(page);
+                await page.setViewportSize({ width, height: 844 });
+                await twoFrames(page);
+            }
             expect(await rowFaults(page)).toEqual([]);
             expect(await tabIcons(page)).toBe(2);
             // the buttons stand together on a line above the tabs, at the right
@@ -345,6 +351,33 @@ const PHONES = ["en", "de"].flatMap((lang) => [390, 393, 412, 430].map((width) =
 
 test.describe("a touch screen, where every button takes 44 px", () => {
     test.use({ hasTouch: true });
+    for (const lang of ["en", "de"]) {
+        test(`a padded host keeps one line and every touch target (${lang}, #1084)`, async ({ page }) => {
+            await openRow(page, lang, 390);
+            // Wider lettering than the default on Linux, and a host's button rules after the report's.
+            await pinFont(page);
+            await page.addStyleTag({ content: `
+                .pg { padding-inline: 24px; }
+                .pg .pk-tab { letter-spacing: 0.5px; }
+                .pg :is(.pk-btn, .pk-tab, .pk-link) { min-height: 0; }
+            ` });
+            for (const width of [390, 375, 360]) {
+                await page.setViewportSize({ width, height: 844 });
+                await twoFrames(page);
+                await expectOneLine(page);
+                if (lang === "de") {
+                    expect(await tabIcons(page)).toBe(0);
+                }
+                const targets = await page.getByTestId("view-tabs-row").locator("button").evaluateAll((buttons) => buttons.map((button) => {
+                    const { width, height } = button.getBoundingClientRect();
+                    return Math.min(width, height);
+                }));
+                expect(targets).toHaveLength(5);
+                expect(Math.min(...targets)).toBeGreaterThanOrEqual(44);
+            }
+        });
+    }
+
     // the phones of #760 and smaller ones; in German at 360 and 375 px the tabs drop their icons, so
     // the buttons keep their place beside them (#943). Wherever there is room, the icons stay
     const SMALLER = [["en", 360, 2], ["de", 360, 0], ["de", 375, 0]];

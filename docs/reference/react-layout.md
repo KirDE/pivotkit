@@ -207,9 +207,9 @@ On top of the result stand the tabs Table and Chart, then the settings button, E
 screen. In the narrow layout, and wherever the row has no room for their whole names, the buttons
 show their icons only, with each whole name in `aria-label` and `title`. In the narrow layout without
 room for that, the tabs drop their icons when that brings the row onto one line; else they keep
-them, and the buttons take a line above the tabs. The row is measured as drawn, with the texts of
-the report's language, so a host's padding counts: a report on a 360 px phone in German, inside a
-page with 24 px of padding on each side, takes two lines.
+them, and the buttons take a line above the tabs. The row is measured as drawn, so the language and
+the host's padding count. On touch screens with less than 320 px for the row, the tabs use less side
+padding and keep their minimum touch size.
 
 - The tabs are ARIA tabs: `role="tablist"` named "View", two `role="tab"` with `aria-selected`. The
   result is their `tabpanel`, labelled by the tab shown. Test ids: `show-table`, `show-chart`.

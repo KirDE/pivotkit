@@ -5092,6 +5092,14 @@
         min-height: var(--pk-target-touch);
     }
 
+    /* Leave room for wider tab names in a padded host, keeping a finger's width for short ones. */
+    @container pk-main (width < 320px) {
+        .pk-root[data-pk-size="narrow"] .pk-tab {
+            padding-inline: var(--pk-space-1);
+            min-width: var(--pk-target-touch);
+        }
+    }
+
     /* a header's sort button: a finger's width for its text, plus its padding (.pk-th-sort, 1.1em),
        which its negative margins take back from the layout */
     .pk-root .pk-th-sort {
