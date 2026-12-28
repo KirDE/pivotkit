@@ -146,8 +146,8 @@ example from your data.
 its first and last date next to the row count: "Data before filters: Jan 1, 2023 – Dec 31, 2025". The date's **i** in the field list says
 the same.
 
-![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-light.png#only-light){ loading="lazy" width="1440" height="900" }
-![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
+![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-light.png#only-light){ loading="lazy" }
+![The footer with the rows and the data's date range, the column title "Date by month of year · 2023–2025 combined"](../assets/screenshots/date-context-dark.png#only-dark){ loading="lazy" }
 
 ??? note "Details: date ranges, combined years and exports"
     - With more than one date in the report, the footer names the field before each range.

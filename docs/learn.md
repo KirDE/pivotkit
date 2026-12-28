@@ -293,8 +293,8 @@ laureate. Laureates are persons and organizations, and a few won twice.
   source names them.
 - "Share" is the laureate's portion of the prize.
 
-![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-light.png#only-light){ loading="lazy" width="1440" height="900" }
-![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
+![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-light.png#only-light){ loading="lazy" }
+![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-dark.png#only-dark){ loading="lazy" }
 
 **How many laureates per category and decade?** Categories on rows, "Year" grouped in ranges of
 10 on columns, the count of laureates.
