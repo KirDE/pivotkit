@@ -40,11 +40,11 @@ concurrency:
 # Playwright gives each shard the same number of tests, but the slow ones sit together (most of all
 # help.spec.js's walk, in every engine), so each engine's shards take
 # other shares of the test list: PWTEST_SHARD_WEIGHTS in the test step, in thousandths (#672). The
-# weights come from the test times of two CI runs (the list reporter's time per test, summed over
-# the test list as `npx playwright test --list --project=<engine>` orders it), the largest of both
-# runs and of React 18 and 19; check them again after larger test changes. The variable is Playwright's own but not in
-# its docs, so this is a workaround; tests/workflows.test.js checks that the installed Playwright
-# still reads it.
+# original weights use the list reporter's time per test in Playwright's --list order, taking the
+# larger time from two runs and both React versions. WebKit shards 3 to 5 use the times of six main
+# runs (#1164). The walk through help takes longer per test than most specs, so check the weights
+# again after larger test changes. Playwright's own variable is undocumented. tests/workflows.test.js
+# checks that the installed Playwright still reads it.
 # Playwright's own image carries the browsers and their system libraries, so nothing is installed
 # with apt. Its version must be the one of @playwright/test in package-lock.json; tests/workflows.test.js
 # checks that and this matrix.
@@ -90,7 +90,7 @@ jobs:
         # temporary directory behind fails (scripts/test-run.js)
         env:
           PIVOTKIT_REACT: ${{ matrix.react }}
-          PWTEST_SHARD_WEIGHTS: ${{ fromJSON('{"chromium":"278:92:351:279","firefox":"282:87:326:305","webkit":"178:135:30:35:170:176:132:143"}')[matrix.target.browser] }}
+          PWTEST_SHARD_WEIGHTS: ${{ fromJSON('{"chromium":"278:92:351:279","firefox":"282:87:326:305","webkit":"178:135:22:83:130:176:132:143"}')[matrix.target.browser] }}
         run: node scripts/test-run.js npx playwright test --project=${{ matrix.target.browser }} --shard=${{ matrix.target.shard }}/${{ matrix.target.of }}
       - name: Playground build
         # the static files the tests opened, to try the playground without building it
