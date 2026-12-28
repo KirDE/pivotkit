@@ -47,6 +47,7 @@
     "dist",
     "types/index.d.ts",
     "types/element.d.ts",
+    "types/public-types.d.ts",
     "types/events.d.ts",
     "types/global.d.ts",
     "types/jsx.d.ts",

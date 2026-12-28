@@ -41,7 +41,7 @@ The first load holds only the first render and what a click outside a menu does 
 `build.js` bundles pivotkit-react's `dist/deferred-late.js` in place of its `dist/deferred.js`:
 
 - Group "lang": the German first-load texts. Loaded before the first render of a German report only.
-- Group "tips": the tips' table. Loaded right after the first render.
+- Group "tips": the tips and their changes of view. Loaded right after the first render. A notice's Remove filter works at once.
 - The style rules only a group loaded later writes (menus, server, help) load inside that group's chunk (`src/css-split.js`).
 - `src/styles.js` puts them back in their place, so the cascade is that of one stylesheet.
 
@@ -54,8 +54,9 @@ The first load holds only the first render and what a click outside a menu does 
 - Group "help": the help's list, topics and Show me, after the menus (it counts what it adds to them). Its style rules load with it (`src/css-split.js`, `STYLE_GROUPS` in `build.js`).
 - Group "drag": drag and drop's library (@dnd-kit, pivotkit-react's `dnd-run.js`). Loaded on the first pointer over, press on or focus of an item that drags.
 - A module behind a barrel lands wherever any importer of the barrel loads it.
-- So `barrelOff` drops two lines from pivotkit-core's `index.js` in the element's build.
+- So `barrelOff` drops re-exports used only on demand from pivotkit-core's `index.js` in the element's build.
 - `toEChartsOption`: the chart takes it from `pivotkit-core/chart`.
+- Copy link takes `withLinkFragment` from `pivotkit-core/link` alongside the encoder. Reading a fragment stays in the first load.
 - `describe.js`: only pivotkit-report uses it. Its imports of `pivotkit-core` get it back (`REPORT_CORE`).
 - A file only an export uses is a file of its own in pivotkit-core, such as `excel-format.js`.
 - `dist/import-worker.js` is a separate build of one file (`workerOptions`).

@@ -21,8 +21,11 @@ import { useMoreBelow } from "./levels.jsx";
 import { refLabel } from "./names.js";
 import { sourceOf } from "./view-ops.js";
 import { Shortcuts } from "./shortcuts.jsx";
-import { HELP_TEXTS, docsHref, helpLinkOf, onSite, helpList, helpMatch, helpNames, helpSections, helpText, helpTopicsOf, ownCardText, textLang } from "./help-topics.js";
+import { HELP_TEXTS, helpNames, helpText } from "./help-topics.js";
 import { hostElement, offered, offeredSteps, showPlan, shows } from "./help-show.js";
+import { helpTopicsOf, ownCardText, textLang } from "./help-own.js";
+import { helpList, helpMatch, helpSections } from "./help-search.js";
+import { docsHref, helpLinkOf, onSite } from "./help-links.js";
 
 /** The levels of the keyboard shortcuts and of All questions, beside the questions' (levelOf). */
 const SHORTCUTS = "shortcuts";

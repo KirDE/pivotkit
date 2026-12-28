@@ -6,6 +6,11 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ## [Unreleased]
 
+### Changed
+
+- The `limit` field on a `request` log line now covers `limits.*` and the caps on an inline result
+  ([#1157](https://github.com/eizedev/pivotkit/issues/1157)).
+
 ## [0.13.1] - 2026-12-27
 
 ### Changed

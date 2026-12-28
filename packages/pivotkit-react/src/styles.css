@@ -1561,7 +1561,7 @@
     transform-origin: bottom left;
 }
 
-/* chip menus: in levels (levels.jsx); the level scrolls inside the popover */
+/* chip menus: in levels (level-menu.jsx); the level scrolls inside the popover */
 .pk-chip-menu {
     width: var(--pk-chip-menu-w);
     max-width: min(var(--pk-chip-menu-w), calc(100vw - var(--pk-space-8)));
@@ -1892,7 +1892,7 @@
     min-width: 0;
 }
 
-/* a menu in levels (levels.jsx): the first level a summary, a topic's level in its place */
+/* a menu in levels (level-menu.jsx): the first level a summary, a topic's level in its place */
 .pk-levels {
     display: flex;
     flex: 1 1 auto;
@@ -3367,6 +3367,12 @@
     --pk-th-zone-shift: 0px;
     flex-wrap: wrap;
     align-items: center;
+}
+
+/* Under its icon the value's name still loses 0.4em on each side to the fill (#1601).
+   Give it that room back up to the usual 30% cap, so a narrow card keeps the value in view (#1223). */
+.pk-table[data-pk-tight] thead tr:last-child th.pk-colHeader .pk-th-field {
+    --pk-th-extra: clamp(0px, 30cqi - 5.5em, 0.8em);
 }
 
 /* a filled name that sorts: its fill reaches on past its mark as far as the zone's icon stands from

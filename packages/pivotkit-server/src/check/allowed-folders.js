@@ -18,7 +18,7 @@ import { realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { isInside } from "pivotkit-node/files";
 import { pathOf } from "../config.js";
-import { plannedPath } from "../context.js";
+import { plannedPath } from "../output-dir.js";
 import { configuredLevel, mayList, resolvePolicy, stricter } from "../policy.js";
 import { nameText, problem, warning } from "./format.js";
 

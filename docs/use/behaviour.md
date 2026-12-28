@@ -82,8 +82,8 @@ field that is gone or a value the field cannot compute. It can also hold setting
 not know. The report leaves those parts out and shows the rest. It puts a warning above the result:
 "3 parts of this view could not be used".
 
-![The warning above the result: three parts of the view in plain words, each with a line for developers](../assets/screenshots/unused-parts-light.png#only-light)
-![The warning above the result: three parts of the view in plain words, each with a line for developers](../assets/screenshots/unused-parts-dark.png#only-dark)
+![The warning above the result: three parts of the view in plain words, each with a line for developers](../assets/screenshots/unused-parts-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The warning above the result: three parts of the view in plain words, each with a line for developers](../assets/screenshots/unused-parts-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 - **Open the first time.** The warning is open when it first appears for a view. It has one line per
   part. Each line says:

@@ -39,9 +39,7 @@ const GROUP_PROFILES = [
 /** The REST service with OAuth against the local issuer. */
 async function oauthServer(auth = {}, more = {}, env = {}) {
     const dir = workspace();
-    const server = await restServer({ sources: { sales: { file: "data/sales.csv", policy: { default: "summary" } }, hr: { file: "data/sales.csv", scopes: ["pivotkit:hr"] } }, policy: { profiles: PROFILES }, auth: { mode: "oauth", issuer, resource: "https://pk.example.com/mcp", allowInsecureIssuer: true, requiredScopes: ["pivotkit"], ...auth }, http: { publicUrl: "https://pk.example.com/" }, output: { dir: "out" }, baseDir: dir, ...more }, { env });
-    await untilReady(server);
-    return server;
+    return restServer({ sources: { sales: { file: "data/sales.csv", policy: { default: "summary" } }, hr: { file: "data/sales.csv", scopes: ["pivotkit:hr"] } }, policy: { profiles: PROFILES }, auth: { mode: "oauth", issuer, resource: "https://pk.example.com/mcp", allowInsecureIssuer: true, requiredScopes: ["pivotkit"], ...auth }, http: { publicUrl: "https://pk.example.com/" }, output: { dir: "out" }, baseDir: dir, ...more }, { env, ready: true });
 }
 
 /** The level describe_source gives each field, by name. */

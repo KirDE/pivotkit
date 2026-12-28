@@ -10,8 +10,8 @@ Click a value in the table. In the chart, click a bar, a point or a heatmap cell
 which sales add up to a region's revenue. Where the application allows it, you can copy the rows or
 download them from there.
 
-![The rows behind the value Service Desk, P3 Medium: 648 rows with all their fields](../assets/screenshots/drill-down-light.png#only-light)
-![The rows behind the value Service Desk, P3 Medium: 648 rows with all their fields](../assets/screenshots/drill-down-dark.png#only-dark)
+![The rows behind the value Service Desk, P3 Medium: 648 rows with all their fields](../assets/screenshots/drill-down-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The rows behind the value Service Desk, P3 Medium: 648 rows with all their fields](../assets/screenshots/drill-down-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Open and close the panel
 
@@ -43,8 +43,8 @@ Your browser cannot play this video. The caption below says what it shows.
 
 ## Copy or download the rows
 
-![The rows behind the grand total, enlarged, with the Export menu open: Download CSV for Excel, Download CSV unchanged, Download Excel, Copy, Copy as JSON, and the note that it holds the first 1,000 of 4,000 rows](../assets/screenshots/drill-export-light.png#only-light)
-![The rows behind the grand total, enlarged, with the Export menu open: Download CSV for Excel, Download CSV unchanged, Download Excel, Copy, Copy as JSON, and the note that it holds the first 1,000 of 4,000 rows](../assets/screenshots/drill-export-dark.png#only-dark)
+![The rows behind the grand total, enlarged, with the Export menu open: Download CSV for Excel, Download CSV unchanged, Download Excel, Copy, Copy as JSON, and the note that it holds the first 1,000 of 4,000 rows](../assets/screenshots/drill-export-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The rows behind the grand total, enlarged, with the Export menu open: Download CSV for Excel, Download CSV unchanged, Download Excel, Copy, Copy as JSON, and the note that it holds the first 1,000 of 4,000 rows](../assets/screenshots/drill-export-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 Where the application allows it, the panel has an **Export** menu with two groups, **Copy** and
 **Download**. Without it, the panel shows the rows only:
