@@ -154,6 +154,13 @@ test("the plain words of a view's unused parts load only when a view has such pa
     assert.ok(text(groups.initial).includes("parts of this view could not be used"));
 });
 
+test("the first load reads the link fragment and only the link module writes one (#928)", () => {
+    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, inputsOf(g.files)]));
+    assert.ok(groups.initial.some((i) => i.endsWith("pivotkit-core/src/link-fragment.js")));
+    const writers = Object.keys(groups).filter((group) => groups[group].some((i) => i.endsWith("pivotkit-core/src/link-fragment-write.js")));
+    assert.deepEqual(writers, ["link"]);
+});
+
 test("what runs only after a click in a menu, or on a drawn chart, is not in the first load", async () => {
     // pivotkit-react's own build: which of its modules index.js loads first (the element bundles that dist/)
     const react = await esbuild.build({ ...reactOptions, write: false, metafile: true, logLevel: "silent" });
