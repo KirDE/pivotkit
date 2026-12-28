@@ -80,8 +80,8 @@ test("a step names each control by the label it shows, in the report's language:
 
 test("German help names a zone after „Bereich“, filled in as the help shows it (#1146; labels.test.js checks every German text)", () => {
     const de = helpNames(MENU.de, "Datum", "Summe von Menge");
-    assert.equal(helpText(HELP_TEXTS.de.noValue, de), "Im Bereich Werte steht noch kein Wert. Füge zuerst einen hinzu.");
-    assert.equal(helpText(HELP_TEXTS.de.noAxis, de), "In den Bereichen Zeilen oder Spalten steht noch kein Feld. Füge zuerst eines hinzu.");
+    assert.equal(helpText(HELP_TEXTS.de.noValue, de), "Im Bereich Werte steht noch kein Wert. Zuerst einen hinzufügen.");
+    assert.equal(helpText(HELP_TEXTS.de.noAxis, de), "In den Bereichen Zeilen oder Spalten steht noch kein Feld. Zuerst eines hinzufügen.");
 });
 
 /** A plan's steps in short: a key, or a selector with its match, and its flags. */

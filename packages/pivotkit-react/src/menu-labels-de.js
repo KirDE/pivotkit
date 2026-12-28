@@ -81,7 +81,7 @@ export const de = {
     summaryOk: "Alle Einträge ausgewählt, keine Regeln.",
     summaryKept: "Alle Einträge ausgewählt; die Regeln behalten sie alle.",
     summaryQuickOnly: "Alle Einträge ausgewählt; {quick}.",
-    summaryPicks: "{count} durch deine Auswahl weggelassen",
+    summaryPicks: "{count} durch die Auswahl weggelassen",
     summaryQuick: "{count} außerhalb von {quick}",
     summaryRules: { one: "{items} durch die Regel weggelassen", other: "{items} durch die Regeln weggelassen" },
     summaryTotals: { one: "{items} durch die Regel zum Gesamtwert weggelassen", other: "{items} durch die Regeln zu den Gesamtwerten weggelassen" },
