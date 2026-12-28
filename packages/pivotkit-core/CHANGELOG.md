@@ -6,6 +6,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Fixed
+
+- A pivot stops grouping as soon as the root and distinct leaves would exceed `limits.groups`.
+  The reported count is the first one over the limit ([#904](https://github.com/eizedev/pivotkit/issues/904)).
+
 ## [0.16.1] - 2026-12-27
 
 ### Security
