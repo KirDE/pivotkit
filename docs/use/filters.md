@@ -120,7 +120,7 @@ takes up to 10 rules.
 <source src="../assets/clips/filter-dates.webm" type="video/webm">
 Your browser cannot play this video. The caption below says what it shows.
 </video>
-<figcaption id="clip-filter-dates">Video without sound: in the menu of Date by month, Filter, then a rule "is between" Jun 2024 and Aug 2024. The table keeps those three months.</figcaption>
+<figcaption id="clip-filter-dates">The silent video starts in Filter for Date by month. Add a rule, choose "is between" and pick Jun 2024 and Aug 2024. The table keeps those three months.</figcaption>
 </figure>
 
 | Rule | Example | For |
