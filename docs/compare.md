@@ -137,8 +137,10 @@ project's own docs name.
   vendor support and years in production. Perspective and PivotTable.js have long track records.
   pivotkit is in 0.x, and its API can still change between minor versions. The version and date are
   in the table above.
-- **Calculated values and more chart types**: Flexmonster has calculated values with a formula
-  editor, and charts such as scatter and column-line combinations. pivotkit has neither.
+- **Formulas and scatter charts**. Flexmonster offers a [formula editor](https://www.flexmonster.com/doc/calculated-values/)
+  and [scatter charts](https://www.flexmonster.com/doc/flexmonster-pivot-charts/) (checked 2026-12-28).
+  Both are missing in pivotkit. To plot two values on separate axes, use
+  [Bars and lines](use/charts.md#bars-and-lines) in pivotkit.
 
 ## What pivotkit does not do
 
