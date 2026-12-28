@@ -7,8 +7,11 @@
 // snapshots with plain JavaScript, relative to today as the browser sees it (the data are in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, chipMenu, expect, openRules, openZones, tableRows, test } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openRules, openZones, tableRows, test } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/menu-labels-de.js";
+import { dayText } from "../../packages/pivotkit-react/src/names.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
 const nobel = load("nobel");
@@ -385,6 +388,23 @@ test.describe("the review's findings on the quick choices (endoflife, EOL date b
         await date.blur();
         await expect(date).toHaveValue("2024-06-30");
         await expect(menu.getByTestId("quick-anchor-date-hint")).toHaveCount(0);
+    });
+
+    test("a reference date before 1 AD counts until changed, with a hint and no input error (#358)", async ({ page }) => {
+        for (const [lang, locale, labels, anchor] of [["en", "en-US", TEXTS, "-000004-06-30"], ["de", "de-DE", de, "0000-06-30"]]) {
+            await openView(page, "endoflife", view({ version: 2, filters: [{ field: EOL, type: "relative", unit: "month", count: 3, anchor, blanks: "exclude" }] }), lang);
+            await chipMenu(page, EOL, "filter");
+            const date = page.getByTestId("quick-anchor-date");
+            const hint = page.getByTestId("quick-anchor-date-hint");
+            await expect(date).toHaveValue("");
+            await expect(date).not.toHaveAttribute("aria-invalid");
+            const line = fill(labels.anchorDayHidden, { date: dayText(anchor, locale) });
+            await expect(hint).toHaveText(line);
+            await expect(date).toHaveAccessibleDescription(line);
+            await date.fill("2024-06-30");
+            await expect(hint).toHaveCount(0);
+            await expect(badge(page, "rows", EOL)).toContainText(dayText("2024-06-30", locale));
+        }
     });
 
     test("a loaded reference date with a time shows its day in the date field", async ({ page }) => {

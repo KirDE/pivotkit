@@ -127,6 +127,7 @@ export const de = {
     anchorDate: "einem Datum …",
     anchorDay: "Das Datum, ab dem gezählt wird",
     anchorDayIncomplete: "Bitte ein vollständiges Datum eingeben; bis dahin wird ab dem {date} gezählt.",
+    anchorDayHidden: "Gezählt wird ab dem {date}. Dieses Feld kann das Datum nicht anzeigen. Zum Ändern ein Datum eingeben.",
     anchorUseLatest: "Stattdessen ab dem letzten Datensatz ({date}) zählen",
     quickLine: "Schnellauswahl: {text}",
     changeAbove: "oben ändern",

@@ -17,6 +17,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   passes over it, or while the pointer moves over it. After **Undo** or **×** the next note goes by
   itself: a pointer that only rests where it appears does not hold it
   ([#1340](https://github.com/eizedev/pivotkit/pull/1340), thanks @KirDE).
+- A date filter's quick choices explain when the date they count from is before 1 AD and the
+  field cannot show it. The field no longer reports an input error. New text: `anchorDayHidden`
+  ([#358](https://github.com/eizedev/pivotkit/issues/358),
+  [#1592](https://github.com/eizedev/pivotkit/pull/1592), thanks @KirDE).
 
 ## [0.20.0] - 2026-12-28
 

@@ -151,6 +151,7 @@ export const en = {
     anchorDay: "The date counted from",
     // the date field without a whole date: the range keeps the one before
     anchorDayIncomplete: "Enter a whole date; the ranges still count from {date}.",
+    anchorDayHidden: "The ranges count from {date}. This field cannot show that date. Enter a date to change it.",
     // under a choice whose current period has no data (the data end before it)
     anchorUseLatest: "Count back from the latest record ({date}) instead",
     quickLine: "Quick choice: {text}",
