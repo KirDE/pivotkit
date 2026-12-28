@@ -138,6 +138,10 @@ Each zone is a shelf: its title, its "i" and "+ Add" on the left, its chips flow
   menu the class `pk-add-type-<type>`. Both are internal, for tests and styles of this package, not
   an interface.
 - A report with no field placed starts with its zones open, whatever its height. `zones` still wins.
+- With a `height`, below 1024 px of the report's width and with the shelves in one column, a shelf
+  without a field is one line: its title and "+ Add", without its hint. The first steps then have the
+  room. Their picture and the tip `menus` stay away too. A shelf with a field shows its chips. The
+  shelves without one stay one line while the user goes on building that report.
 
 In the compact layout, the zones start folded, so the table keeps its room. At most one tip shows.
 [`zones`](react.md#prop-zones) sets the start state instead.
@@ -156,9 +160,9 @@ In the compact layout, the zones start folded, so the table keeps its room. At m
   after a drop.
 - When the report gets lower while a menu or popover is open, the fold waits until it closes. A focus
   in the zones moves to the fold button.
-- The report folds the zones too when they no longer fit its box. It checks after every render and
-  when a part of it changes size. So zones that grow in a box of the same size fold as well: longer
-  texts in another language, more fields in Rows, a font or stylesheet that loads late.
+- The report folds the zones too when they no longer fit its box. It checks when the layout or the
+  size of its parts changes. Zones can grow in a box of the same size with longer texts in another
+  language, more fields in Rows or a font or stylesheet that loads late.
 - The bar after a load and the message that reading a server's rows failed do not count here. They
   stand above the toolbar and go again, and the zones do not fold for them. A report with a `height`
   gives them room from its result, one without grows.
@@ -174,7 +178,7 @@ status line need. What happens then depends on whether the host gives a height:
 
 - **Without `height`** (the report's 640 px default), the report grows past its 640 px, and the page
   scrolls. It does not squeeze the table into a sliver. It sets an inline `min-height` on its root,
-  measured after every render and when its size changes.
+  measured when the layout, a part's size or the result's least height changes.
 - **With `height`** (a number, `"100%"`, any CSS length), the report stays inside that height. It
   folds its zones (above), and the table scrolls inside the result, however small it gets. Nothing is
   cut off: a card of a fixed size, such as a PowerShell Universal card, keeps the whole report.
@@ -203,9 +207,9 @@ On top of the result stand the tabs Table and Chart, then the settings button, E
 screen. In the narrow layout, and wherever the row has no room for their whole names, the buttons
 show their icons only, with each whole name in `aria-label` and `title`. In the narrow layout without
 room for that, the tabs drop their icons when that brings the row onto one line; else they keep
-them, and the buttons take a line above the tabs. The row is measured as drawn, with the texts of
-the report's language, so a host's padding counts: a report on a 360 px phone in German, inside a
-page with 24 px of padding on each side, takes two lines.
+them, and the buttons take a line above the tabs. The row is measured as drawn, so the language and
+the host's padding count. On touch screens with less than 320 px for the row, the tabs use less side
+padding and keep their minimum touch size.
 
 - The tabs are ARIA tabs: `role="tablist"` named "View", two `role="tab"` with `aria-selected`. The
   result is their `tabpanel`, labelled by the tab shown. Test ids: `show-table`, `show-chart`.
@@ -307,23 +311,24 @@ A menu keeps the mouse wheel to itself. The menu stops a wheel turn that nothing
 scroll further, so the table or the page behind never scrolls. `overscroll-behavior: contain` does
 the same for touch. A menu is at most as high as the window, and scrolls inside.
 
-No menu folds. The Export menus are flat lists in titled groups (`role="group"` with its title).
+No menu folds. The drill-down's Export menu is a flat list in titled groups (`role="group"` with its
+title). The toolbar's is a menu in levels: CSV, Chart and All rows are rows that open one.
 Chart settings has its types first, then a row per Display topic that opens a level, like the
 field menus.
 
 An "i" next to a setting explains it on hover, focus or tap. Settings with an "i": the totals, Show
-as, Excel and CSV in the export menu, and Labels and Group labels of the chart.
+as, the files and copies in the Export menus, and Labels and Group labels of the chart.
 
 - Shown on hover, the description stays while the pointer moves from the "i" onto it, also slowly:
   up to one and a half seconds on the way. So its "Learn more" link can be reached.
 - It is the same button as a field's "i". Its name is "About <setting>".
-- A menu row stays one line. Next to an item of a menu in levels (the totals), the "i" is for the
+- A menu row stays one line. Next to an item of a menu in levels (the totals, the Export menu), the "i" is for the
   pointer. The item carries its text as its description, so the arrow keys stay on the items.
 - More, "Show explanations" (or `settingInfo`) hides them all.
-- The export menu is a dialog, so Tab reaches each format's "i".
+- The drill-down's Export menu is a dialog, so Tab reaches each format's "i".
 
 The report disables an entry that would change nothing. It uses `aria-disabled`, so the arrow keys
-still reach it in a menu, and the arrow keys and Tab in a dialog such as the export menu. While the
+still reach it in a menu, and the arrow keys and Tab in a dialog such as the drill-down's Export menu. While the
 entry is disabled, a short line under it says why:
 
 - The grand total row needs a field in Rows.

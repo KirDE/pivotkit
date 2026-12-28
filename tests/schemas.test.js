@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { Validator } from "@cfworker/json-schema";
 import { VIEW_ISSUES, VIEW_VERSION, emptyView, encode, normalize, validate } from "pivotkit-core";
 import { buildSchemas, schemaText } from "../scripts/schemas.js";
-import { ISSUE_CASES } from "../packages/pivotkit-core/test/issue-cases.js";
-import { SALES } from "../packages/pivotkit-core/test/fixtures.js";
+import { ISSUE_CASES } from "./issue-cases.js";
+import { SALES } from "./pivot-fixtures.js";
 
 const built = buildSchemas();
 const committed = (name) => readFileSync(new URL(`../packages/pivotkit-core/schema/${name}`, import.meta.url), "utf8");

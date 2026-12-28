@@ -22,98 +22,13 @@
  * its publicMessage (shown only for codes below 500), anything else is SOURCE_UNAVAILABLE.
  */
 
-import { CodedError } from "pivotkit-core/internal";
-import { networkFailureOf } from "pivotkit-node/net";
-import { cleanText } from "pivotkit-core/import";
-import { OperationError } from "pivotkit-report/operations";
-import { errorDetails } from "../request-id.js";
 import { LOAD_CACHE, OWNER_SHARE, createLoadCache } from "./cache.js";
+import { SourceError, isOwnError, isTimeLimit, isTransient, kindOf, sourceFailure, timeLimitError, unavailable, waitFields } from "./errors.js";
+
+export { PUBLIC_MESSAGE_MAX, SOURCE_ERROR_CODES, SOURCE_REASONS, SourceError, TRANSIENT_STATUSES, isOwnError, isTransient, ownError, sourceFailure } from "./errors.js";
 
 /** How many loads run at once per source, and per identity within a source. */
 export const LOAD_LIMITS = Object.freeze({ perSource: 4, perIdentity: 2 });
-
-/** The codes a source may answer with a SourceError. */
-export const SOURCE_ERROR_CODES = Object.freeze(["NOT_ALLOWED", "INVALID_INPUT", "DATA_NOT_AVAILABLE", "SOURCE_UNAVAILABLE"]);
-
-/** Why a source is unavailable, when it is not "right now": each picks a fixed text (rest/problem.js serverTextOf). */
-export const SOURCE_REASONS = Object.freeze(["refused", "setup"]);
-
-/** A backend's HTTP statuses that mean "try again later". */
-export const TRANSIENT_STATUSES = Object.freeze([429, 502, 503, 504]);
-
-/** The most characters of a SourceError's publicMessage a caller gets. */
-export const PUBLIC_MESSAGE_MAX = 300;
-
-/** What a caller is told for each code when the source gives no publicMessage. */
-const DEFAULT_TEXT = Object.freeze({
-    NOT_ALLOWED: "you may not see this source's data",
-    INVALID_INPUT: "the source did not accept these parameters",
-    DATA_NOT_AVAILABLE: "the source has no data you may see for these parameters",
-    SOURCE_UNAVAILABLE: "the source is not available right now"
-});
-
-/**
- * An error a source's code throws to say what went wrong in words a caller may read:
- *
- *   throw new SourceError("NOT_ALLOWED", { publicMessage: "You may not see this team's tickets." });
- *   throw new SourceError("SOURCE_UNAVAILABLE", { transient: true });   // last good data may stand in
- *
- * `code` is one of SOURCE_ERROR_CODES; `publicMessage` is the only text of the source that reaches a
- * caller (for the codes below 500; SOURCE_UNAVAILABLE always says a fixed text of pivotkit's). For
- * SOURCE_UNAVAILABLE only: `transient: true` allows last good data, `status` (a backend's HTTP status,
- * also for the log) of 429, 502, 503 or 504 makes it transient when `transient` is not given,
- * `retryAfter` (seconds) is passed on as Retry-After, and `reason` picks which of pivotkit's fixed
- * texts the caller reads (SOURCE_REASONS: "refused", the backend refused this server's access;
- * "setup", the source is not set up correctly; none: not available right now). A refusal (the other
- * codes) is never transient.
- * @extends {CodedError<"NOT_ALLOWED" | "INVALID_INPUT" | "DATA_NOT_AVAILABLE" | "SOURCE_UNAVAILABLE", undefined>}
- */
-export class SourceError extends CodedError {
-    /**
-     * @param {"NOT_ALLOWED" | "INVALID_INPUT" | "DATA_NOT_AVAILABLE" | "SOURCE_UNAVAILABLE"} code
-     * @param {{ transient?: boolean, publicMessage?: string, status?: number, retryAfter?: number, reason?: "refused" | "setup" }} [how]
-     */
-    constructor(code, how = {}) {
-        if (!SOURCE_ERROR_CODES.includes(code)) {
-            throw new TypeError(`SourceError: the code is one of ${SOURCE_ERROR_CODES.join(", ")}`);
-        }
-        const status = Number.isInteger(how.status) ? /** @type {number} */ (how.status) : undefined;
-        super(code, `${code}${status !== undefined ? ` (status ${status})` : ""}`);
-        this.name = "SourceError";
-        /** @type {boolean} */
-        this.transient = code === "SOURCE_UNAVAILABLE" && (typeof how.transient === "boolean" ? how.transient : status !== undefined && TRANSIENT_STATUSES.includes(status));
-        /** @type {string | undefined} */
-        this.publicMessage = typeof how.publicMessage === "string" ? how.publicMessage : undefined;
-        /** @type {number | undefined} */
-        this.status = status;
-        /** @type {number | undefined} seconds, as OperationError's details take them */
-        this.retryAfter = Number.isSafeInteger(how.retryAfter) && /** @type {number} */ (how.retryAfter) >= 0 ? how.retryAfter : undefined;
-        /** @type {"refused" | "setup" | undefined} */
-        this.reason = code === "SOURCE_UNAVAILABLE" && SOURCE_REASONS.includes(/** @type {any} */ (how.reason)) ? how.reason : undefined;
-    }
-}
-
-/** Marks the error of this module's time limit. */
-const TIMED_OUT = Symbol("pivotkit.timedOut");
-
-/** Marks the error of a caller's own wait (runLoad's `wait`): the setting that ended it. */
-const WAIT_SETTING = Symbol("pivotkit.waitSetting");
-
-/** Marks an error pivotkit made itself while it prepared loaded data (a run limit), which passes as it is. */
-const OWN = Symbol("pivotkit.ownError");
-
-/**
- * Marks an OperationError as pivotkit's own (a `prepare` step's run limit), so runLoad passes it on
- * as it is; any other error of `prepare` (a host's getter that throws while its rows are read) is the
- * source's failure.
- * @template {Error} E
- * @param {E} error
- * @returns {E}
- */
-export const ownError = (error) => Object.defineProperty(error, OWN, { value: true });
-
-/** Whether an error is one ownError marked. */
-export const isOwnError = (error) => Boolean(read(error, OWN));
 
 /** What a caller that went away gets (nobody reads it): its signal's reason, or an AbortError. */
 const callerGone = (signal) => (signal.reason instanceof Error ? signal.reason : new DOMException("the caller went away", "AbortError"));
@@ -125,68 +40,6 @@ class LoadFailure {
         this.error = error;
     }
 }
-
-/** Reads a property of something a source threw; a getter that throws reads as nothing. */
-const read = (value, key) => {
-    try {
-        return value !== null && typeof value === "object" ? value[key] : undefined;
-    } catch {
-        return undefined;
-    }
-};
-
-/** Whether an error, its causes or an AggregateError's errors carry a network code that may pass (pivotkit-node/net's `passes`). */
-function hasNetworkCode(error, depth = 0) {
-    if (depth > 4 || error === null || typeof error !== "object") {
-        return false;
-    }
-    const code = read(error, "code");
-    if (networkFailureOf(code).passes === true) {
-        return true;
-    }
-    const errors = read(error, "errors");
-    return hasNetworkCode(read(error, "cause"), depth + 1) || (Array.isArray(errors) && errors.slice(0, 8).some((e) => hasNetworkCode(e, depth + 1)));
-}
-
-/**
- * Whether a failed load may pass by itself, so last good data may stand in: this module's time limit,
- * a network error, or a SourceError that says so. Anything else (a plain Error, a refusal) is not.
- * @param {unknown} error
- */
-export function isTransient(error) {
-    if (error instanceof SourceError) {
-        return error.code === "SOURCE_UNAVAILABLE" && error.transient === true;
-    }
-    return Boolean(read(error, TIMED_OUT)) || hasNetworkCode(error);
-}
-
-/**
- * What a caller gets for a source's failure: a SourceError's code with its publicMessage (cleaned,
- * capped) or the code's own words; pivotkit's own error (ownError: a limit of the source's settings)
- * as it is; anything else (whatever it is, an OperationError of the source's own too)
- * SOURCE_UNAVAILABLE, retryable when the failure is transient, with the SourceError's `reason` (which
- * fixed text the caller reads). The source's error is the cause, for the log.
- * @param {unknown} error
- * @returns {OperationError}
- */
-export function sourceFailure(error) {
-    if (isOwnError(error)) {
-        // pivotkit's own (a limit of the source's settings): as it is
-        return /** @type {OperationError} */ (error);
-    }
-    const transient = isTransient(error);
-    if (error instanceof SourceError && SOURCE_ERROR_CODES.includes(error.code) && error.code !== "SOURCE_UNAVAILABLE") {
-        // cut without leaving half of a character outside the Basic Multilingual Plane
-        const text = typeof error.publicMessage === "string" ? cleanText(error.publicMessage).trim().slice(0, PUBLIC_MESSAGE_MAX).replace(/[\uD800-\uDBFF]$/, "") : "";
-        return Object.assign(new OperationError(error.code, text || DEFAULT_TEXT[error.code], errorDetails({ retryable: false })), { cause: error });
-    }
-    const retryAfter = error instanceof SourceError && transient ? error.retryAfter : undefined;
-    const reason = error instanceof SourceError ? error.reason : undefined;
-    return Object.assign(new OperationError("SOURCE_UNAVAILABLE", DEFAULT_TEXT.SOURCE_UNAVAILABLE, errorDetails({ retryable: transient, ...(retryAfter !== undefined ? { retryAfter } : {}) })), { cause: error, ...(reason ? { reason } : {}) });
-}
-
-/** How a log line names a failure, never with the source's words. */
-const kindOf = (error) => (read(error, WAIT_SETTING) ? `time limit ${read(error, WAIT_SETTING)}` : read(error, TIMED_OUT) ? "time limit" : error instanceof SourceError ? `SourceError ${error.code}${error.status !== undefined ? ` (status ${error.status})` : ""}` : hasNetworkCode(error) ? "network error" : String(read(error, "name") ?? "error").slice(0, 60));
 
 /**
  * Runs `run` with the caller's signal and one that fires after `wait.ms`; when that one ends it (not
@@ -200,7 +53,7 @@ const kindOf = (error) => (read(error, WAIT_SETTING) ? `time limit ${read(error,
  */
 async function within(wait, callerSignal, run, onLimit) {
     const limit = new AbortController();
-    const timer = setTimeout(() => limit.abort(Object.assign(new Error(`the caller waited ${wait.ms} ms for the load (${wait.setting})`), { [TIMED_OUT]: true, [WAIT_SETTING]: wait.setting })), wait.ms);
+    const timer = setTimeout(() => limit.abort(timeLimitError(`the caller waited ${wait.ms} ms for the load (${wait.setting})`, wait.setting)), wait.ms);
     try {
         return await run(callerSignal ? AbortSignal.any([callerSignal, limit.signal]) : limit.signal);
     } catch (e) {
@@ -212,9 +65,6 @@ async function within(wait, callerSignal, run, onLimit) {
         clearTimeout(timer);
     }
 }
-
-/** A log line's fields for a caller's own wait that ended: the cause and the setting. */
-const waitFields = (error) => (read(error, WAIT_SETTING) ? { cause: "timeout", setting: read(error, WAIT_SETTING) } : {});
 
 /** A time in ms as a dataAsOf-like text, for stale.since. */
 const isoOf = (ms) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(".000Z", "Z");
@@ -382,7 +232,7 @@ export function createLoadRunner(parts = {}) {
             const slots = running.get(how.source);
             if ((slots?.total ?? 0) >= limits.perSource || (slots?.by.get(how.bucket) ?? 0) >= limits.perIdentity) {
                 how.log.warn(`the source ${how.label} has too many loads running; a call was refused`, { source: how.label });
-                throw new OperationError("SOURCE_UNAVAILABLE", DEFAULT_TEXT.SOURCE_UNAVAILABLE, errorDetails({ retryable: true, retryAfter: 1 }));
+                throw unavailable(1);
             }
             shared = start(key, load, how, version);
             if (key !== null) {
@@ -466,7 +316,7 @@ export function createLoadRunner(parts = {}) {
         let timer;
         const limit = new Promise((_, reject) => {
             timer = setTimeout(() => {
-                reject(Object.assign(new Error(`the source took longer than ${how.timeMs} ms`), { [TIMED_OUT]: true }));
+                reject(timeLimitError(`the source took longer than ${how.timeMs} ms`));
                 controller.abort(new DOMException(`the source took longer than ${how.timeMs} ms`, "TimeoutError"));
             }, how.timeMs);
         });
@@ -476,9 +326,9 @@ export function createLoadRunner(parts = {}) {
         } catch (e) {
             if (shared.cancelled) {
                 // every caller went away: not the source's failure, nothing is refused or dropped
-                throw new OperationError("SOURCE_UNAVAILABLE", DEFAULT_TEXT.SOURCE_UNAVAILABLE, errorDetails({ retryable: true }));
+                throw unavailable();
             }
-            if (read(e, TIMED_OUT)) {
+            if (isTimeLimit(e)) {
                 how.log.warn(`the source ${how.label} took longer than ${how.timeMs} ms (timeMs); its load was aborted`, { source: how.label, cause: "timeout", upstreamMs: how.timeMs });
                 // a late result is kept for the next call, unless the key was refused meanwhile or a
                 // later load is kept already
@@ -505,7 +355,7 @@ export function createLoadRunner(parts = {}) {
         } catch (e) {
             try {
                 if (shared.cancelled) {
-                    throw new OperationError("SOURCE_UNAVAILABLE", DEFAULT_TEXT.SOURCE_UNAVAILABLE, errorDetails({ retryable: true }));
+                    throw unavailable();
                 }
                 if (isOwnError(e)) {
                     throw e;

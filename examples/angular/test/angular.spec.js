@@ -1,7 +1,7 @@
 // The Angular example (examples/angular): <pivot-report> in a standalone Angular component, data and the
 // start view bound as properties, pivot-view-change bound with (pivot-view-change), and a file loaded
 // with allow-import in the element's import worker, which the app's build copies as an asset.
-import { test, expect, tableRows } from "../../../tests/browser/fixtures.js";
+import { test, expect, tableRows, toolbar } from "../../../tests/browser/fixtures.js";
 
 test("Angular: the report shows the bound rows, a menu change reaches the app, the page's styles stay outside", async ({ page }) => {
     await page.goto("/");
@@ -43,15 +43,8 @@ test("Angular: allow-import reads a picked CSV file in the element's import work
     await page.goto("/");
     const report = page.locator("pivot-report");
     await expect(report.getByTestId("pivot-table")).toBeVisible();
-    // the Data menu's Load data… and the browser's file chooser, as a person picks a file. The toolbar
-    // moves buttons into More while the report lays out: two frames first, then Data or More decides
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const own = report.getByTestId("data");
-    if (await own.count()) await own.click();
-    else {
-        await report.getByTestId("more").click();
-        await report.getByTestId("more-data").click();
-    }
+    // the Data menu's Load data… and the browser's file chooser, as a person picks a file
+    await toolbar(report, "data");
     await expect(report.getByTestId("data-menu")).toBeVisible();
     // the worker the element starts is a file of the app's own origin, there as JavaScript (without it
     // the report reads on the page, but Firefox and WebKit log the failed worker as a console error,
