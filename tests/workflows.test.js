@@ -514,6 +514,32 @@ test("the release workflow holds the OIDC token only behind the npm environment,
     assert.deepEqual(Object.keys(release.on.push), ["tags"], "release.yml runs on a push of something other than tags");
 });
 
+// The waits, token masking and hardening flags belong to the same helper on both runners (#1518).
+// tests/image-helpers.test.js runs the helper with a stand-in for Docker.
+test("the image test uses the helpers in each step, keeping the different ways of starting the image", () => {
+    const steps = jobOf("image.yml", "test").steps;
+    const source = ". ./docker/image-test.sh";
+    const check = (name, ...calls) => {
+        const lines = commandsOf(steps.find((s) => s.name === name));
+        let at = lines.indexOf(source);
+        assert.ok(at >= 0, `${name} must load ${source}`);
+        for (const call of calls) {
+            at = lines.findIndex((line, i) => i > at && line.includes(call));
+            assert.ok(at >= 0, `${name} is missing or out of order: ${call}`);
+        }
+    };
+    check("First start without any configuration", "run_hardened pk ", "wait_healthy pk", "read_masked token show_admin pk", "docker restart pk", "wait_healthy pk", 'run_read_only "$n"', "wait_healthy r1", "wait_healthy r2", "read_masked raced show_admin r1");
+    check("What a start refuses", "run_read_only pk-ro-out ", "wait_started pk-ro-out", "docker run -d --name pk-layer pivotkit:test", "wait_started pk-layer");
+    check("The viewer page with pivotkit-element's files", "run_hardened pk-viewer ", "before_check 1 viewer_ready", "viewer_ready ||");
+    check("The documentation under /docs", "run_read_only pivotkit --network pk-docs", "before_check 1 started pivotkit", '"docs":"served"', "run_read_only pk-named ", "before_check 1 started pk-named", '"docs":"off"');
+    check("Run it as an operator would, with tokens of your own", "run_hardened pivotkit ", "before_check 2 healthy pivotkit", "docker logs pivotkit", "healthy pivotkit", "read_masked token cat", "read_masked export_token cat");
+    check("The Compose example", 'cd "$work"', "read_masked token docker compose exec -T pivotkit pivotkit-server token show admin");
+    check("Without a network", "run_hardened pk-offline --network none", "before_check 1 started pk-offline", "started pk-offline ||", "read_masked token show_admin pk-offline");
+    for (const step of steps) {
+        for (const line of commandsOf(step)) assert.doesNotMatch(line, /seq 1 30|::add-mask::|--security-opt no-new-privileges/, step.name);
+    }
+});
+
 // The image reaches ghcr only through the job that waits for a maintainer's approval in the "ghcr"
 // environment
 test("the image workflow pushes only behind the ghcr environment", () => {
