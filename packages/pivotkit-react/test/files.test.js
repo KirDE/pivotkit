@@ -48,6 +48,14 @@ test("a file's name gets its format's extension once, in any case of the name (#
     assert.equal(fileNameWith("csv", "csv"), "csv.csv");
 });
 
+test("an export name keeps whole characters at the cut, then trims the end (#1625)", () => {
+    const prefix = "a".repeat(118);
+    assert.equal(fileNameWith(safeFileName(prefix + "b😀more"), "csv"), prefix + "b.csv");
+    assert.equal(safeFileName(prefix + "😀more"), prefix + "😀");
+    assert.equal(safeFileName(prefix + ".😀more"), prefix);
+    assert.equal(safeFileName(prefix + " 😀more"), prefix);
+});
+
 test("a data: URL becomes a Blob without fetch()", async () => {
     const png = dataUrlToBlob("data:image/png;base64,iVBORw0KGgo=");
     assert.equal(png.type, "image/png");

@@ -43,19 +43,20 @@ async function oauth(extra = {}) {
 test("an OAuth caller's identity is its issuer and subject; the client alone is none", async () => {
     const { core, callerFor } = await oauth();
     try {
-        const ana = await callerFor({ sub: "ana" });
-        assert.equal(ana.subject, "ana");
+        // Use the key's own alphabet and a name long enough to avoid a chance match.
+        const subject = "ana-subject-that-never-occurs-by-chance";
+        const ana = await callerFor({ sub: subject });
+        assert.equal(ana.subject, subject);
         assert.equal(ana.issuer, issuer);
-        const again = await callerFor({ sub: "ana", client_id: "another-client", scope: "other" });
+        const again = await callerFor({ sub: subject, client_id: "another-client", scope: "other" });
         const ben = await callerFor({ sub: "ben" });
         assert.match(String(identityKey(ana)), /^[A-Za-z0-9_-]{43}$/);
         assert.equal(identityKey(ana), identityKey(again), "the same person through another client");
         assert.notEqual(identityKey(ana), identityKey(ben));
         // with the client and scopes: a token through a broad client never stands for a restricted one
         assert.notEqual(identityKey(ana, { client: true }), identityKey(again, { client: true }));
-        assert.equal(identityKey(ana, { client: true }), identityKey(await callerFor({ sub: "ana" }), { client: true }));
-        // the key says nothing of the subject
-        assert.ok(!String(identityKey(ana)).includes("ana"));
+        assert.equal(identityKey(ana, { client: true }), identityKey(await callerFor({ sub: subject }), { client: true }));
+        assert.ok(!String(identityKey(ana)).includes(subject));
     } finally {
         core.close();
     }

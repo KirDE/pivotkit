@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, constants, existsSync, mkdirSync, readdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { outputMeans, whyNot } from "../src/context.js";
+import { outputMeans, whyNot } from "../src/output-dir.js";
 import { prune } from "../src/present.js";
 import { makeRoom, outputErrorOf } from "../src/output.js";
 import { callerOf, checkConfig, createContext, present } from "pivotkit-server";

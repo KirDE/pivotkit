@@ -8,8 +8,11 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { encode, normalize } from "pivotkit-core";
 import "../src/deferred.js";
-import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, docsHref, helpLinkOf, helpList, helpMatch, helpNames, helpSections, helpText, helpTopicsOf, onSite, ownCardText, textLang } from "../src/help-topics.js";
+import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, helpNames, helpText } from "../src/help-topics.js";
 import { hostElement, offered, offeredSteps, showPlan } from "../src/help-show.js";
+import { helpTopicsOf, ownCardText, textLang } from "../src/help-own.js";
+import { helpList, helpMatch, helpSections } from "../src/help-search.js";
+import { docsHref, helpLinkOf, onSite } from "../src/help-links.js";
 import { dimHoles, dimPath, placeCard } from "../src/help-place.js";
 import { MENU } from "./helpers.js";
 
@@ -70,7 +73,7 @@ test("a step names each control by the label it shows, in the report's language:
     assert.deepEqual([en.filter, en.topItems, en.sortByValue, en.showAs, en.grandTotal, en.group, en.xlsx, en.optionsFor, en.addToFilters, en.loadData], ["Filter", "Top items", "Sort by value", "Show as", "% of grand total", "Group", "Excel workbook (.xlsx)", "Options for Date", "Add to Filters", "Load data…"]);
     // sorting by a value: the entries of a field's menu, by the value's name (H1 of the review)
     assert.deepEqual([en.sortLargest, en.sortSmallest, en.undoKeys], ["Largest Sum of Units first", "Smallest Sum of Units first", "⌘Z"]);
-    assert.deepEqual([en.tableSettings, en.rowSubtotals, en.collapseAll, en.swap, en.chartSettings, en.valueLabels, en.referenceLines, en.average, en.png, en.aggregation, en.sum, en.format, en.conditional, en.rename, en.addRuleTotal, en.bins, en.csv, en.print, en.startOver, en.reset, en.fullScreen], ["Table settings", "Row subtotals", "Collapse all", "Swap rows and columns", "Chart settings", "Value labels", "Reference lines", "Average", "Chart image (.png)", "Summarize by", "Sum", "Number format", "Highlight", "Name", "Filter by total", "Number ranges", "Table as CSV for Excel (.csv)", "Print or save as PDF…", "Start over", "Reset", "Full screen"]);
+    assert.deepEqual([en.tableSettings, en.rowSubtotals, en.collapseAll, en.swap, en.chartSettings, en.valueLabels, en.referenceLines, en.average, en.png, en.aggregation, en.sum, en.format, en.conditional, en.rename, en.addRuleTotal, en.bins, en.csv, en.csvForExcel, en.csvUnchanged, en.exportChart, en.print, en.startOver, en.reset, en.fullScreen], ["Table settings", "Row subtotals", "Collapse all", "Swap rows and columns", "Chart settings", "Value labels", "Reference lines", "Average", "Chart as image (.png)", "Summarize by", "Sum", "Number format", "Highlight", "Name", "Filter by total", "Number ranges", "CSV (.csv)", "CSV for Excel (.csv)", "CSV, unchanged (.csv)", "Chart", "Print or save as PDF…", "Start over", "Reset", "Full screen"]);
     const de = helpNames(MENU.de, "Datum", "Summe von Menge");
     assert.deepEqual([de.filter, de.topItems, de.optionsFor, de.addToFilters, de.sortLargest, de.undoKeys], ["Filter", "Oberste Einträge", "Optionen für Datum", "Zum Bereich Filter hinzufügen", "Größte Summe von Menge zuerst", "Strg+Z"]);
     assert.equal(helpText(HELP_TOPICS.find((t) => t.id === "percent").steps[2].en, en), "Choose “Show as”, then “% of grand total”.");
@@ -80,8 +83,8 @@ test("a step names each control by the label it shows, in the report's language:
 
 test("German help names a zone after „Bereich“, filled in as the help shows it (#1146; labels.test.js checks every German text)", () => {
     const de = helpNames(MENU.de, "Datum", "Summe von Menge");
-    assert.equal(helpText(HELP_TEXTS.de.noValue, de), "Im Bereich Werte steht noch kein Wert. Füge zuerst einen hinzu.");
-    assert.equal(helpText(HELP_TEXTS.de.noAxis, de), "In den Bereichen Zeilen oder Spalten steht noch kein Feld. Füge zuerst eines hinzu.");
+    assert.equal(helpText(HELP_TEXTS.de.noValue, de), "Im Bereich Werte steht noch kein Wert. Zuerst einen hinzufügen.");
+    assert.equal(helpText(HELP_TEXTS.de.noAxis, de), "In den Bereichen Zeilen oder Spalten steht noch kein Feld. Zuerst eines hinzufügen.");
 });
 
 /** A plan's steps in short: a key, or a selector with its match, and its flags. */
@@ -162,7 +165,10 @@ test("a field the question needs that is in the data, not in Rows or Columns: th
 test("Show me of the toolbar and the result: the button its menu opens from, the other tab first, what is in More now", () => {
     const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
     assert.deepEqual(short(showPlan("export", state(view))), [['[data-testid="export"]', "origin"], ["export-xlsx"]]);
-    assert.deepEqual(["export-csv", "print"].map((id) => short(showPlan(id, state(view))).at(-1)), [["export-csv"], ["export-print"]]);
+    assert.deepEqual(short(showPlan("print", state(view))).at(-1), ["export-print"]);
+    // the two CSVs are in a level of their own; the one CSV of a host without the unchanged one is not
+    assert.deepEqual(short(showPlan("export-csv", state(view))), [['[data-testid="export"]', "origin"], ["topic-csv"], ["export-csv"]]);
+    assert.deepEqual(short(showPlan("export-csv", state(view, { features: { ...FEATURES, unchangedCsv: false } }))), [['[data-testid="export"]', "origin"], ["export-csv"]]);
     // the table shown: the tab Chart first; a chart: its settings at the chart's type, Both's own button
     assert.deepEqual(short(showPlan("chart", state(view))), [["show-chart", "prep"], ['[data-testid="view-settings"]', "origin"], ["chart-types"]]);
     assert.deepEqual(short(showPlan("chart", state(view, { display: "chart" }))), [['[data-testid="view-settings"]', "origin"], ["chart-types"]]);
@@ -173,7 +179,7 @@ test("Show me of the toolbar and the result: the button its menu opens from, the
     assert.deepEqual(short(showPlan("chart-type", chart)).at(-1), ['[data-testid="chart-line"]']);
     assert.deepEqual(short(showPlan("legend", state(view))), [["show-chart", "prep"], ['[data-testid="view-settings"]', "origin"], ["topic-legend"]]);
     assert.deepEqual(short(showPlan("legend", state(view, { display: "both" }))), [['[data-testid="chart-settings"]', "origin"], ["topic-legend"]]);
-    assert.deepEqual(short(showPlan("chart-image", state(view))), [["show-chart", "prep"], ['[data-testid="export"]', "origin"], ["export-png"]]);
+    assert.deepEqual(short(showPlan("chart-image", state(view))), [["show-chart", "prep"], ['[data-testid="export"]', "origin"], ["topic-chart"], ["export-png"]]);
     // the table's settings: the one switch that changes something in this layout
     const rows2 = { rows: ["Region", "Product"], values: [{ field: "Units", agg: "sum" }] };
     assert.deepEqual(short(showPlan("subtotals", state(rows2))).at(-1), ["total-rowSubtotals"]);
@@ -441,6 +447,14 @@ test("helpTopics: an own group named like a built-in one joins it, in either lan
     assert.deepEqual(sections.map((s) => [s.key, ids(s.topics)]), [["fields", ["vpn", "add-field"]]]);
 });
 
+test("helpTopics: custom headings group by the exact English text (#1175)", () => {
+    const topics = helpTopicsOf({
+        builtIn: false,
+        own: [own({ group: { en: "Mine", de: "Meine" } }), own({ id: "lower", group: "mine" }), own({ id: "printer", group: "Mine" })]
+    });
+    assert.deepEqual(helpSections(topics).map((section) => ids(section.topics)), [["vpn", "printer"], ["lower"]]);
+});
+
 test("no built-in question's id is one of the help's own parts: their test ids help-<part> stay apart", () => {
     // every help-<part> the help's code writes as a literal test id
     const src = new URL("../src/", import.meta.url);
@@ -580,6 +594,37 @@ test("the search matches the starts of words, umlauts folded both ways, the shor
     assert.equal(helpMatch("Keyboard shortcuts", "short key", "en"), true);
     assert.equal(helpMatch("Keyboard shortcuts", "cuts", "en"), false);
     assert.equal(helpMatch("Keyboard shortcuts", "", "en"), true);
+});
+
+test("search puts whole words in a question first, then a phrase in the keywords (#1174)", () => {
+    const found = (query, lang = "en") => helpList(HELP_TOPICS, query, lang).sections.flatMap((s) => ids(s.topics));
+    assert.deepEqual(found("share"), ["share", "percent"]);
+    assert.deepEqual(found("data bars"), ["highlight", "value-labels"]);
+    assert.deepEqual(found("DATA-bars"), ["highlight", "value-labels"]);
+    // Prefixes and words in any order still match. Ties keep their order in and across groups.
+    assert.deepEqual(found("data bar"), ["value-labels", "highlight"]);
+    assert.deepEqual(found("bars data"), ["value-labels", "highlight"]);
+    assert.deepEqual(found("value"), ["highlight", "rename", "filter", "sort-value", "value-labels"]);
+    // In German, "teile" is a word in the question about sharing and the start of "Teilergebnisse".
+    assert.deepEqual(found("TEILE", "de"), ["share", "subtotals"]);
+    assert.deepEqual(found("teil", "de"), ["subtotals", "share"]);
+    assert.deepEqual(found("Monat", "de"), ["group-dates", "date-range"]);
+    assert.deepEqual(found("Datenbalken", "de"), ["highlight"]);
+});
+
+test("search keeps the host's headings and questions first and each group together", () => {
+    const topics = helpTopicsOf({ own: [
+        own({ id: "inside", question: "How is my shared report updated?", group: "export" }),
+        own({ id: "team", question: "Which shared reports are mine?", group: { en: "Team", de: "Team" } }),
+        own({ id: "general", question: "Can I share this?" })
+    ] });
+    const results = helpList(topics, "share", "en");
+    assert.deepEqual(results.sections.map((s) => [s.key, ids(s.topics)]), [
+        [":Team", ["team"]],
+        ["general", ["general"]],
+        ["export", ["inside", "share"]],
+        ["values", ["percent"]]
+    ]);
 });
 
 test("an own question's link: its own address, else the host's function, never the pivotkit site or a script", () => {

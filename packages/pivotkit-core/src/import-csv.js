@@ -10,7 +10,7 @@
  * - The header is found below a title block, values are cleaned and typed by import-table.js.
  */
 
-import { ROW_STEP, bytesOf, createTable, fileError, fileName, limitError, readOptions } from "./import-table.js";
+import { ROW_STEP, bytesOf, createAsyncTable, fileError, fileName, limitError, readOptions } from "./import-table.js";
 import { decodeText } from "./import-text.js";
 import { localeDecimal, pause } from "./util.js";
 
@@ -179,12 +179,7 @@ export async function read(file, options) {
     }
     sep ??= detectSeparator(text, start, /\.tsv$/i.test(name) ? "\t" : undefined);
 
-    const table = createTable({
-        file: name,
-        limits: o.limits,
-        locale: o.locale,
-        hints: { decimal: sep === ";" ? "," : localeDecimal(o.locale) }
-    });
+    const table = createAsyncTable(name, o, { decimal: sep === ";" ? "," : localeDecimal(o.locale) });
     table.note("ENCODING", { encoding });
     table.note("SEPARATOR", { separator: sep });
 
