@@ -156,9 +156,9 @@ In the compact layout, the zones start folded, so the table keeps its room. At m
   after a drop.
 - When the report gets lower while a menu or popover is open, the fold waits until it closes. A focus
   in the zones moves to the fold button.
-- The report folds the zones too when they no longer fit its box. It checks after every render and
-  when a part of it changes size. So zones that grow in a box of the same size fold as well: longer
-  texts in another language, more fields in Rows, a font or stylesheet that loads late.
+- The report folds the zones too when they no longer fit its box. It checks when the layout or the
+  size of its parts changes. Zones can grow in a box of the same size with longer texts in another
+  language, more fields in Rows or a font or stylesheet that loads late.
 - The bar after a load and the message that reading a server's rows failed do not count here. They
   stand above the toolbar and go again, and the zones do not fold for them. A report with a `height`
   gives them room from its result, one without grows.
@@ -174,7 +174,7 @@ status line need. What happens then depends on whether the host gives a height:
 
 - **Without `height`** (the report's 640 px default), the report grows past its 640 px, and the page
   scrolls. It does not squeeze the table into a sliver. It sets an inline `min-height` on its root,
-  measured after every render and when its size changes.
+  measured when the layout, a part's size or the result's least height changes.
 - **With `height`** (a number, `"100%"`, any CSS length), the report stays inside that height. It
   folds its zones (above), and the table scrolls inside the result, however small it gets. Nothing is
   cut off: a card of a fixed size, such as a PowerShell Universal card, keeps the whole report.

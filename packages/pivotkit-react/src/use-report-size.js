@@ -107,6 +107,8 @@ function watchSize(el, { fit, checkLow, hold, setSize, setMeasuredShort, setShor
         const how = on ? "addEventListener" : "removeEventListener";
         el[how]("pointerout", retry);
         el[how]("focusout", retry);
+        // A menu can remove its focused button without focusout, then restore focus to the toolbar.
+        el[how]("focusin", retry);
         doc[how]("pointerup", retry);
         doc[how]("pointermove", retry);
     };
@@ -212,7 +214,7 @@ export function useReportSize({ root, main, grow, layer }) {
     const hold = useRef(() => {});
     const holdFold = useCallback(() => hold.current(), []);
     // the report's least height: it grows past a host box too low for it (use-big-result.js)
-    const fit = useFitHeight(root, main, grow, () => checkLow.current());
+    const fit = useFitHeight(root, main, grow, checkLow);
     const big = useBigResult(root);
     useIsoLayoutEffect(() => {
         const el = root.current;

@@ -6,6 +6,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- A change to `--pk-result-least` updates the report's minimum height even in a tall box.
+  The report skips the layout measurement when a host renders it again with no layout change
+  ([#1636](https://github.com/eizedev/pivotkit/issues/1636), [#845](https://github.com/eizedev/pivotkit/issues/845)).
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed
