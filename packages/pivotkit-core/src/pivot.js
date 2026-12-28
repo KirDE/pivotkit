@@ -93,8 +93,9 @@ function columnResolver(encoded, view) {
  * of distinct values grow by.
  */
 function kernelFor(encoded, view, ref, column, cells, { locale, collationLocale }, grow) {
-    const ranks = column ? ranksOf(column, collationLocale, encoded.cache) : null;
-    return aggregatorOf(ref.agg).create(column, cells, ranks, (code) => labelOf(column, column.dict[code], locale), listSeparator(view, encoded, [ref.field ?? null], locale), grow);
+    const aggregator = aggregatorOf(ref.agg);
+    const ranks = column && aggregator.needsRanks ? ranksOf(column, collationLocale, encoded.cache) : null;
+    return aggregator.create(column, cells, ranks, (code) => labelOf(column, column.dict[code], locale), listSeparator(view, encoded, [ref.field ?? null], locale), grow);
 }
 
 /**
