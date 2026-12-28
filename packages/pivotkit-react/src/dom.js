@@ -46,11 +46,12 @@ export const layerOpen = (layer) => Boolean(layer && [...layer.children].some((c
 /** True on a Mac, an iPhone or an iPad, where shortcuts take ⌘. */
 const apple = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-/** How the shortcuts write their modifier key: "⌘" on a Mac, an iPhone or an iPad, else the language's Ctrl key. */
-export const modKey = (ctrl = "Ctrl+") => (apple() ? "⌘" : ctrl);
-
-/** The modifier key as aria-keyshortcuts names it, in every language: "Meta+" where modKey is ⌘, else "Control+". */
-export const ariaModKey = () => (apple() ? "Meta+" : "Control+");
+/**
+ * The modifier as shown and as aria-keyshortcuts names it. Server rendering and hydration agree on
+ * Ctrl until the browser's platform is known.
+ * @returns {[string, string]}
+ */
+export const useModKeys = (ctrl = "Ctrl+") => useSyncExternalStore(staysTheSame, apple, () => false) ? ["⌘", "Meta+"] : [ctrl, "Control+"];
 
 /** Elements that can take the focus (by Tab or not: tabStops says which Tab stops at). */
 export const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";

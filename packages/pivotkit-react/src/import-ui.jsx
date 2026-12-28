@@ -16,7 +16,7 @@ import { createPortal } from "react-dom";
 import { encode } from "pivotkit-core";
 import { IMPORT_TYPES, fileName, retype, shownName, sourceIdOf } from "pivotkit-core/import";
 import { ClearInput } from "./clear-input.jsx";
-import { modKey, useFormName, useModal } from "./dom.js";
+import { useFormName, useModal, useModKeys } from "./dom.js";
 import { Icon } from "./icons.jsx";
 import { errorText, importLabels, markTexts, noteText, textsOf } from "./import-labels.js";
 import { formatsOf, readImport, sheetsOf } from "./import-run.js";
@@ -47,13 +47,6 @@ function sizeText(bytes, locale) {
     }
     return `${n.toLocaleString(locale, { maximumFractionDigits: u === 0 ? 0 : 1 })} ${units[u]}`;
 }
-
-/**
- * The paste key as the whole report writes it: ⌘V on a Mac, else the language's Ctrl key (`ctrlKey`,
- * "Strg+" in German) and V.
- * @param {any} labels
- */
-const pasteKeys = (labels) => `${modKey(labels.ctrlKey)}V`;
 
 /**
  * The Data menu's "Paste data…": a field to paste cells or lines into, and "Show preview". The field
@@ -114,7 +107,8 @@ export function DataPanel({ labels, locale, source, plugins, onPick, onPaste, on
     const t = textsOf(importLabels(labels), source.pasted);
     const where = { lang: labels.lang, locale };
     const [pasting, setPasting] = useState(false);
-    const keys = pasteKeys(labels);
+    const [mod] = useModKeys(labels.ctrlKey);
+    const keys = `${mod}V`;
     if (pasting) {
         return <PasteForm labels={labels} t={t} keys={keys} onPaste={(text, html) => { close(); onPaste(text, html); }} />;
     }
@@ -231,43 +225,72 @@ function pickedTable(base, types, marks) {
 
 /**
  * Which decimal mark a column's numbers are written in, while they fit both (the reader's note
- * DECIMAL_MARK): a question with the note's example above a choice of what it reads as with each
+ * DECIMAL_MARK): a question with the note's example and a choice of what it reads as with each
  * mark (markTexts), such as "1234 (thousands)" and "1 point 234". The question is the select's
  * label, so clicking it focuses the select. A note without the example's two numbers offers no choice.
- * @param {{ name: string, index: number, mark: Record<string, unknown>, t: import("./import-labels.js").ImportTexts,
- *   formName: string, onMark: (mark: string) => void }} props  `mark`: the note's params
+ * @param {{ index: number, mark: Record<string, unknown>, t: import("./import-labels.js").ImportTexts,
+ *   formName: string, onMark: (index: number, mark: string) => void }} props  `mark`: the note's params
  */
-function MarkChoice({ name, index, mark, t, formName, onMark }) {
-    const id = useId();
+function MarkChoice({ index, mark, t, formName, onMark }) {
     const texts = markTexts(mark, t);
     if (!texts) {
         return null;
     }
     // the visible question names the select, the column follows for a screen reader (Label in Name)
     return (
-        <>
-            <label htmlFor={id} className="pk-hint" data-testid={`import-question-${index}`}>
+        <label>
+            <span className="pk-hint" data-testid={`import-question-${index}`}>
                 {texts.question}
-                <span className="pk-sr"> {fill(t.markOf, { column: name })}</span>
-            </label>
-            <select id={id} className="pk-import-mark" name={`${formName}-mark-${index}`} value={texts.decimal} title={texts.title} onChange={(e) => onMark(e.target.value)} data-testid={`import-mark-${index}`}>
+                <span className="pk-sr"> {fill(t.markOf, { column: mark.column })}</span>
+            </span>{" "}
+            <select className="pk-import-mark" name={`${formName}-mark-${index}`} value={texts.decimal} title={texts.title} onChange={(e) => onMark(index, e.target.value)} data-testid={`import-mark-${index}`}>
                 {texts.options.map((o) => (
                     <option key={o.value} value={o.value}>
                         {o.text}
                     </option>
                 ))}
             </select>
-        </>
+        </label>
     );
+}
+
+/**
+ * The columns shown, with one choice per noted number column. Put the choice in the column head
+ * if the preview shows it, otherwise beside the note. Both use the file's column index.
+ * @param {import("pivotkit-core/import").ImportTable | null} table
+ * @param {import("./import-labels.js").ImportTexts} t
+ * @param {string} formName
+ * @param {(index: number, mark: string) => void} onMark
+ */
+function previewColumns(table, t, formName, onMark) {
+    const heads = [];
+    const notes = [];
+    if (table) {
+        const byColumn = new Map();
+        table.notes.forEach(({ code, params }, i) => {
+            if (code === "DECIMAL_MARK") byColumn.set(params.column, i);
+        });
+        table.columns.forEach((name, index) => {
+            const i = byColumn.get(name);
+            if (i === undefined || table.types[index] !== "number") return;
+            const choice = <MarkChoice index={index} mark={table.notes[i].params} t={t} formName={formName} onMark={onMark} />;
+            if (index < PREVIEW_COLUMNS) {
+                heads[index] = choice;
+            } else {
+                notes[i] = <div>{choice}</div>;
+            }
+        });
+    }
+    return { cols: table ? table.columns.slice(0, PREVIEW_COLUMNS) : [], heads, notes };
 }
 
 /**
  * A column's head in the preview: its name, its type, and the decimal mark of its numbers while
  * they fit both (MarkChoice).
- * @param {{ name: string, index: number, type: string, mark: Record<string, unknown> | null, t: import("./import-labels.js").ImportTexts,
- *   formName: string, onType: (type: string) => void, onMark: (mark: string) => void }} props  `mark`: the note's params
+ * @param {{ name: string, index: number, type: string, mark: React.ReactNode, t: import("./import-labels.js").ImportTexts,
+ *   formName: string, onType: (type: string) => void }} props
  */
-function ColumnHead({ name, index, type, mark, t, formName, onType, onMark }) {
+function ColumnHead({ name, index, type, mark, t, formName, onType }) {
     return (
         <th scope="col">
             {name}
@@ -278,7 +301,7 @@ function ColumnHead({ name, index, type, mark, t, formName, onType, onMark }) {
                     </option>
                 ))}
             </select>
-            {mark ? <MarkChoice name={name} index={index} mark={mark} t={t} formName={formName} onMark={onMark} /> : null}
+            {mark}
         </th>
     );
 }
@@ -492,7 +515,7 @@ export function ImportDialog({ job, labels, locale, plugins, worker, limits, tim
         return null;
     }
     const inTop = /** @type {any} */ (top ? { popover: "manual" } : {});
-    const cols = shown ? shown.columns.slice(0, PREVIEW_COLUMNS) : [];
+    const { cols, heads, notes } = previewColumns(shown, t, formName, (i, mark) => setMarks((old) => Object.assign([], old, { [i]: mark })));
     const rows = shown ? Math.min(PREVIEW_ROWS, shown.rowCount) : 0;
     const meta = shown && !reading ? `${plural(t.rows, shown.rowCount, where)} · ${plural(t.columns, shown.columns.length, where)} · ${sizeText(file.size, locale)}` : sizeText(file.size, locale);
     return createPortal(
@@ -553,11 +576,10 @@ export function ImportDialog({ job, labels, locale, plugins, worker, limits, tim
                                                     name={c}
                                                     index={i}
                                                     type={shown.types[i]}
-                                                    mark={shown.types[i] === "number" ? (shown.notes.find((n) => n.code === "DECIMAL_MARK" && n.params.column === c)?.params ?? null) : null}
+                                                    mark={heads[i]}
                                                     t={t}
                                                     formName={formName}
                                                     onType={(type) => setTypes((old) => (old ?? base?.types ?? []).map((ty, k) => (k === i ? /** @type {import("pivotkit-core/import").ImportType} */ (type) : ty)))}
-                                                    onMark={(mark) => setMarks((old) => Object.assign([], old, { [i]: mark }))}
                                                 />
                                             ))}
                                         </tr>
@@ -584,6 +606,7 @@ export function ImportDialog({ job, labels, locale, plugins, worker, limits, tim
                                             {shown.notes.map((n, i) => (
                                                 <li key={i} data-code={n.code}>
                                                     {noteText(n, t, where)}
+                                                    {notes[i]}
                                                 </li>
                                             ))}
                                         </ul>

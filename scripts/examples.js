@@ -15,6 +15,7 @@ import { gzipSync } from "node:zlib";
 import { encode, normalize, toViewFile, viewFileText } from "pivotkit-core";
 import { dataToCsvBytes } from "pivotkit-core/export";
 import { DATASETS, sales } from "../examples/playground/src/data.js";
+import { FACTS } from "../examples/playground/data/labels.js";
 import { unpack } from "../examples/playground/data/sources.js";
 import { isMain } from "./is-main.js";
 
@@ -56,7 +57,7 @@ function viewFile(dataset, presetName, encoded, description) {
 const WEATHER_CREDIT = "Weather data by Open-Meteo.com (https://open-meteo.com/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Contains modified Copernicus Climate Change Service information 2023 (ERA5) and 2019 (ERA5-Land), and ECMWF IFS data.";
 
 /** The attribution and the changes CC BY asks for, written next to the weather files. */
-const WEATHER_SOURCE = `weather.csv: daily weather of 14 cities, 2023-01-01 to 2025-12-31, fetched on {fetched}.
+const WEATHER_SOURCE = `weather.csv: daily weather of ${FACTS.weather.cities}, ${FACTS.weather.start} to ${FACTS.weather.end}, fetched on {fetched}.
 
 Source: Open-Meteo Historical Weather API, https://open-meteo.com/ ("best match": ECMWF IFS, ERA5, ERA5-Land)
 Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
@@ -65,7 +66,7 @@ information 2023 (ERA5) and 2019 (ERA5-Land), and ECMWF IFS data. Neither the Eu
 nor ECMWF is responsible for any use that may be made of the Copernicus information or data it
 contains.
 
-Changes made: the five daily variables of 14 cities in each city's time zone; sunshine converted from
+Changes made: the five daily variables of ${FACTS.weather.cities} in each city's time zone; sunshine converted from
 seconds to hours (one decimal); added: city, country, continent, the meteorological season (swapped
 south of the equator) and "Rain day" (1 for at least 1 mm of rain).
 
@@ -106,12 +107,12 @@ export async function buildExamples() {
     files.set("weather-SOURCE.txt", WEATHER_SOURCE.replace("{fetched}", weather.fetched).replace("{repository}", REPOSITORY));
     entries.push({
         name: "weather",
-        text: `Daily weather of 14 cities, 2023-2025, ${weatherData.length.toLocaleString("en-US")} rows: the mean temperature per city and month`,
+        text: `Daily weather of ${FACTS.weather.cities}, ${FACTS.weather.years}, ${weatherData.length.toLocaleString("en-US")} rows: the mean temperature per city and month`,
         files: ["weather.csv", "weather.pivotkit.json", "weather-SOURCE.txt"],
         data: "weather.csv",
         view: "weather.pivotkit.json",
         about: {
-            "weather.csv": `the data: ${weatherData.length.toLocaleString("en-US")} days of 14 cities, as the playground's Export → Source data writes it`,
+            "weather.csv": `the data: ${weatherData.length.toLocaleString("en-US")} days of ${FACTS.weather.cities}, as the playground's Export → Source data writes it`,
             "weather.pivotkit.json": "a view: How warm is each city, month by month? (the live demo's start)",
             "weather-SOURCE.txt": "where the data comes from and its licence (CC BY 4.0): keep it with the data"
         },

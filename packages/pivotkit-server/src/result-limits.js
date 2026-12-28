@@ -26,8 +26,8 @@ const SHEET_TEXTS = Object.freeze({
  */
 
 /**
- * An OperationError that knows which of core's or report's limits it is about (`exceeded`). Not the
- * request log's `limit`, which names other settings (docs/reference/operations.md).
+ * An OperationError that knows which of core's or report's limits it is about. The worker sends
+ * `exceeded` with its error, so the main thread can both hide the numbers and name the setting.
  * @param {string} code
  * @param {string} message
  * @param {Exceeded} [exceeded]  undefined: an error about no such limit
@@ -45,6 +45,26 @@ export function exceededOf(error) {
         return undefined;
     }
     return error.exceeded ?? (error instanceof OperationError ? undefined : { ...error.details, limit: String(error.details?.limit ?? "") });
+}
+
+/** A server check that knows the setting but has no result size to hide. */
+export const settingError = (limit, message) => Object.assign(new OperationError("LIMIT_EXCEEDED", message), limit ? { limit } : {});
+
+/** Only known settings and the two words in operations.md belong on a request or call line. */
+const LOG_LIMITS = new Set([...Object.keys(LIMITS).map((key) => `limits.${key}`), "compute.memoryMb", "compute.queueMs", "source", "pattern", "mcp.data.rows", "mcp.data.cells", "mcp.data.bytes", "policy.inline.cells", "policy.inline.bytes"]);
+
+/**
+ * The setting a request or call ran into. The rows route names its own limits on the line (records.js).
+ * @param {unknown} error
+ * @returns {string | undefined}
+ */
+export function limitOf(error) {
+    if (!(error instanceof OperationError) || (error.code !== "LIMIT_EXCEEDED" && error.code !== "BUSY")) {
+        return undefined;
+    }
+    const key = exceededOf(error)?.limit;
+    const limit = typeof key === "string" ? `limits.${key}` : /** @type {any} */ (error).limit;
+    return LOG_LIMITS.has(limit) ? limit : undefined;
 }
 
 /**
@@ -72,6 +92,7 @@ export function withoutResultSize(error, policy, { fixedLoad = false } = {}) {
     if (Object.hasOwn(SHEET_TEXTS, limit)) {
         return new OperationError("LIMIT_EXCEEDED", SHEET_TEXTS[/** @type {keyof typeof SHEET_TEXTS} */ (limit)]);
     }
-    const name = Object.hasOwn(LIMITS, limit) ? ` (limits.${limit})` : "";
-    return new OperationError("LIMIT_EXCEEDED", LOAD_LIMITS.has(limit) ? `the source's data is over a limit of the server${name}: ask for less with the source's params, or tell the operator` : `the report is over a limit of the server${name}: filter more or make the view smaller`);
+    const setting = Object.hasOwn(LIMITS, limit) ? `limits.${limit}` : undefined;
+    const name = setting ? ` (${setting})` : "";
+    return settingError(setting, LOAD_LIMITS.has(limit) ? `the source's data is over a limit of the server${name}: ask for less with the source's params, or tell the operator` : `the report is over a limit of the server${name}: filter more or make the view smaller`);
 }

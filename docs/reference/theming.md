@@ -268,6 +268,10 @@ Set a step to change every place that uses it. The zones' tokens (`--pk-section-
 `--pk-add-gap`) default to a step: set one of them to change only that part. A step in `em` grows
 with the text of the part that uses it.
 
+The [HTML report](report.md) takes the same steps from the Export menu or the `tokens` option.
+Its table cells use `--pk-space-2` above and below and `--pk-space-4` on either side on screen.
+On paper they use `--pk-space-1` and `--pk-space-3`.
+
 ```css
 /* a denser report */
 .pk-root {
@@ -306,7 +310,7 @@ These sizes are fixed:
 - Lengths in `em`, `%` or the window's units. They follow the text or the box, not the theme.
 - The widths at which the layout changes (640 px and 400 px of the report's main area): a container query cannot read a token.
 - The empty report's drawing, and the line and grip of the divider between the table and the chart.
-- The HTML report's own spacing, and the size of the chart it draws.
+- The HTML report's 12 mm page margin in print and the size of the chart it draws.
 - The chart's layout on its canvas: the legend's column of 160 px on the right, and the width of
   480 px below which the legend moves under the chart; the room of a legend above or below (at least
   24 or 32 px) and below the title (16 px); the width of a heatmap's slanted column names (120 px)
