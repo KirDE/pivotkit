@@ -89,6 +89,8 @@ nav = [
   ] },
   { "Reference" = [
     { "pivotkit-core" = "reference/core.md" },
+    { "Views and layouts" = "reference/core-views.md" },
+    { "Chart marks and labels" = "reference/core-chart.md" },
     { "pivotkit-react props" = "reference/react.md" },
     { "pivotkit-react layout and menus" = "reference/react-layout.md" },
     { "pivotkit-react help" = "reference/help.md" },
