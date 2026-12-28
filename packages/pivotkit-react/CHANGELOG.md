@@ -6,6 +6,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- A status note stays on screen while it has the keyboard focus or the pointer is over it. Clicking
+  **Undo** or **×** restarts the timers, so later notes go away even if the mouse stays still
+  ([#1340](https://github.com/eizedev/pivotkit/pull/1340), thanks @KirDE).
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed
