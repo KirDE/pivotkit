@@ -6,11 +6,6 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
-### Fixed
-
-- View issues shorten long input values in messages as well as in parameters. A very long
-  field name or format could fill the message ([#904](https://github.com/eizedev/pivotkit/issues/904)).
-
 ## [0.16.1] - 2026-12-27
 
 ### Security
