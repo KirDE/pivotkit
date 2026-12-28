@@ -1,5 +1,5 @@
 /*
- * The menu of "+ Add" in a zone: "Add to Rows" (or the zone's name), a level menu (levels.jsx) with a
+ * The menu of "+ Add" in a zone: "Add to Rows" (or the zone's name), a level menu (level-menu.jsx) with a
  * search and every field of the data with its type. The search finds a field as the field list's does
  * (matchingFields: name, display name, description). A field placed elsewhere shows a mark of its zone;
  * a pick moves it there and the screen reader hears that first ("Moves it from Columns."). A pick that
@@ -15,7 +15,7 @@ import { matchingFields } from "./field-info.js";
 import { FilterBody } from "./filter.jsx";
 import { TYPE_ICON, ZONE_ICON } from "./icons.jsx";
 import { fill } from "./labels.js";
-import { LevelMenu } from "./levels.jsx";
+import { LevelMenu } from "./level-menu.jsx";
 
 /** The other axis of an axis. */
 const OTHER = { rows: "cols", cols: "rows" };

@@ -61,7 +61,7 @@
     --pk-stroke: 1.5px;
     --pk-stroke-thick: 2px;
     /* the report's least height until it is measured; the result's least height, wide and narrow,
-       which the report reads in px (use-big-result.js): it grows to keep it, or folds its zones */
+       which the report reads in px (use-fit-height.js): it grows to keep it, or folds its zones */
     --pk-min-h: 320px;
     --pk-result-least: 240px;
     --pk-result-least-narrow: 280px;
@@ -343,7 +343,7 @@
     flex-direction: column;
     box-sizing: border-box;
     /* until it is measured: then the report sets its own least height inline, what the toolbar, the
-       zones, the tips and the result's least height need (use-big-result.js); a lower host box lets
+       zones, the tips and the result's least height need (use-fit-height.js); a lower host box lets
        it grow, so the page scrolls */
     min-height: var(--pk-min-h);
     /* not clipped: the popovers' layer (.pk-layer) is in the root, and Safari clips a fixed popover
@@ -1561,7 +1561,7 @@
     transform-origin: bottom left;
 }
 
-/* chip menus: in levels (levels.jsx); the level scrolls inside the popover */
+/* chip menus: in levels (level-menu.jsx); the level scrolls inside the popover */
 .pk-chip-menu {
     width: var(--pk-chip-menu-w);
     max-width: min(var(--pk-chip-menu-w), calc(100vw - var(--pk-space-8)));
@@ -1892,7 +1892,7 @@
     min-width: 0;
 }
 
-/* a menu in levels (levels.jsx): the first level a summary, a topic's level in its place */
+/* a menu in levels (level-menu.jsx): the first level a summary, a topic's level in its place */
 .pk-levels {
     display: flex;
     flex: 1 1 auto;
@@ -2981,6 +2981,15 @@
     display: none;
 }
 
+/* The result can be taller than its minimum. Let useFitHeight observe changes of the minimum
+   itself, outside the space one can scroll to. */
+.pk-least {
+    position: absolute;
+    bottom: 100%;
+    height: var(--pk-result-least);
+    visibility: hidden;
+}
+
 .pk-result {
     position: relative;
     display: flex;
@@ -3358,6 +3367,12 @@
     --pk-th-zone-shift: 0px;
     flex-wrap: wrap;
     align-items: center;
+}
+
+/* Under its icon the value's name still loses 0.4em on each side to the fill (#1601).
+   Give it that room back up to the usual 30% cap, so a narrow card keeps the value in view (#1223). */
+.pk-table[data-pk-tight] thead tr:last-child th.pk-colHeader .pk-th-field {
+    --pk-th-extra: clamp(0px, 30cqi - 5.5em, 0.8em);
 }
 
 /* a filled name that sorts: its fill reaches on past its mark as far as the zone's icon stands from

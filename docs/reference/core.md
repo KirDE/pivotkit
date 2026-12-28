@@ -8,7 +8,7 @@ description: Every public function, constant and type of pivotkit-core and its e
 pivotkit-core has six entry points:
 
 - `pivotkit-core`: the engine.
-- `pivotkit-core/export`: XLSX and CSV.
+- `pivotkit-core/export`: XLSX, CSV, TSV and JSON.
 - `pivotkit-core/link`: a view in a link.
 - `pivotkit-core/templates`: a list of templates.
 - `pivotkit-core/import`: reads CSV, JSON and, with plugins, other files ([Loading files](import.md)).
@@ -37,7 +37,7 @@ dictionaries for labels, Float64 for measures. Returns `Encoded`.
 | --- | --- | --- | --- |
 | `types` | `{ [column]: "string"` or `"number"` or `"boolean"` or `"date" }` | detected | The type of a column, by name (case-insensitive). It wins over the `types` of columnar data. |
 | `columns` | `string[]` | all | Only these columns, in this order (case-insensitive). |
-| `timeZone` | `string` | `"UTC"` | The wall clock that `Date` objects, epoch milliseconds and ISO strings with an offset are read in: `"UTC"`, an IANA zone (`"Europe/Berlin"`) or `"local"` (the machine's zone, resolved to its name). See [time zones](../concepts/limits.md#time-zones). |
+| `timeZone` | `string` | `"UTC"` | Read `Date` objects, epoch milliseconds and ISO strings with offsets in UTC, an IANA zone such as `"Europe/Berlin"`, or `"local"` (the machine’s [time zone](../concepts/limits.md#time-zones), resolved to its name). |
 | `inferNumbers` | `boolean` | `false` | Numeric text (`"12"`, `"-3.5"`) makes a number column. |
 | `limits` | `Partial<Limits>` | | `rows` caps the input size. |
 
@@ -161,8 +161,8 @@ A view is the report as JSON. [Views and saved views](../concepts/views.md) desc
 
 | Function | Returns | What |
 | --- | --- | --- |
-| `normalize(view, schema, { limits, itemHints })` | `{ view, issues }` | Resolves names against the schema (or the `Encoded` data) and fixed lists. It drops everything else and reports it as an issue `{ path, message, code, severity, params }` ([Issues](../concepts/views.md#issues-for-developers)). Nothing in a view runs as code. `itemHints(field, code)` returns whether a field's items are looked up in the data for the issue `code` (`itemCase`, `sortNoItems`), by default for every field. Only `true` is a yes. `validate`, `describeView` and `computePivot` take it too. |
-| `validate(view, schema, { limits })` | `{ valid, errors, warnings }` | `errors`: the issues of severity `"error"`, against the same `limits`. `warnings`: the others, including the warnings only a strict check gives. [Issues](../concepts/views.md#issues-for-developers) says which code has which severity. `valid` is true without errors. |
+| `normalize(view, schema, { limits, itemHints })` | `{ view, issues }` | [Check a view](core-views.md#checking-a-view) and drop anything the schema and fixed lists cannot resolve. |
+| `validate(view, schema, { limits })` | `{ valid, errors, warnings }` | [List errors and warnings](core-views.md#checking-a-view), including strict checks. |
 | `migrate(view)` | `{ view, issues }` | Brings a parsed view to `VIEW_VERSION`. A view without `version` is read as version 1 ([Versions](../concepts/views.md#versions)). It refuses a newer version (`view: null`). `normalize` runs it first. |
 | `emptyView()` | `View` | A new, empty report. |
 | `viewFields(view, schema)` | `[{ name, type, derived? }]` | The fields of the data and the view's derived fields (`derived: true`). A derived field's `type` is `"date"` for a grouping by day, and `"number"` for every other unit and for number ranges. |
@@ -185,58 +185,18 @@ pivotkit-core ships it as `pivotkit-core/schema/view-2.json`, and the site publi
 
 ### Describing data and views
 
-Plain, structured summaries for a log, an approver or an LLM that writes or explains views: JSON with
-one short `text` per part, nothing rendered. Values from the data are data; a prompt should mark them as such.
-
-| Function | Returns | What |
-| --- | --- | --- |
-| `describeSource(data, { items })` | `{ rows, fields, text }` | Per field: `name`, `type`, and the `aggregators` and filter types (`filters`) that work on it. Encoded data adds `distinct`, `blanks`, the first `items` and `min`/`max` of numbers and dates (dates as ISO days). `items` holds at most `DESCRIBE_LIMITS.items`, 20, each cut at 80 characters. A schema `{ fields }` or a fields array gives the types only (`rows: null`); each entry of a fields array or a schema's `fields` needs a `name` and a `type` (`string`, `number`, `date`, `boolean` or `null`); the error names the first wrong entry. Rows that are not encoded throw `INVALID_ARGUMENT`, so `encode()` them first. Anything without a list of fields throws `INVALID_ARGUMENT` too: `null`, `{}`, `{ fields: "x" }`, `{ schema: {} }`. Field names in the `text`s and messages are cut at 80 characters, as items are, and lose control, invisible and direction characters. `name` and `items` stay as the data has them. |
-| `describeView(view, schema, { limits, labels, locale })` | object | The view as `normalize` reads it, in parts: `rows`, `cols`, `values` with their names, `filters`, `derived`, `sort` and `display`. Each normalized filter has its `text`: `Region is one of "North", "South" (blanks dropped)`. It adds `valid`, `errors` and `warnings` of `validate`, and `text`, the whole view in one sentence. A part with an error is left out of the parts. The `text` of an invalid view starts with `(invalid: n errors, the parts they name are left out)`. `labels` are the words of the texts, English by default ([`DESCRIBE_LABELS`](#helpers)): German writes `Region ist einer der Werte „North“; „South“, ohne leere Werte`: a list's items by "; " and filters by "; und ", as German numbers have a decimal comma. A key or a table entry that `labels` leaves out stays English, at any depth. `labels` that are not an object, or that hold a key `DESCRIBE_LABELS` does not have or a word of the wrong kind (a number for a text, a text for a table, a `lang` that is no language), throw `INVALID_OPTION`. `locale` writes the numbers of filter values as the locale does, without grouping (`1,5` and `2025` for `de-DE`); without it they are as in JSON. Dates stay ISO days. The `errors` and `warnings` stay English. Field names, value labels, the text values of filters and the column of a sort in the `text`s are cut at 80 characters and lose control, invisible and direction characters, as values from the data are data; the parts keep them as the view and the data have them. A value label of such characters alone gives the value's own words (`sum of Units`). The `message` of an error or warning loses invisible and direction characters too, unlike `validate()`'s; its `params` keep the names as they are. |
+Use [`describeSource` and `describeView`](core-views.md#describing-data-and-views) for a structured
+summary of a data set or a view. Treat any values in the summary as data when building a prompt.
 
 ### A view from field names { #view-from-field-names }
 
-`viewFromLayout` and `suggestLayout` work with field names instead of a view. The command line's
-layout flags and `describe
---suggest`, and the operations' `layout` and `suggest_view`, build with them. Both are pure functions over a
-[description](#describing-data-and-views) of the data. The view they return is raw, so `normalize()`
-or `validate()` it against the data like any view from outside.
-
-```js
-import { describeSource, encode, suggestLayout, validate, viewFromLayout } from "pivotkit-core";
-const data = encode(rows);
-const description = describeSource(data);
-const { layout, picks } = suggestLayout(description);          // a first layout and why each part
-const { view, name, notes } = viewFromLayout({ ...layout, values: [{ field: "Revenue", agg: "average" }] }, description);
-const { valid, errors } = validate(view, data);
-```
-
-| Function | Returns | What |
-| --- | --- | --- |
-| `viewFromLayout(layout, description, { locale })` | `{ view, name, notes }`: `view` is a raw `LayoutView`, and `normalize(view, data).view` is the `View` | `layout`: `{ rows, cols, values: [{ field, agg }], groups: [{ field, by, size }], filters, chart, map }`, every key optional. Names match the description case-insensitively and take its spelling. A grouping takes its field's place on the axes and gets the name the report gives one (`Date by month`, German `Date nach Monat`: `GROUPING_NAMES`). A date on an axis without a grouping is grouped by its span (`dateUnitFor`, note `dateGrouped`). A value without `agg` is summed when its field is a number that is no identifier (`isIdentifierName`), else counted. `chart` shows that chart type. `map` renames the layout's names first, by the rules of `renameFields`, so a mapped number is summed and a mapped date grouped. A grouping of a field the description does not have is left out, so `normalize` names the field itself with the name meant. Names are German for a `de` locale, English for any other. An unknown field, aggregator or unit passes through, so `normalize` names it with "did you mean". `name` says what the view shows (`Sum of Revenue by Region and Date by month`). A layout of another shape throws `INVALID_ARGUMENT`. A layout beyond `LAYOUT_LIMITS` (64 entries per list, 1,024 characters per name) throws `LIMIT_EXCEEDED`. `notes`: `dateGrouped`, `unusedGroup` (a grouping on no axis and in no filter), `unusedMap`. |
-| `suggestLayout(description, { locale })` | `{ layout, picks, notes }` | A first layout. Rows: the first text field that is a category:<br>- its name is not an identifier's name<br>- with counts, it has 2 to 50 values that repeat<br> Columns: the first date, grouped by its span or by its own `by` (a grouping a front end sets where the span is not to be read). Without a date, Columns gets the next category of up to 12 values (`SUGGEST_LIMITS`). Values: the first number that is no identifier, summed. Without one, the count of rows. Without a category the date goes to rows. `picks`: per part its `code` (`category`, `date`, `secondCategory`, `firstNumber`, `countRows`), the field, and `others`, the fields it could have taken. With nothing to group by, it returns the note `noSuggestion`. The rules read types and counts, not meaning: a temperature is summed like revenue. |
-| `renameFields(view, map)` | `{ view, unused }` | Renames every reference to a data field, all at once and case-insensitively: rows, columns, values, filters and their measures, sort and its measure, the groupings' source fields. A grouping's own name stays. Two old names onto one new name would join two fields, and so would a used field renamed to a field the view keeps. Both throw `INVALID_ARGUMENT`. |
-| `dateUnitFor(min, max)` | unit or `null` | The grouping for a span of dates in ms, the latest minus the earliest. 1 Jan to 4 Mar is 62 days. Up to 62 days `day`, up to two years `yearMonth`, up to six `yearQuarter`, longer `year`. `suggestDateUnit` returns the same for a field. |
-| `monthName(month, locale)` | text | The short name of a month, 1 to 12, as the month grouping labels it: Gregorian, in the locale's language, also for a locale of another calendar. `monthName(3, "de-DE")` is "Mär". Another number wraps: 0 is December. |
-| `isIdentifierName(name)` | boolean | Whether a name's last word is ID, Nr, No, Number, Key or `#` (`CustomerId`, `Order No`, `Serial#`). The report's field list and a layout count such a number field instead of summing it. |
-| `groupingName(field, unit, { locale, size })` | text | A grouping's name as the report gives it, from `GROUPING_NAMES` (`en`, `de`). |
+[`suggestLayout` and `viewFromLayout`](core-views.md#view-from-field-names) turn a description and
+field names into a raw view. Pass the result to `normalize` or `validate` before using it.
 
 ### View files
 
-A view file is one JSON document with a view, its name, the data it was made for and the fields it
-uses. pivotkit-react shares it as JSON, as a file and, in its link profile, as a link.
-[View file format](view-file.md) describes the format, its rules and its JSON Schema.
-
-| Function | Returns | What |
-| --- | --- | --- |
-| `toViewFile(view, meta?, { link })` | object | The view file, keys in their canonical order. `meta` has these keys:<br>- `name`<br>- `description`, left out when empty<br>- `createdAt`, a `Date` or ISO text, left out without it<br>- `generator` (`{ name, version }`)<br>- `source` (`{ id, name, params }`), whose `params` are written with an id only ([`source.params`](view-file.md))<br>- `data`, an `Encoded`: with it, `source.fields` lists the fields the view uses with their types<br> `link: true` gives the link profile: format, version, `source.id`, `name` and the view only. It leaves out chart keys at their defaults, see [view file](view-file.md#writing-a-view-file). A view that is no object throws `PivotkitError` `INVALID_ARGUMENT`. |
-| `fromViewFile(input, { data, sourceId })` | `ViewFileRead` | Reads a view file, a bare view or a template `{ name, view }` from its text or parsed object. It never throws. The result: `view` as parsed, not normalized, `null` when it cannot be used. Also `envelope`, `name`, `description`, `createdAt`, `generator` and `source`. `failed`: `"empty"`, `"tooLarge"`, `"notJson"`, `"notView"`, `"newerFormat"`, `"newerView"`. `issues`: what was left out of the envelope. With `data` it adds `compatible` `{ ok, source: "same" \| "other" \| "unknown", missing, changed, needs }`. |
-| `viewFileText(file)` | `string` | The file as JSON with a 2-space indent and a trailing newline. |
-| `viewFileName(name)` | `string` | `"<slug>.pivotkit.json"`: "Revenue by region" gives `revenue-by-region.pivotkit.json`. A name without a letter or digit gives `view.pivotkit.json`. |
-| `withoutExtension(name)` | `string` | A loaded file's name without its extension, for the files made from it: "quarter.csv" gives `quarter`, "報告.csv" gives `報告`. A rule of thumb: a dot and 1 to 8 Latin letters or digits at the end count, so "Q1 v2.5 report" stays as it is. `""` when nothing is left (".csv"). Not for a view's or a source's own name. |
-| `withoutOwnExtension(name, extension)` | `string` | The name without the extension of the format a file is written in, when it ends with it in any case, so a front end that adds the extension writes it once: `("sales.csv", "csv")` gives `sales`, `("sales.csv", "xlsx")` keeps `sales.csv`. `extension` comes without the dot. A name that is only the extension stays. |
-| `sluggable(name)` | `boolean` | Whether a slug of the name, as `viewFileName` makes it, keeps a letter A to Z or a digit once accents are removed: `false` for "報告", whose slug would be the same as every other such name's, so the caller takes a name of its own. |
-| `viewFileFields(view)` | `string[]` | The data's fields a view uses, each once: rows, columns, values, filters, sort. A grouping counts as its source field. |
-| `VIEW_FILE_FORMAT`, `VIEW_FILE_VERSION`, `VIEW_FILE_SCHEMA`, `VIEW_FILE_LIMITS` | | `"pivotkit-view"`, `2` (the version written, while 1 is read too), the schema's address, and `{ text: 1000000, name: 256, description: 2000, fields: 1000 }`. |
+[`toViewFile` and `fromViewFile`](core-views.md#view-files) write and read a view with its name,
+source and fields. See [View file format](view-file.md) for the format and JSON Schema.
 
 ## Pivot
 
@@ -266,12 +226,16 @@ The `PivotResult` has, among others:
 | `issues` | What `normalize` dropped, and a time zone that differs from the data's (`code: "timeZoneMismatch"`). |
 | `locale`, `collationLocale`, `timeZone` | The resolved locales and the data's time zone. |
 | `rows` | The source row indices left after all filters. |
-| `filters` | Per filter of the view, in its order: `{ field, type, kept }`, the source rows left after it. Filters apply in turn: item filters in the view's order, then value filters from the outer level in. So `kept` says what each one took away from the rows before it. It is `null` for a filter whose field is not in the data. |
+| `filters` | One `{ field, type, kept }` per filter in the view’s order. |
 | `rowRoot`, `colRoot`, `rowNodes`, `colNodes` | The key trees and their nodes. |
 | `value(row, col, i)` | The raw aggregate of value `i` at a row and column node. |
 | `display(row, col, i)` | The same after "show values as". |
 | `hasRows(row, col)` | Whether any source row is behind a cell (a blank cell of a combination without data has none). |
 | `label(axis, node, labels?)` | A node's label as the table shows it. |
+
+For each filter, `kept` counts the source rows left after applying it to the previous result. Item
+filters apply in the view’s order, then value filters from the outer level in. If the field is missing
+from the data, `kept` is `null`.
 
 ### `relativeDateRange(unit, count, options?)`
 
@@ -318,10 +282,14 @@ size, and `toGrid` counts it before it allocates anything.
 | `rows` | `GridCell[][]`, header rows first. `null` is a cell covered by a merge. |
 | `headerRows`, `rowHeaderColumns`, `columnCount` | The layout. |
 | `merges` | `{ row, col, rowSpan, colSpan }[]`. |
-| `dataColumns`, `bodyRows` | `dataColumns`: per value column its `colPath`, `valueIndex` and `total`. `bodyRows`: per body row its `rowPath`, `total` and `collapsed`. Without values there is one column per column line (`valueIndex` -1, empty cells under the labels). With no column fields either, there are no columns. |
+| `dataColumns`, `bodyRows` | The paths and totals for each value column and body row. |
 | `formats`, `valueNames`, `conditional` | Per value. A value name that comes again is numbered: "Sum of Units", "Sum of Units (2)". |
 | `showAs` | Per value its "show values as" type, or `null`. |
 | `locale`, `timeZone` | What the texts are formatted in. The exports use them too. |
+
+Each entry in `dataColumns` gives `colPath`, `valueIndex` and `total`. Without values there is one column
+per column line, with `valueIndex` -1 and empty cells under the labels. If there are no column fields
+either, there are no columns. Each entry in `bodyRows` gives `rowPath`, `total` and `collapsed`.
 
 A `GridCell` has these members:
 
@@ -353,14 +321,26 @@ load it with the chart, not with the first load.
 
 | Option | Of | What |
 | --- | --- | --- |
-| `chart` | `toEChartsOption` | `{ type, stacked, horizontal, valueLabels, legend, title, smooth, axisLabels, groupLabels, labelPosition, tooltip, zoom, stackPercent, hidden, referenceLines, colors, tooltipShare }`, over the view's chart ([Charts](../concepts/charts.md)). Each key replaces the view's as a whole. Inside `referenceLines`, a setting you leave out is off. Without `referenceLines`, the view's lines apply. |
+| `chart` | `toEChartsOption` | [Override the view’s chart settings](core-chart.md#chart-options) for this drawing. |
 | `colorMap` | `toEChartsOption` | `{ [name]: colour }`: a fixed colour per series or slice name, without regard to case. Hex, `rgb()`, `hsl()` or a CSS name. The view's `chart.colors` win ([fixed colours](../concepts/charts.md#fixed-colours)). |
-| `theme` | `toEChartsOption` | `ChartTheme`: `colors`, `textColor`, `axisColor`, `gridColor`, `backgroundColor` (default transparent), `fontFamily`, `strongWeight` (the font weight of the title and the group labels, default 600), `titleSize` (the title's font size in px, default 16), `textSize` (the font size of every other text, the axes, the legend and the labels, in px, default 14), `heatmapColors` (low, high), `pieRadius` (inner and outer radius of a pie, default a whole circle, `0%`, `70%`), `donutRadius` (of a donut, default a ring, `42%`, `70%`), `referenceColor` (the reference lines of no series, default `textColor`). |
+| `theme` | `toEChartsOption` | [Colours, typography and radii](#chart-theme) for the chart. |
 | `locale` | `toEChartsOption` | Used when the view names none. Default: the pivot's locale. |
 | `labels`, `limits` | both | `labels`: texts, with the reference lines' names in `referenceLines` and a pie's "Other ({count})" in `otherSlices`. `limits`: `cells` caps the data points. |
 | `separator` | both | Between the parts of a multi-level label, default `" / "`. |
 | `maxCategories` | both | Plots the first categories in the view's order. `toSeries` reports `categoryCount`, the number before the cut. |
 | `series` | `toEChartsOption` | The `toSeries` result of the same result and options, when the caller has it already. |
+
+#### Chart theme { #chart-theme }
+
+`ChartTheme` takes these settings.
+
+- `colors`, `textColor`, `axisColor`, `gridColor` and `backgroundColor` (transparent by default).
+- `fontFamily`, `strongWeight` (600 for titles and group labels), `titleSize` (16 px) and `textSize`
+  (14 px for other text, including axes, legends and labels).
+- `heatmapColors` (low and high) and `referenceColor` for lines without a series (default `textColor`).
+- Inner and outer radii in `pieRadius` (default `0%`, `70%`) and `donutRadius` (default `42%`, `70%`).
+
+#### Series and chart type
 
 `toSeries` gives `categories`, each whole path such as "Asia / Japan". It also gives `categoryLevels`,
 its label per level such as `["Asia", "Japan"]`, and `categoryPaths`, `series` and `totals`.
@@ -425,162 +405,18 @@ A token that is missing or not readable keeps `DEFAULT_THEME`'s value. `CHART_CO
 
 ### The chart's marks: `pivotkit-core/chart` { #chart-marks }
 
-`referenceLines(result, { chart, series, words, locale })` gives the reference lines as numbers, in
-the order a chart draws them: the averages, the trends, the target. Each line has:
-
-- `kind`: `"average"`, `"trend"` or `"target"`.
-- `series`: the series' index in `toSeries`, or `null` for a target or a stack's total.
-- `name`: its word from `words` (`Labels.referenceLines`), "Average" by default.
-- `value` for an average and a target. A trend has `first` and `last` (its categories), `from` and
-  `to` (its values there) and `at(index)`.
-- `format(value)`: writes a value in the series' format.
-
-`chart` is what is drawn (`chartPlan`'s), `series` the `toSeries` result when the caller has it.
-`toEChartsOption` draws them as `markLine`s. A trend's `at(index)` follows the categories' real time.
-
-`extremePoints(result, { chart, series, locale })` gives the high and low points
-(`chart.referenceLines.extremes`): per series, or of a stack's total, the highest first. Each point
-has `kind` (`"max"` or `"min"`), `series` (`null` for a stack's total), `index` (its category),
-`value` and `format(value)`. A series whose values are all the same has none.
-
-`referenceLineChecks(result, { chart, series })` gives `{ average, trend, target, extremes, notes }`:
-`referenceLineRules` with what depends on the numbers. A stack with a part below zero has no
-average, no trend and no high and low points. A target over values in different units is off. `notes` says why, as codes: `"noTotal"`,
-`"percentStack"`, `"negative"`, `"noTime"`, `"byIndex"` and `"mixedUnits"`.
-
-| Name | What |
-| --- | --- |
-| `valueAddsUp(value)` | Whether a view's value adds up across a category's series: an additive aggregator (`CATALOG.additiveAggregators`), shown as itself or as a type of `CATALOG.additiveShowAs`. One that walks an axis must walk the rows. The tooltip's total, a stack's reference lines and pivotkit-react's tip on stacks use it. |
-| `stacksToPercent(chart)` | Whether a view's `chart` is drawn stacked to 100 %: stacked bars or an area with `stackPercent`. |
-| `withShownNames(chart, series)`, `storedName(chart, series, name)` | The names a view stores and the ones the chart shows differ in numbers: `1.5` and a German `1,5`. Every other part of a stored name follows the language. `toSeries()` gives the stored ones as a series' `storedName` and in `storedCategories`. `withShownNames` gives a view's `chart` with `hidden` and `colors` as shown. `storedName` gives the name to store for an entry shown. |
-
-`decorateOption(option, style, options)` puts a report's marks on `toEChartsOption`'s option.
-`style` gives the `--pk-*` tokens through `getPropertyValue`: a computed style or a map. Options:
-
-| Option | What |
-| --- | --- |
-| `width`, `height` | The chart's size in px. The defaults are 800 and 480. |
-| `categoryNames` | The categories' whole names: the tooltip's title where the axis writes them shorter. |
-| `axisLabels` | The view's `chart.axisLabels`. |
-| `tooltipFormatter` | Builds the tooltip's formatter. Leave it out for a chart without a tooltip, such as an SVG. |
-| `readColor`, `parseColor` | `readColor`: `(color) => color \| null`: a heatmap colour as ECharts can mix it. ECharts reads hex, `rgb()`, `hsl()` and some names only, and another form, such as `oklch()`, turns the cells black. An end with `null` takes `DEFAULT_THEME.colorScale`'s colour. `parseColor`: `(color) => [r, g, b, a] \| null`, such as ECharts' `color.parse`: a treemap's tile in a name or `hsl()` is then darkened for its text too. Without it, only hex and `rgb()` tiles are. |
-| `zoom`, `zoomAt`, `timeline`, `touch` | The zoom slider of a chart on a screen. See below. |
-| `pixelOf`, `tileOf` | After a first draw. `pixelOf`: `(value) => px`, a value's height in the drawn chart, such as ECharts' `convertToPixel`: the labels of the reference lines then sit at their lines. `tileOf`: `(index, name) => { width, height } \| null`, the tile of a treemap's item `index` named `name`, such as `drawnTiles(chart)` gives: each label then writes what fits its tile. `drawnTiles` gives `null` for an item it cannot match by name, such as in a tree with children. |
-
-It adds the theme's colours from the tokens, and:
-
-- Bars and pie slices with `--pk-radius-chart` corners in px. A heatmap's cells get three quarters of
-  it. The default is `DEFAULT_THEME.markRadius`, 4.
-- A tooltip with `--pk-radius-card` corners, default 8 px.
-- A bar that lights up alone under the pointer. A line lights up as a whole.
-- 2 px lines.
-- The room around a pie, and room beside it for the labels outside.
-- A pie without a legend whose labels outside have no room: its smallest slices as one slice
-  "Other (n)", last, in `--pk-chart-other`. Its data item lists them in `members`
-  (`{ name, value }`). Every other slice keeps its label.
-- A legend moved below a narrow chart.
-- The category axis laid out for the chart's size (`categoryLabelLayout`: straight, slanted or every
-  n-th, `chart.axisLabels`). The option's `axisEvery` says when every n-th label is written.
-- Room on the right for the values at the end of horizontal bars, fewer value ticks on a narrow axis.
-- A heatmap's row names and numbers where its cells have room. Each number takes the one of
-  `--pk-text` and `--pk-surface` with the higher contrast on its cell if it reaches 4.5:1, else
-  `#000000` or `#ffffff` (`labelColorOn`). A treemap's labels and tiles, the labels cut to their
-  tiles with `tileOf`, as [Charts › Treemap](../use/charts.md#treemap) describes.
-
-pivotkit-react adds its DOM tooltip through `tooltipFormatter`. Its `readColor` turns any colour the
-browser reads into `#rrggbb`. pivotkit-report's keeps the colours ECharts reads. Any other one
-takes the default. It follows the view's `chart.tooltip`
-([Charts](../concepts/charts.md#display-settings-for-the-people-who-use-the-report)). [pivotkit-report](report.md) draws the
-SVG with `decorateOption`. The layout measures the labels at the option's text size
-(`textStyle.fontSize`, the theme's `textSize`).
-
-The entry exports the layout functions and their constants too: `categoryLabelLayout`,
-`categoryLabelWidth`, `columnLabelLayout`, `groupLabelsFit`, `heatmapCellLabels`, `pieLabelRoom`,
-`ringLabelsFit` and `rowLabelInterval`. Those that measure text take its size in px as `fontSize`,
-`DEFAULT_THEME.textSize` by default. They estimate a text's width per character: a whole em for CJK
-and fullwidth characters, 0.7 em for a capital, 0.55 em for the others.
-
-The constants, in px:
-
-| Name | Value | What |
-| --- | --- | --- |
-| `RIGHT_LEGEND_MIN_WIDTH` | 480 | The narrowest chart that keeps a legend on its right. A narrower one gets the legend at the bottom. |
-| `BOTTOM_LEGEND_ROOM` | 32 | The room a legend at the bottom of a chart takes. |
-| `CATEGORY_LABEL_WIDTH` | 120 | The widest category label of bars, lines and areas. A longer one ends in "…". |
-| `SLANTED_LABEL_WIDTH` | 120 | The widest slanted column name of a heatmap. A longer one ends in "…". |
-| `GROUP_LABEL_ROOM` | `{ along: 56, across: 28, width: 420, height: 260 }` | What "auto" group labels need (`groupLabelsFit`). `along`: the room per group under a horizontal axis. `across`: the room per group beside a vertical axis. `width` and `height`: the smallest chart. |
-
-`heatmapCellLabels` and `rowLabelInterval` take an optional last argument `frame`, `{ x, y }`: the
-px of the chart that are not cells, beside them (`x`) and above and below them (`y`). By default it
-is a heatmap of pivotkit-core with straight column names. `categoryLabelLayout` takes `reserved` in
-its box: the px of the height that are neither plot nor category labels.
-
-`zoom` is the view's `chart.zoom`. With it, bars, lines and areas get an ECharts `dataZoom` slider
-when the axis cannot write every label, or always for `"on"`. The layout fits the labels to the
-categories the slider shows first. Without `zoom`, as in an SVG, the chart draws every category. The
-other three options steer the slider:
-
-- `zoomAt`, `{ start, end }`: the slider's window from the last draw, kept on a redraw.
-- `timeline: true`: the categories run along a time line, and the first window shows the latest.
-- `touch: true`: a finger points, and the slider takes `--pk-target-touch`.
-
-The entry imports nothing, so a report's first load does not carry it.
-
-The view's display settings are part of the option:
-
-- A `title`.
-- The legend where `chart.legend` puts it, and room for it.
-- Value labels (`label` of the series). A pie or a donut writes them outside. With
-  `chart.labelPosition` `"inside"`, it writes them on the slices without a label line.
-- `smooth` lines.
-- With `chart.stackPercent`, stacked bars and areas as shares of their stack. Each part is
-  `{ value: share, raw: value }`, and `tooltip.shareFormatter` writes a share in the locale's way.
-- The hidden legend entries of `chart.hidden` as `legend.selected`. Without a legend, the option has
-  one that is not shown.
-- The reference lines (`chart.referenceLines`) as silent `markLine`s, with the value axis's
-  `dataMin` and `dataMax` reaching them. The high and low points as silent `markPoint`s, their labels
-  kept inside the plot and apart by `decorateOption` ([limits](../concepts/charts.md#high-and-low-points)).
-- Fixed colours (`chart.colors`, `colorMap`) as `itemStyle.color` of a series or a slice, and the
-  line's and the fill's colour of a line or an area. `tooltip.shareFormatter` writes a share in the
-  locale's way.
-- A second category axis with the outer field's items, once per group at its middle, with a
-  separator tick where a group starts. It needs `chart.groupLabels` (`"auto"` or `"on"`) and two or
-  more row fields. The UI hides `"auto"` ones in a small chart. `xAxis` or `yAxis` is then a list of
-  two.
+Use [Chart marks and labels](core-chart.md) to draw reference lines, mark high and low points,
+place labels and decorate an ECharts option.
 
 ### Links: `pivotkit-core/link`
 
-A view as a short text for a link and back. It is a separate entry point, so a page that never
-shares does not load fflate. The format is pivotkit's share format: `1.` and the JSON compressed with
-raw DEFLATE, in base64url.
-
-pivotkit-react encodes the [link profile of a view file](view-file.md#the-link-profile)
-(`toViewFile(view, meta, { link: true })`). `decodeViewLink` gives back whatever object was encoded.
-`fromViewFile` reads it, a bare view too. See [Sharing](../concepts/sharing.md).
-
-| Name | What |
-| --- | --- |
-| `encodeViewLink(view)` | The text of a link to a view. Throws `PivotkitError` `LIMIT_EXCEEDED` (`details.limit` `"link"`) when the text would be longer than `LINK_LIMITS.text`. Throws `INVALID_ARGUMENT` for a non-object.<br><small>Returns `string`</small> |
-| `decodeViewLink(text)` | The view of a link text as parsed JSON, or `null` with an issue that says why, its `code` of `LINK_ISSUE_CODES`: `linkEmpty`, `linkTooLong`, `notLink`, `linkDamaged`, `linkTooLarge`, `notView`, `notJson`. Never throws. The view is user input: pass it to `normalize()`.<br><small>Returns `{ view, issues }`</small> |
-| `readViewLink(hash, key?, { allowParams, limits })` | The view of a page's fragment. It decodes the entry of `key` (`#pivot=`, or `#pivot-<key>=` for a report with that key) and reads it as a view file. `src` is the data source it names, `{ id, params }`, or `null` without an id. `id` is the host's opaque name of the data. `params` holds only the parameters the host lists in `allowParams`, none by default, within `limits.srcParams` and `srcParamLength`. It leaves out the others with an issue. `failed`: `"none"` (no entry), `"link"` (the text is no link, `issues` says why), or `fromViewFile`'s. A bad link never throws. A bad `limits` throws `INVALID_OPTION`, link or not. Normalize the view with `outsideLimits()`.<br><small>Returns `{ view, src, name, failed, issues }`</small> |
-| `linkParam(key?)`, `linkFragment(hash, key?)`, `withLinkFragment(url, key, text)` | `linkParam`: the name of a report's entry in the fragment (`"pivot"`, `"pivot-<key>"`). `linkFragment`: its link text in a fragment, or `null`. `withLinkFragment`: a URL with it added, replaced or, with `text` null, removed. The rest of the fragment stays byte for byte. All three are in the main entry too, without fflate. |
-| `LINK_LIMITS` | `{ text: 32000, json: 1000000 }`: the characters of a link text, and the bytes of the view's JSON in UTF-8, written and inflated. The cap holds while inflating: it reads 1 KiB of input at a time and stops at the cap. |
+[`encodeViewLink`, `decodeViewLink` and `readViewLink`](core-views.md#links) share a view in a URL.
+The separate entry point keeps fflate out of pages that never share a view.
 
 ### Templates: `pivotkit-core/templates` { #templates }
 
-Reads a list of named views, such as shared views or a person's own. It also reads the templates an
-OpenAPI document or a JSON Schema carries in the extension `x-pivotkit-views`. The extension is
-pivotkit's own convention, not part of either standard. It is a separate entry point, so a UI loads
-it only where it reads templates (pivotkit-react with its menus). See [Templates and shared
-views](../concepts/templates.md).
-
-| Name | What |
-| --- | --- |
-| `parseTemplates(input)` | Reads a list, or its JSON text, of view files, templates `{ name, view }` and bare views with a `name`, with `fromViewFile`. Never throws. It leaves out an entry with an issue (path `[i]`) when the entry has no name or no usable view, has a newer format or view version, or is no JSON. Names and descriptions are plain text, at most 256 characters, and lose control, bidi and zero-width characters. It caps the text and the number of entries before it reads them (`TEMPLATE_LIMITS`). Entries given as objects count as their JSON. The views are as parsed, not normalized.<br><small>Returns `{ templates: [{ name, view, description?, source? }], issues }`</small> |
-| `templatesFromSchema(doc, { schema })` | The templates of `x-pivotkit-views`, read by `parseTemplates`. It reads them on the schema `schema` names (a schema of `components.schemas` or `definitions`, or a local `$ref`), else on the document's root. It follows only local references, as deep as `SCHEMA_CAPS.depth`, and the list may be one too. It fetches nothing. Without the extension there are no templates and no issue. A document that is no object, or a schema name it lacks, throws `PivotkitError` `INVALID_ARGUMENT`. Issues have the path `x-pivotkit-views[i]`.<br><small>Returns `{ templates, issues }`</small> |
-| `TEMPLATE_LIMITS` | `{ count: 500, text: 5000000 }`: the templates read from one list, and the characters of its JSON. |
-| `TEMPLATES_EXTENSION` | `"x-pivotkit-views"`. |
-
+[`parseTemplates` and `templatesFromSchema`](core-views.md#templates) read named views from a list,
+an OpenAPI document or a JSON Schema. See [Templates and shared views](../concepts/templates.md).
 ### Loading files: `pivotkit-core/import`
 
 A separate entry point whose readers load on demand. It holds:
@@ -597,55 +433,219 @@ See [Loading files](import.md), [Plugins](plugins.md) and [Write a plugin](write
 
 ### Export: `pivotkit-core/export`
 
-| Function | What |
-| --- | --- |
-| `toXlsx(grid, { sheetName, theme, dataAsOf, limits })` | An Excel workbook: typed cells, number formats as in the grid, merged headers (a label over several rows at their top), bold totals, frozen panes, native colour scales and data bars. `sheetName`: default `"Pivot"`, at most 31 characters. `\ / ? * [ ] :` and control characters become spaces. Apostrophes at either end are dropped. `"History"`, which Excel reserves, becomes `"History 1"`. `theme`: `{ colorScale, dataBar }` for conditional formats whose view names no colours, default `DEFAULT_THEME`'s. Colours are `#rgb` or `#rrggbb`, and `colorScale` has two or three colours, low to high. pivotkit-react passes the colours its report resolves from its tokens. `dataAsOf`: when the data is from, `"2026-11-15T08:00:00Z"`, in UTC to the second. Another form throws `INVALID_ARGUMENT`. It is written as the custom document property `DataAsOf`, a date. Without it, there is no document property. The same grid and options give the same bytes on every call: every file in the workbook is dated 1980-01-01, the earliest date a ZIP file holds.<br><small>Returns `Uint8Array`</small> |
-| `isDataAsOf(value)` | Whether a value is a `dataAsOf`: a text in UTC to the second (`"2026-11-15T08:00:00Z"`) that names a time that exists (no 30 February, no hour 25). `toXlsx` and pivotkit-report's `render` take it.<br><small>Returns `boolean`</small> |
-| `toCsv(grid, { separator, repeatLabels, numbers, flatHeader, formulaGuard, limits })` | CSV. `separator`: default `";"` where the grid's locale writes decimals with a comma (de-DE), else `","`. The locale also gives the decimal mark. `repeatLabels`: default `true`, which writes a row label that spans several rows on each of them, so every line stands on its own. `false` writes it once. Numbers keep 15 significant digits, in Latin digits with the decimal mark the locale uses with Latin digits (`ar-EG` writes `.`). `numbers: "shown"` rounds every number to the decimals of its format instead, so a sum of 0.1 and 0.2 values is `9.6`, not `9.59999999999999`. A format without plain decimals (`compact`, `bytes`, a duration) keeps 12 significant digits then. A percent and a "show values as" value are always written as the table shows them, rounded to the decimals of their format. A percent is written in percent with a `%` (`-2.6%`). The XLSX keeps their full precision. `flatHeader: true` writes one header row instead of one per column field: the row fields' names, then each column's labels joined with ` / `, without the value's name when the view has one value. Dates are ISO dates. A year before 0 or after 9999 has its sign and six digits and is guarded like text: `'-000001-01-11`. Text a spreadsheet would run as a formula gets a `'`, also inside a text where another program would start a cell ([the rules](../security.md#exports)). So does a first cell that starts with `sep=`. A first cell that starts with `ID` is quoted, as Excel would take the file for another format. With a byte order mark (`toCsvBytes`) it needs no quotes. In a file of one column, a value that holds a comma, a semicolon, a vertical bar or a tab is quoted, also with `formulaGuard: false`: `"1,5"`. `formulaGuard: false` writes every text as it is, bidi controls included: for a program, not for a spreadsheet, which can run such a text. Any value but `true` and `false` throws `INVALID_ARGUMENT`. A `separator` that is empty or no text, or holds a quote, a line break, `=`, `+`, `-`, `@` or the minus sign `−`, also in full-width form, throws `INVALID_ARGUMENT`. Bidi controls (U+202A to U+202E, U+2066 to U+2069 and the like) are left out.<br><small>Returns `string`</small> |
-| `toCsvBytes(grid, { separator, repeatLabels, numbers, flatHeader, formulaGuard, bom, limits })` | The same as UTF-8 bytes, with a byte order mark so Excel detects the encoding. `bom: false` leaves it out.<br><small>Returns `Uint8Array`</small> |
-| `toTsv(grid, { limits })`, `toTsv(rows, { limits })` | For the clipboard, tab-separated with CRLF line ends. It writes the grid as the table shows it: each cell's display text, headers and totals, a row label repeated on every row it spans. Or it writes rows of display texts, the first being the headers. A spreadsheet takes it as columns when it is pasted, and in the same locale reads the numbers and dates back. A text that starts a formula gets a leading `'`. A formula further inside a text stays as it is ([copies](../security.md#exports)). Bidi controls are left out. It has no `formulaGuard`: a copy is made to be pasted. A cell with a tab, a line break or a quote is quoted.<br><small>Returns `string`</small> |
-| `toJson(grid, { space, numbers, limits })` | The grid's data as JSON text: `{ rowHeaders, columns, rows }`. `rowHeaders`: the names of the row label columns. `columns`: per value column `{ labels, value, total }`: the header texts above it, the value's name, and `total` 0 none, 1 subtotal, 2 grand total. `rows`: per body row `{ labels, total, collapsed, values }`. `labels` repeats a label on every row it spans, with `""` beside a subtotal's label and beside a collapsed group. `collapsed` is true for a collapsed group, whose values are the group's totals. `values` come in the order of `columns`: numbers with 15 significant digits, a "show values as" share as the fraction (0.25 for 25%, the table shows "25%"), dates as ISO dates of their wall clock, text as it is, a blank cell `null`. `space`: indentation, default 2, `0` for one line. `numbers: "shown"` rounds each number to the decimals of its format, a share to those of its percentage.<br><small>Returns `string`</small> |
-| `rowsToCsv(data, indices, { columns, locale, formats, labels, separator, formulaGuard, limits })` | Source rows as CSV: the rows at `indices` of the encoded `data`, a header row with the fields' display names (`labels.fields`), one line per row. `indices` are the positions `cellRows` gives, a drill-down's rows. `columns`: the fields and their order, default every column of the data. Each value appears as a drill-down panel shows it. A number has its field's format (`formats`, a format name per field, matched case-insensitively) or up to 6 decimals. A date is its day, with the time when the column has times. Yes/no are `labels.true` and `labels.false`. The format `text` keeps an identifier as it is. It writes as `toCsv` writes the grid: separator and decimal mark of `locale`, numbers with full precision, dates as ISO dates, the formula guard and `formulaGuard`. Rows x columns count against `limits.cells`. `rowsToCsvBytes` gives the same as UTF-8 bytes, with a byte order mark unless `bom: false`.<br><small>Returns `string`, `rowsToCsvBytes` a `Uint8Array`</small> |
-| `dataToCsv(data, { columns, formulaGuard, spreadsheetLocale, limits })` | The data itself as CSV, to read again (the CLI's `--data`, a script, a spreadsheet). A header with the fields' own names, the names a view uses rather than their display names. Then every row with its values as they are, not formatted. `,` between values and `.` as the decimal mark. `spreadsheetLocale`: a locale whose separator and decimal mark the file has instead, as `toCsv` writes them (`"de-DE"`: `;` and `,`), so that a spreadsheet in that language opens it with a double click. It also puts a blank instead of the `T` between a day and its time. Numbers with every digit JavaScript writes (`1e-7`, `0.30000000000000004`). Dates as ISO text of their wall clock without an offset: `2026-07-03` in a column without clock times, else `2026-07-03T08:15:00`, with milliseconds when they are set. `true` and `false`. A blank is empty. Derived fields are no columns of the data and are never written. Text keeps the formula guard and loses bidi controls, as in `toCsv`, unless `formulaGuard` is `false`. Read back with `readFile` (pivotkit-core/import), it gives the same columns, types and values, with these exceptions. A text with a `'` of the guard keeps it: write the file with `formulaGuard: false` to read it again. A text column whose values all look like numbers, booleans or dates comes back as that type, since a CSV cannot mark them as text. Text with a leading zero, such as `007`, stays text ([types](import.md#types)). `dataToJson` keeps the text, and the CLI reads such a field as the type a view file lists for it. The reader leaves out a row without any value. `columns`: the fields and their order, default every column. A name of no column is left out, and a name given twice is written once. A blank that is the only value of its line is written `""`, so the line keeps its row in any reader (pivotkit's own reader skips a row without any value). Rows x columns count against `limits.cells`.<br><small>Returns `string`</small> |
-| `dataToCsvBytes(data, { columns, formulaGuard, spreadsheetLocale, limits, bom })` | The same as UTF-8 bytes, with a byte order mark. `bom: false` leaves it out.<br><small>Returns `Uint8Array`</small> |
-| `dataToCsvParts(data, { columns, formulaGuard, spreadsheetLocale, limits, bom })` | The bytes of `dataToCsvBytes` in pieces of whole lines, 10,000 lines each, for `new Blob(parts)`. It never holds the text whole, so a large file takes about twice its size in memory while it is made. The whole text first would take about five times.<br><small>Returns `Uint8Array[]`</small> |
-| `dataToJson(data, { columns, limits })` | The data itself as JSON text: an array with one object per row, one row per line. Each field is under its own name, and the values are typed. Numbers, `true`/`false`, and text as it is, without the formula guard, since programs read JSON. Dates are ISO text as in `dataToCsv`. A blank is `null`. These are the data's blanks: `encode` reads empty text as blank. `columns` as in `dataToCsv`. Read back with `readFile`, it gives the same columns, types and values, text that looks like a number included.<br><small>Returns `string`</small> |
-| `scaleColor(colors, t)` | The colour at `t` (0 to 1) of a colour scale of two or three hex colours, as the grid computes a cell's (`style.color`).<br><small>Returns `string`</small> |
-| `exportCounter({ limits })` | For a writer of your own: a function that counts each text you give it and returns it. Over `limits.exportText` in all it throws `LIMIT_EXCEEDED`, as the exports above do.<br><small>Returns `(text: string) => string`</small> |
-| `rowsToXlsx(data, indices, { columns, locale, formats, labels, sheetName, limits })` | Source rows as an Excel workbook. It has a bold, frozen header row. Numbers and dates are typed cells with the number format the panel shows them in, and text is inline strings. `sheetName` as in `toXlsx`.<br><small>Returns `Uint8Array`</small> |
+Import these functions from `pivotkit-core/export`. The [limits](../concepts/limits.md#limits) apply to
+all formats. See [Values](../concepts/values.md#export) for Excel formats and [Security](../security.md#exports)
+for the spreadsheet formula guard.
 
-[Security](../security.md#exports) and [Values](../concepts/values.md#export) describe what the files
-contain and where Excel's number formats cannot follow the grid. [Limits](../concepts/limits.md#limits) bound their size.
+#### `toXlsx(grid, options?)`
+
+Returns a workbook as a `Uint8Array`. It keeps typed cells, number formats, full precision, merged
+headers (labels at the top), bold totals, frozen panes, native colour scales and data bars.
+The same grid and options give the same bytes. Each ZIP entry has the earliest possible date, 1980-01-01.
+
+- `sheetName` defaults to `"Pivot"`. Excel allows 31 characters. The writer replaces `\ / ? * [ ] :` and
+  controls with spaces, drops apostrophes at either end and uses `"History 1"` for the reserved `"History"`.
+- `theme` supplies `colorScale` (two or three colours, low to high) and `dataBar` in `#rgb` or `#rrggbb`
+  where the view gives no colours. It defaults to `DEFAULT_THEME`. React passes the report's colours.
+- `dataAsOf` writes the date of the data to the custom property `DataAsOf`. Omit it to leave the property
+  out. An invalid date throws `INVALID_ARGUMENT`. Use `limits` to set the size limits.
+
+#### `isDataAsOf(value)`
+
+Returns a boolean. Both `toXlsx` and the HTML report take a real UTC time to the second,
+such as `"2026-11-15T08:00:00Z"`. Dates such as 30 February and hours above 23 fail the check.
+
+#### `toCsv(grid, options?)`
+
+Returns CSV text. The grid locale sets the decimal mark and the default `separator` (semicolon for
+a decimal comma, otherwise comma). The writer uses Latin digits and their decimal mark (`.` for `ar-EG`).
+
+- `repeatLabels` defaults to `true` so each line has its row labels. Set it to `false` to write a spanning label once.
+- `flatHeader: true` writes one header row. Row field names come first, then each column's labels joined
+  by ` / `. With one value the writer omits its name. Otherwise each column field has its own header row by default.
+- Numbers keep 15 significant digits. `numbers: "shown"` rounds to the format's decimals, for example
+  `9.6` for `9.59999999999999`. Formats without plain decimals (compact, bytes, durations) then keep 12
+  significant digits. Percentages and "show values as" always use the displayed precision, including `%` for a percentage.
+- Dates use ISO text. A year outside 0 to 9999 takes a sign and six digits and is guarded like text, as in `'-000001-01-11`.
+
+By default the writer drops bidi controls and prefixes formula text with `'`, even inside a value where
+another reader could start a cell. It also guards an initial `sep=` and quotes a first cell starting with
+`ID` unless the file has a byte order mark. In a single column it quotes text containing a comma, semicolon,
+vertical bar or tab even with the guard off.
+
+Use `formulaGuard: false` only for programs that need the original text. A spreadsheet could run it.
+A non-boolean flag throws `INVALID_ARGUMENT`. So does an empty or non-text `separator`, or one containing
+a quote, line break, `=`, `+`, `-`, `@` or `−`, including full-width forms. The options also take `limits`.
+
+#### `toCsvBytes(grid, options?)`
+
+Returns the same CSV as UTF-8 bytes (`Uint8Array`) with a byte order mark for Excel. `bom: false` omits it.
+
+#### `toTsv(gridOrRows, options?)`
+
+Returns clipboard text with tabs and CRLF line ends. Pass a grid to copy the display texts, headers,
+totals and repeated row labels, or pass rows of texts with the headers first. A spreadsheet in the same
+locale can read the numbers and dates. The writer quotes cells containing tabs, line breaks or quotes.
+It removes bidi controls and guards a formula only at the start of a cell. The only option is `limits`.
+
+#### `toJson(grid, options?)`
+
+Returns JSON text with three keys. Options include `limits` and `space` (indentation, default 2, 0 for one line).
+
+- `rowHeaders` names the row label columns.
+- `columns` gives each value column's header texts (`labels`), value name (`value`) and `total`
+  (0 for neither, 1 for subtotal, 2 for grand total).
+- `rows` gives `labels`, `total`, `collapsed` and `values`. Labels repeat down the rows they span.
+  A subtotal or collapsed group has `""` beside its label. A collapsed group's values are its totals.
+
+Values follow column order. Numbers keep 15 significant digits, shares are fractions (0.25 for 25%),
+dates use local wall time in ISO format, text stays text and blanks are `null`. `numbers: "shown"` rounds
+to the format's decimals, using the percentage's precision for shares.
+
+#### `rowsToCsv(data, indices, options?)`
+
+Returns drill-down rows as CSV text. Pass encoded data and the positions from `cellRows`.
+`columns` selects and orders fields, defaulting to all. The header uses `labels.fields`.
+Field names in `formats` match without regard to case. Ordinary numbers keep up to 15 significant digits.
+Dates include the time where the column has times. Booleans use `labels.true` and `labels.false`.
+The `text` format keeps identifiers intact. The same rules as `toCsv` apply to `locale`, `separator`,
+numeric precision, ISO dates and `formulaGuard`. Rows times columns count towards `limits.cells`.
+
+#### `rowsToCsvBytes(data, indices, options?)`
+
+Returns the drill-down CSV as a UTF-8 `Uint8Array`. Set `bom: false` to omit the byte order mark.
+
+#### `rowsToXlsx(data, indices, options?)`
+
+Returns a workbook (`Uint8Array`) with a bold, frozen header, typed numbers and dates in the panel's
+formats and inline strings. Use `columns`, `locale`, `formats`, `labels` and `limits` as for `rowsToCsv`,
+and `sheetName` as for `toXlsx`. Without a format, a number displays up to six decimal places.
+
+#### `dataToCsv(data, options?)`
+
+Returns the source as CSV text with the original field names. It omits derived fields. `columns` sets
+the selection and order, defaulting to all. Unknown names drop out and repeated names appear once.
+Rows times columns count towards `limits.cells`.
+
+The separator is a comma and the decimal mark a point. `spreadsheetLocale` uses that locale's pair
+(semicolon and comma for `de-DE`) and replaces the `T` between day and time with a space.
+Numbers keep all JavaScript digits (`1e-7`, `0.30000000000000004`). Dates use ISO wall time without an
+offset, down to milliseconds when present. A column without clock times gives days only.
+Booleans are `true` and `false`. A blank is empty, quoted as `""` if alone on its line.
+
+To read the CSV back with [`readFile`](import.md#types), allow for these differences.
+
+- A row without values drops out. A column of text resembling numbers, booleans or dates can change
+  type. Leading zeros such as `007` keep it text. The CLI can use the type in a view file.
+- The guard in `toCsv` applies here too. A leading `'` it adds stays in the data. Use `formulaGuard: false`
+  for a program that needs the original text, including bidi controls.
+
+#### `dataToCsvBytes(data, options?)`
+
+Returns the source CSV as a UTF-8 `Uint8Array` with a byte order mark unless `bom: false`.
+
+#### `dataToCsvParts(data, options?)`
+
+Returns those bytes in a `Uint8Array[]` of 10,000-line pieces for `new Blob(parts)`. This uses about
+twice the file size in memory. Building the whole text first would take about five times its size.
+
+#### `dataToJson(data, options?)`
+
+Returns JSON text with one object per line in an array. Names, `columns`, `limits` and dates follow `dataToCsv`.
+Numbers, booleans and text keep their types. There is no formula guard. Blanks are `null` (`encode`
+treats empty text as blank). Reading it back preserves text such as `"123"`.
+
+#### `scaleColor(colors, t)`
+
+Returns the colour string at `t` (0 to 1) on a scale of two or three hex colours, as in a cell's `style.color`.
+
+#### `exportCounter({ limits })`
+
+Returns a function that counts and returns each string passed to it. Once their total exceeds
+`limits.exportText`, it throws `LIMIT_EXCEEDED` like the built-in writers.
 
 ## Helpers
 
 | Name | What |
 | --- | --- |
-| `createHistory(startView, { limit })` | Undo, redo and reset for views: `current`, `canUndo`, `canRedo`, `push(view)`, `undo()`, `redo()`, `reset()`. `push` returns whether the view was a step, and an unchanged view is not one. `reset` goes back to the start view as one step that can be undone. `limit` is the number of steps kept, 100 by default. `Infinity` keeps every step, and a limit that is no number throws `PivotkitError` `INVALID_OPTION`. |
+| `createHistory(startView, { limit })` | [Undo, redo and reset a view](#history). |
 | `formatter(format, { locale })` | A named [format](../concepts/values.md#formats) as a function from a value to text. |
-| `MAX_DATE_MS`, `isDateMs(ms)` | `MAX_DATE_MS`: the most milliseconds from the epoch a `Date` holds either way (`8.64e15`, the years -271821 to 275760). `isDateMs`: whether a value is a number within it. `new Date(ms)` of any other is invalid, and formatting it throws. For a host that builds dates or a `now` of its own. |
-| `numberItemText(value, locale)`, `listSeparator(view, data, fields, locale)` | `numberItemText`: a number item as the report shows it, `1,5` in German. It also takes the text a rule on such items stores, `"1.5"`. `listSeparator`: what stands between items of these fields in a list: `; ` when one holds numbers or number ranges and the locale writes a decimal comma, else `, `. |
+| `MAX_DATE_MS`, `isDateMs(ms)` | [Check a date](#dates-and-lists) before formatting it. |
+| `numberItemText(value, locale)`, `listSeparator(view, data, fields, locale)` | [Show numbers and lists](#dates-and-lists) in the report’s locale. |
 | `isFormat(format)` | Whether a name is a known format. |
-| `CATALOG` | Every name a view accepts, for a UI's menus: `aggregators`, `commonAggregators`, `columnTypes`, `deriveUnits`, `timelineUnits`, `cyclicUnits`, `filterTypes`, `filterFields` (per filter type, the field types it works on), `filterBlanks`, `textOps`, `textOn`, `matchCases`, `matchWhitespace`, `compareOps`, `comparePrecisions`, `topTies`, `relativeUnits`, `relativeDirections`, `relativeMaxCount`, `relativeAnchors`, `formats`, `showAs`, `showAsAlongAxis`, `chartTypes`, `chartValueLabels`, `chartLegends`, `chartAxisLabels`, `chartGroupLabels`, `chartLabelPositions`, `chartTooltips`, `chartZooms`, `additiveAggregators`, `additiveShowAs`, `displayModes`, `conditionalTypes`. |
+| `CATALOG` | [Names for menus](core-views.md#catalog), including the filters for each field type. |
 | `aggregatorsFor(type)` | The aggregators that fit a field type. |
 | `AGGREGATOR_ALIASES` | Other tools' names of aggregators and the ones they mean: `avg` and `mean` are `average`, `cnt` is `count`, `total` is `sum`, `distinct` is `countUnique`, `stddev` is `stdev`. For "did you mean" only: a view never accepts them. |
-| `foldText(text, match?)`, `MATCH_DEFAULTS` | A text folded as text filters compare it. `match` is `{ case: "insensitive" \| "sensitive", whitespace: "collapse" \| "exact" }`, default `MATCH_DEFAULTS` (`insensitive`, `collapse`). `insensitive` lower-cases with `toLowerCase()`, which does not depend on the runtime's locale. `collapse` turns every run of whitespace, a no-break space (U+00A0) among them, into one space and trims the ends. A UI's search over a field's items folds with it, so a search and a text filter agree. |
-| `textKey(value)` | The key to put a value into a `Map` or `Set` with, and to look it up. JavaScript engines may tell texts of more than 16,383 characters apart only slowly there. Such a text gets a longer key, any other value is its own. Keys differ from one page load to the next, so never store them. |
+| `foldText(text, match?)`, `MATCH_DEFAULTS` | [Compare text](#matching-text) as a filter does. |
+| `textKey(value)` | [Use long text as a key](#matching-text) in a `Map` or `Set`. |
 | `COLOR_SCALES` | The colour scales pivotkit-react's value menu offers, low to high, as a view's `conditional.colors`: `blueOrange`, `blueRed` and `redGreen`, each three `#rrggbb` colours. The theme's scale has none. |
-| `closest(name, candidates)` | "Did you mean": the name of `candidates` closest to `name` as `foldText` folds both, else `null`. The edit distance is at most a third of the name's length, at least 1 and at most 3. A swap of two neighbours is one edit. `HINT_LIMITS` (`{ candidates: 1000, length: 64, distance: 3 }`) bounds it, so a hint costs a few thousand steps per name at most. The view's hints, pivotkit-report's template check and pivotkit-cli's options use it. |
+| `closest(name, candidates)` | [Find a similar name](#matching-text), or return `null`. |
 | `DEFAULT_LABELS` | The texts the engine writes (blank, totals, value names, aggregator names, "show as" names), to override per call with `labels`. |
-| `REPORT_LABELS`, `reportLabels(locale)` | The same texts as a report shows them, per language. `en` has yes/no as words and the aggregators' longer names ("Distinct count"). `de` has "Gesamtergebnis" and "Summe von Units". `reportLabels` gives a locale's texts: German for `"de-DE"`, English for any other. pivotkit-react's report and pivotkit-report use them. |
-| `DESCRIBE_LABELS`, `describeLabels(locale, own)` | The words of `describeView`, English and German. `describeLabels` gives a locale's words: German for `"de-DE"`, English for any other. `own` words go over them at any depth; words that name their language (`lang`) go over that language's. `own` that is not an object, or with a key or a word `describeView` refuses, throws `INVALID_ARGUMENT`. The result is a frozen copy. A table of forms by count (`top`, `invalid`, a range's forms) takes every plural category of its `lang` (`few`, `many`). `and` joins the filters in `describeView`'s `text` ("; and ", German "; und "); `filterList` joins a list of the filters alone, as the HTML report's `{{filters}}` does ("; ", German "; und ", as German lists use "; "). `relative` is `{field} is {range}`; each range brings its own preposition (`in the last {count} days`). Both languages name one whole unit of a relative range as the engine keeps it: a range's `current` is the current unit ("today", "heute"), its `adjacent` the unit before or after it ("yesterday", "last year", "im Vorjahr"), and counted from an anchor `anchoredRanges` holds them ("on the day before", "am Tag davor"). Own words in another language that give only a range's `one` and `other` keep these English words for one whole unit: give `current`, `adjacent` and `anchoredRanges` too. pivotkit-report's HTML report uses them for its filters and its summary. |
+| `REPORT_LABELS`, `reportLabels(locale)` | [Choose the report’s texts](#report-text) by locale. |
+| `DESCRIBE_LABELS`, `describeLabels(locale, own)` | [Localise view descriptions](core-views.md#describe-labels) and the HTML summary. |
 | `ROW_COUNT_TEXTS` | The row count in words, English and German, with one form per plural category: `rowsCount` ("8 rows") and `rowsFiltered` ("6 of 8 rows") for when filters leave rows out. pivotkit-react's line under the result and pivotkit-report's HTML report both use them. |
-| `pluralForm(forms, count, lang)`, `PLURAL_CATEGORIES` | The form of a count's words for `count` in the language `lang`, after `Intl.PluralRules`: `forms[category]`, else `forms.other`. `PLURAL_CATEGORIES` lists the categories a count's forms may have. pivotkit-react's labels and pivotkit-report's texts use them. |
+| `pluralForm(forms, count, lang)`, `PLURAL_CATEGORIES` | [Choose a count’s plural form](#report-text). |
 | `numberRepeats(names)` | The names with each one that comes again numbered, case-insensitively: `["Sum of A", "sum of a"]` gives `["Sum of A", "sum of a (2)"]`. The grid, the chart's series and pivotkit-react's chips name a value that is in the view twice this way. |
 | `fieldLabel(field, labels)` | A field's display name from `labels.fields` (matched case-insensitively), else the name. With `labels.fields` the grid's corner headers, the value names, the exports and the chart show display names. The view keeps the field names. |
 | `withFieldLabels(labels, fieldLabels)` | `labels` with a view's own names for fields (`view.fieldLabels`) over `labels.fields`. A host's entry for the same field, in any case, gives way. `toGrid()` and `toSeries()` apply the view's names themselves. |
-| `DEFAULT_THEME` | The defaults for charts and conditional formats. Colours for colour scales and data bars are those of pivotkit-react's light theme: `colorScale` `["#eaf1fb", "#2a78d6"]`, light for low and strong for high, and `dataBar` `"#2a78d6"`. A chart's title has the font weight `strongWeight`, 600, and the size `titleSize`, 16 px. Its other text has `textSize`, 14 px. The corners of its marks are `markRadius`, 4 px, and of its tooltip `cardRadius`, 8 px. It also holds the radius of a pie and of a donut. |
+| `DEFAULT_THEME` | [Chart and conditional format defaults](core-chart.md#default-theme). |
 | `LIMITS` | The [limits](../concepts/limits.md#limits). |
 | `ISSUE_CAP` | `{ perCode: 100, total: 1000 }`: the most issues of one code, and in all, that `normalize` and `validate` list for one view. The warning `tooManyIssues` counts the rest ([Views from outside](../concepts/limits.md#views-from-outside)). |
-| `OUTSIDE_LIMITS`, `outsideLimits(limits)` | `OUTSIDE_LIMITS`: the tighter limits of a view from outside (a link, pasted JSON, an API, an LLM), `{ filters: 50, json: 1000000 }`. `outsideLimits(limits)`: the host's limits with each of these at most its preset value, to pass as `normalize`'s `limits` ([Views from outside](../concepts/limits.md#views-from-outside)). |
-| `PivotkitError` | The error class. `code` is `INVALID_ARGUMENT`, `INVALID_OPTION`, `INVALID_VIEW` (`computePivot` with `strict`, `details.issues`), `LIMIT_EXCEEDED`, `INVALID_FILE`, a file that cannot be read ([Loading files](import.md#errors)), or `INVALID_TEMPLATE`, a print template pivotkit-report refuses ([Print templates](print-template.md)). `details` holds `{ limit, value, max }` for a limit, plus `file` and `what` (what was counted) for a file's limit. It holds `{ reason, file }` for a file that cannot be read. |
+| `OUTSIDE_LIMITS`, `outsideLimits(limits)` | [Limit a view from outside](core-views.md#checking-a-view) before passing it to `normalize`. |
+| `PivotkitError` | [Read the error code and details](#error-details). |
+
+### History
+
+`createHistory` gives `current`, `canUndo`, `canRedo`, `push(view)`, `undo()`, `redo()` and `reset()`.
+`push` returns whether the view added a step. An unchanged view adds none. `reset` returns to the start
+view in one undoable step. `limit` keeps 100 steps by default. `Infinity` keeps all of them. A non-number
+throws `PivotkitError` with code `INVALID_OPTION`.
+
+### Dates and lists
+
+`MAX_DATE_MS` is the furthest a `Date` can go either side of the epoch, 8.64e15 milliseconds (years
+−271821 to 275760). Use `isDateMs` when supplying your own `now`. It checks for a number in that range.
+Outside it, `new Date(ms)` is invalid and formatting the date throws.
+
+`numberItemText` shows a number item or its stored rule text (`"1.5"`) as the report does (`1,5` in
+German). `listSeparator` returns `; ` if a field in the list holds numbers or number ranges and the
+locale uses a decimal comma. Otherwise it returns `, `.
+
+### Matching text
+
+`foldText` takes the same `match` as a text filter. The field’s item search uses it too.
+`MATCH_DEFAULTS` sets `case` to `"insensitive"` (use `toLowerCase()` regardless of locale) and
+`whitespace` to `"collapse"` (replace runs of whitespace, including U+00A0, with one space and trim
+the ends). Use `"sensitive"` and `"exact"` respectively to keep case and whitespace.
+
+For text longer than 16,383 characters, `textKey` gives a longer key to avoid slow comparisons in
+some engines. Every other value is its own key. Use the key for both insertion and lookup. Never
+store it across page loads.
+
+`closest` compares folded names. Its edit distance threshold is a third of the name’s length, bounded
+between 1 and 3. Swapping neighbours counts as one edit. `HINT_LIMITS` caps the work at a few thousand
+steps per name (`{ candidates: 1000, length: 64, distance: 3 }`). Views, pivotkit-report’s template
+check and pivotkit-cli’s options all use these hints.
+
+### Report text
+
+`REPORT_LABELS` holds the words used by pivotkit-react and pivotkit-report. English includes yes and no
+and longer aggregator names such as “Distinct count”. German includes “Gesamtergebnis” and “Summe von
+Units”. `reportLabels` gives German for `de` locales such as `"de-AT"` and English otherwise.
+
+`pluralForm` uses `Intl.PluralRules` for the language and count. It returns `forms[category]`, falling
+back to `forms.other`. `PLURAL_CATEGORIES` lists the possible categories for both reports.
+
+### Error details
+
+A `PivotkitError` has a `code`. Alongside `INVALID_ARGUMENT` and `INVALID_OPTION`, these codes identify
+what failed.
+
+- `INVALID_VIEW` comes from `computePivot` with `strict`. See `details.issues`.
+- `LIMIT_EXCEEDED` gives `{ limit, value, max }` in `details`. A file’s limit adds `file` and `what`
+  (what was counted).
+- `INVALID_FILE` gives `{ reason, file }` for a file that [cannot be read](import.md#errors).
+- `INVALID_TEMPLATE` means pivotkit-report refused a [print template](print-template.md).
 
 ## Types
 

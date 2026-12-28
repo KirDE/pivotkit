@@ -52,6 +52,7 @@ import { Skeleton } from "./skeleton.jsx";
 import { Toasts, useToasts } from "./toasts.jsx";
 import { FormNameContext, activeIn, useFormPrefix } from "./dom.js";
 import { ReportToolbar } from "./report-toolbar.jsx";
+import { stableKey } from "./prop-key.js";
 import { useChartState } from "./use-chart-state.js";
 import { useDismissed } from "./use-dismissed.js";
 import { useDrawer } from "./use-drawer.js";
@@ -263,7 +264,7 @@ function useTipsTable() {
  */
 function WaitingReport({ locale = "en-US", labels: customLabels, theme = "auto", height = 640, className, label, view, defaultView, zones, loadingIndicator, silent = false, slow = null, failed = null }) {
     const root = useRef(/** @type {HTMLDivElement | null} */ (null));
-    const labelsKey = JSON.stringify(customLabels ?? null);
+    const labelsKey = stableKey(customLabels);
     const labels = useMemo(() => resolveLabels(locale, JSON.parse(labelsKey)), [locale, labelsKey]);
     const themeName = useResolvedTheme(theme, root);
     const { size, short } = useSizeClass(root);

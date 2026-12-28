@@ -8,8 +8,11 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { encode, normalize } from "pivotkit-core";
 import "../src/deferred.js";
-import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, docsHref, helpLinkOf, helpList, helpMatch, helpNames, helpSections, helpText, helpTopicsOf, onSite, ownCardText, textLang } from "../src/help-topics.js";
+import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, helpNames, helpText } from "../src/help-topics.js";
 import { hostElement, offered, offeredSteps, showPlan } from "../src/help-show.js";
+import { helpTopicsOf, ownCardText, textLang } from "../src/help-own.js";
+import { helpList, helpMatch, helpSections } from "../src/help-search.js";
+import { docsHref, helpLinkOf, onSite } from "../src/help-links.js";
 import { dimHoles, dimPath, placeCard } from "../src/help-place.js";
 import { MENU } from "./helpers.js";
 
@@ -441,6 +444,14 @@ test("helpTopics: an own group named like a built-in one joins it, in either lan
     assert.deepEqual(sections.map((s) => [s.key, ids(s.topics)]), [["fields", ["vpn", "add-field"]]]);
 });
 
+test("helpTopics: custom headings group by the exact English text (#1175)", () => {
+    const topics = helpTopicsOf({
+        builtIn: false,
+        own: [own({ group: { en: "Mine", de: "Meine" } }), own({ id: "lower", group: "mine" }), own({ id: "printer", group: "Mine" })]
+    });
+    assert.deepEqual(helpSections(topics).map((section) => ids(section.topics)), [["vpn", "printer"], ["lower"]]);
+});
+
 test("no built-in question's id is one of the help's own parts: their test ids help-<part> stay apart", () => {
     // every help-<part> the help's code writes as a literal test id
     const src = new URL("../src/", import.meta.url);
@@ -580,6 +591,37 @@ test("the search matches the starts of words, umlauts folded both ways, the shor
     assert.equal(helpMatch("Keyboard shortcuts", "short key", "en"), true);
     assert.equal(helpMatch("Keyboard shortcuts", "cuts", "en"), false);
     assert.equal(helpMatch("Keyboard shortcuts", "", "en"), true);
+});
+
+test("search puts whole words in a question first, then a phrase in the keywords (#1174)", () => {
+    const found = (query, lang = "en") => helpList(HELP_TOPICS, query, lang).sections.flatMap((s) => ids(s.topics));
+    assert.deepEqual(found("share"), ["share", "percent"]);
+    assert.deepEqual(found("data bars"), ["highlight", "value-labels"]);
+    assert.deepEqual(found("DATA-bars"), ["highlight", "value-labels"]);
+    // Prefixes and words in any order still match. Ties keep their order in and across groups.
+    assert.deepEqual(found("data bar"), ["value-labels", "highlight"]);
+    assert.deepEqual(found("bars data"), ["value-labels", "highlight"]);
+    assert.deepEqual(found("value"), ["highlight", "rename", "filter", "sort-value", "value-labels"]);
+    // In German, "teile" is a word in the question about sharing and the start of "Teilergebnisse".
+    assert.deepEqual(found("TEILE", "de"), ["share", "subtotals"]);
+    assert.deepEqual(found("teil", "de"), ["subtotals", "share"]);
+    assert.deepEqual(found("Monat", "de"), ["group-dates", "date-range"]);
+    assert.deepEqual(found("Datenbalken", "de"), ["highlight"]);
+});
+
+test("search keeps the host's headings and questions first and each group together", () => {
+    const topics = helpTopicsOf({ own: [
+        own({ id: "inside", question: "How is my shared report updated?", group: "export" }),
+        own({ id: "team", question: "Which shared reports are mine?", group: { en: "Team", de: "Team" } }),
+        own({ id: "general", question: "Can I share this?" })
+    ] });
+    const results = helpList(topics, "share", "en");
+    assert.deepEqual(results.sections.map((s) => [s.key, ids(s.topics)]), [
+        [":Team", ["team"]],
+        ["general", ["general"]],
+        ["export", ["inside", "share"]],
+        ["values", ["percent"]]
+    ]);
 });
 
 test("an own question's link: its own address, else the host's function, never the pivotkit site or a script", () => {

@@ -185,6 +185,33 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await expect(deDialog.locator("li[data-code='DECIMAL_MARK']")).toHaveText(fill(importDe.notes.DECIMAL_MARK, { column: "Sales", decimal: ".", example: "1,234" }));
 });
 
+test("the 60th column has its decimal mark in the header, the 61st in its note (#952)", async ({ page }) => {
+    const names = Array.from({ length: 59 }, (_, i) => `Field ${i + 1}`);
+    const text = `${names.join(",")},Units,Sales\n${names.map(() => "x").join(",")},"1,111","1,500"\n`;
+    for (const [lang, t, found, picked] of [["en", importEn, ".", ","], ["de", importDe, ",", "."]]) {
+        await page.goto(`?data=sales&import&lang=${lang}`);
+        await pickThroughMenu(page, page, fileOf("wide.csv", CSV, text));
+        const dialog = page.getByTestId("import-dialog");
+        const table = dialog.getByTestId("import-preview");
+        await expect(table.getByRole("columnheader")).toHaveCount(60);
+        const inHead = table.getByTestId("import-mark-59");
+        await expect(inHead).toHaveValue(found);
+        const notes = dialog.getByTestId("import-notes");
+        const mark = notes.getByRole("combobox", { name: `${fill(t.markQuestion, { example: "1,500" })} ${fill(t.markOf, { column: "Sales" })}` });
+        await expect(mark).toHaveValue(found);
+        await expect(notes.getByRole("combobox")).toHaveCount(1);
+        await inHead.press("Tab");
+        await expect(mark).toBeFocused();
+        await mark.selectOption(picked);
+        await expect(notes).toContainText(fill(t.notes.DECIMAL_MARK, { column: "Sales", decimal: picked, example: "1,500" }));
+        await expect(inHead).toHaveValue(found);
+        await dialog.getByTestId("import-apply").click();
+        await page.getByTestId("field-search").fill("Sales");
+        await drag(page, page.locator('.pk-field[data-field="Sales"]'), page.locator('[data-zone="values"]'));
+        await expect.poll(async () => (await tableRows(page)).at(-1)?.at(-1)).toBe(lang === "en" ? "1.5" : "1.500");
+    }
+});
+
 test("on a phone the decimal mark choice and its question show their whole text, in English and German", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [lang, name] of [["", "Load sales.csv"], ["&lang=de", "sales.csv laden"]]) {

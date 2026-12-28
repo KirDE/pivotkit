@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- An export file name keeps the last whole character that fits within the 120-unit limit
+  ([#1625](https://github.com/eizedev/pivotkit/issues/1625)).
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed

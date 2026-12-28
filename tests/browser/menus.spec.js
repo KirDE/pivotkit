@@ -3,7 +3,18 @@
 // Collapse all only when they change something, the grip of a field, sort, top N and value conditions by a
 // chosen value. Every test fails without its feature.
 import { decodeViewLink, encodeViewLink } from "pivotkit-core/link";
-import { animationsSettled, chipMenu, chips, expect, openLevel, openRules, openSaveAs, openZones, tableRows, test, textOf, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { animationsSettled, chipMenu, chips, expect, openLevel, openRules, openSaveAs, openZones, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+
+const sumOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
+const sumRevenue = sumOf("Revenue");
+const oneOf = textOf("filterSummary", { shown: 1 });
+
+/** The counts a test leaves open depend on the data. Match digits for those, the rest literally. */
+function counts(text, { exact = true } = {}) {
+    const pattern = text.split(/\{(?:shown|total|count|items|kept)\}/).map(RegExp.escape).join("\\d+");
+    return new RegExp(exact ? `^${pattern}$` : pattern);
+}
 
 /**
  * Picks only the given item in an open filter (the popover or a menu's Filter level): "Only" shows on
@@ -35,8 +46,8 @@ test.describe("filters say what they keep", () => {
     test("with no filter the Filter row says All, and its level has nothing to clear or remove", async ({ page }) => {
         const menu = await regionMenu(page);
         // nothing set: "All", no dot
-        await expect(menu.getByTestId("topic-state-filter")).toHaveText("All");
-        await expect(menu.getByTestId("topic-filter")).toHaveAccessibleName("Filter, All");
+        await expect(menu.getByTestId("topic-state-filter")).toHaveText(TEXTS.filterAll);
+        await expect(menu.getByTestId("topic-filter")).toHaveAccessibleName(`${TEXTS.filterTopic}, ${TEXTS.filterAll}`);
         await openLevel(menu, "filter");
         // nothing to clear or remove yet; the rules are folded while the field has none
         await expect(menu.getByTestId("filter-clear-picks")).toBeDisabled();
@@ -48,14 +59,14 @@ test.describe("filters say what they keep", () => {
         const menu = await regionMenu(page);
         await openLevel(menu, "filter");
         await pickOnly(menu, "West");
-        await expect(regionBadge(page)).toHaveText(/^1 of \d+$/);
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(/^1 of \d+ items shown$/);
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText(/^\d+ left out by your picks$/);
-        await expect(menu.getByTestId("section-picks")).toContainText(/1 of \d+ picked/);
+        await expect(regionBadge(page)).toHaveText(counts(oneOf));
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(counts(textOf("summarySome", { shown: 1, noun: TEXTS.nouns.item.other })));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(counts(TEXTS.summaryPicks));
+        await expect(menu.getByTestId("section-picks")).toContainText(counts(textOf("picksState", { picked: 1 }), { exact: false }));
         await menu.getByTestId("level-back").click();
         await expect(menu.getByTestId("topic-filter")).toBeFocused();
-        await expect(menu.getByTestId("topic-state-filter")).toHaveText(/^● 1 of \d+$/);
-        await expect(menu.getByTestId("topic-filter")).toHaveAccessibleName(/^Filter, 1 of \d+, changed$/);
+        await expect(menu.getByTestId("topic-state-filter")).toHaveText(counts(`● ${oneOf}`));
+        await expect(menu.getByTestId("topic-filter")).toHaveAccessibleName(counts(`${TEXTS.filterTopic}, ${oneOf}${TEXTS.sectionChanged}`));
         // the title reads as a control, the state muted
         const [title, state] = await menu.getByTestId("topic-filter").evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el.querySelector(".pk-topic-state")).color]);
         expect(title).not.toBe(state);
@@ -65,11 +76,11 @@ test.describe("filters say what they keep", () => {
         const menu = await regionMenu(page);
         await openLevel(menu, "filter");
         await pickOnly(menu, "West");
-        await expect(regionBadge(page)).toHaveText(/^1 of \d+$/);
+        await expect(regionBadge(page)).toHaveText(counts(oneOf));
         await menu.getByTestId("filter-clear-picks").click();
         await expect(regionBadge(page)).toHaveCount(0);
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(/^All \d+ items shown$/);
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText("Every item is picked, no rules.");
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(counts(textOf("summaryAll", { noun: TEXTS.nouns.item.other })));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(TEXTS.summaryOk);
     });
 
     test("a field in Filters opens the same menu: its Filter level clears the picks", async ({ page }) => {
@@ -96,18 +107,19 @@ test.describe("filters say what they keep", () => {
         await menu.getByTestId("filter-condition-text").fill("an");
         await expect.poll(async () => (await tableRows(page)).length).toBeLessThan(before);
         await menu.getByTestId("level-back").click();
-        await expect(menu.getByTestId("topic-state-filter")).toHaveText("● contains “an”");
+        const rule = `${TEXTS.labelOps.contains} ${textOf("quote", { text: "an" })}`;
+        await expect(menu.getByTestId("topic-state-filter")).toHaveText(`● ${rule}`);
         // the chip says the same words, in its badge, its tooltip and its name
         const ruleBadge = page.locator('[data-zone="rows"] .pk-chip[data-chip="Country"] [data-testid="rule-badge"]');
-        await expect(ruleBadge).toHaveText("contains “an”");
-        await expect(page.getByTestId("chip-menu-Country")).toHaveAttribute("title", "Country, contains “an”");
-        await expect(page.getByTestId("chip-menu-Country")).toHaveAccessibleName("Country, contains “an”");
+        await expect(ruleBadge).toHaveText(rule);
+        await expect(page.getByTestId("chip-menu-Country")).toHaveAttribute("title", `Country, ${rule}`);
+        await expect(page.getByTestId("chip-menu-Country")).toHaveAccessibleName(`Country, ${rule}`);
         await openLevel(menu, "filter");
         // the summary says how many items the rule keeps; the rules are open with it, the others in the list's folded tail
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(/^\d+ of \d+ items shown$/);
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText(/^\d+ left out by the rule$/);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(counts(textOf("summarySome", { noun: TEXTS.nouns.item.other })));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(counts(TEXTS.summaryRules.one));
         await expect(menu.getByTestId("section-rules")).toHaveAttribute("aria-expanded", "true");
-        await expect(menu.getByTestId("rule-result")).toHaveText(/^Keeps \d+ of \d+ items$/);
+        await expect(menu.getByTestId("rule-result")).toHaveText(counts(textOf("ruleKeeps", { noun: TEXTS.nouns.item.other })));
         await expect(menu.getByTestId("filter-condition-text")).toHaveValue("an");
         const filtered = (await tableRows(page)).length;
         await menu.getByTestId("rule-remove").click();
@@ -122,7 +134,7 @@ test.describe("filters say what they keep", () => {
         await page.keyboard.press("Escape");
         await page.getByTestId("undo").click();
         await chipMenu(page, "Country");
-        await expect(page.locator(".pk-chip-menu").getByTestId("topic-state-filter")).toHaveText("● contains “an”");
+        await expect(page.locator(".pk-chip-menu").getByTestId("topic-state-filter")).toHaveText(`● ${rule}`);
     });
 });
 
@@ -147,9 +159,9 @@ test.describe("clearing text fields", () => {
         await expect(name).toHaveValue("Money");
         await expect.poll(() => chips(page, "values")).toEqual(["Money"]);
         await menu.locator(".pk-clear-x").click();
-        await expect.poll(() => chips(page, "values")).toEqual(["Sum of Revenue"]);
+        await expect.poll(() => chips(page, "values")).toEqual([sumRevenue]);
         await expect(name).toHaveValue("");
-        await expect(name).toHaveAttribute("placeholder", "Sum of Revenue");
+        await expect(name).toHaveAttribute("placeholder", sumRevenue);
         await expect(name).toBeFocused();
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
@@ -227,14 +239,14 @@ test("a long text pasted into the field search: the search field and its no-matc
 test.describe("the field list's menu", () => {
     test("Add to Filters opens the field's filter: Cancel places nothing, Apply places it with the choice, and it keeps the filter on Rows", async ({ page }) => {
         await page.goto("?data=sales");
-        const addToFilters = page.getByRole("menuitem", { name: "Add to Filters" });
+        const addToFilters = page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.filters }) });
         await page.getByTestId("field-menu-Product").click();
         // one entry: no second one that also filters (#157)
-        await expect(page.getByRole("menuitem", { name: /^Filter/ })).toHaveCount(0);
+        await expect(page.getByRole("menuitem", { name: new RegExp(`^${RegExp.escape(TEXTS.filterTopic)}`) })).toHaveCount(0);
         await addToFilters.click();
-        await expect(page.locator(".pk-filter-popover h3")).toHaveText("Filter Product");
+        await expect(page.locator(".pk-filter-popover h3")).toHaveText(textOf("filterTitle", { field: "Product" }));
         // Cancel changes nothing
-        await page.locator(".pk-filter-popover").getByRole("button", { name: "Cancel" }).click();
+        await page.locator(".pk-filter-popover").getByRole("button", { name: TEXTS.cancel }).click();
         await expect(page.locator(".pk-filter-popover")).toHaveCount(0);
         expect(await chips(page, "filters")).toEqual([]);
         await page.getByTestId("field-menu-Product").click();
@@ -243,21 +255,21 @@ test.describe("the field list's menu", () => {
         await onlyValue(page, first);
         await expect.poll(() => chips(page, "filters")).toEqual(["Product"]);
         // the chip in Filters names the one product it keeps (#1299)
-        await expect(page.getByTestId("chip-menu-Product")).toHaveText(`Product: ${first.trim()}`);
+        await expect(page.getByTestId("chip-menu-Product")).toHaveText(textOf("filterKept", { field: "Product", items: first.trim() }));
         // moved to Rows, it keeps the filter: one product row per region
         await page.locator('.pk-field[data-field="Product"] .pk-field-name').click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country", "Product"]);
         await chipMenu(page, "Product");
-        await expect(page.locator(".pk-chip-menu").getByTestId("topic-state-filter")).toHaveText(/^● 1 of \d+$/);
+        await expect(page.locator(".pk-chip-menu").getByTestId("topic-state-filter")).toHaveText(counts(`● ${oneOf}`));
     });
 
     test("Add to Filters of a field on Rows opens its filter there: Cancel keeps it on Rows, Apply moves it with the choice", async ({ page }) => {
         await page.goto("?data=sales");
-        const addToFilters = page.getByRole("menuitem", { name: "Add to Filters" });
+        const addToFilters = page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.filters }) });
         await page.getByTestId("field-menu-Region").click();
         await addToFilters.click();
-        await expect(page.locator(".pk-filter-popover h3")).toHaveText("Filter Region");
-        await page.locator(".pk-filter-popover").getByRole("button", { name: "Cancel" }).click();
+        await expect(page.locator(".pk-filter-popover h3")).toHaveText(textOf("filterTitle", { field: "Region" }));
+        await page.locator(".pk-filter-popover").getByRole("button", { name: TEXTS.cancel }).click();
         expect(await chips(page, "rows")).toEqual(["Region", "Country"]);
         expect(await chips(page, "filters")).toEqual([]);
         await page.getByTestId("field-menu-Region").click();
@@ -267,23 +279,23 @@ test.describe("the field list's menu", () => {
         await expect.poll(() => chips(page, "filters")).toEqual(["Region"]);
         expect(await chips(page, "rows")).toEqual(["Country"]);
         // the chip in Filters names the one region it keeps (#1299)
-        await expect(page.getByTestId("chip-menu-Region")).toHaveText(`Region: ${region}`);
+        await expect(page.getByTestId("chip-menu-Region")).toHaveText(textOf("filterKept", { field: "Region", items: region }));
         // in Filters already: the entry opens its filter with the choice made, and Cancel keeps it
         await page.getByTestId("field-menu-Region").click();
         await addToFilters.click();
-        await expect(page.locator(".pk-filter-popover").getByText(/^1 selected$/)).toBeVisible();
-        await page.locator(".pk-filter-popover").getByRole("button", { name: "Cancel" }).click();
+        await expect(page.locator(".pk-filter-popover").getByText(new RegExp(`^${RegExp.escape(textOf("selected", { count: 1 }))}$`))).toBeVisible();
+        await page.locator(".pk-filter-popover").getByRole("button", { name: TEXTS.cancel }).click();
         expect(await chips(page, "filters")).toEqual(["Region"]);
-        await expect(page.getByTestId("chip-menu-Region")).toHaveText(`Region: ${region}`);
+        await expect(page.getByTestId("chip-menu-Region")).toHaveText(textOf("filterKept", { field: "Region", items: region }));
     });
 
     test("the grip says it is dragged, and a click on it opens the field's menu", async ({ page }) => {
         await page.goto("?data=sales");
         const grip = page.locator('.pk-field[data-field="Product"] .pk-handle');
-        await expect(grip).toHaveAttribute("title", "Drag into a zone");
+        await expect(grip).toHaveAttribute("title", TEXTS.dragIntoZone);
         await grip.click();
-        await expect(page.getByRole("menuitem", { name: "Add to Columns" })).toBeVisible();
-        await expect(page.getByRole("menuitem", { name: "Add to Filters" })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.cols }) })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.filters }) })).toBeVisible();
     });
 });
 
@@ -292,9 +304,9 @@ test.describe("menus explain themselves", () => {
         await page.goto("?data=sales");
         await page.getByTestId("chip-menu-Sum of Revenue").click();
         // a head row of its own: the value's name and its i
-        await expect(page.locator(".pk-chip-menu").getByTestId("menu-head")).toHaveText("Sum of Revenue");
+        await expect(page.locator(".pk-chip-menu").getByTestId("menu-head")).toHaveText(sumRevenue);
         const info = page.locator(".pk-chip-menu").getByTestId("menu-info");
-        await expect(info).toHaveAccessibleName("About Sum of Revenue");
+        await expect(info).toHaveAccessibleName(textOf("aboutField", { field: sumRevenue }));
         await expect(info).toHaveAccessibleDescription(/move a field to Filters/);
         await info.click();
         await expect(page.locator(".pk-info-pop")).toContainText("move a field to Filters");
@@ -309,7 +321,7 @@ test.describe("menus explain themselves", () => {
         await page.getByTestId("chip-menu-Sum of Revenue").click();
         await expect(page.getByTestId("topic-summarize")).toBeVisible();
         // the name stays as the menu's head; with nothing to explain it has no i
-        await expect(page.locator(".pk-chip-menu").getByTestId("menu-head")).toHaveText("Sum of Revenue");
+        await expect(page.locator(".pk-chip-menu").getByTestId("menu-head")).toHaveText(sumRevenue);
         await expect(page.locator(".pk-chip-menu").getByTestId("menu-info")).toHaveCount(0);
     });
 
@@ -317,18 +329,18 @@ test.describe("menus explain themselves", () => {
         await page.goto("?data=sales");
         await toolbar(page, "table-settings");
         await expect(page.getByTestId("expand-all")).toBeDisabled();
-        await expect(page.getByTestId("expand-all")).toContainText("Nothing is collapsed.");
+        await expect(page.getByTestId("expand-all")).toContainText(TEXTS.expandNothing);
         await page.getByTestId("collapse-all").click();
-        await expect(page.locator(".pk-toasts")).toContainText(/\d+ groups collapsed/);
+        await expect(page.locator(".pk-toasts")).toContainText(counts(TEXTS.groupsCollapsed.other, { exact: false }));
         await toolbar(page, "table-settings");
         await expect(page.getByTestId("collapse-all")).toBeDisabled();
-        await expect(page.getByTestId("collapse-all")).toContainText("Every group is collapsed already.");
+        await expect(page.getByTestId("collapse-all")).toContainText(TEXTS.collapseAllDone);
         await page.getByTestId("expand-all").click();
-        await expect(page.locator(".pk-toasts")).toContainText(/\d+ groups expanded/);
+        await expect(page.locator(".pk-toasts")).toContainText(counts(TEXTS.groupsExpanded.other, { exact: false }));
         // one field in Rows: nothing to collapse
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await toolbar(page, "table-settings");
-        await expect(page.getByTestId("collapse-all")).toContainText("Needs two or more fields in Rows.");
+        await expect(page.getByTestId("collapse-all")).toContainText(TEXTS.collapseNeedsRows);
     });
 });
 
@@ -337,7 +349,7 @@ test("a total that would change nothing is off and says why, in English and in G
     await page.goto("?data=sales");
     await toolbar(page, "table-settings");
     await expect(page.getByTestId("total-colSubtotals")).toBeDisabled();
-    await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText("Needs two or more fields in Columns.");
+    await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText(TEXTS.needsColFields);
     await page.goto("?data=sales&lang=de");
     await toolbar(page, "table-settings");
     await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText("Braucht zwei oder mehr Felder im Bereich Spalten.");
@@ -351,11 +363,11 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         for (const field of ["Region", "Units", "Revenue"]) {
             await page.locator(`.pk-field[data-field="${field}"] .pk-field-name`).click();
         }
-        await expect.poll(() => chips(page, "values")).toEqual(["Sum of Units", "Sum of Revenue"]);
+        await expect.poll(() => chips(page, "values")).toEqual([sumOf("Units"), sumRevenue]);
     }
     const number = (text) => Number(text.replace(/[^\d.-]/g, ""));
     async function regionRows(page) {
-        return (await tableRows(page)).filter((r) => r[0] !== "Grand Total").map((r) => [r[0], number(r[1]), number(r[2])]);
+        return (await tableRows(page)).filter((r) => r[0] !== TEXTS.core.grandTotal).map((r) => [r[0], number(r[1]), number(r[2])]);
     }
     /** twoValues, then the region rows, the row with the least revenue, and a limit just above it. */
     async function leastRevenue(page) {
@@ -371,18 +383,20 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         const menu = page.locator(".pk-chip-menu");
         // two values: their sorts are a level of their own
         await openLevel(menu, "sortValue");
-        await expect(menu.getByTestId("level-title")).toHaveText("Region › Sort by value");
-        await expect(menu.getByTestId("sort-value-desc-0")).toHaveText("Largest Sum of Units first");
-        await expect(menu.getByTestId("sort-value-desc-1")).toHaveText("Largest Sum of Revenue first");
-        await expect(menu.getByTestId("sort-value-asc-1")).toHaveText("Smallest Sum of Revenue first");
+        await expect(menu.getByTestId("level-title")).toHaveText(textOf("levelTitle", { name: "Region", topic: TEXTS.sortByValue }));
+        await expect(menu.getByTestId("sort-value-desc-0")).toHaveText(textOf("sortValueDesc", { value: sumOf("Units") }));
+        await expect(menu.getByTestId("sort-value-desc-1")).toHaveText(textOf("sortValueDesc", { value: sumRevenue }));
+        const smallest = textOf("sortValueAsc", { value: sumRevenue });
+        await expect(menu.getByTestId("sort-value-asc-1")).toHaveText(smallest);
         await menu.getByTestId("sort-value-asc-1").click();
-        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName("Region, sorted smallest Sum of Revenue first");
+        const order = textOf("stateValueAsc", { value: sumRevenue });
+        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(`Region, ${textOf("stateSorted", { order })}`);
         const rows = await regionRows(page);
         const revenues = rows.map((r) => r[2]);
         expect(revenues).toEqual([...revenues].sort((a, b) => a - b));
         // back on the first level, the row names the sort; the level marks the value it sorts by
         await expect(menu.getByTestId("topic-sortValue")).toBeFocused();
-        await expect(menu.getByTestId("topic-state-sortValue")).toHaveText("● Smallest Sum of Revenue first");
+        await expect(menu.getByTestId("topic-state-sortValue")).toHaveText(`● ${smallest}`);
         await expect(menu.getByTestId("sort-label-asc")).toHaveAttribute("aria-checked", "false");
         await openLevel(menu, "sortValue");
         await expect(menu.getByTestId("sort-value-asc-1")).toHaveAttribute("aria-checked", "true");
@@ -399,14 +413,14 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await openLevel(menu, "top");
         await expect(menu.getByTestId("top-off")).toBeChecked();
         await expect(menu.getByTestId("top-by")).toHaveValue("0");
-        await menu.getByTestId("top-by").selectOption({ label: "Sum of Revenue" });
+        await menu.getByTestId("top-by").selectOption({ label: sumRevenue });
         await menu.getByTestId("top-own").check();
         await menu.getByTestId("top-bottom").click();
         await menu.getByTestId("top-count").fill("1");
         await menu.getByTestId("top-count").press("Enter");
         await expect.poll(async () => (await regionRows(page)).map((r) => r[0])).toEqual([least]);
         await menu.getByTestId("level-back").click();
-        await expect(menu.getByTestId("topic-state-top")).toHaveText("● Bottom 1 by Sum of Revenue");
+        await expect(menu.getByTestId("topic-state-top")).toHaveText(`● ${textOf("bottomBadge", { count: 1 })} ${textOf("by", { value: sumRevenue })}`);
         await openLevel(menu, "top");
         await expect(menu.getByTestId("top-by")).toHaveValue("1");
         await expect(menu.getByTestId("top-own")).toBeChecked();
@@ -416,6 +430,9 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await menu.getByTestId("top-off").check();
         await expect.poll(async () => (await regionRows(page)).length).toBe(rows.length);
     });
+
+    const compareRevenue = (op, number) => fill(TEXTS.valueConditions.compare, { value: sumRevenue, op, number });
+    const betweenRevenue = (to) => fill(TEXTS.valueConditions.between, { value: sumRevenue, from: 0, to });
 
     /**
      * Region's Filter level with a rule on the total: Sum of Revenue > a limit just above the least
@@ -428,14 +445,14 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         const menu = page.locator(".pk-chip-menu");
         await openRules(menu);
         await menu.getByTestId("rule-add-total").click();
-        await menu.getByTestId("value-filter-by").selectOption({ label: "Sum of Revenue" });
+        await menu.getByTestId("value-filter-by").selectOption({ label: sumRevenue });
         await menu.getByTestId("value-filter-number").fill(String(limit));
         const badge = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] [data-testid="condition-badge"]');
-        await expect(badge).toHaveText(`Sum of Revenue > ${shown}`);
+        await expect(badge).toHaveText(compareRevenue(">", shown));
         if (between) {
             await menu.getByTestId("value-filter-op").selectOption("between");
             await menu.getByTestId("value-filter-number2").fill("0");
-            await expect(badge).toHaveText(`Sum of Revenue between 0 and ${shown}`);
+            await expect(badge).toHaveText(betweenRevenue(shown));
         }
         return { menu, badge, rows, least, shown };
     }
@@ -447,12 +464,12 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         // a rule on the total: a sentence of the value, its comparison and a number
         await openRules(menu);
         await menu.getByTestId("rule-add-total").click();
-        await expect(menu.getByTestId("rules")).toContainText("Keep the items for which all of these are true:");
+        await expect(menu.getByTestId("rules")).toContainText(textOf("rulesKeep", { noun: TEXTS.nouns.item.other }));
         await expect(menu.getByTestId("value-filter-op")).toBeFocused();
-        await menu.getByTestId("value-filter-by").selectOption({ label: "Sum of Revenue" });
+        await menu.getByTestId("value-filter-by").selectOption({ label: sumRevenue });
         await expect(menu.getByTestId("value-filter-op")).toHaveValue(">");
         await menu.getByTestId("value-filter-number").fill("1000,5");
-        await expect(menu.getByTestId("value-filter-number-problem")).toHaveText("Enter a number, such as 1,234.5.");
+        await expect(menu.getByTestId("value-filter-number-problem")).toHaveText(textOf("numberInvalid", { example: "1,234.5" }));
         await expect(menu.getByTestId("value-filter-number")).toHaveAttribute("aria-invalid", "true");
         await expect(menu.getByTestId("value-filter-number")).toHaveAttribute("aria-describedby", /.+/);
         await menu.getByTestId("value-filter-number").fill(String(limit));
@@ -462,18 +479,18 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
     test("a value condition applies as it is typed and shows on the chip; a new comparison applies at once", async ({ page }) => {
         const { menu, badge, rows, least, shown } = await revenueRule(page);
         await expect.poll(async () => (await regionRows(page)).map((r) => r[0]).sort()).toEqual(rows.map((r) => r[0]).filter((r) => r !== least[0]).sort());
-        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(`Region, Sum of Revenue > ${shown}`);
+        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(`Region, ${compareRevenue(">", shown)}`);
         await menu.getByTestId("value-filter-op").selectOption("<");
         await expect.poll(async () => (await regionRows(page)).map((r) => r[0])).toEqual([least[0]]);
-        await expect(badge).toHaveText(`Sum of Revenue < ${shown}`);
+        await expect(badge).toHaveText(compareRevenue("<", shown));
     });
 
     test("between waits for its second number, the smaller number first, as the engine compares", async ({ page }) => {
         const { menu, badge, shown } = await revenueRule(page);
         await menu.getByTestId("value-filter-op").selectOption("between");
-        await expect(badge).toHaveText(`Sum of Revenue > ${shown}`);
+        await expect(badge).toHaveText(compareRevenue(">", shown));
         await menu.getByTestId("value-filter-number2").fill("0");
-        await expect(badge).toHaveText(`Sum of Revenue between 0 and ${shown}`);
+        await expect(badge).toHaveText(betweenRevenue(shown));
     });
 
     test("Escape in a number gives back what applies; Escape again goes back a level, whose row names the rule", async ({ page }) => {
@@ -481,10 +498,10 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await menu.getByTestId("value-filter-number2").fill("5");
         await menu.getByTestId("value-filter-number2").press("Escape");
         await expect(menu.getByTestId("value-filter-number2")).toHaveValue("0");
-        await expect(badge).toHaveText(`Sum of Revenue between 0 and ${shown}`);
+        await expect(badge).toHaveText(betweenRevenue(shown));
         await menu.getByTestId("value-filter-number2").press("Escape");
         await expect(menu.getByTestId("topic-filter")).toBeFocused();
-        await expect(menu.getByTestId("topic-state-filter")).toHaveText(`● Sum of Revenue between 0 and ${shown}`);
+        await expect(menu.getByTestId("topic-state-filter")).toHaveText(`● ${betweenRevenue(shown)}`);
     });
 
     test("with items picked too, the rule's × takes only the rule off, and Undo brings it back", async ({ page }) => {
@@ -492,15 +509,15 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await menu.getByTestId("level-back").click();
         await openLevel(menu, "filter");
         await pickOnly(menu, least[0], { unfold: true });
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(/^1 of \d+ items shown$/);
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText(/^\d+ left out by your picks$/);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(counts(textOf("summarySome", { shown: 1, noun: TEXTS.nouns.item.other })));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(counts(TEXTS.summaryPicks));
         await menu.getByTestId("rule-remove").click();
         await expect(badge).toHaveCount(0);
-        await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-badge-text')).toHaveText(/^1 of \d+$/);
+        await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-badge-text')).toHaveText(counts(oneOf));
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
         await page.getByTestId("undo").click();
-        await expect(badge).toHaveText(`Sum of Revenue between 0 and ${shown}`);
+        await expect(badge).toHaveText(betweenRevenue(shown));
     });
 
     test("Remove the rules and Pick all again each take only their own", async ({ page }) => {
@@ -513,7 +530,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await chipMenu(page, "Region", "filter");
         await menu.getByTestId("filter-remove-rules").click();
         await expect(badge).toHaveCount(0);
-        await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-badge-text')).toHaveText(/^1 of \d+$/);
+        await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-badge-text')).toHaveText(counts(oneOf));
         await menu.getByTestId("filter-clear-picks").click();
         await expect(badge).toHaveCount(0);
         await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-badge-text')).toHaveCount(0);
@@ -522,7 +539,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
     test("the menus follow a change of the language at runtime", async ({ page }) => {
         await page.goto("?data=sales");
         await chipMenu(page, "Region");
-        await expect(page.getByTestId("topic-top")).toContainText("Top items");
+        await expect(page.getByTestId("topic-top")).toContainText(TEXTS.topN);
         await page.keyboard.press("Escape");
         await page.getByTestId("pg-lang").selectOption("de");
         await expect(page.locator(".pk-root")).toHaveAttribute("lang", "de");
@@ -580,7 +597,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await openRules(menu);
         await expect(menu.getByTestId("rule")).toHaveCount(2);
         await expect(menu.getByTestId("value-filter-by").first()).toHaveValue("1");
-        await expect(menu.getByTestId("value-filter-by").first().locator("option:checked")).toHaveText("Sum of Revenue");
+        await expect(menu.getByTestId("value-filter-by").first().locator("option:checked")).toHaveText(sumRevenue);
         await menu.getByTestId("value-filter-number").first().fill("2");
         // the playground writes the view into its address on every change
         const conditions = async () => {
@@ -625,13 +642,13 @@ test.describe("menus in levels", () => {
         await page.goto("?data=sales");
         await chipMenu(page, "Sum of Revenue");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("topic-state-summarize")).toHaveText("Sum");
-        await expect(menu.getByTestId("topic-state-showAs")).toHaveText("The value itself");
+        await expect(menu.getByTestId("topic-state-summarize")).toHaveText(TEXTS.core.aggregators.sum);
+        await expect(menu.getByTestId("topic-state-showAs")).toHaveText(TEXTS.showAsNone);
         // the start view's format (currency:EUR) reads as its name, marked: it is not Automatic
-        await expect(menu.getByTestId("topic-state-format")).toHaveText("● Currency");
+        await expect(menu.getByTestId("topic-state-format")).toHaveText(`● ${TEXTS.formats.currency}`);
         // the dot is said in words: "changed"
-        await expect(menu.getByTestId("topic-format")).toHaveAccessibleName("Number format, Currency, changed");
-        await expect(menu.getByTestId("topic-showAs")).toHaveAccessibleName("Show as, The value itself");
+        await expect(menu.getByTestId("topic-format")).toHaveAccessibleName(`${TEXTS.format}, ${TEXTS.formats.currency}${TEXTS.sectionChanged}`);
+        await expect(menu.getByTestId("topic-showAs")).toHaveAccessibleName(`${TEXTS.showAs}, ${TEXTS.showAsNone}`);
         // no section folds any more
         await expect(menu.locator("[data-section]")).toHaveCount(0);
     });
@@ -641,16 +658,16 @@ test.describe("menus in levels", () => {
         await chipMenu(page, "Sum of Revenue");
         const menu = page.locator(".pk-chip-menu");
         await openLevel(menu, "format");
-        await expect(menu.getByTestId("level-title")).toHaveText("Sum of Revenue › Number format");
+        await expect(menu.getByTestId("level-title")).toHaveText(textOf("levelTitle", { name: sumRevenue, topic: TEXTS.format }));
         // Percent says that it reads the value as a share
         await expect(menu.getByTestId("format-percent")).toContainText("0.25 → 25%");
         // the rare formats under their heading, not behind a fold
-        await expect(menu.getByText("More formats")).toBeVisible();
+        await expect(menu.getByText(TEXTS.moreFormats)).toBeVisible();
         await expect(menu.getByTestId("format-bytes")).toBeVisible();
         // a choice applies at once and goes back with the focus on its row
         await menu.getByTestId("format-percent").click();
         await expect(menu.getByTestId("topic-format")).toBeFocused();
-        await expect(menu.getByTestId("topic-state-format")).toHaveText("● Percent");
+        await expect(menu.getByTestId("topic-state-format")).toHaveText(`● ${TEXTS.formats.percent}`);
     });
 
     test("Highlight on a value's first level: a choice applies, keeps the focus and says the change in words", async ({ page }) => {
@@ -662,7 +679,7 @@ test.describe("menus in levels", () => {
         await expect(menu.getByTestId("cond-dataBar")).toHaveAttribute("aria-checked", "true");
         await expect(menu.getByTestId("cond-dataBar")).toBeFocused();
         // the choices side by side say a change in words too
-        await expect(menu.getByRole("group", { name: "Highlight, changed" })).toBeVisible();
+        await expect(menu.getByRole("group", { name: `${TEXTS.conditional}${TEXTS.sectionChanged}` })).toBeVisible();
         await expect(page.locator(".pk-has-bar").first()).toBeVisible();
     });
 
@@ -689,7 +706,7 @@ test.describe("menus in levels", () => {
         await page.keyboard.press("Escape");
         // Chart settings with its Display topics is a menu in levels, its first level shown at once (#106)
         await toolbar(page, "chart-settings");
-        await expect(page.getByRole("menu", { name: "Chart settings" })).toBeVisible();
+        await expect(page.getByRole("menu", { name: TEXTS.chartSettings })).toBeVisible();
         await page.keyboard.press("Escape");
         // Show tips off writes the list: the stored folds are not in it
         await toolbar(page, "help");
@@ -721,8 +738,8 @@ test.describe("menus in levels", () => {
         await toolbar(page, "table-settings");
         // one row field, one column field: subtotals would change nothing
         await expect(page.getByTestId("total-rowSubtotals")).toBeDisabled();
-        await expect(page.getByTestId("total-rowSubtotals-reason")).toHaveText("Needs two or more fields in Rows.");
-        await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText("Needs two or more fields in Columns.");
+        await expect(page.getByTestId("total-rowSubtotals-reason")).toHaveText(TEXTS.needsRowFields);
+        await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText(TEXTS.needsColFields);
         await expect(page.getByTestId("total-grandTotalRow")).toBeEnabled();
         await expect(page.getByTestId("total-grandTotalRow-reason")).toHaveCount(0);
     });
@@ -742,7 +759,7 @@ test.describe("menus in levels", () => {
         await page.getByTestId("export").click();
         const png = page.getByTestId("export-png");
         await expect(png).toBeDisabled();
-        await expect(png).toContainText("Switch to Chart first.");
+        await expect(png).toContainText(TEXTS.exportPngNeedsChart);
         // outside a menu too, a disabled option keeps its focus, so a keyboard and a screen reader
         // reach why it is off; it does nothing
         await expect(page.getByTestId("export-xlsx")).toBeFocused();
@@ -750,7 +767,7 @@ test.describe("menus in levels", () => {
         for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
         await expect(png).toBeFocused();
         await expect(png).toHaveAttribute("aria-disabled", "true");
-        await expect(png).toHaveAccessibleDescription("Switch to Chart first.");
+        await expect(png).toHaveAccessibleDescription(TEXTS.exportPngNeedsChart);
         // the export menu is a dialog: Tab stops on it too, back from the "i" before it
         await page.keyboard.press("Shift+Tab");
         await expect(page.getByTestId("setting-info-exportHtml")).toBeFocused();
@@ -862,7 +879,7 @@ test.describe("menus in levels", () => {
         await expect(page.locator(".pk-popover")).toHaveCount(0);
         await page.getByTestId("export").click();
         await expect(page.getByTestId("setting-info-exportCsv")).toBeVisible();
-        await expect(page.getByTestId("export-csv")).toHaveText("Table as CSV for Excel (.csv)Against formulas: a ' before some texts");
+        await expect(page.getByTestId("export-csv")).toHaveText(TEXTS.exportCsvForExcel + TEXTS.csvForExcel);
     });
 });
 
