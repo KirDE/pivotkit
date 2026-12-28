@@ -8,12 +8,13 @@
 
 import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import { VIEW_FILE_LIMITS, referenceLineRules, swapAxes } from "pivotkit-core";
-import { CHART_TYPES, CHART_TYPE_NAMES, ITEM_TYPES, chartTypeOf } from "./chart-types.js";
+import { colorsDrawn, legendEntries } from "./chart-entries.js";
+import { CHART_TYPES, CHART_TYPE_NAMES, chartTypeOf } from "./chart-types.js";
 import { ClearInput } from "./clear-input.jsx";
 import { useFormName } from "./dom.js";
 import { parseTarget } from "./menu-ops.js";
 import { numberText } from "./numbers.js";
-import { dataExportFor } from "./export-scope.js";
+import { dataExportFor, offersUnchangedCsv } from "./export-scope.js";
 import { Icon } from "./icons.jsx";
 import { fill, hostFailure } from "./labels.js";
 import { Option } from "./popover.jsx";
@@ -52,19 +53,6 @@ function ChartTypeOptions({ view, plan, labels, onChart, close }) {
     ));
 }
 
-/**
- * The legend's entries of the chart drawn: a pie's and a donut's slices, the series of bars, lines
- * and areas; a heatmap has none.
- * @param {string} drawn  the picker entry drawn
- * @param {{ categories: string[], series: Array<{ name: string }> } | null | undefined} series  toSeries'
- */
-function legendNames(drawn, series) {
-    if (!series || drawn === "heatmap") {
-        return [];
-    }
-    return [...new Set(ITEM_TYPES.includes(drawn) ? series.categories : series.series.map((s) => s.name))];
-}
-
 /** The chart's title: applied with Enter or Apply; the × removes it at once. */
 function ChartTitle({ title, labels, onDisplay }) {
     const [text, setText] = useState(title ?? "");
@@ -98,28 +86,6 @@ function ChartTitle({ title, labels, onDisplay }) {
             </button>
         </form>
     );
-}
-
-/**
- * The colour each series, slice or treemap tile is drawn with, by name, from the chart's ECharts
- * option: its own colour where it has one (a fixed one, chart.colors or the host's colorMap; a tile's
- * as pivotkit-core darkened it for its text), else the palette's of its place, as ECharts gives it.
- * @param {any} instance  the chart's ECharts instance
- * @returns {Map<string, string>}
- */
-function colorsDrawn(instance) {
-    const out = new Map();
-    const option = instance.getOption?.();
-    const palette = Array.isArray(option?.color) ? option.color : [];
-    const of = (/** @type {any} */ item, /** @type {number} */ i) => item?.itemStyle?.color ?? palette[i % Math.max(1, palette.length)];
-    for (const [i, s] of (option?.series ?? []).entries()) {
-        if (s.type === "pie" || s.type === "treemap") {
-            (s.data ?? []).forEach((/** @type {any} */ d, /** @type {number} */ j) => out.set(String(d.name), of(d, j)));
-        } else {
-            out.set(String(s.name), of(s, i));
-        }
-    }
-    return out;
 }
 
 /**
@@ -203,7 +169,7 @@ function TargetField({ target, labels, locale, format, onTarget }) {
  */
 export function ChartSettingsPanel({ view, plan, encoded, lineChecks, labels, locale, onChart, onDisplay, close, series, colors, folding, onExpand, onCollapse }) {
     const drawn = plan ? plan.name : chartTypeOf(view.chart);
-    const names = legendNames(drawn, series);
+    const entries = legendEntries(drawn, series);
     // which reference lines the chart can draw: the drawn chart's checks with its numbers, else the
     // view's rules (rows and columns swapped where the chart swaps them) and a note that the chart is not drawn yet
     const lines = view.chart.referenceLines;
@@ -224,7 +190,7 @@ export function ChartSettingsPanel({ view, plan, encoded, lineChecks, labels, lo
         return () => instance.off("finished", read);
     }, [colors?.chart]);
     const { guide } = useContext(HelpContext);
-    const topics = chartTopics({ view, drawn, labels, names, act: { display: onDisplay, expand: () => onExpand(labels), collapse: () => onCollapse(labels) }, lines: { rules, targetText: numberText(lines?.target, locale) }, drawnColors, folding });
+    const topics = chartTopics({ view, drawn, labels, entries, act: { display: onDisplay, expand: () => onExpand(labels), collapse: () => onCollapse(labels) }, lines: { rules, targetText: numberText(lines?.target, locale) }, drawnColors, folding });
     const head = (
         <Section title={labels.chartType}>
             {/* named with the type chosen ("Chart type: Automatic"), as the tab's icon shows the one drawn */}
@@ -626,13 +592,34 @@ function shareNote(share, labels) {
 }
 
 /**
- * The line under a saved view's name that names its sheet, while a workbook's sheet is shown. Two views
- * of one name can be kept, one per sheet, so the sheet is part of the entry's name (#1466).
+ * The sheet a saved view's entry names, while a workbook's sheet is shown; else null. Two views of one
+ * name can be kept, one per sheet, so the sheet is part of the entry's name (#1466) and of its Delete,
+ * Publish and their questions (#1472).
  * @param {{ sheet?: string | null }} view
  * @param {string | null | undefined} shown  the sheet shown now
+ */
+const sheetOf = (view, shown) => (view.sheet && shown ? view.sheet : null);
+
+/**
+ * The question a level of the Views menu asks before a change: Save over a shared view, or Delete or
+ * Publish of an entry, which names the entry's sheet where the menu shows it (sheetOf); null while
+ * none is asked.
+ * @param {{ kind: "delete" | "publish" | "replaceShared", t?: any } | null} asking
+ * @param {any} actions
  * @param {any} labels
  */
-const sheetLine = (view, shown, labels) => (view.sheet && shown ? { note: fill(labels.viewSheet, { sheet: view.sheet }), noteInName: true } : {});
+function questionOf(asking, actions, labels) {
+    if (!asking) {
+        return null;
+    }
+    if (asking.kind === "replaceShared") {
+        return { text: fill(labels.replaceSharedConfirm, { name: actions.loaded?.name }), action: labels.replaceAction, testId: "replace-shared-confirm", yesId: "confirm-replace-shared", noId: "cancel-replace-shared" };
+    }
+    const sheet = sheetOf(asking.t, actions.sheet);
+    const publish = asking.kind === "publish";
+    const text = publish ? (sheet ? labels.publishConfirmSheet : labels.publishConfirm) : sheet ? labels.deleteConfirmSheet : labels.deleteConfirm;
+    return { text: fill(text, { name: asking.t.name, sheet }), action: publish ? labels.publishAction : labels.deleteAction, testId: `${asking.kind}-confirm`, yesId: `confirm-${asking.kind}`, noId: `cancel-${asking.kind}` };
+}
 
 /**
  * The Views menu in levels: what persists, as one list to scan in groups - "This view" (Save the
@@ -674,19 +661,21 @@ export function ViewsPanel({ templates, labels, onLoad, actions, close, share })
         // after a delete the focus goes to the entry that takes its place
         const next = afterDelete(list, list.indexOf(at));
         const ask = (kind, focus) => () => setAsking({ kind, t, focus });
+        const sheet = sheetOf(t, actions.sheet);
+        const named = sheet ? fill(labels.viewOnSheet, { name: t.name, sheet }) : t.name;
         return {
             id,
             testId: `saved-view-${t.name}`,
             text: t.name,
-            ...sheetLine(t, actions.sheet, labels),
+            ...(sheet ? { note: fill(labels.viewSheet, { sheet }), noteInName: true } : {}),
             icon: "bookmark",
             current: isLoadedEntry(t, actions.loaded),
             closes: true,
             run: () => onLoad(t),
             info: t.scope === "shared" && sharedChange && !(onDelete && t.deletable) ? "sharedView" : undefined,
             actions: [
-                ...(onPublish && t.scope === "user" ? [{ id: `publish:${id}`, testId: `publish-view-${t.name}`, text: t.name, label: fill(labels.publishView, { name: t.name }), icon: "share", open: "confirm", backTo: `item:${id}`, run: ask("publish", `item:${id}`) }] : []),
-                ...(onDelete && t.deletable ? [{ id: `delete:${id}`, testId: `delete-view-${t.name}`, text: t.name, label: fill(labels.deleteView, { name: t.name }), icon: "trash", open: "confirm", backTo: `item:${id}`, run: ask("delete", next === undefined ? undefined : `item:${ids[next]}`) }] : [])
+                ...(onPublish && t.scope === "user" ? [{ id: `publish:${id}`, testId: `publish-view-${t.name}`, text: t.name, label: fill(labels.publishView, { name: named }), icon: "share", open: "confirm", backTo: `item:${id}`, run: ask("publish", `item:${id}`) }] : []),
+                ...(onDelete && t.deletable ? [{ id: `delete:${id}`, testId: `delete-view-${t.name}`, text: t.name, label: fill(labels.deleteView, { name: named }), icon: "trash", open: "confirm", backTo: `item:${id}`, run: ask("delete", next === undefined ? undefined : `item:${ids[next]}`) }] : [])
             ]
         };
     };
@@ -709,12 +698,7 @@ export function ViewsPanel({ templates, labels, onLoad, actions, close, share })
         thisView.push({ id: "save-as", text: actions.loaded ? labels.saveAs : `${labels.saveView}…`, icon: "save", open: "saveAs" });
     }
     const act = share ? shareActions(share, labels) : null;
-    const question =
-        asking?.kind === "replaceShared"
-            ? { text: fill(labels.replaceSharedConfirm, { name: actions.loaded?.name }), action: labels.replaceAction, testId: "replace-shared-confirm", yesId: "confirm-replace-shared", noId: "cancel-replace-shared" }
-            : asking
-              ? { text: fill(asking.kind === "publish" ? labels.publishConfirm : labels.deleteConfirm, { name: asking.t.name }), action: asking.kind === "publish" ? labels.publishAction : labels.deleteAction, testId: `${asking.kind}-confirm`, yesId: `confirm-${asking.kind}`, noId: `cancel-${asking.kind}` }
-              : null;
+    const question = questionOf(asking, actions, labels);
     /** @type {import("./menu-topics.js").Topic[]} */
     const topics = [
         ...(thisView.length ? [{ id: "thisView", title: labels.thisView, kind: /** @type {const} */ ("inline"), titled: true, groups: [{ choices: thisView }] }] : []),
@@ -803,25 +787,42 @@ export function ViewsPanel({ templates, labels, onLoad, actions, close, share })
 
 /**
  * One entry of an export menu: the option and, when it needs explaining, its "i".
- * @param {{ icon: string, text: string, info?: string, onSelect: () => void, testId: string, disabled?: boolean, reason?: string, onIntent?: () => void }} props
- *   `onIntent`: when the pointer comes to the entry, presses on it or the focus does (an entry with
+ * @param {{ icon: string, text: string, hint?: string, info?: string, more?: string, onSelect: () => void, testId: string, disabled?: boolean, reason?: string, onIntent?: () => void }} props
+ *   `hint`: its second line; `more`: a sentence after its "i"; `onIntent`: when the pointer comes to the entry, presses on it or the focus does (an entry with
  *   its "i")
  */
-export function ExportOption({ icon, text, info, onSelect, testId, disabled, reason, onIntent }) {
+export function ExportOption({ icon, text, hint, info, more, onSelect, testId, disabled, reason, onIntent }) {
     // an entry that does nothing now prepares nothing either
     const intent = disabled ? undefined : onIntent;
     const option = (
-        <Option icon={icon} onSelect={onSelect} disabled={disabled} reason={reason} testId={testId}>
+        <Option icon={icon} onSelect={onSelect} hint={hint} disabled={disabled} reason={reason} testId={testId}>
             {text}
         </Option>
     );
     return info ? (
         <div className="pk-setting-row" onPointerEnter={intent} onPointerDown={intent} onFocus={intent}>
             {option}
-            <SettingInfo id={/** @type {any} */ (info)} name={text} />
+            <SettingInfo id={/** @type {any} */ (info)} name={text} more={more} />
         </div>
     ) : (
         option
+    );
+}
+
+/**
+ * The CSV entries of an export menu: the one for Excel, whose texts are guarded against formulas, and
+ * the unchanged one for other programs, unless the host switches it off (unchangedCsv).
+ * @param {{ labels: import("./labels.js").UiLabels, name: "exportCsv" | "exportDataCsv" | "drillCsv", kind: "csv" | "data-csv" | "drill-csv", run: (kind: string) => () => void,
+ *   testId: string, unchangedCsv?: boolean, off?: { disabled?: boolean, reason?: string } }} props
+ *   `name`: the text of the one entry; beside the unchanged one it says "for Excel" (`<name>ForExcel`, `<name>Unchanged`)
+ */
+export function CsvOptions({ labels, name, kind, run, testId, unchangedCsv, off }) {
+    const both = offersUnchangedCsv(unchangedCsv);
+    return (
+        <>
+            <ExportOption icon="file" text={labels[both ? `${name}ForExcel` : name]} hint={labels.csvForExcel} info={name} more={both ? labels.settingInfo.csvOther : undefined} onSelect={run(kind)} {...off} testId={testId} />
+            {both ? <ExportOption icon="file" text={labels[`${name}Unchanged`]} hint={labels.csvForPrograms} info={`${name}Unchanged`} onSelect={run(`${kind}-unchanged`)} {...off} testId={`${testId}-unchanged`} /> : null}
+        </>
     );
 }
 
@@ -833,9 +834,10 @@ export function ExportOption({ icon, text, info, onSelect, testId, disabled, rea
  * the click; so does a print (the print frame is made ready when the menu opens, the report's modules
  * load when Print is pointed at or focused: use-export.js). An empty report (no field placed) has no table to export: those entries are off, and say
  * so; the source data is there all the same, while the data have rows (#585). The chart's images are off while the table is shown.
- * `dataExport`: the host's exportData with the data shown, read by export-scope.js (#259).
+ * `dataExport`: the host's exportData with the data shown, read by export-scope.js (#259), and its
+ * unchangedCsv.
  * @param {{ labels: import("./labels.js").UiLabels, onExport: (kind: string) => void, chartState: "ready" | "loading" | "failed" | null, display: string, empty?: boolean,
- *   dataExport?: { exportData: unknown, encoded: import("pivotkit-core").Encoded | null }, prepare: (what: "menu" | "print") => (() => void) | undefined, close: () => void }} props
+ *   dataExport?: { exportData: unknown, unchangedCsv?: boolean, encoded: import("pivotkit-core").Encoded | null }, prepare: (what: "menu" | "print") => (() => void) | undefined, close: () => void }} props
  */
 export function ExportPanel({ labels, onExport, chartState, display, empty = false, dataExport, prepare, close }) {
     const source = dataExport ? dataExportFor(dataExport.exportData, dataExport.encoded).source : false;
@@ -856,7 +858,7 @@ export function ExportPanel({ labels, onExport, chartState, display, empty = fal
         <>
             <Section title={labels.exportDownload}>
                 <ExportOption icon="file" text={labels.exportXlsx} info="exportXlsx" onSelect={run("xlsx")} {...off} testId="export-xlsx" />
-                <ExportOption icon="file" text={labels.exportCsv} info="exportCsv" onSelect={run("csv")} {...off} testId="export-csv" />
+                <CsvOptions labels={labels} name="exportCsv" kind="csv" run={run} off={off} unchangedCsv={dataExport?.unchangedCsv} testId="export-csv" />
                 <ExportOption icon="file" text={labels.exportHtml} info="exportHtml" onSelect={run("html")} {...off} testId="export-html" />
                 <ExportOption icon="image" text={labels.exportPng} disabled={empty || !chartReady} reason={imageOff} onSelect={run("png")} testId="export-png" />
                 <ExportOption icon="image" text={labels.exportSvg} disabled={empty || display === "table"} reason={imageOff} onSelect={run("svg")} testId="export-svg" />
@@ -871,7 +873,7 @@ export function ExportPanel({ labels, onExport, chartState, display, empty = fal
             </Section>
             {source ? (
                 <Section title={labels.exportDataGroup}>
-                    <ExportOption icon="file" text={labels.exportDataCsv} info="exportDataCsv" onSelect={run("data-csv")} {...noRows} testId="export-data-csv" />
+                    <CsvOptions labels={labels} name="exportDataCsv" kind="data-csv" run={run} off={noRows} unchangedCsv={dataExport?.unchangedCsv} testId="export-data-csv" />
                     <ExportOption icon="file" text={labels.exportDataJson} info="exportDataJson" onSelect={run("data-json")} {...noRows} testId="export-data-json" />
                 </Section>
             ) : null}

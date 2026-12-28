@@ -7,12 +7,12 @@
  * has the focus: replaced, or timed out (switching windows blurs its button and restarts the timers).
  * A screen reader hears each note once, its text without its buttons, from a live region of its own
  * (polite, an error assertive) that holds only the newest note: the notes on screen are no live region.
+ * `say` puts words there that have no note, such as the bar's after a load (load-bar.jsx).
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons.jsx";
-import { activeIn, focusReportOf } from "./dom.js";
-import { useIsoLayoutEffect } from "./iso.js";
+import { focusReportOf, useFocusKept } from "./dom.js";
 import { withToast } from "./toast-list.js";
 import { useSaid } from "./use-said.js";
 
@@ -60,6 +60,9 @@ export function useToasts() {
     /** Stops the timers while the user reads or reaches a note; starts them again afterwards. */
     const pause = useCallback(
         (on, list) => {
+            if (paused.current === on) {
+                return;
+            }
             paused.current = on;
             for (const t of list) {
                 if (on) {
@@ -75,26 +78,17 @@ export function useToasts() {
         const map = timers.current;
         return () => map.forEach((t) => clearTimeout(t));
     }, []);
-    return { toasts, said: { status, alert }, push, dismiss, pause };
+    return { toasts, said: { status, alert }, say: sayStatus, push, dismiss, pause };
 }
 
 /**
- * One note on screen. When it goes while it has the focus, the focus moves to the report first, so
- * the report's keys keep working: the browser would drop it to the page. Its buttons move the focus
- * to the report on a click too, whether or not the click focused them (Safari's does not).
+ * One note on screen. When it goes while it has the focus, the report gets it (useFocusKept). Its
+ * buttons move the focus to the report on a click too, whether or not the click focused them (Safari's does not).
  * @param {{ toast: Toast, dismiss: (id: number) => void, closeLabel: string }} props
  */
 function Note({ toast: t, dismiss, closeLabel }) {
     const note = useRef(/** @type {HTMLDivElement | null} */ (null));
-    useIsoLayoutEffect(() => {
-        const el = note.current;
-        // runs before the note leaves the page, while it still has the focus
-        return () => {
-            if (el?.contains(activeIn(el))) {
-                focusReportOf(el);
-            }
-        };
-    }, []);
+    useFocusKept(note);
     const close = (/** @type {React.MouseEvent} */ e) => {
         focusReportOf(e.currentTarget);
         dismiss(t.id);
@@ -128,18 +122,28 @@ function Note({ toast: t, dismiss, closeLabel }) {
  */
 export function Toasts({ toasts, said, dismiss, pause, closeLabel }) {
     const hold = () => pause(true, toasts);
-    // the pointer and the focus each hold the notes: one leaving starts the timers only when the other
-    // is gone too, so a note never times out under the focus
+    // A note can appear under a still pointer after a click. Only moving over it holds it again.
     const release = (/** @type {React.SyntheticEvent<HTMLElement>} */ e, other) => {
         if (!e.currentTarget.matches(other)) {
             pause(false, toasts);
         }
     };
+    const close = (id) => {
+        // The pointer can stay over the button as it goes. Resume before Undo adds its note.
+        pause(false, toasts);
+        dismiss(id);
+    };
     return (
         <>
-            <div className="pk-toasts" onMouseEnter={hold} onMouseLeave={(e) => release(e, ":focus-within")} onFocus={hold} onBlur={(e) => e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget)) || release(e, ":hover")}>
+            <div
+                className="pk-toasts"
+                onMouseMove={hold}
+                onMouseLeave={(e) => release(e, ":focus-within")}
+                onFocus={hold}
+                onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || release(e, ":hover")}
+            >
                 {toasts.map((t) => (
-                    <Note key={t.id} toast={t} dismiss={dismiss} closeLabel={closeLabel} />
+                    <Note key={t.id} toast={t} dismiss={close} closeLabel={closeLabel} />
                 ))}
             </div>
             <span className="pk-sr" role="status" aria-atomic="true" data-testid="toast-status">

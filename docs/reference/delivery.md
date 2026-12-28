@@ -182,6 +182,10 @@ browser gets 409 at once, on the GET too, without a button: "This link was alrea
 downloaded the report earlier, look in the downloads of the browser you used. Otherwise ask whoever
 made the report to make it again."
 
+A download that breaks off counts as the one download too, also when the person paused it for more
+than [`http.answerIdleMs`](mcp.md#http), a minute by default. Only the same browser can repeat it,
+until two minutes after the click. Whoever comes back later needs a new link.
+
 The POST must come from the link's own page. Its `Origin` is `http.publicUrl`'s origin: the page is
 served with `Referrer-Policy: same-origin`, so the browser names it. A POST with `Origin: null`
 and `Sec-Fetch-Site: same-origin` is accepted too.
@@ -256,10 +260,9 @@ Every answer carries these headers:
 - `X-Content-Type-Options: nosniff`
 - `Cross-Origin-Resource-Policy: same-origin`
 
-A file also carries `Content-Security-Policy: sandbox; default-src 'none'` and
-`Content-Disposition: attachment`. A page carries `default-src 'none'`, with only its own style (with
-your [colours](branding.md#colors)) and the button's script allowed by their hashes (`style-src`,
-`script-src`), `form-action 'self'` and `frame-ancestors 'none'`.
+A file also carries `Content-Disposition: attachment` and a sandboxing `Content-Security-Policy`.
+A page's policy allows only its own style and the button's script, each by its hash, and a `data:`
+image for its favicon ([the policies](../security.md#server-pages)).
 
 Ranges are not served. A download request takes a body of at most 1 KiB.
 

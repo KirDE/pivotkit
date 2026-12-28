@@ -6,6 +6,117 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-27
+
+### Changed
+
+- Depends on `pivotkit-report` `^0.12.1` (was `^0.12.0`) and `pivotkit-server` `^0.13.1` (was
+  `^0.13.0`).
+
+### Security
+
+- This release fixes a vulnerability. Update every pivotkit package you use. Details:
+  [security advisory](https://github.com/eizedev/pivotkit/security/advisories/GHSA-r64w-5r7h-rfjv).
+
+## [0.13.0] - 2026-12-23
+
+### Added
+
+- `suggest_view` writes the operator's schema address (`branding.schemaUrl`) into the draft's `$schema`
+  ([#1476](https://github.com/eizedev/pivotkit/issues/1476)).
+
+### Changed
+
+- Depends on `pivotkit-report` `^0.12.0` (was `^0.11.2`) and `pivotkit-server` `^0.13.0` (was `^0.12.0`).
+- **Breaking:** a number item in what `render_view` returns, except in `xlsx`, has the locale's decimal mark:
+  `1234,5` for `de-DE`, not `1234.5`. A list of distinct numbers has `; ` between its items there
+  ([pivotkit-core's changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18), [#1481](https://github.com/eizedev/pivotkit/issues/1481)).
+- The HTML report's chart is dark on a dark screen, like the table next to it; the file is larger by
+  about the size of the chart. A print template that sets its chart colours only in a plain `:root`
+  rule shows the default dark colours there: set yours in its rule for a dark screen too
+  ([dark mode](https://pivotkit.eize.dev/reference/print-template/#dark-mode),
+  [#988](https://github.com/eizedev/pivotkit/issues/988)).
+- Depends on `@modelcontextprotocol/server` 2.5.0 (was 2.4.0), which brings `@opentelemetry/api`. Its
+  tracing is off, and pivotkit-mcp does not turn it on. The tools and their results stay the same.
+- **Breaking:** an answer has an idle limit: when its client stops reading it for 60 seconds while
+  bytes wait, the server closes the connection and logs a warning with the request's id. A client that
+  reads very slowly can be cut off too, and a browser download paused for over a minute breaks off. A
+  [one-time link](https://pivotkit.eize.dev/reference/delivery/#once) then counts as used. The time the
+  server needs for an answer does not count. `http.answerIdleMs` sets another time, `0` none
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18), [#1520](https://github.com/eizedev/pivotkit/issues/1520)).
+
+### Fixed
+
+- The server goes on when nobody reads its log any more, for example after a pipe was closed. Before, the
+  next log line ended it with exit code 1. Over stdio, a report that is being made is written even when
+  the client's process is gone.
+- **Breaking:** a network drive that does not answer no longer stops the other sources or the start, and
+  `--check-config` ends after its report. A source whose file takes more than 5 seconds to look up answers
+  `FILE_NOT_AVAILABLE`, also on a drive that is only slow. When it stops during a read, other sources may
+  answer `BUSY` for up to `compute.timeMs`, once for each file on it. Over stdio, the server ends once its client is
+  gone and its running calls are done, also beside such a drive ([network drives](https://pivotkit.eize.dev/reference/network-drives/),
+  [upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- **Breaking:** where a source's file, a print template, a view or a token file cannot be looked up at the
+  start, the server deletes no report until its next start, since the file may lie in `output.dir`. When
+  that directory is full, new reports are refused ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- At most 100 `itemUnknown` findings are listed, as of every other code; `tooManyIssues` counts the rest.
+- The CSV reports, also those that come back inline: a file of one column has a value that holds a comma,
+  a semicolon, `|` or a tab in quotes, such as `"1,5"`
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+
+### Security
+
+Update pivotkit-mcp and pivotkit-server together. The first three entries concern you in these cases:
+
+- A field is at `summary` or `values`: all three, in every earlier version.
+- A source has parameters that clients set: the one on a load over a limit, since 0.2.0.
+
+The entries:
+
+- An xlsx render over Excel's limit of rows or columns answered with the exact number. With a filter on
+  a field at `summary` or `values`, a client could read from it how many rows hold a value. The error now says
+  what to do, without a number. By repeated requests this can still be worked out; only `hide` prevents
+  it ([privacy](https://pivotkit.eize.dev/privacy/#personal-data)).
+- A load over a limit named the size of what a client's parameter gave, and with `rows: false` or
+  `counts: false` a limit's error named sizes too. Such an error has no numbers now; the log has them.
+- The number of findings left out (`tooManyIssues`) and the response time told whether a value exists in
+  a field at `summary`. Such a field's items are no longer looked up for a finding.
+- The CSV reports, also those that come back inline, could start a formula in a spreadsheet that splits at
+  another separator than the file's. Text gets a `'` there now, after a comma, a semicolon, `|` or a
+  tab. The fix is in pivotkit-core
+  ([its changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [what is guarded](https://pivotkit.eize.dev/security/#exports)).
+- With `files.allowDirs`, a source's file that changed its place after the start, or appeared later, could
+  be read by path under `files.policy` and `files.scopes`. The server now decides on every request which
+  file is a source's. Older and newer versions beside a source's file are under `files.policy`: check that
+  it fits them; `check-config` warns where it is less strict
+  ([files by path](https://pivotkit.eize.dev/reference/mcp/#sources)). This concerns every earlier version.
+- A column whose header repeats another's is read as "Email (2)". It kept to the rule of "Email" only where
+  that was `hide`. Now it keeps to every rule stricter than its own level, unless a rule names
+  "Email (2)". A column really called so is treated the same
+  ([names](https://pivotkit.eize.dev/privacy/#personal-data)). This concerns every earlier version.
+- The log warns when a policy rule that keeps a field back matches no column of the loaded data, for
+  example after a rename ([renamed columns](https://pivotkit.eize.dev/privacy/#renamed-columns)).
+- A report whose lists of distinct values have more than 25,000,000 characters in all is refused with
+  `LIMIT_EXCEEDED`. `limits.listText` sets another value ([limits](https://pivotkit.eize.dev/concepts/limits/#limits)).
+- An export whose cells hold more than 300,000,000 characters in all is refused with `LIMIT_EXCEEDED`.
+  `limits.exportText` sets another value ([limits](https://pivotkit.eize.dev/concepts/limits/#limits)).
+
+## [0.12.0] - 2026-12-19
+
+### Changed
+
+- Depends on `pivotkit-server` `^0.12.0` (was `^0.11.2`). Install both of this release in one command
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#update)).
+
+### Fixed
+
+- The page at `/` no longer makes Firefox log a Content-Security-Policy error for `/favicon.ico`.
+  Without `branding.icon` it carries an empty `data:` favicon. So its policy now allows `data:` images
+  also without an icon ([record 0028](https://pivotkit.eize.dev/decisions/0028-the-download-and-mcp-pages-allow-a-data-favicon/))
+  ([#811](https://github.com/eizedev/pivotkit/issues/811), [#1496](https://github.com/eizedev/pivotkit/pull/1496)).
+
 ## [0.11.2] - 2026-12-14
 
 ### Changed
@@ -19,7 +130,7 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
 - Depends on `pivotkit-report` `^0.11.1` (was `^0.11.0`) and `pivotkit-server` `^0.11.1` (was `^0.11.0`).
 - The `name` input of `render_view` says that a name ending with the format's extension does not
   get it twice: `sales.csv` written as CSV gives `sales.csv`. Clients that keep the tool list
-  reconnect once to read it ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-17-0),
+  reconnect once to read it ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L134),
   [#1417](https://github.com/eizedev/pivotkit/issues/1417)).
 
 ## [0.11.0] - 2026-12-13
@@ -30,7 +141,7 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
 - **Breaking:** the MCP tools' pivots sort a text field of month or day names, such as a `Month` column of "Jan"
   to "Jun", in calendar order when the view does not sort it, from pivotkit-core.
   `{ "field": "Month", "by": "label" }` in the view keeps A to Z
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
 
 ## [0.10.1] - 2026-12-12
 
@@ -40,7 +151,7 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
   a call with `params` answered with the MCP SDK's schema error ("data must NOT have additional
   properties"); it now answers `INVALID_INPUT` "this server has no source that takes params; leave
   params out (list_sources lists the sources)", as REST does. Clients reconnect once to read the new
-  schemas ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16-0),
+  schemas ([upgrading](https://github.com/eizedev/pivotkit/blob/a8f2486b91f82caddd2832949946f9414a2f8602/docs/getting-started/upgrading.md?plain=1#L124),
   [#525](https://github.com/eizedev/pivotkit/issues/525),
   [#1330](https://github.com/eizedev/pivotkit/pull/1330), thanks @KirDE).
 
@@ -176,11 +287,11 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
 - **Breaking:** `http.publicUrl` and `--public-url` take an origin. A path, user name, password,
   query or fragment stops the start with an error that names the remedy. The quick-start page names
   the endpoint under the origin, without a user name or password
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#public-url-origin), [#629](https://github.com/eizedev/pivotkit/issues/629)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L160), [#629](https://github.com/eizedev/pivotkit/issues/629)).
 - **Breaking:** `auth.resource` and `rest.resource` with a user name, password, query or fragment
   stop the start. They appear in metadata and messages ([#629](https://github.com/eizedev/pivotkit/issues/629)).
 - **Breaking:** needs Node 24 or later. Node 22 is no longer supported
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L176), [#519](https://github.com/eizedev/pivotkit/issues/519)).
 - `create_link` and `draft_schedule` take a `layout` instead of a `view`, as `render_view` does.
   The schema's placeholder `layout` that refused every layout is gone ([#469](https://github.com/eizedev/pivotkit/issues/469)).
 - `render_view`, `create_link` and `draft_schedule` take the name of a view the operator published
@@ -188,7 +299,7 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
   to read the new schemas.
 - **Breaking:** `pivotkit-mcp/policy` exports the policy's public part, as `pivotkit-server/policy`
   does ([JavaScript exports](https://pivotkit.eize.dev/reference/service-exports/),
-  [upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#internal-exports), [#561](https://github.com/eizedev/pivotkit/issues/561)).
+  [upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L182), [#561](https://github.com/eizedev/pivotkit/issues/561)).
 - pivotkit-mcp imports what it shares with pivotkit-server from `pivotkit-server/internal`. Install
   pivotkit-server and pivotkit-mcp of one release.
 
@@ -470,7 +581,10 @@ First release.
   two `Authorization` headers are refused, also when node:http would keep only the first; an input
   nested deeper than 64 levels is `INVALID_INPUT` before it reaches a worker.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.11.2...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.13.1...HEAD
+[0.13.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.13.0...pivotkit-mcp@0.13.1
+[0.13.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.12.0...pivotkit-mcp@0.13.0
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.11.2...pivotkit-mcp@0.12.0
 [0.11.2]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.11.1...pivotkit-mcp@0.11.2
 [0.11.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.11.0...pivotkit-mcp@0.11.1
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-mcp@0.10.1...pivotkit-mcp@0.11.0

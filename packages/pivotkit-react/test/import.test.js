@@ -10,7 +10,7 @@ import { handle } from "../src/import-worker-read.js";
 import { DATA_STEPS, NO_DATA_STEPS, hostHistory, pushData, redoData, undoData, withoutFuture } from "../src/data-history.js";
 import { IMPORT_TEXTS, de, en, errorText, importLabels, markTexts, noteText } from "../src/import-labels.js";
 import { acceptOf, formatsOf, readImport, sheetsOf } from "../src/import-run.js";
-import { backToOriginal, loadData, moveData, restoreData } from "../src/import-steps.js";
+import { backToOriginal, firstSight, isNews, loadData, loadedTitle, moveData, restoreData } from "../src/import-steps.js";
 import { KEPT_REPORTS, forgetData, hostIdentity, keepData, keptData } from "../src/data-keep.js";
 import { importLimitsOf } from "../src/import-limits.js";
 import { LABELS, resolveLabels } from "../src/labels.js";
@@ -65,6 +65,24 @@ test("data steps keep at most DATA_STEPS data sets, the oldest going first", () 
     assert.equal(back.steps.past.length + back.steps.future.length, DATA_STEPS);
 });
 
+test("Back to original data finds the host's view after more loads than data steps are kept", () => {
+    const history = (/** @type {string} */ view) => createState("s", "start", view);
+    let steps = pushData(NO_DATA_STEPS, { data: null, history: history("host view") }, "file 0 loaded");
+    for (let i = 0; i < DATA_STEPS + 2; i++) {
+        steps = pushData(steps, { data: { key: i }, history: history(`view of file ${i}`) }, `file ${i + 1} loaded`);
+    }
+    assert.ok(steps.past.every((s) => s.data !== null), "the step that left the host's data is gone");
+    assert.equal(hostHistory(steps)?.present, "host view");
+    // Undo, Redo and a new step of the view keep it
+    const back = undoData(steps, { data: { key: 9 }, history: history("x") });
+    assert.equal(hostHistory(back.steps)?.present, "host view");
+    assert.equal(hostHistory(withoutFuture(back.steps))?.present, "host view");
+    assert.equal(hostHistory(redoData(back.steps, { data: { key: 8 }, history: history("y") }).steps)?.present, "host view");
+    // the host's data left again with another view: that one
+    steps = pushData(steps, { data: null, history: history("later host view") }, "again");
+    assert.equal(hostHistory(steps)?.present, "later host view");
+});
+
 test("the report's data steps: Load data, Back to original data, Undo and Redo tell the host and say what happened", async () => {
     const labels = resolveLabels("en-US");
     const host = encode([{ Team: "A", Hours: 1 }]);
@@ -91,7 +109,12 @@ test("the report's data steps: Load data, Back to original data, Undo and Redo t
     assert.equal(loadData(ctx(), loaded), true);
     assert.equal(state.imported.source.id, "t.csv#0123456789abcdef");
     assert.deepEqual(told.at(-1), { cause: "load", source: loaded.source, file: loaded.file, sheet: null, rows: 2, columns: loaded.columns, notes: loaded.notes });
-    assert.deepEqual(said.at(-1), { text: "t.csv loaded: 2 rows, 2 columns", action: "Undo" });
+    // a load has no status note: its bar shows, and comes up for the first time once
+    assert.deepEqual(said, []);
+    assert.equal(firstSight(state.imported), true);
+    assert.equal(firstSight(state.imported), false);
+    assert.equal(loadedTitle(labels, "en-US", { ...state.imported, sheet: "Q3" }), "t.csv loaded, sheet “Q3”: 2 rows, 2 columns");
+    assert.equal(isNews(state.imported), true);
     // the file's own view history, then Back to original data: the host's view comes back without its old steps
     state = { ...state, history: createState(`${state.imported.key}|file`, "start", "file view") };
     backToOriginal(ctx());
@@ -105,6 +128,7 @@ test("the report's data steps: Load data, Back to original data, Undo and Redo t
     // Undo: the file again, with its view; Redo: the original again
     assert.equal(moveData(ctx(), true), "Back to original data");
     assert.equal(state.imported?.source.name, "t.csv");
+    assert.equal(isNews(state.imported), false, "the status note says it: no bar beside it");
     assert.equal(state.history.present, "file view");
     assert.equal(told.at(-1).cause, "undo");
     assert.equal(moveData(ctx(), true), "t.csv loaded");
@@ -129,10 +153,29 @@ test("every note code of the readers has a text in English and German; German ha
     assert.deepEqual(Object.keys(IMPORT_TEXTS), Object.keys(LABELS));
 });
 
+test("the note of a file's separator names it in the report's language (#940); another one stands in quotes, a host's own text keeps {name}", () => {
+    const say = (separator, texts, lang, locale) => noteText({ code: "SEPARATOR", params: { separator } }, texts, { lang, locale });
+    const names = [
+        [",", "commas", "Kommas"],
+        [";", "semicolons", "Semikolons"],
+        ["\t", "tabs", "Tabs"],
+        ["|", "vertical bars", "senkrechte Striche"],
+        [":", "“:”", "„:“"]
+    ];
+    for (const [separator, enName, deName] of names) {
+        assert.equal(say(separator, en, "en", "en-US"), `Values separated by ${enName}.`);
+        assert.equal(say(separator, de, "de", "de-DE"), `Werte getrennt durch ${deName}.`);
+    }
+    assert.equal(say(";", { ...de, notes: { ...de.notes, SEPARATOR: "Trennzeichen: {name}" } }, "de", "de-DE"), "Trennzeichen: Semikolons");
+    // a plugin's note without the character: its own message
+    assert.equal(noteText({ code: "SEPARATOR", params: {}, message: "Split by a rule." }, de, { lang: "de", locale: "de-DE" }), "Split by a rule.");
+});
+
 test("a note in the report's language: counts in their plural form and the locale's digits, the variants of a code, a plugin's own code in its words", () => {
     const where = { lang: "en", locale: "en-US" };
     assert.equal(noteText({ code: "ROWS_EMPTY", params: { count: 1 } }, en, where), "1 empty row was left out.");
     assert.equal(noteText({ code: "ROWS_EMPTY", params: { count: 12345 } }, en, where), "12,345 empty rows were left out.");
+    assert.equal(noteText({ code: "FORMULAS_WITHOUT_VALUE", params: { count: 1222 } }, de, { lang: "de", locale: "de-DE" }), "Formeln ohne gespeichertes Ergebnis bleiben leer: 1.222. Datei in Excel öffnen und speichern, dann neu importieren.");
     assert.equal(noteText({ code: "ROWS_EMPTY", params: { count: 12345 } }, de, { lang: "de", locale: "de-DE" }), "12.345 leere Zeilen wurden weggelassen.");
     assert.equal(noteText({ code: "COLUMN_RENAMED", params: { position: 3, from: "", to: "Column 3" } }, en, where), "Column 3 has no name; it is named “Column 3”.");
     assert.equal(noteText({ code: "COLUMN_RENAMED", params: { position: 2, from: "Status", to: "Status (2)" } }, de, where), "Die Spalte „Status“ heißt jetzt „Status (2)“.");
@@ -152,12 +195,12 @@ test("a file's error in the report's language without the file's name the note n
     // a limit of the built-in readers, as they throw it: in the report's language, the key in brackets
     const rows = await readFile(csv("A\n" + "1\n".repeat(1001), "big.csv"), { limits: { rows: 1000 } }).catch((e) => e);
     assert.equal(rows.code, "LIMIT_EXCEEDED");
-    assert.equal(errorText(rows, "big.csv", en, en_), "it has more than 1,000 rows (limits.rows): load a smaller extract of it, or a host can raise this limit");
-    assert.equal(errorText(rows, "big.csv", de, de_), "sie hat mehr als 1.000 Zeilen (limits.rows): eine kleinere Auswahl daraus laden, oder eine Anwendung kann diese Grenze anheben");
+    assert.equal(errorText(rows, "big.csv", en, en_), "it has more than 1,000 rows (limits.rows): load a smaller extract of it, or ask the people who run this application to raise it");
+    assert.equal(errorText(rows, "big.csv", de, de_), "sie hat mehr als 1.000 Zeilen (limits.rows): eine kleinere Auswahl daraus laden oder die Betreiber dieser Anwendung bitten, die Grenze anzuheben");
     const cells = await readFile(csv("A,B\n1,2\n3,4\n5,6\n", "cells.csv"), { limits: { importCells: 5 } }).catch((e) => e);
-    assert.equal(errorText(cells, "cells.csv", en, en_), "it has more than 5 values (rows x columns) (limits.importCells): load a smaller extract of it, or a host can raise this limit");
+    assert.equal(errorText(cells, "cells.csv", en, en_), "it has more than 5 values (rows x columns) (limits.importCells): load a smaller extract of it, or ask the people who run this application to raise it");
     const bytes = new PivotkitError("LIMIT_EXCEEDED", "\"huge.csv\" has more than 10 bytes (limits.fileBytes): …", { limit: "fileBytes", value: 11, max: 10, file: "huge.csv" });
-    assert.equal(errorText(bytes, "huge.csv", de, de_), "sie hat mehr als 10 Bytes (limits.fileBytes): eine kleinere Auswahl daraus laden, oder eine Anwendung kann diese Grenze anheben");
+    assert.equal(errorText(bytes, "huge.csv", de, de_), "sie hat mehr als 10 Bytes (limits.fileBytes): eine kleinere Auswahl daraus laden oder die Betreiber dieser Anwendung bitten, die Grenze anzuheben");
     // a limit this version has no word for (a plugin's own): the reader's message without the name in front
     const own = new PivotkitError("LIMIT_EXCEEDED", "\"big.log\" has more than 9 records (limits.records): load less", { limit: "records", value: 10, max: 9, file: "big.log" });
     assert.equal(errorText(own, "big.log", en, en_), "has more than 9 records (limits.records): load less");
@@ -176,13 +219,13 @@ test("a workbook over the archive limits of pivotkit-xlsx is said in the report'
     const de_ = { lang: "de", locale: "de-DE" };
     // as pivotkit-xlsx's zip.js throws them (LIMIT_EXCEEDED since #236)
     const parts = limitError("archiveEntries", 9, 5, "book.xlsx", "parts in its ZIP directory");
-    assert.equal(errorText(parts, "book.xlsx", en, en_), "it has more than 5 parts in its ZIP directory (limits.archiveEntries): load a smaller extract of it, or a host can raise this limit");
-    assert.equal(errorText(parts, "book.xlsx", de, de_), "sie hat mehr als 5 Teile in ihrem ZIP-Verzeichnis (limits.archiveEntries): eine kleinere Auswahl daraus laden, oder eine Anwendung kann diese Grenze anheben");
+    assert.equal(errorText(parts, "book.xlsx", en, en_), "it has more than 5 parts in its ZIP directory (limits.archiveEntries): load a smaller extract of it, or ask the people who run this application to raise it");
+    assert.equal(errorText(parts, "book.xlsx", de, de_), "sie hat mehr als 5 Teile in ihrem ZIP-Verzeichnis (limits.archiveEntries): eine kleinere Auswahl daraus laden oder die Betreiber dieser Anwendung bitten, die Grenze anzuheben");
     const bomb = limitError("unpackedBytes", 209_715_200, 104_857_600, "book.xlsx", "bytes unpacked, by its ZIP directory; a ZIP bomb or a workbook too large to load");
-    assert.equal(errorText(bomb, "book.xlsx", en, en_), "it has more than 104,857,600 bytes unpacked (limits.unpackedBytes): load a smaller extract of it, or a host can raise this limit");
-    assert.equal(errorText(bomb, "book.xlsx", de, de_), "sie hat mehr als 104.857.600 entpackte Bytes (limits.unpackedBytes): eine kleinere Auswahl daraus laden, oder eine Anwendung kann diese Grenze anheben");
+    assert.equal(errorText(bomb, "book.xlsx", en, en_), "it has more than 104,857,600 bytes unpacked (limits.unpackedBytes): load a smaller extract of it, or ask the people who run this application to raise it");
+    assert.equal(errorText(bomb, "book.xlsx", de, de_), "sie hat mehr als 104.857.600 entpackte Bytes (limits.unpackedBytes): eine kleinere Auswahl daraus laden oder die Betreiber dieser Anwendung bitten, die Grenze anzuheben");
     // every limit a reader of pivotkit-core or pivotkit-xlsx stops a file at has words in both languages
-    const stops = ["fileBytes", "rows", "columns", "importCells", "archiveEntries", "unpackedBytes"];
+    const stops = ["fileBytes", "rows", "columns", "importCells", "archiveEntries", "unpackedBytes", "repeatedText"];
     for (const texts of [en, de]) {
         assert.deepEqual(Object.keys(texts.limitWhat).sort(), [...stops].sort());
     }
@@ -194,16 +237,16 @@ test("importCells: a workbook's shared strings and formats are said as such, by 
     // as pivotkit-xlsx throws it for a workbook's shared strings and formats (#314)
     const strings = limitError("importCells", 11_000_001, 11_000_000, "book.xlsx", "shared strings and formats");
     assert.equal(strings.details.what, "shared strings and formats", "limitError keeps what the reader counted");
-    assert.equal(errorText(strings, "book.xlsx", en, en_), "it has more than 11,000,000 different texts and formats (limits.importCells): load a smaller extract of it, or a host can raise this limit");
-    assert.equal(errorText(strings, "book.xlsx", de, de_), "sie hat mehr als 11.000.000 verschiedene Texte und Formate (limits.importCells): eine kleinere Auswahl daraus laden, oder eine Anwendung kann diese Grenze anheben");
+    assert.equal(errorText(strings, "book.xlsx", en, en_), "it has more than 11,000,000 different texts and formats (limits.importCells): load a smaller extract of it, or ask the people who run this application to raise it");
+    assert.equal(errorText(strings, "book.xlsx", de, de_), "sie hat mehr als 11.000.000 verschiedene Texte und Formate (limits.importCells): eine kleinere Auswahl daraus laden oder die Betreiber dieser Anwendung bitten, die Grenze anzuheben");
     // a workbook taken by its media type, without an extension: the same words
     const unnamed = limitError("importCells", 11_000_001, 11_000_000, "export", "shared strings and formats");
-    assert.equal(errorText(unnamed, "export", en, en_), "it has more than 11,000,000 different texts and formats (limits.importCells): load a smaller extract of it, or a host can raise this limit");
+    assert.equal(errorText(unnamed, "export", en, en_), "it has more than 11,000,000 different texts and formats (limits.importCells): load a smaller extract of it, or ask the people who run this application to raise it");
     // a sheet whose values span too much is rows x columns, workbook or not
     const extent = limitError("importCells", 11_000_001, 11_000_000, "book.xlsx", "values (rows x columns)");
-    assert.equal(errorText(extent, "book.xlsx", en, en_), "it has more than 11,000,000 values (rows x columns) (limits.importCells): load a smaller extract of it, or a host can raise this limit");
+    assert.equal(errorText(extent, "book.xlsx", en, en_), "it has more than 11,000,000 values (rows x columns) (limits.importCells): load a smaller extract of it, or ask the people who run this application to raise it");
     const cells = limitError("importCells", 6, 5, "cells.csv", "values (rows x columns)");
-    assert.equal(errorText(cells, "cells.csv", de, de_), "sie hat mehr als 5 Werte (Zeilen x Spalten) (limits.importCells): eine kleinere Auswahl daraus laden, oder eine Anwendung kann diese Grenze anheben");
+    assert.equal(errorText(cells, "cells.csv", de, de_), "sie hat mehr als 5 Werte (Zeilen x Spalten) (limits.importCells): eine kleinere Auswahl daraus laden oder die Betreiber dieser Anwendung bitten, die Grenze anzuheben");
 });
 
 test("a host's texts for loading data (labels.dataImport) win over the defaults, of the right kind only", () => {
@@ -396,6 +439,11 @@ test("a host whose onDataLoad throws: a load is refused with its message; a step
     assert.equal(loadData(ctx(() => { throw new Error("Not today"); }), loaded), false);
     assert.equal(state.imported, null);
     assert.deepEqual(said.at(-1), { text: "f.csv was not loaded: Not today", tone: "error" });
+    // a sheet a saved view asked for: the view's note follows, no bar and no words of its own
+    const before = said.length;
+    assert.equal(loadData(ctx(undefined), loaded, { forView: true }), true);
+    assert.equal(isNews(state.imported), false);
+    assert.equal(said.length, before);
     // a promise is not waited for: only false refuses
     assert.equal(loadData(ctx(() => Promise.resolve(false)), loaded), true);
     backToOriginal(ctx(() => { throw new Error("host bug"); }));

@@ -85,22 +85,22 @@ The server also gives the model short **instructions** when it connects, a **pro
 
 - the **id** of a source the operator configured (`sales`)
 - when the operator allows files, **`file:`** and a path inside the allowed directories
-  (`file:q3.csv`, `file:/srv/reports/q3.csv`).
+  (`file:q3.csv`, `file:/srv/reports/q3.csv`). A relative path is looked up in each of them in turn.
 
-A relative path is looked up in each allowed directory in turn. The formats are CSV, TSV, TXT, JSON
-and XLSX, read as the [command line](cli.md#files) reads them.
+Files are CSV, TSV, TXT, JSON or XLSX, read as the [command line](cli.md#files) reads them.
 
-A `file:` path to the file of a configured source is that source: its scopes and its policy hold.
-The output directory may not lie inside an allowed directory, nor hold one, so the model cannot read
-back a report it was not shown. Put only data files into an allowed directory. The first line of any
-CSV, TSV, TXT or JSON file there becomes field names, which the model sees at every level.
+A `file:` path to the file of a configured source is that source: its scopes and its policy hold,
+also after a link moved or a folder was swapped. **Older and newer versions beside it are not**: once
+`latest.csv` points at the next export, the last one is under `files.policy`. Keep them out of the
+allowed directories, or make `files.scopes` and `files.policy` as strict as the source's. `check-config`
+warns where neither holds. While a source's file cannot be looked up, no file is read by path.
 
-The server checks a file named by `file:` on its real path (symbolic links and `..` resolved)
-against the allowed directories. It then opens the file once, without following a link at its end,
-and checks it again on the open file. A file with a second name (a hard link) is refused unless
-`files.hardLinks` is true. A file that is missing, outside the directories or replaced while it is
-read gets the same answer, `FILE_NOT_AVAILABLE`, so a model cannot probe which files exist
-elsewhere.
+- Put only data files into an allowed directory: the first line of any CSV, TSV, TXT or JSON file
+  there becomes field names, which the model sees at every level.
+- The output directory may not lie inside one, nor hold one: a model could read unseen reports.
+- A hard link is refused unless `files.hardLinks` is true.
+- A file that is missing, outside the directories or replaced while it is read gets one answer,
+  `FILE_NOT_AVAILABLE` ([how the server checks a file](../security.md#mcp)).
 
 ### Data in the request { #data }
 
@@ -150,8 +150,8 @@ source's policy hides stays hidden in every profile. Only where one part has two
 
 | Level | describe_source shows | Findings | Results |
 | --- | --- | --- | --- |
-| `show` | name, type, counts, up to `items` values (`complete: true` when that is all of them; no `complete` with `counts: false`), the smallest and largest value | An item in another case or with other spaces gets the data's spelling (`itemCase`, in `suggestion`, not in `message`). The item is not corrected, so the report stays empty until the view uses that spelling. Where the list is complete, an item that is none of the values gets `itemUnknown` with the closest one. A render whose fields are all `show` says when its filters keep no rows (`noRowsKept`) or a table or chart was cut | csv and json come back inline when they fit `inline` |
-| `values` | name, type, counts and every distinct value, sorted (`items`, `complete: true`; `auto: true` where the [automatic rule](#auto-values) gave the level) | `itemCase` and `itemUnknown` for this field. No `noRowsKept`, `filterEmpty`, `tableCut` or `chartCut`, which would tell whether a combination of listed values exists | as `summary`: written to a file only. Rows, columns and size withheld |
+| `show` | name, type, counts, up to `items` values (`complete: true` when that is all of them; no `complete` with `counts: false`), the smallest and largest value | An item in another case or with other spaces gets the data's spelling (`itemCase`, in `suggestion`, not in `message`). The item is not corrected, so the report stays empty until the view uses that spelling. Where the list is complete, an item that is none of the values gets `itemUnknown` with the closest one, and a `custom` sort without `items` gets `sortNoItems` when the field has no order of its own. A render whose fields are all `show` says when its filters keep no rows (`noRowsKept`) or a table or chart was cut | csv and json come back inline when they fit `inline` |
+| `values` | name, type, counts and every distinct value, sorted (`items`, `complete: true`; `auto: true` where the [automatic rule](#auto-values) gave the level) | `itemCase`, `itemUnknown` and `sortNoItems` for this field. No `noRowsKept`, `filterEmpty`, `tableCut` or `chartCut`, which would tell whether a combination of listed values exists | as `summary`: written to a file only. Rows, columns and size withheld |
 | `summary` (default) | name, type, counts | Names. No check of an item against the data: a misspelt item renders an empty report | written to a file only. Rows, columns and size withheld |
 | `hide` | not listed. `hiddenFields` counts them | never named | the column is dropped when the data is read |
 
@@ -199,8 +199,8 @@ unknown `level` as `summary`, since more levels may come.
 | `items` | `20` | Values listed per `show` field |
 | `valuesMax` | `50` | Server and source: the most distinct values a `values` field may have (at most 1000) |
 | `autoValues` | `false` | Server and source: the [automatic rule](#auto-values): `true`, `false` or `{ "maxDistinct", "minRowsPerValue", "minRows", "deny" }` |
-| `rows` | `true` | Show the number of rows (`false` also keeps a render's `sourceRows` and `keptRows` back, and the HTML report's row count) |
-| `counts` | `true` | Show distinct and blank counts per field |
+| `rows` | `true` | Show the number of rows (`false` also keeps a render's `sourceRows` and `keptRows` back, the HTML report's row count, and the numbers of a limit's error) |
+| `counts` | `true` | Show distinct and blank counts per field (`false` also keeps the numbers of a limit's error back) |
 | `inline` | `{ "cells": 500, "bytes": 32768 }` | The largest csv or json result that may come back inline. `bytes` counts the text that is sent, for json the one on one line. `false`: never |
 | `results` | `false` | The REST service's file route may hand out the rendered file ([downloads](rest.md#downloads)) |
 
@@ -301,10 +301,10 @@ its span.
 
 !!! warning "summary is not confidentiality"
     `summary` keeps values out of what the model reads directly, and `values` lists them on purpose.
-    A model that writes filters over other fields and looks at what comes back inline can still
-    learn about the data. Every number in a report is real, and a small group can identify a person.
-    For a field the model must not learn anything about, use `hide`, or leave the column out of the
-    data. Field names are data too. Pseudonymised values are not offered.
+    A model can still learn from what comes back inline, and with repeated views it can work out
+    [how many rows hold a value](../privacy.md#personal-data) of a field it may filter by. A small
+    group can identify a person. For a field the model must not learn anything about, use `hide`, or
+    leave the column out. Field names are data too. Pseudonymised values are not offered.
 
 ## Configuration { #configuration }
 
@@ -342,7 +342,7 @@ one probably meant.
 | `sources.<id>.perPerson` | - | false | A code source whose data differs per caller. Its reports get only links the person who asked can open ([code sources](code-sources.md#code-options)) |
 | `httpSources.enabled`, `.allowIpLiterals`, `.backends` | - | true, false, none | HTTP sources on or off, an IP address as a host, backends many sources share (with `intranet` for loopback and private addresses) ([HTTP sources](sources.md#http-options)) |
 | `files.allowDirs` | `--allow-dir dir` | none | Directories the model may name files in (`file:`) |
-| `files.list` | `--list-files` | false | list_sources lists the data files of the allowed directories (not their subdirectories) by name, never by path; a name an earlier directory has is listed once |
+| `files.list` | `--list-files` | false | list_sources lists the data files of the allowed directories (not their subdirectories) by name, never by path, without the files of configured sources; a name an earlier directory has is listed once |
 | `files.hardLinks` | - | false | Read files that have a second name |
 | `files.scopes`, `files.policy` | - | none, the server's | Scopes and policy of `file:` sources |
 | `output.dir` | `--output dir` | none | Where reports and drafts are written. Made at start when missing, with its parents and mode 0700, since reports may hold what a model may not see. With `output.baseUrl` set, the mode is 0755 narrowed by the umask, so the web server can read it. The start logs a warning. With `output.create: false`, a missing directory is an error |
@@ -370,9 +370,10 @@ one probably meant.
 | `http.allowOrigins` | `--allow-origin name` | none | Browser origins (host names) allowed to call |
 | - | `--state-dir dir` | `$PIVOTKIT_STATE_DIR` | `--http`: where the server makes, at its first start, the token and keys it needs when none is given ([made at the first start](tokens.md#first-start)). Nothing over stdio |
 | `http.page` | - | on | The quick-start page. `{ "sources": true }` lists source ids on it. `false` turns it off. `{ "url": "https://..." }` sends `/` to your own page instead ([your page](branding.md#page)) |
-| `branding.name`, `.docsUrl`, `.icon`, `.colors` | - | pivotkit's | The name clients and people see, the base of the documentation links or `null` for none, an icon and the page's accent colour ([your own name, colours and links](branding.md)) |
+| `branding.name`, `.docsUrl`, `.schemaUrl`, `.icon`, `.colors` | - | pivotkit's | The name clients and people see, the base of the documentation links or `null` for none, the folder of the view file's schema, an icon and the page's accent colour ([your own name, colours and links](branding.md)) |
 | `http.graceMs` | - | 25000 | How long a stop (SIGTERM or SIGINT, [stopping](rest.md#running)) waits for running requests |
 | `http.maxConnectionsPerAddress` | - | 32, none with `http.trustProxy` | Connections one address may hold, loopback excepted. `0`: no bound ([Streamable HTTP](#http)) |
+| `http.answerIdleMs` | - | 60000 | How long a client may stop reading a waiting answer before the server closes its connection (30000 to 3600000). `0`: no limit ([Streamable HTTP](#http)) |
 | `mcp.rateLimit.perMinute`, `.burst` | - | 120, 30 | HTTP: requests per minute of one caller, with up to `burst` at once after a pause. A caller is the person an OAuth token names, a static token's name, or `local` without sign-in. An OAuth token without a subject counts for its client. The people of one OAuth client together get eight times both |
 | `mcp.rateLimit.failedAuthPerMinute` | - | 30 | HTTP: refused tokens per address and minute. Beyond that, a wrong token from that address gets 429 instead of 401. A right one still works |
 | `mcp.concurrency` | - | 4 | HTTP: requests of one caller at once. An answer that streams holds its place until it ends. The same setting holds the people of one OAuth client together to eight times this (the refusal's `limit` is `clientShare`) |
@@ -541,8 +542,8 @@ the request and trace ids and how to ship the log, and [which person](operations
 
 ## Streamable HTTP { #http }
 
-`--http` serves the MCP endpoint at `/mcp`: POST, and GET and DELETE as the SDK answers them. It runs
-these checks in order:
+`--http` serves the MCP endpoint at `/mcp`. From the headers, before it reads
+the body, it refuses a declared size that is too large and runs these checks in order:
 
 1. **Host**: only the localhost names, the public URL's host and `--allow-host`. This protects
    against DNS rebinding, as the [transport spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#security-%26-endpoint)
@@ -551,25 +552,26 @@ these checks in order:
    is in `--allow-origin`. A client that sends none (every non-browser client) passes.
 3. **Authentication** for `/mcp` ([below](#auth)).
 
-`/mcp` takes `POST` only, since the server keeps no sessions. Another method, `HEAD` included,
-answers 405 with `Allow: POST` after the token check and takes no request slot.
-
-The server checks Host, Origin, the declared size and the token from the headers before it reads the
-body.
+`/mcp` takes `POST` only, since the server keeps no sessions. A browser's `GET` goes to the
+page below. Any other request, `HEAD` included, answers 405 with `Allow: POST` after the token check.
 
 - At most 256 connections are open at once. 16 of them are kept for loopback clients, such as the
   health check or a proxy on the same host, so clients on the network that hold connections without
   sending cannot lock them out. A process on the same host can.
 - A client has 5 seconds for its headers and 30 for its request.
-- `http.maxConnectionsPerAddress` caps the connections of one address. It counts the socket's peer.
-  An IPv6 address counts as it is, not by its network. The default depends on `http.trustProxy`:
-    - Without it, clients reach the server directly. The default is 32.
-    - With it, every client has the proxy's address. There is no bound by default, and the proxy
-      limits its clients.
-- A number you set in `http.maxConnectionsPerAddress` wins in both cases. `0` switches the bound off.
-- Raise it where many clients share one address without a proxy, such as an office behind one NAT,
-  or a published port that hands every connection over from Docker's gateway
-  ([container](container.md#per-address)). `check-config` says which bound applies.
+- A client that stops reading a waiting answer for `http.answerIdleMs` (60 seconds) loses its
+  connection, and the log has a warning. The server's own time for the answer does not count. A
+  rows answer ends by [its own times](records.md#records-limits), `rest.records.idleMs` and `writeMs`.
+- Raise it for paused downloads or very slow networks: progress shows only in large steps. On macOS,
+  a client reading 10 KB/s showed one every 52 seconds, and one reading 5 KB/s every 102 seconds, so
+  the default cuts the second off. Linux is not measured and can differ.
+- With `http.answerIdleMs: 0`, a client that hangs keeps one of the 256 connections, the memory of its
+  answer and one of its caller's places (`mcp.concurrency`) until it leaves.
+- `http.maxConnectionsPerAddress` caps the connections of one address, the socket's peer. An IPv6
+  address counts as it is, not by its network. The default is 32. With `http.trustProxy` every client
+  has the proxy's address, so there is no bound by default. `0` switches it off. Raise it where many
+  clients share one address without a proxy: an office behind one NAT, or a port published by
+  [Docker](container.md#per-address).
 - Refused connections are logged at most once a minute: the first at once, the rest when the minute
   ends. The line names each bound that refused a connection since the last line (`total`,
   `loopbackReserve`, `perAddress`), the last address and the counts.
@@ -577,8 +579,6 @@ body.
   timeouts, its limits per client, and the server's port reachable from the proxy only.
 - A request target must be a path, or the absolute form `http://host/path`, read by its path.
   `OPTIONS *` answers 400.
-- On SIGTERM or SIGINT, the server takes no new connection and lets running requests finish for
-  up to `http.graceMs` ([on Windows](rest.md#running)).
 
 Without authentication, the server answers:
 
@@ -587,21 +587,19 @@ Without authentication, the server answers:
 - the **quick-start page** at `/`: what the server is, its endpoint, client configurations to copy,
   the auth mode and the tools. A browser that opens `/mcp` is sent there. With `http.page.url`,
   both go to your own page instead ([your page](branding.md#page)).
-- the operator's icon at `/icon.png`, with `branding.icon` set
+- the operator's icon at `/icon.png` with `branding.icon` set, and the image's [documentation](container.md#docs) at `/docs/` where it is on
 
 The page lists source ids only when `http.page.sources` is true (default only with auth `none`), and
 only sources without scopes. It never lists paths, fields or data. It loads nothing from elsewhere
-and has no script (`Content-Security-Policy: default-src 'none'`, its own style allowed by its hash).
-With `branding.icon`, the policy also allows the icon as a `data:` image.
+and has no script ([its Content-Security-Policy](../security.md#server-pages)).
 
 The server listens on 127.0.0.1 unless `--host` says otherwise. It refuses another address without
-authentication unless `--allow-unauthenticated` says the network is trusted. There are no sessions:
-every request gets a fresh server from the shared context.
+authentication unless `--allow-unauthenticated` says the network is trusted.
 
 Behind a reverse proxy:
 
-- Forward `/mcp`, `/.well-known/`, `/downloads/` ([download links](delivery.md)) and `/`. With
-  `branding.icon`, also `/icon.png`.
+- Forward `/mcp`, `/.well-known/`, `/downloads/` ([download links](delivery.md)) and `/`, and
+  the further paths [the REST service's list](rest.md#running) names.
 - Keep the `Host` header, or add the proxy's name with `--allow-host`.
 - Set `--public-url` to the origin people open. It takes no path, so a prefix such as `/reports`
   does not work.

@@ -56,15 +56,18 @@ export const en = {
     noRows: "The file holds no rows.",
     notesTitle: { one: "{count} note", other: "{count} notes" },
     apply: "Load data",
+    // the bar at the top of the report after a load (load-bar.jsx); loadedSheet: a sheet of a workbook
     loaded: "{name} loaded: {rows}, {columns}",
+    loadedSheet: "{name} loaded, sheet “{sheet}”: {rows}, {columns}",
+    loadedShowFields: "Show fields",
     stepLoaded: "{name} loaded",
     originalShown: "The original data is shown",
     failed: "{name} could not be loaded: {message}",
     refused: "{name} was not loaded: {message}",
     // a limit of pivotkit-core the file is over; {key} the limit's key, as the reader names it
-    overLimit: "it has more than {max} {what} ({key}): load a smaller extract of it, or a host can raise this limit",
+    overLimit: "it has more than {max} {what} ({key}): load a smaller extract of it, or ask the people who run this application to raise it",
     // the limits a reader stops a file at (archiveEntries and unpackedBytes: pivotkit-xlsx's ZIP checks)
-    limitWhat: { rows: "rows", columns: "columns", fileBytes: "bytes", importCells: "values (rows x columns)", archiveEntries: "parts in its ZIP directory", unpackedBytes: "bytes unpacked" },
+    limitWhat: { rows: "rows", columns: "columns", fileBytes: "bytes", importCells: "values (rows x columns)", archiveEntries: "parts in its ZIP directory", unpackedBytes: "bytes unpacked", repeatedText: "characters in repeated texts" },
     // importCells reached by a workbook's shared strings and formats (pivotkit-xlsx's details.what),
     // not by its rows x columns
     workbookCells: "different texts and formats",
@@ -77,6 +80,8 @@ export const en = {
     // the preview of a sheet a saved view needs: which view and sheet; another sheet loaded there does not open the view
     sheetForView: "Opening “{name}” needs the sheet “{sheet}”.",
     sheetOther: "“{name}” was not opened: it was made for the sheet “{sheet}”.",
+    // the separators of a delimited file, as {name} of the note SEPARATOR; `other`: one without a name
+    separatorNames: { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "vertical bars", other: "“{separator}”" },
     notes: {
         ENCODING: "Read as {encoding}.",
         SEPARATOR: "Values separated by {name}.",
@@ -100,7 +105,9 @@ export const en = {
         SHEET: "Read the sheet “{sheet}”.",
         SHEETS: "Read the sheet “{sheet}” of {count} sheets.",
         USED_RANGE: "The sheet's used range reaches row {usedRow}; the values end at row {lastRow}, the empty rows below were skipped.",
-        ERROR_CELLS: { one: "{count} cell holds an Excel error (such as #N/A) and is empty.", other: "{count} cells hold an Excel error (such as #N/A) and are empty." }
+        ERROR_CELLS: "Cells with an Excel error (such as #N/A) or an impossible date are empty: {count}.",
+        CELLS_LEFT_OUT: "Cells that lack content for some versions of Excel only: {count}.",
+        FORMULAS_WITHOUT_VALUE: "Formulas without a saved result are empty: {count}. Open the file in Excel, save it, then import it again."
     },
     dateOrders: { dmy: "day/month/year", mdy: "month/day/year" }
 };
@@ -149,12 +156,14 @@ export const de = {
     notesTitle: { one: "{count} Hinweis", other: "{count} Hinweise" },
     apply: "Daten laden",
     loaded: "{name} geladen: {rows}, {columns}",
+    loadedSheet: "{name} geladen, Blatt „{sheet}“: {rows}, {columns}",
+    loadedShowFields: "Felder zeigen",
     stepLoaded: "{name} geladen",
     originalShown: "Die Originaldaten werden gezeigt",
     failed: "{name} konnte nicht geladen werden: {message}",
     refused: "{name} wurde nicht geladen: {message}",
-    overLimit: "sie hat mehr als {max} {what} ({key}): eine kleinere Auswahl daraus laden, oder eine Anwendung kann diese Grenze anheben",
-    limitWhat: { rows: "Zeilen", columns: "Spalten", fileBytes: "Bytes", importCells: "Werte (Zeilen x Spalten)", archiveEntries: "Teile in ihrem ZIP-Verzeichnis", unpackedBytes: "entpackte Bytes" },
+    overLimit: "sie hat mehr als {max} {what} ({key}): eine kleinere Auswahl daraus laden oder die Betreiber dieser Anwendung bitten, die Grenze anzuheben",
+    limitWhat: { rows: "Zeilen", columns: "Spalten", fileBytes: "Bytes", importCells: "Werte (Zeilen x Spalten)", archiveEntries: "Teile in ihrem ZIP-Verzeichnis", unpackedBytes: "entpackte Bytes", repeatedText: "Zeichen in wiederholten Texten" },
     workbookCells: "verschiedene Texte und Formate",
     sourceLine: "{name}, nur in diesem Browser",
     sourceSheet: "{name}, Blatt „{sheet}“, nur in diesem Browser",
@@ -162,6 +171,7 @@ export const de = {
     sheetRefused: "„{name}“ wurde nicht geöffnet: das Blatt „{sheet}“ wurde nicht geladen.",
     sheetForView: "Zum Öffnen von „{name}“ wird das Blatt „{sheet}“ gebraucht.",
     sheetOther: "„{name}“ wurde nicht geöffnet: es wurde für das Blatt „{sheet}“ gemacht.",
+    separatorNames: { ",": "Kommas", ";": "Semikolons", "\t": "Tabs", "|": "senkrechte Striche", other: "„{separator}“" },
     notes: {
         ENCODING: "Gelesen als {encoding}.",
         SEPARATOR: "Werte getrennt durch {name}.",
@@ -185,7 +195,9 @@ export const de = {
         SHEET: "Gelesen wurde das Blatt „{sheet}“.",
         SHEETS: "Gelesen wurde das Blatt „{sheet}“ von {count} Blättern.",
         USED_RANGE: "Der benutzte Bereich des Blatts reicht bis Zeile {usedRow}; die Werte enden in Zeile {lastRow}, die leeren Zeilen darunter wurden übersprungen.",
-        ERROR_CELLS: { one: "{count} Zelle enthält einen Excel-Fehler (etwa #NV) und bleibt leer.", other: "{count} Zellen enthalten einen Excel-Fehler (etwa #NV) und bleiben leer." }
+        ERROR_CELLS: "Zellen mit einem Excel-Fehler (etwa #NV) oder einem unmöglichen Datum bleiben leer: {count}.",
+        CELLS_LEFT_OUT: "Zellen, denen Inhalt nur für manche Excel-Versionen fehlt: {count}.",
+        FORMULAS_WITHOUT_VALUE: "Formeln ohne gespeichertes Ergebnis bleiben leer: {count}. Datei in Excel öffnen und speichern, dann neu importieren."
     },
     dateOrders: { dmy: "Tag/Monat/Jahr", mdy: "Monat/Tag/Jahr" }
 };
@@ -276,11 +288,15 @@ export function noteText(note, texts, where) {
         code = "SHEETS";
     }
     const form = Object.hasOwn(texts.notes, code) ? /** @type {any} */ (texts.notes)[code] : null;
-    if (!form) {
+    // a plugin's note may name no separator: its own message
+    if (!form || (code === "SEPARATOR" && !p.separator)) {
         return String(note.message ?? code);
     }
     const values = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "number" ? v.toLocaleString(where.locale) : String(v ?? "")]));
-    if (code === "DATE_ORDER") {
+    if (code === "SEPARATOR") {
+        const names = /** @type {Record<string, string>} */ (texts.separatorNames);
+        values.name = fill(names[Object.hasOwn(names, values.separator) ? values.separator : "other"], values);
+    } else if (code === "DATE_ORDER") {
         values.order = Object.hasOwn(texts.dateOrders, String(p.order)) ? /** @type {any} */ (texts.dateOrders)[String(p.order)] : values.order;
     } else if (code === "VALUES_NOT_CONVERTED") {
         values.type = Object.hasOwn(texts.types, String(p.type)) ? /** @type {any} */ (texts.types)[String(p.type)] : values.type;

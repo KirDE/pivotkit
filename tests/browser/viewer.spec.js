@@ -11,7 +11,7 @@
 // under the same policy. With PIVOTKIT_SHOTS_DIR set, that test saves its Chromium screenshots there.
 // The report's help links to the operator's documentation (branding.docsUrl), or nowhere with null.
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SignJWT } from "jose";
 import { serve } from "pivotkit-server";
@@ -26,8 +26,6 @@ test.afterAll(removeTempDirs);
 
 /** What a browser logs for a page the server answers with an error on purpose (a cancelled sign-in, a refusal). */
 const REFUSED_PAGE = /^Failed to load resource: the server responded with a status of 40[034] \(.+\)$/;
-/** Firefox's own request for /favicon.ico, which the page's policy refuses: the browser's, not the page's. */
-const FAVICON = /^\[JavaScript Error: "Content-Security-Policy: .+\/favicon\.ico .+" \{file: "resource:\/\/\/modules\/FaviconLoader\.sys\.mjs"/;
 /**
  * Firefox's warning when Playwright's driver evaluates its own code in a page whose stylesheet is
  * still loading: the file is "debugger eval code", not the page's script. The page's files are
@@ -35,8 +33,8 @@ const FAVICON = /^\[JavaScript Error: "Content-Security-Policy: .+\/favicon\.ico
  * came; fixtures.js ignores the same warning from the driver's own file.
  */
 const DRIVER_LAYOUT = /^\[JavaScript Warning: "Layout was forced before the page was fully loaded\. If stylesheets are not yet loaded this may cause a flash of unstyled content\." \{file: "debugger eval code" line: \d+\}\]$/;
-/** All, as one: Playwright reads a list of two objects in test.use as a value and its fixture options. */
-const EXPECTED = new RegExp(`${FAVICON.source}|${REFUSED_PAGE.source}|${DRIVER_LAYOUT.source}`);
+/** Both, as one: Playwright reads a list of two objects in test.use as a value and its fixture options. */
+const EXPECTED = new RegExp(`${REFUSED_PAGE.source}|${DRIVER_LAYOUT.source}`);
 test.use({ ignoreConsole: [EXPECTED] });
 
 const CLIENT_ID = "pivotkit-web";
@@ -53,7 +51,7 @@ const FRAGMENT = `#pivot=${encodeViewLink(VIEW)}`;
  * pivotkit-server on loopback with the viewer page on, its sign-in that provider's.
  * @param {Record<string, unknown>} [branding]  more of branding (colors, support)
  */
-async function viewerServer(branding = {}) {
+async function viewerServer(branding = {}, browser = {}) {
     const provider = await localIssuer();
     const who = { sub: "alice", deny: false };
     const codes = new Map();
@@ -100,7 +98,7 @@ async function viewerServer(branding = {}) {
             auth: { mode: "oauth", issuer: provider.url, resource: "http://127.0.0.1/mcp", allowInsecureIssuer: true, requiredScopes: ["pivotkit"], defaultProfile: "staff" },
             // the download links are one-time ones here: their sign-in needs an https address
             output: { dir: "out", downloads: { bind: "once", key: { env: "DL_KEY" }, signIn: { clientId: CLIENT_ID, scopes: ["openid", "pivotkit"] } } },
-            rest: { audience: [AUDIENCE], browser: { key: { env: "BROWSER_KEY" }, viewer: true, levels: ["me", "signedIn"] } },
+            rest: { audience: [AUDIENCE], browser: { key: { env: "BROWSER_KEY" }, viewer: true, ...browser, levels: ["me", "signedIn"] } },
             branding: { name: "Example Corp", ...branding },
             http: { port: 0, enable: ["rest"] },
             log: "off",
@@ -460,6 +458,36 @@ test("the operator's colours and support link: the page and its report take the 
         }
     } finally {
         await viewer.close();
+    }
+});
+
+test("the report writes the operator's schema address into its view files (branding.schemaUrl)", async ({ page }) => {
+    const viewer = await viewerServer({ schemaUrl: "https://intranet.example/schema" });
+    try {
+        await page.goto(`${viewer.server.url}/live/sales${FRAGMENT}`);
+        const report = page.locator("pivot-report");
+        await expect(report.getByTestId("pivot-table")).toContainText("North");
+        await toolbar(report, "views");
+        const [download] = await Promise.all([page.waitForEvent("download"), report.getByTestId("download-view").click()]);
+        expect(JSON.parse(readFileSync(await download.path(), "utf8")).$schema).toBe("https://intranet.example/schema/view-file-2.json");
+    } finally {
+        await viewer.close();
+    }
+});
+
+test("the Export menu has the CSV for Excel and the unchanged one; rest.browser.unchangedCsv false leaves the guarded one", async ({ page }) => {
+    for (const [browser, count] of [[{}, 1], [{ unchangedCsv: false }, 0]]) {
+        const viewer = await viewerServer({}, browser);
+        try {
+            await page.goto(`${viewer.server.url}/live/sales${FRAGMENT}`);
+            const report = page.locator("pivot-report");
+            await expect(report.getByTestId("pivot-table")).toContainText("North");
+            await toolbar(report, "export");
+            await expect(report.getByTestId("export-csv")).toContainText(count ? "Table as CSV for Excel (.csv)" : "Table as CSV (.csv)");
+            await expect(report.getByTestId("export-csv-unchanged")).toHaveCount(count);
+        } finally {
+            await viewer.close();
+        }
     }
 });
 

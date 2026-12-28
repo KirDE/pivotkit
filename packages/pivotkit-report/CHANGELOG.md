@@ -6,6 +6,89 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-27
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.16.1` (was `^0.16.0`).
+
+### Security
+
+- This release fixes a vulnerability. Update every pivotkit package you use. Details:
+  [security advisory](https://github.com/eizedev/pivotkit/security/advisories/GHSA-r64w-5r7h-rfjv).
+
+## [0.12.0] - 2026-12-23
+
+### Added
+
+- `render` takes `formulaGuard: false` for `csv`: every text as it is, for a database or another program
+  ([options](https://pivotkit.eize.dev/reference/report/)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.16.0` (was `^0.15.1`).
+- **Breaking:** a number item in the headings and the chart of every format but `xlsx` has the locale's decimal mark:
+  `1234,5` for `de-DE`, not `1234.5`. A list of distinct numbers has `; ` between its items there
+  ([pivotkit-core's changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18), [#1481](https://github.com/eizedev/pivotkit/issues/1481)).
+- The HTML report's chart is dark on a dark screen, like the table next to it. The file holds the
+  chart twice, in the light and in the dark colours, so it is larger by about the size of the chart.
+  The dark chart takes `darkTokens`, a print template's own dark colours and the dark colour of a
+  `colorMap` pair. Paper, a PDF and the SVG stay light. A template without `{{style}}`, or with a
+  root that pins light, gets the light chart only
+  ([#988](https://github.com/eizedev/pivotkit/issues/988),
+  [#989](https://github.com/eizedev/pivotkit/pull/989), thanks @harshita-jangra).
+- **Brand colours in the dark chart:** set them for a dark screen too. Colours that stand only in
+  `tokens` or in a template's plain `:root` rule reach the light chart. The dark one takes the default
+  dark colours, as the dark table does. Set yours in `darkTokens`, or in the template's rule for a
+  dark screen ([dark mode](https://pivotkit.eize.dev/reference/print-template/#dark-mode)).
+- A print template's `@media` and `@layer` rules may nest up to 64 levels. A deeper one is
+  `LIMIT_EXCEEDED` with `details.limit` `templateNesting`.
+
+### Fixed
+
+- The operations list at most 100 `itemUnknown` findings, as of every other code; `tooManyIssues` counts
+  the rest.
+- The finding `itemUnknown` is quick for a field with a thousand texts of more than 16,383 characters.
+- `cleanSvg` takes `url(#id)`, colour functions and the likes of `calc()` in an attribute, and refuses
+  every other CSS function, CSS escapes and comments. The charts pivotkit draws are the same
+  ([report](https://pivotkit.eize.dev/reference/report/#the-chart-as-svg)).
+- A chart's SVG leaves out U+FFFE, U+FFFF and half a surrogate pair in a text of the data. A browser
+  showed no picture of an SVG with one. Emoji stay.
+- The details below the table are printed as large as the table (`--pk-print-size`, 10 pt, or
+  `--pk-print-small`, 7 pt, for more than 16 columns), not larger ([#1492](https://github.com/eizedev/pivotkit/issues/1492)).
+- The format `csv`: a file of one column has a value that holds a comma, a semicolon, `|` or a tab in
+  quotes, such as `"1,5"` ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+
+### Security
+
+- A front end of your own that runs `OPERATIONS` for callers who may not see every field's values must set
+  `env.exposesItems` from this version on. `exposeFindings` on the result is not enough: the number of
+  findings left out told whether a value is in the data. Without `env.exposesItems`, the operations look
+  up the items of every field, as before. With `pivotkit-server/policy` it is
+  `(field, code) => exposesItems(policy, field, code)`, `policy` with the data's statistics (`withStats`).
+  A front end that calls `render` itself passes the new option `itemHints`. pivotkit-server and
+  pivotkit-mcp set it from 0.13.0 on ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- The format `csv` could start a formula in a spreadsheet that splits at
+  another separator than the file's. Text gets a `'` there now, after a comma, a semicolon, `|` or a
+  tab. The fix is in pivotkit-core
+  ([its changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [what is guarded](https://pivotkit.eize.dev/security/#exports)).
+- The check of a print template reads comments, `<template>` and `<svg>` as a browser does. A placeholder
+  behind an unusual construct such as `<!-->` could sit in a script without the check seeing it. Such a
+  template is refused now with `INVALID_TEMPLATE`, in an `<svg>` or `<math>` with the new
+  `details.reason` `foreign`. The built-in template and those of `pivotkit example templates` were not
+  affected ([where placeholders may stand](https://pivotkit.eize.dev/reference/print-template/#where-a-placeholder-may-stand)).
+- A report whose lists of distinct values have more than 25,000,000 characters in all is refused with
+  `LIMIT_EXCEEDED`. `limits` sets another value ([limits](https://pivotkit.eize.dev/concepts/limits/#limits)).
+- An export whose cells hold more than 300,000,000 characters in all is refused with `LIMIT_EXCEEDED`.
+  `limits` sets another value ([limits](https://pivotkit.eize.dev/concepts/limits/#limits)).
+- A print template with a very long selector list or `font` value no longer takes seconds and much
+  memory to read. A `font` shorthand of more than 1,000 characters is left out.
+- A placeholder in a template's `<title>` or `<textarea>` right after `<`, `</` or the start of a name such
+  as `</ti` is refused with `INVALID_TEMPLATE`, `tagName`. A value could end the element there. No value
+  could add a tag of its own.
+
 ## [0.11.2] - 2026-12-14
 
 ### Changed
@@ -26,7 +109,7 @@ All notable changes to `pivotkit-report` are documented in this file. The format
   service and MCP tools and pivotkit-mcp have it; pivotkit-react's export does not yet
   ([#1420](https://github.com/eizedev/pivotkit/issues/1420)). The description of `render_view`'s
   `name` input says so; MCP clients that keep the tool list reconnect once to read it
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-17-0),
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L134),
   [#1417](https://github.com/eizedev/pivotkit/issues/1417)).
 
 ## [0.11.0] - 2026-12-13
@@ -37,7 +120,7 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 - **Breaking:** the report's pivot sorts a text field of month or day names, such as a `Month` column of "Jan" to
   "Jun", in calendar order when the view does not sort it, from pivotkit-core.
   `{ "field": "Month", "by": "label" }` in the view keeps A to Z
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
 
 ### Fixed
 
@@ -47,7 +130,7 @@ All notable changes to `pivotkit-report` are documented in this file. The format
   without it, a file named after `sales.csv` keeps that name (was `sales`). A source's own name keeps
   its dots: `orders.v2` stays `orders.v2` (was `orders`), `Report v2.5` stays as it is (was
   `Report v2`). `報告.csv` gives `報告`; a name with nothing left (`.csv`) gives `report`
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1393](https://github.com/eizedev/pivotkit/issues/1393)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146), [#1393](https://github.com/eizedev/pivotkit/issues/1393)).
 
 ## [0.10.0] - 2026-12-10
 
@@ -184,7 +267,7 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 - Depends on `pivotkit-core` `^0.9.0` (was `^0.8.0`).
 - **Breaking:** needs Node 24 or later. Node 22 is no longer supported
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L176), [#519](https://github.com/eizedev/pivotkit/issues/519)).
 - `create_link` and `draft_schedule` take exactly one of `view` or `layout`, through the same
   `viewOrLayout` as `validate_view` and `render_view`. `view` is no longer required ([#469](https://github.com/eizedev/pivotkit/issues/469)).
 
@@ -401,7 +484,9 @@ First release.
   (`chart`, `chartEmbed`, `bom`, `strict`, `trusted`) takes only those, and `chart: true` without
   `echarts` is an error. `bom: false` writes CSV without a byte order mark.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.11.2...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.12.1...HEAD
+[0.12.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.12.0...pivotkit-report@0.12.1
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.11.2...pivotkit-report@0.12.0
 [0.11.2]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.11.1...pivotkit-report@0.11.2
 [0.11.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.11.0...pivotkit-report@0.11.1
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-report@0.10.0...pivotkit-report@0.11.0

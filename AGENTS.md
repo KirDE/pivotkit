@@ -67,7 +67,7 @@ When it fails, [CONTRIBUTING.md](CONTRIBUTING.md#check-your-change) says what to
 
 **Growth tolerance.** A growth alarm means: stop and check the whole change. Never squeeze lines or
 cut words only to pass a number. A pull request may raise these two limits itself, after measuring,
-and names the raise with its measurement in the whole-change check:
+and names the raise with its measurement in its Summary:
 
 - a size budget (`SIZE_BUDGET_KIB` in a package's `build.js`) by up to 0.2 KiB, except the first
   load (`initial` in pivotkit-element), which only the maintainer raises
@@ -75,7 +75,8 @@ and names the raise with its measurement in the whole-change check:
   `node scripts/growth.js --update --accept-growth`) by up to 2 % over its value on main.
   `DOCS_TOTAL_MARGIN` is a separate drift allowance the check applies on top of it.
 
-Any other raised baseline entry or budget, or a larger raise, waits for a maintainer's decision.
+Any other raised baseline entry or budget, or a larger raise, needs a maintainer's decision before the
+merge. The Summary names it, and the work goes on until then.
 
 One package, the UI and the browser tests. A package's `AGENTS.md` lists its size and benchmark commands:
 
@@ -157,6 +158,7 @@ Docs site: build and preview commands are in [CONTRIBUTING.md](CONTRIBUTING.md#d
 ## Docs and changelogs
 
 - Docs describe the current state. History goes into changelogs, commits and pull requests.
+- Docs are British English, in short sentences.
 - A maintainer's change adds an `[Unreleased]` entry to the `CHANGELOG.md` of each package it changes.
   From outside contributors an entry is welcome, not required. Format and what happens without one:
   [CONTRIBUTING.md](CONTRIBUTING.md#changelog-and-commits).
@@ -179,10 +181,16 @@ For agents and maintainers. See also [PRODUCT.md](PRODUCT.md#what-a-contribution
   It also asks whether the change makes sense, reshapes instead of appending, and leaves every check on.
 - Whoever wrote a change does not review it. An independent review is done by a person or a
   separate AI session that did not write the change. A maintainer's AI-written change gets one
-  before the pull request; for outside contributors it is strongly recommended
+  before it is pushed; for outside contributors it is strongly recommended
   ([PRODUCT.md](PRODUCT.md#what-a-contribution-delivers)). Findings come back as change requests.
-- A larger feature gets reviews as user, operator and developer, run with the packed packages.
-- A change to what a caller may see gets an adversarial privacy review until it finds nothing new.
+- The changes of a release are reviewed together on the finished branch
+  ([RELEASING.md](RELEASING.md#1-collect-the-changes)). That review also judges it as user, operator
+  and developer, with the packed packages.
+- A finding is fixed when the change does not do what was agreed, breaks something that worked, or
+  loses or exposes data. Such fixes are checked until they work; a part that cannot be made to work
+  stays out of the merge. Other findings become issues, a vulnerability never a public one.
+- Looking for new problems ends after two rounds of review on one change.
+- A change to what a caller may see gets an adversarial privacy review.
   Limits that cannot be closed go into `docs/privacy.md`.
 
 ### Merging
@@ -194,11 +202,23 @@ and an independent review before the merge.
 - Releases and changes to rule files wait for a maintainer's own merge. Rule files are the
   `AGENTS.md` files, `PRODUCT.md`, `CONTRIBUTING.md`, `RELEASING.md`, the pull request template and
   the decision records.
+- CI for Dependabot: its pull request runs CI only when a maintainer adds the label `run-ci` after
+  reading the update. Check that the head commit is the one you read, and add `run-ci` after any
+  other label: a later label starts a run without it. Each new commit on it, your own included,
+  needs the label again: remove it and add it. Until then `browser-done` fails, so no update is
+  merged before its checks ran on what was read.
 
 ### Issues
 
 - An issue is a defect, a risk or a feature request. Maintainers put each one on a milestone.
-- A design decision on an issue is written as a comment there. A lasting one becomes a
+- Maintainers' issues and pull requests (also those their agents open) each have one text: the
+  description, kept current. It says the problem, how to reproduce it, the cause, the decision with
+  its reason, and the solution. "Worth knowing" adds a wrong turn when it spares the next person
+  time. No work logs, review rounds or lists of files read or changed. Maintainers comment only to
+  talk with other people.
+- Someone else's issue or pull request keeps its text: cause, decision and solution go into one
+  reply, kept current. Contributors only fill in the template.
+- A lasting design decision becomes a
   [decision record](CONTRIBUTING.md#record-a-decision).
 
 ### Pull requests and interfaces
@@ -207,10 +227,11 @@ and an independent review before the merge.
 - A changed MCP tool description or schema: the upgrading page says clients must reconnect.
 - A public interface change follows [docs/versioning.md](docs/versioning.md). Deprecate as [CONTRIBUTING.md](CONTRIBUTING.md#deprecate-something) says.
 - A product decision that changes PRODUCT.md updates it in the same pull request.
-- A far-reaching change to pivotkit-react is also checked in the PowerShell Universal pivot module
-  (a host integration in its own repository) before a maintainer merges it. The criteria and the check:
+- A release with far-reaching changes to pivotkit-react is also checked in the PowerShell Universal
+  pivot module (a host integration in its own repository), once, with all its changes together,
+  before it is uploaded. The criteria and the check:
   [A pivotkit change on PSU](https://github.com/eizedev/powershell-universal-components/blob/main/docs/development/pivotkit-changes.md).
-  A maintainer's pull request says in one line whether it needs the check, and why.
+  The release pull request says in one line whether it needed the check, and why.
   Outside contributors need not do this.
 
 ## Where details live
@@ -228,4 +249,6 @@ and an independent review before the merge.
 - [docs/AGENTS.md](docs/AGENTS.md) - audiences, pages, screenshots, READMEs
 - [examples/AGENTS.md](examples/AGENTS.md) - playground, Angular, templates
 - [docker/AGENTS.md](docker/AGENTS.md) - the container image
-- [CONTRIBUTING.md](CONTRIBUTING.md) - how to contribute, [RELEASING.md](RELEASING.md) - releases
+- [CONTRIBUTING.md](CONTRIBUTING.md) - how to contribute
+- [RELEASING.md](RELEASING.md) - how a release runs, in general. Commands and account settings are not
+  kept in the repository

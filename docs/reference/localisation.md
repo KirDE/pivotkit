@@ -47,13 +47,22 @@ A sort in use reads in words in two places. A chip's name and tooltip say `state
 {order}"). A sorted table header's tooltip and description say `headerSortedHint` ("Sorted:
 {order}. Click: {next}"). Their `{order}` and `{next}` take `stateValueDesc` and `stateValueAsc`
 ("largest {value} first") for a sort by a value, `stateCustom` and `stateCustomDesc` ("custom
-order", "custom order, reversed") for a custom order, `stateCalendar` ("calendar order") for
+order", "custom order, reversed") for a custom order, `stateCalendar` and `stateCalendarDesc`
+("calendar order", "calendar order, reversed") for
 [month or day names](../use/filters.md#month-and-day-names) in their calendar order, and
-`sortLabelAsc` or `sortLabelDesc` ("A to Z") for the labels' order. The five `state` texts stand
+`sortLabelAsc` or `sortLabelDesc` ("A to Z") for the labels' order. The six `state` texts stand
 mid-sentence, so English writes them in lower case, and German too except its nouns
-("Kalenderreihenfolge"). The field's menu says `sortCalendar` ("Calendar order") for that order.
+("Kalenderreihenfolge"). The field's menu says `sortCalendar` and `sortCalendarDesc` ("Calendar
+order", "Calendar order, reversed") for that order.
 A host's `labels` without one of these keys keep the text of the language the locale picks, English
 or German, as any key left out does.
+
+<a id="csv-texts"></a>The menus' CSV entries have three texts per place: the table (`exportCsv`), the source data
+(`exportDataCsv`) and the drill-down (`drillCsv`). The plain key names the only entry when the host
+leaves the unchanged CSV out. With both, the entries are `exportCsvForExcel` and `exportCsvUnchanged`,
+and likewise for the other two. The second line of an entry is `csvForExcel` or `csvForPrograms`. The
+texts behind the **i** are in `settingInfo`, under the plain key and the one with `Unchanged`;
+`settingInfo.csvOther` points to the unchanged entry.
 
 The help's button is `helpButton`; its built-in questions and answers are English and German only.
 A host's own questions ([`helpTopics`](help.md)) take one text for every language. The menus' texts include `tipsAndHelp`, `helpInToolbar`,
@@ -124,7 +133,11 @@ The texts of [loading data](../use/load-data.md) are `labels.dataImport`. They c
   for pasted data than for a file
 - the paste key in `{keys}` of `dropHint` and `pasteHint`, which the Data menu also shows next to
   **Paste data…**: `ctrlKey` and V, on a Mac ⌘V.
+- the bar after a load: `loaded` or, for a sheet of a workbook, `loadedSheet` (with `{sheet}`), and
+  the button `loadedShowFields`
 - the readers' notes per note code, in `labels.dataImport.notes`
+- the separators of a delimited file, in `separatorNames` by character, and `other` for one without a
+  name, with the character in `{separator}`. The note `SEPARATOR` gets the name as `{name}`.
 - a file over a limit, in `overLimit`, with the limit's words in `limitWhat`
 - `workbookCells`, for when a workbook's texts and formats reach `importCells`
 - the decimal mark choice of a column whose numbers fit both marks, such as `1,234`:

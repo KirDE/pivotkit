@@ -80,6 +80,7 @@ export const en = {
     stateCustomDesc: "custom order, reversed",
     // month or day names in their own calendar order (#1297)
     stateCalendar: "calendar order",
+    stateCalendarDesc: "calendar order, reversed",
     toolbar: "Report toolbar",
     table: "Table",
     chart: "Chart",
@@ -144,6 +145,7 @@ export const en = {
     sortCustom: "Custom order",
     sortCustomDesc: "Custom order, reversed",
     sortCalendar: "Calendar order",
+    sortCalendarDesc: "Calendar order, reversed",
     sortValueDesc: "Largest {value} first",
     sortValueAsc: "Smallest {value} first",
     // a sort by a value in one column (#70): "Average of Temp in Jul"
@@ -193,6 +195,7 @@ export const en = {
     tooManyCells: "This layout makes more than {max} cells with its subtotals. Remove a field from Rows or Columns, or filter it.",
     tooManyRows: "The data has {value} rows, more than the limit of {max}.",
     tooMuchWork: "This layout needs {value} cell updates, more than the limit of {max}. Remove a field from Rows or Columns, or a value such as a median or a unique count.",
+    tooMuchListText: "The lists of distinct values have more than {max} characters in this layout. Remove a list or a field from Rows or Columns, or filter it.",
     zoneFull: "{zone} holds at most {max} fields. Remove one first.",
     viewTrimmed: "“{name}” has more than {max} fields in {zone}; the report shows the first {max}.",
     // the warning above the result: parts of a view the report could not use (unused.jsx; each part's
@@ -550,7 +553,7 @@ export function messageOf(error) {
 }
 
 /** The text per limit of pivotkit-core that the report can run into while it shows data. */
-const LIMIT_TEXTS = Object.freeze({ cells: "tooLarge", groups: "tooManyGroups", pivotCells: "tooManyCells", work: "tooMuchWork", rows: "tooManyRows" });
+const LIMIT_TEXTS = Object.freeze({ cells: "tooLarge", groups: "tooManyGroups", pivotCells: "tooManyCells", work: "tooMuchWork", listText: "tooMuchListText", rows: "tooManyRows" });
 
 /**
  * The note in place of the result when it cannot be shown: a limit of pivotkit-core in words with
