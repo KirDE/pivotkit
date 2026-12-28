@@ -16,6 +16,7 @@
 
 import { useRef, useState } from "react";
 import { useIsoLayoutEffect } from "./iso.js";
+import { observeFit } from "./observe-fit.js";
 
 /** The gap (px) between the items of a flex box. */
 const gap = (/** @type {Element} */ el) => parseFloat(getComputedStyle(el).columnGap) || 0;
@@ -72,24 +73,14 @@ export function useTabsFit(row, measure, contents, saves = () => Infinity) {
             setShort(false);
             return undefined;
         }
-        const check = () => {
+        return observeFit(el, [el.querySelector(".pk-tabs"), el.querySelector(".pk-result-actions")], (room) => {
             if (!short) {
                 need.current = oneLine(el);
                 saved.current = saves(el);
                 measured.current = contents;
             }
-            // the row's border box, as the parts are measured: both scale alike under a host's transform
-            const room = el.getBoundingClientRect().width + 0.5;
             setShort(need.current > room && need.current - saved.current <= room);
-        };
-        check();
-        const ro = new ResizeObserver(check);
-        for (const part of [el, el.querySelector(".pk-tabs"), el.querySelector(".pk-result-actions")]) {
-            if (part) {
-                ro.observe(part);
-            }
-        }
-        return () => ro.disconnect();
+        });
     }, [row, measure, contents, short]);
     return measure && short;
 }
