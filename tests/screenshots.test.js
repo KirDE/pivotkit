@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { REPORT_SHOTS, SHOTS } from "../scripts/docs-shots.js";
 import { sitePages } from "./markdown-files.js";
 
 const root = new URL("../", import.meta.url);
@@ -51,7 +52,12 @@ test("a shown screenshot exists, has alt text and on the docs site the fragment 
 const HAND_MADE = ["xlsx-result"]; // scripts/docs-screenshots.js, header
 test("every screenshot is taken by a shot of docs-screenshots.js or is a listed picture taken by hand", () => {
     const script = readFileSync(new URL("scripts/docs-screenshots.js", root), "utf8");
-    const shots = new Set([...script.slice(script.indexOf("const SHOTS = [")).matchAll(/^\s*(?:\{ )?name: "([a-z0-9-]+)"/gm)].map((m) => m[1]));
+    const shots = new Set();
+    for (const { name } of [...SHOTS, ...REPORT_SHOTS]) {
+        assert.match(name, /^[a-z0-9-]+$/);
+        assert.ok(!shots.has(name), `duplicate shot: ${name}`);
+        shots.add(name);
+    }
     assert.ok(shots.size > 50, `only ${shots.size} shots found in SHOTS and REPORT_SHOTS`);
     for (const name of HAND_MADE) assert.match(script, new RegExp(`${name}-light\\.png`), `${name} is no longer described as taken by hand`);
     const names = files.map((f) => f.replace(/-(light|dark)\.\w+$/i, ""));
