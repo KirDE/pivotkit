@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { encodeViewLink } from "pivotkit-core/link";
 import { OPERATIONS } from "pivotkit-report/operations";
+import { filenameOf } from "../src/downloads/files.js";
 import { REST_ROUTES } from "../src/rest/routes.js";
 import { createServerHandler } from "../src/serve.js";
 import { codeGrants } from "./auth/code-grants.js";
@@ -294,13 +295,31 @@ test("MCP: no tool, prompt or resource answers a closed value, whoever asks, fil
     });
 });
 
+test("the output check judges the report or draft by its name without the link prefix (#1676)", () => {
+    const dir = tempDir();
+    const out = join(dir, "out");
+    mkdirSync(out);
+    const summary = `${"a".repeat(17)}hideA-summary-report.pivotkit-out.svg`;
+    const hidden = `${"a".repeat(21)}A-file-hide-csv-report.pivotkit-out.csv`;
+    const draft = `${"a".repeat(13)}-report-A-summary-weekly.pivotkit-out.report.json`;
+    for (const name of [summary, hidden, draft]) {
+        writeFileSync(join(out, name), "fixture");
+    }
+    const allowed = [];
+    keepOutput(dir, (way, _content, mayHold) => {
+        if (mayHold) allowed.push(way);
+    });
+    assert.deepEqual(allowed, [`the output file ${summary}`]);
+});
+
 /** Every file in the output directory: a draft never holds a value, a report only of a source at "summary". */
 function keepOutput(dir, keep) {
     const files = readdirSync(join(dir, "out"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
     assert.ok(files.length > 0, "reports and drafts were written");
     for (const file of files) {
         // names: "hide-report", "file-hide-csv-report", "hide-weekly"
-        const report = /[ -]report\b/.test(file.name) && !/hide/.test(file.name);
+        const name = filenameOf(file.name);
+        const report = /[ -]report\b/.test(name) && !/hide/.test(name);
         keep(`the output file ${file.name}`, readFileSync(join(file.parentPath, file.name)), report ? "a file for people, who open it by a link bound to them" : null);
     }
 }
