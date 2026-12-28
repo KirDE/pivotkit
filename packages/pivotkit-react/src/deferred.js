@@ -7,7 +7,7 @@
 
 import { de } from "./labels-de.js";
 import { addLabels } from "./labels.js";
-import { TIPS } from "./tips.js";
+import { TIPS, tipStep } from "./tips.js";
 
 addLabels("de", de);
 
@@ -19,7 +19,7 @@ addLabels("de", de);
  *   its first-load texts (labels.js addLabels)
  */
 
-/** @typedef {{ TIPS: readonly import("./notices.js").TipEntry[] }} TipsTable  the notices and the tips (tips.js) */
+/** @typedef {Pick<typeof import("./tips.js"), "TIPS" | "tipStep">} TipsTable  the notices, the tips and their changes of view (tips.js) */
 
 /** @type {Deferred} */
-export const DEFERRED = { tips: { TIPS }, loadTips: null, loadLabels: {} };
+export const DEFERRED = { tips: { TIPS, tipStep }, loadTips: null, loadLabels: {} };

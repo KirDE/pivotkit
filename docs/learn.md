@@ -44,8 +44,8 @@ temperature, rain and sunshine.
 - "Season" is the meteorological season, swapped south of the equator: December in Sydney is
   summer.
 
-![The weather data: the average temperature of each city by month as a colour scale from blue to red](assets/screenshots/report-light.png#only-light)
-![The weather data: the average temperature of each city by month as a colour scale from blue to red](assets/screenshots/report-dark.png#only-dark)
+![The weather data: the average temperature of each city by month as a colour scale from blue to red](assets/screenshots/report-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The weather data: the average temperature of each city by month as a colour scale from blue to red](assets/screenshots/report-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 **How warm is each city, month by month?** Cities on rows, the month on columns, the average of
 "Mean °C" coloured from cold to warm. The month spans all three years: January is every January of
@@ -141,8 +141,8 @@ Population, GDP in current US dollars and CO2 emissions (million tonnes, without
 countries from 2005 to 2024, with the World Bank's region and income group. The data leave out
 aggregates such as "World", so a total over countries is the world. "Year" is a number field.
 
-![The countries data: population of the three largest countries per region in 2024, grouped by region with subtotals](assets/screenshots/tips-light.png#only-light)
-![The countries data: population of the three largest countries per region in 2024, grouped by region with subtotals](assets/screenshots/tips-dark.png#only-dark)
+![The countries data: population of the three largest countries per region in 2024, grouped by region with subtotals](assets/screenshots/tips-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The countries data: population of the three largest countries per region in 2024, grouped by region with subtotals](assets/screenshots/tips-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 **Where do most people live? Region, then country (2024)** Region and country on rows, the sum of
 population, filtered to 2024 and to the top 3 countries of each region.
@@ -215,13 +215,13 @@ https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&date=
 Every earthquake of magnitude 4.5 or more in 2025, from the USGS catalogue.
 
 - "Time" is in UTC.
-- "Region" groups places by the last part of their name. "Komandorskiye Ostrova, Russia region"
-  counts towards "Russia". A place at sea such as "southern Mid-Atlantic Ridge" is its own region.
+- "Region" groups places by the last part of their name. "Japan region" counts towards "Japan"
+  because both names occur. "South Sandwich Islands region" keeps its full name.
 - USGS sets "Tsunami flag" for large events in oceanic regions. It does not say that a tsunami
   happened.
 
-![The earthquake data: the strongest quakes by region and tsunami flag, with the drill-down panel listing the four quakes of Russia](assets/screenshots/learn-earthquakes-light.png#only-light)
-![The earthquake data: the strongest quakes by region and tsunami flag, with the drill-down panel listing the four quakes of Russia](assets/screenshots/learn-earthquakes-dark.png#only-dark)
+![The earthquake data: the strongest quakes by region and tsunami flag, with the drill-down panel listing the four quakes of Russia](assets/screenshots/learn-earthquakes-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The earthquake data: the strongest quakes by region and tsunami flag, with the drill-down panel listing the four quakes of Russia](assets/screenshots/learn-earthquakes-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 **How strong were the quakes? (magnitude ranges)** "Magnitude" grouped in ranges of 0.5, counted,
 and the count again as **% of grand total**.
@@ -237,7 +237,7 @@ and the count again as **% of grand total**.
 magnitude next to it, top 10.
 
 - Read it: Russia leads with 1,871 quakes, most of them aftershocks of the magnitude 8.8 quake off
-  Kamchatka on 29 July. Indonesia (692) and Japan (539) follow.
+  Kamchatka on 29 July. Indonesia (692) and Japan (617) follow.
 - Try this: remove "Region" from Rows and add "Depth km" instead, then open its chip menu and group
   it in ranges of 100. Most quakes (7,429 of 8,558) are shallower than 100 km.
 
@@ -293,8 +293,8 @@ laureate. Laureates are persons and organizations, and a few won twice.
   source names them.
 - "Share" is the laureate's portion of the prize.
 
-![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-light.png#only-light)
-![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-dark.png#only-dark)
+![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-light.png#only-light){ loading="lazy" }
+![The Nobel laureates data: laureates per category and decade as a table](assets/screenshots/learn-nobel-dark.png#only-dark){ loading="lazy" }
 
 **How many laureates per category and decade?** Categories on rows, "Year" grouped in ranges of
 10 on columns, the count of laureates.
@@ -370,8 +370,8 @@ release cycle, such as "Python 3.12" or "Ubuntu 24.04".
 1,288 cycles have no known end of life: their "EOL date", "Support years" and "Days to EOL" are
 blank, and 551 of them are EOL all the same, the date was just never recorded.
 
-![The end-of-life data: what reaches end of life in the next 12 months per category and product, with the drill-down panel listing the cycles of one product](assets/screenshots/learn-endoflife-light.png#only-light)
-![The end-of-life data: what reaches end of life in the next 12 months per category and product, with the drill-down panel listing the cycles of one product](assets/screenshots/learn-endoflife-dark.png#only-dark)
+![The end-of-life data: what reaches end of life in the next 12 months per category and product, with the drill-down panel listing the cycles of one product](assets/screenshots/learn-endoflife-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The end-of-life data: what reaches end of life in the next 12 months per category and product, with the drill-down panel listing the cycles of one product](assets/screenshots/learn-endoflife-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 **How many release cycles reach end of life per year? (chart)** "EOL date" grouped by year in the
 derived field "EOL date by year", counted, filtered to 2016 to 2030, as bars.

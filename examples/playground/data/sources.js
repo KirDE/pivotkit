@@ -145,13 +145,12 @@ export function quakeRegion(place) {
     const region = (i < 0 ? place : place.slice(i + 1)).replace(/^\s*\d{4}\s+/, "").replace(/\s+Earthquake\s*$/i, "").trim();
     if (region === "CA") return "California";
     if (region === "Burma") return "Burma (Myanmar)";
-    if (region === "Russia region") return "Russia";
     return region;
 }
 
 /** One row per earthquake from the response of `earthquakesUrl()`. */
 export function earthquakeRows(response) {
-    return response.features.map((f) => ({
+    const rows = response.features.map((f) => ({
         // an instant in UTC, to the second
         Time: new Date(f.properties.time).toISOString().slice(0, 19) + "Z",
         Magnitude: f.properties.mag,
@@ -165,6 +164,15 @@ export function earthquakeRows(response) {
         // USGS sets it for large events in oceanic regions; it does not say that a tsunami happened
         "Tsunami flag": f.properties.tsunami === 1 ? "Yes" : "No"
     }));
+    // Only drop " region" when the same response also names the shorter region.
+    // "Japan region" and "Japan" belong together, but "South Sandwich Islands region" stands alone.
+    const names = new Set(rows.map((row) => row.Region));
+    for (const row of rows) {
+        if (!row.Region?.endsWith(" region")) continue;
+        const shorter = row.Region.slice(0, -" region".length);
+        if (names.has(shorter)) row.Region = shorter;
+    }
+    return rows;
 }
 // --8<-- [end:earthquakes]
 

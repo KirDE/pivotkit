@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { encode, linkFragment, linkParam, toViewFile, viewFileText, withLinkFragment } from "pivotkit-core";
-import { decodeViewLink, encodeViewLink } from "pivotkit-core/link";
+import { LINK_LIMITS, decodeViewLink, encodeViewLink } from "pivotkit-core/link";
 import { CHART_OPTIONS_CAPS, CSS_KEYS, cleanChartOptions, mergeChartOptions } from "../src/chart-options.js";
 import { LABELS } from "../src/labels.js";
 import { readLink } from "../src/link-open.js";
@@ -43,6 +43,29 @@ test("the link's place in the fragment: pivot, or pivot-<storageKey>; other entr
     assert.equal(linkFragment("#top", undefined), null);
     // the text survives the fragment unchanged
     assert.deepEqual(decodeViewLink(linkFragment(new URL(url).hash, undefined)).view, { rows: ["Region"] });
+});
+
+test("Copy link loads the writer with the encoder and copies within the click once loaded (#928)", async (t) => {
+    const copied = [];
+    const before = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: (text) => copied.push(text) } } });
+    t.after(() => {
+        if (before) Object.defineProperty(globalThis, "navigator", before);
+        else delete globalThis.navigator;
+    });
+    const notes = [];
+    const ctx = { view: { rows: ["Region"] }, linkKey: "ops", shareLink: "https://example.com/#top", root: { current: null }, announce: (message) => notes.push(message) };
+    const labels = { toastLinkCopied: "copied", toastLinkTooLong: "too long" };
+    const { copyLink } = shareActions(ctx, labels);
+    await copyLink();
+    assert.match(copied[0], /^https:\/\/example\.com\/#top&pivot-ops=1\./);
+    const again = copyLink();
+    // A browser may refuse a clipboard write after an await in the click handler.
+    assert.deepEqual(copied, [copied[0], copied[0]]);
+    await again;
+    await shareActions({ ...ctx, view: { rows: ["X".repeat(LINK_LIMITS.json)] } }, labels).copyLink();
+    assert.equal(copied.length, 2);
+    assert.deepEqual(notes, ["copied", "copied", "too long"]);
 });
 
 test("the link's address: the page's own for true, the host's base URL, none when off", () => {

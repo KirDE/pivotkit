@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { quakeRegion, unpack } from "../examples/playground/data/sources.js";
+import { earthquakeRows, quakeRegion, unpack } from "../examples/playground/data/sources.js";
 import { assertStates } from "./docs-facts.js";
 
 const root = new URL("../", import.meta.url);
@@ -98,12 +98,24 @@ test("the same earthquake region has one name, without changing unrelated region
         ["California", "California"],
         ["Burma", "Burma (Myanmar)"],
         ["2025 Mandalay, Burma (Myanmar) Earthquake", "Burma (Myanmar)"],
-        ["Komandorskiye Ostrova, Russia region", "Russia"],
         ["172 km E of Kuril’sk, Russia", "Russia"],
         ["South Sandwich Islands region", "South Sandwich Islands region"],
         [null, null]
     ]) assert.equal(quakeRegion(place), region, place);
-    for (const row of load("earthquakes")) assert.equal(row.Region, quakeRegion(row.Place), row.Place);
+
+    const regionsOf = (places) => {
+        const features = places.map((place) => ({ properties: { place, time: 0 }, geometry: { coordinates: [0, 0, 0] } }));
+        return earthquakeRows({ features }).map((row) => row.Region);
+    };
+    const places = ["Japan region", "Japan", "Fiji", "Fiji region", "India region", "India", "Komandorskiye Ostrova, Russia region", "Russia", "South Sandwich Islands region", null];
+    assert.deepEqual(regionsOf(places), ["Japan", "Japan", "Fiji", "Fiji", "India", "India", "Russia", "Russia", "South Sandwich Islands region", null]);
+    assert.deepEqual(regionsOf(["Japan region", "Russia region"]), ["Japan region", "Russia region"]);
+
+    const rows = load("earthquakes");
+    assert.deepEqual(rows.map((row) => row.Region), regionsOf(rows.map((row) => row.Place)));
+    const regions = new Set(rows.map((row) => row.Region));
+    for (const name of regions) assert.ok(!regions.has(`${name} region`), name);
+    assert.ok(regions.has("South Sandwich Islands region"));
 });
 
 test("earthquakes", () => {

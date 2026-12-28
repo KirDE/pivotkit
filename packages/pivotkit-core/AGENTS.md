@@ -58,7 +58,7 @@ node scripts/schemas.js          # rebuild schema/ after a table change
 - Every issue of `normalize()` and `computePivot()` has a code of `VIEW_ISSUES` in `view.js`.
 - A new kind of issue needs three things:
   - its code in `VIEW_ISSUES`
-  - its case in `test/issue-cases.js`
+  - its case in `../../tests/issue-cases.js`
   - its texts in pivotkit-react's `unused-texts*.js`
 - `LIMITS` in `limits.js` bounds every structure that grows. Over a limit is `LIMIT_EXCEEDED`.
 - Counted limits: `rows` in `encode`, `work` before `computePivot`, `groups`, `pivotCells`, `cells`.
@@ -130,7 +130,7 @@ A loaded file is user input. Every reader follows these rules:
 ## Tests
 
 - Test through the public API. Import an internal module only when the API cannot reach it.
-- Shared rows are in `test/fixtures.js`.
+- Shared rows are in `../../tests/pivot-fixtures.js`.
 - The chart tests are in `test/chart/`, one file per topic.
   A topic that pivotkit-react's `test/chart/` or `tests/browser/chart/` also tests has the same filename there.
 - Behaviour that depends on the machine runs in child processes with `TZ` and `LANG` set.

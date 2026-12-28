@@ -30,7 +30,7 @@ test("the light and the dark tokens are pivotkit-react's, name for name", () => 
     // the font weights: every step of the scale and a treemap tile's name, the same values
     const weights = Object.fromEntries(Object.entries(light).filter(([name]) => name.startsWith("--pk-weight-") || name === "--pk-chart-tile-weight"));
     assert.deepEqual(WEIGHT_TOKENS, weights);
-    // the corners the report draws
+    // the corners, data bar inset and spacing steps the report uses
     for (const [name, value] of Object.entries(SHAPE_TOKENS)) assert.equal(value, light[name], `shape ${name}`);
 });
 
@@ -83,6 +83,16 @@ test("the HTML report's data bars keep the inset token from both edges of their 
     assert.match(rule, /background-size:calc\(100% - 2 \* var\(--pk-bar-inset\)\) 64%/);
     assert.match(rule, /background-position:var\(--pk-bar-inset\) center/);
     assert.match(style, /--pk-bar-inset:5px/);
+});
+
+test("the HTML report declares every spacing step it uses with the screen's default", async () => {
+    const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
+    const r = await render(view, SALES, { format: "html" });
+    const style = r.text.slice(r.text.indexOf("<style>"), r.text.indexOf("</style>"));
+    const steps = new Set([...style.matchAll(/var\((--pk-space-\d+)\)/g)].map((m) => m[1]));
+    assert.deepEqual(steps, new Set(Object.keys(SHAPE_TOKENS).filter((name) => name.startsWith("--pk-space-"))));
+    const light = tokensOf(":where(.pk-root)");
+    for (const step of steps) assert.ok(style.includes(`${step}:${light[step]};`), step);
 });
 
 test("the report's stylesheet takes its font weights from the tokens, and a host's weights reach it", async () => {
