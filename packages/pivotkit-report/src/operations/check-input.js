@@ -1,6 +1,6 @@
 /*
- * An operation's input checked against its JSON Schema. The table wraps every `run` with it
- * (operations.js).
+ * An operation's input checked against its JSON Schema. defineOperation wraps every `run` with
+ * it (definition.js).
  */
 
 import { OperationError } from "./errors.js";

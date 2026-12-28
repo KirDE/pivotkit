@@ -42,7 +42,7 @@ export const viewLimits = (env) => outsideLimits(env.limits);
 /**
  * env.exposesItems, undefined where the front end gives none. Anything else that is no function
  * would open every field without a word, so it is refused.
- * @param {import("../operations.js").OperationEnv} env
+ * @param {import("./definition.js").OperationEnv} env
  */
 export function exposesItemsOf({ exposesItems }) {
     if (exposesItems !== undefined && typeof exposesItems !== "function") {

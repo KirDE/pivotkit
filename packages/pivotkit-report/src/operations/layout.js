@@ -63,7 +63,7 @@ export function checkViewOrLayout(input) {
  * The description of a source a draft reads: describeSource's, narrowed by the front end's
  * env.drafting where it has one.
  * @param {{ data: any }} source
- * @param {import("../operations.js").OperationEnv} env
+ * @param {import("./definition.js").OperationEnv} env
  */
 export function describedFor(source, env) {
     const described = describeSource(source.data, { items: 0 });
@@ -76,7 +76,7 @@ export function describedFor(source, env) {
  * notes as findings.
  * @param {{ view?: unknown, layout?: any }} input
  * @param {{ data: any }} source
- * @param {import("../operations.js").OperationEnv} env
+ * @param {import("./definition.js").OperationEnv} env
  */
 export function viewOrLayout(input, source, env) {
     if (input.view !== undefined) {
