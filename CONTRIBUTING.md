@@ -197,7 +197,7 @@ Programs such as [Pagestone](https://github.com/eizedev/pagestone) use `pivotkit
 the interface. They call `encode` and `normalize` to prepare the data and view, `computePivot` to
 calculate the result and `toGrid` to lay it out for printing. Even a change to the order of month
 names can change a printed table. If the same data and view give a different result, say what
-changed in [the core changelog](packages/pivotkit-core/CHANGELOG.md).
+changed in the pull request. The maintainer makes sure that the core changelog says so.
 
 A new aggregator, filter type or view key is one table entry plus its tests.
 See [Adding a view feature](packages/pivotkit-core/AGENTS.md#adding-a-view-feature).
