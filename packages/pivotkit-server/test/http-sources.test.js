@@ -11,7 +11,7 @@ import { gzipSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { callerOf, checkConfig, createContext, present, validateOptions } from "pivotkit-server";
-import { renderFile, serverTextOf } from "pivotkit-server/internal";
+import { limitOf, renderFile, serverTextOf } from "pivotkit-server/internal";
 import { createGuardedFetch } from "../src/sources/fetch.js";
 import { certificateHint, httpMeans, jsonDepth, pointerValue, tableBuilder, tableOf } from "../src/sources/http.js";
 import { normalizeParams } from "../src/sources/params.js";
@@ -21,7 +21,7 @@ import { loadRunner } from "../src/sources/run.js";
 import { choose } from "../src/records.js";
 import { draftingOf, resolvePolicy } from "../src/policy.js";
 import { run } from "../src/runner.js";
-import { call, factsOf, restServer, tempDir, json, loopbackHttps, fakeLookup, literal, nobody, token } from "./helpers.js";
+import { call, countPatternCpu, factsOf, restServer, tempDir, json, loopbackHttps, fakeLookup, literal, nobody, token } from "./helpers.js";
 import { until } from "../../../tests/until.js";
 
 /** What the backend answers per path, set by each test; and what it was asked. */
@@ -51,6 +51,7 @@ before(async () => {
 
 after(() => server.close());
 
+beforeEach(countPatternCpu);
 beforeEach(() => {
     routes = new Map();
     asked = [];
@@ -420,6 +421,7 @@ test("limits.rows: a streamed answer is given up at the first row over the limit
     try {
         const e = await failure(describe(context, undefined, LOCAL, "endless"));
         assert.deepEqual([e.code, e.message], ["LIMIT_EXCEEDED", "more rows than the limit of 40 (limits.rows)"]);
+        assert.equal(limitOf(e), "limits.rows");
     } finally {
         open?.destroy();
         await context.close();
@@ -445,6 +447,7 @@ for (const [reading, how] of Object.entries(READINGS)) {
             assert.equal(big.limit, "source");
             const rows = await failure(describe(context, undefined, LOCAL, "rows"));
             assert.deepEqual([rows.code, rows.message], ["LIMIT_EXCEEDED", ROWS_OVER[reading]]);
+            assert.equal(limitOf(rows), "limits.rows");
             for (const id of ["deep", "text"]) {
                 const e = await failure(describe(context, undefined, LOCAL, id));
                 assert.deepEqual([e.code, e.reason, e.details.retryable], ["SOURCE_UNAVAILABLE", "setup", false], id);

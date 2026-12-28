@@ -349,13 +349,17 @@ const CLIPS = [
         name: "filter-dates",
         query: "data=weather&empty",
         hash: MONTHS,
-        before: openZones,
+        // Start in the field's filter, leaving time to show both ends of the range.
+        before: async (page) => {
+            await openZones(page);
+            await page.getByTestId("chip-menu-Date by month").click();
+            await page.getByTestId("topic-filter").click();
+            const rules = page.getByTestId("section-rules");
+            if ((await rules.getAttribute("aria-expanded")) !== "true") await rules.click();
+            await page.getByTestId("rule-add-item").scrollIntoViewIfNeeded();
+        },
         play: async (page) => {
             const menu = page.locator(".pk-chip-menu");
-            await clickOn(page, page.getByTestId("chip-menu-Date by month"));
-            await clickOn(page, menu.getByTestId("topic-filter"));
-            const rules = menu.getByTestId("section-rules");
-            if ((await rules.getAttribute("aria-expanded")) !== "true") await clickOn(page, rules);
             await clickOn(page, menu.getByTestId("rule-add-item"));
             // a native select's list is not part of the page's picture: the choice shows in the field
             await glide(page, await middle(menu.getByTestId("rule-item-op")));

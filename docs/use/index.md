@@ -40,8 +40,8 @@ stays on your computer. For daily use, a developer
 | Give the result more room, use the report on a phone, find my way in long menus, tips | [Small screens, menus and tips](layout.md) |
 | Know why a button is greyed out, what a message means, why the report shows nothing | [Behaviour reference](behaviour.md) |
 
-![The report: the field list on the left, the four zones Filters, Columns, Rows and Values, and the table](../assets/screenshots/report-light.png#only-light)
-![The report: the field list on the left, the four zones Filters, Columns, Rows and Values, and the table](../assets/screenshots/report-dark.png#only-dark)
+![The report: the field list on the left, the four zones Filters, Columns, Rows and Values, and the table](../assets/screenshots/report-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The report: the field list on the left, the four zones Filters, Columns, Rows and Values, and the table](../assets/screenshots/report-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 <small>Weather data by [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)); contains modified Copernicus Climate Change Service information ([attribution](../learn.md#query-it-live)).</small>
 

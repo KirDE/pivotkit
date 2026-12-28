@@ -31,8 +31,14 @@ export const isPlainObject = (v) => v !== null && typeof v === "object" && !Arra
 /** An own property of a plain object, else undefined: view keys are never looked up on prototypes. */
 export const get = (obj, key) => (isPlainObject(obj) && Object.hasOwn(obj, key) ? obj[key] : undefined);
 
+/** Keep JSON escapes in a short string. For a long one quote the same text as the issue's params. */
+export const quoted = (value) => (typeof value === "string" ? JSON.stringify(value.length > 100 ? shown(value) : value) : shown(value));
+
 /** The number, or null for anything that is not a finite number. */
 export const finite = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/** The text is already clean. Only a surrogate left by the cut can now match HIDDEN. */
+const cut = (text, max) => text.slice(0, max).replace(HIDDEN, "");
 
 /**
  * A value from a view as an issue's params show it: a text as it is, anything else as JSON, at most
@@ -50,7 +56,7 @@ export function shown(value) {
     // the value goes into an issue a UI shows: no controls, invisible or direction characters; the
     // invisible ones go first, so a run of controls around them is one space
     const clean = text.slice(0, 400).replace(HIDDEN_ALL, "").replace(SPACED, " ");
-    return clean.length > 100 ? `${clean.slice(0, 99)}…` : clean;
+    return clean.length > 100 ? `${cut(clean, 99)}…` : clean;
 }
 
 /** "#abc" or "#aabbcc" -> "aabbcc" */
@@ -262,7 +268,8 @@ export function plainText(value, max, { id = false } = {}) {
     if (typeof value !== "string") {
         return undefined;
     }
-    const spaced = value.slice(0, max * 4).replace(SPACED, " ").replace(HIDDEN_ALL, "");
+    // As in shown(), remove invisible characters first so the controls around one make one space.
+    const spaced = value.slice(0, max * 4).replace(HIDDEN_ALL, "").replace(SPACED, " ");
     const text = (id ? spaced : spaced.replace(/\s+/g, " ")).trim();
     if (!text) {
         return undefined;
@@ -270,7 +277,7 @@ export function plainText(value, max, { id = false } = {}) {
     if (text.length <= max) {
         return text;
     }
-    return id ? text.slice(0, max) : `${text.slice(0, max - 1).trimEnd()}…`;
+    return id ? cut(text, max) : `${cut(text, max - 1).trimEnd()}…`;
 }
 
 /** Lets the event loop run (a UI paints, an abort arrives) during a long read. */

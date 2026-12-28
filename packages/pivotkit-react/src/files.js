@@ -44,7 +44,8 @@ export const fileNameWith = (base, extension) => `${withoutOwnExtension(base, ex
 /** The text without trailing dots and white space; a loop, since /[\s.]+$/ backtracks quadratically. */
 function trimEnd(text) {
     let end = text.length;
-    while (end > 0 && (text[end - 1] === "." || /\s/.test(text[end - 1]))) {
+    // A cut between the two units of a character leaves a high surrogate at the end.
+    while (end > 0 && /[\s.\ud800-\udbff]/.test(text[end - 1])) {
         end--;
     }
     return text.slice(0, end);
