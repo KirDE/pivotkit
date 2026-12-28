@@ -26,10 +26,15 @@ Two settings decide how a report reads:
 | English | every locale not listed below | `LABELS.en` |
 | German | `de`, `de-DE`, `de-AT`, `de-CH`, ... | `LABELS.de` |
 
-pivotkit-react exports `LABELS` from its subpath `pivotkit-react/labels`:
-`import { LABELS } from "pivotkit-react/labels"`. It is a subpath of its own, so the report's first
-load does not carry the menus' texts. Its keys are the reference for every text. In pivotkit-react's
-source, they live in `src/labels.js`, `src/labels-de.js`, `src/menu-labels.js`,
+pivotkit-react exports `LABELS` and `HELP_TEXTS` from a subpath of its own, so the report's first
+load carries neither the menus' texts nor the help's questions.
+
+```js
+import { HELP_TEXTS, LABELS } from "pivotkit-react/labels";
+```
+
+`LABELS` lists the texts a host can change with `labels`. In pivotkit-react's source, they live
+in `src/labels.js`, `src/labels-de.js`, `src/menu-labels.js`,
 `src/menu-labels-de.js`, `src/unused-texts.js`, `src/unused-texts-de.js`, `src/import-labels.js` and
 `src/server-labels.js`.
 
@@ -64,8 +69,15 @@ and likewise for the other two. The second line of an entry is `csvForExcel` or 
 texts behind the **i** are in `settingInfo`, under the plain key and the one with `Unchanged`;
 `settingInfo.csvOther` points to the unchanged entry.
 
-The help's button is `helpButton`; its built-in questions and answers are English and German only.
-A host's own questions ([`helpTopics`](help.md)) take one text for every language. The menus' texts include `tipsAndHelp`, `helpInToolbar`,
+The help's button is `helpButton`. Its built-in questions and answers are in English and German
+only. A host's own questions ([`helpTopics`](help.md)) can use one text for every language.
+
+A host can check its documentation against the read-only `HELP_TEXTS.en` and `HELP_TEXTS.de`.
+They include the help's controls, group headings (`groups`) and every built-in question by
+[topic id](help.md). For example, `HELP_TEXTS.en.showMe` is "Show me" and
+`HELP_TEXTS.en.questions["add-field"]` is "How do I add a field?"
+
+The menus' texts include `tipsAndHelp`, `helpInToolbar`,
 `helpAndShortcuts`, `help`,
 `chartShowEach`, `chartShowOnly`, `chartShowDetails`, `chartShowTotals`, `chartFoldEach`,
 `chartFoldOnly` and `chartFoldSome`. `LABELS.en` lists them all.

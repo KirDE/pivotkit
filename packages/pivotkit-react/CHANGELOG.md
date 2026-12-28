@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- `pivotkit-react/labels` exports read-only `HELP_TEXTS.en` and `HELP_TEXTS.de`. A host can check
+  its documentation against the help's controls, group headings and built-in questions by topic id.
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed

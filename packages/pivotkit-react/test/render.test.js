@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { PivotReport } from "pivotkit-react";
-import { LABELS } from "pivotkit-react/labels";
+import { HELP_TEXTS, LABELS } from "pivotkit-react/labels";
+import { HELP_TEXTS as panelTexts, HELP_TOPICS } from "../src/help-topics.js";
 import { NOTICE_IDS, TIP_IDS } from "../src/tip-state.js";
 
 const rows = [
@@ -25,7 +26,7 @@ function render(props) {
     }
 }
 
-test("the package exports the component and the tip ids, and the labels from pivotkit-react/labels with every text", async () => {
+test("the package exports the component and the tip ids, and the report's labels from pivotkit-react/labels", async () => {
     const mod = await import("pivotkit-react");
     assert.deepEqual(Object.keys(mod).sort(), ["NOTICE_IDS", "PivotReport", "TIP_IDS"]);
     // the ids of the tips' table, for a host that checks a `tips` list (#720)
@@ -34,6 +35,22 @@ test("the package exports the component and the tip ids, and the labels from piv
     assert.deepEqual(Object.keys(LABELS), ["en", "de"]);
     // the first load's texts and the menus' (loaded with the menus) in one object
     assert.deepEqual([LABELS.en.zones.rows, LABELS.en.cancel, LABELS.de.showAsNames.runningTotal], ["Rows", "Cancel", "Laufende Summe"]);
+});
+
+test("pivotkit-react/labels gives a host the help's texts and every built-in question, read-only", () => {
+    assert.deepEqual(Object.keys(HELP_TEXTS), Object.keys(LABELS));
+    assert.ok(Object.isFrozen(HELP_TEXTS));
+    for (const lang of Object.keys(LABELS)) {
+        const { questions, ...texts } = HELP_TEXTS[lang];
+        assert.deepEqual(texts, panelTexts[lang]);
+        assert.deepEqual(Object.keys(questions), HELP_TOPICS.map((topic) => topic.id));
+        for (const topic of HELP_TOPICS) {
+            assert.equal(questions[topic.id], topic.question[lang]);
+        }
+        assert.ok(Object.isFrozen(HELP_TEXTS[lang]));
+        assert.ok(Object.isFrozen(texts.groups));
+        assert.ok(Object.isFrozen(questions));
+    }
 });
 
 test("a report renders its zones, fields and table, with no React warning", () => {
@@ -96,20 +113,29 @@ test("a report takes its own region name; yes/no fields read Yes and No", () => 
     assert.match(de, />Ja</);
 });
 
+/** An entry of dist/ and the chunks it imports without a dynamic import. */
+async function staticCode(url, seen = new Set()) {
+    if (seen.has(url.href)) {
+        return "";
+    }
+    seen.add(url.href);
+    const { readFile } = await import("node:fs/promises");
+    const code = await readFile(url, "utf8");
+    const parts = await Promise.all([...code.matchAll(/(?:from|import)\s*"(\.[^"]+)"/g)].map((m) => staticCode(new URL(m[1], url), seen)));
+    return code + parts.join("");
+}
+
+test("the help's texts and questions stay out of the report's first load", async () => {
+    const first = await staticCode(new URL("../dist/index.js", import.meta.url));
+    assert.ok(!first.includes(HELP_TEXTS.en.search));
+    assert.ok(!first.includes(HELP_TEXTS.en.questions["add-field"]));
+});
+
 test("the built package names its own version as the generator of the view files it writes", async () => {
     const { readFile } = await import("node:fs/promises");
     // the view files are written by the Views menu (share-actions.js), which loads with the menus:
     // dist/menus.js and the chunks it imports (the help, which loads after the menus, shares them)
-    const read = async (/** @type {URL} */ url, seen = new Set()) => {
-        if (seen.has(url.href)) {
-            return "";
-        }
-        seen.add(url.href);
-        const code = await readFile(url, "utf8");
-        const parts = await Promise.all([...code.matchAll(/from\s*"(\.[^"]+)"/g)].map((m) => read(new URL(m[1], url), seen)));
-        return code + parts.join("");
-    };
-    const menus = await read(new URL("../dist/menus.js", import.meta.url));
+    const menus = await staticCode(new URL("../dist/menus.js", import.meta.url));
     const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
     assert.ok(menus.includes(JSON.stringify(pkg.version)), "the version of package.json");
     assert.ok(!menus.includes("__PIVOTKIT_REACT_VERSION__"), "build.js replaced the placeholder");
