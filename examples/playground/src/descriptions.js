@@ -58,7 +58,7 @@ export const DESCRIPTIONS = {
         Magnitude: { description: "The magnitude USGS reports for the event (the data set has every event of 4.5 or more).", href: USGS },
         "Depth km": { description: "The depth of the event in kilometres, the third coordinate of its location.", href: USGS },
         Place: { description: "USGS's description of where the event was, such as \"92 km S of Lakatoro, Vanuatu\".", href: USGS },
-        Region: { description: "The part of the place after its last comma (\"Vanuatu\"), or the whole place when it has none." },
+        Region: { description: "Usually the last part of the place name. If both names occur, \"Japan region\" counts towards \"Japan\"." },
         Alert: { description: "Green, yellow, orange or red when USGS's PAGER estimated the impact of the event; blank otherwise.", href: USGS },
         "Tsunami flag": { description: "Yes when USGS set its tsunami flag, which it does for large events in oceanic regions. It does not say that a tsunami happened.", href: USGS }
     },

@@ -16,12 +16,12 @@ when you got it right.
 | --- | --- | --- | --- |
 | [Weather of 14 cities, 2023-2025](#weather) | 15,344 days | City, Country, Continent, Date, Season, Max °C, Min °C, Mean °C, Rain mm, Rain day, Sunshine h | [Weather data by Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); contains modified Copernicus Climate Change Service information ([attribution](#query-it-live)) |
 | [Countries, 2005-2024](#countries) | 4,340 country-years | Country, Code, Region, Income group, Year, Population, GDP (US$), CO2 (Mt) | [World Bank, World Development Indicators](https://data.worldbank.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| [Earthquakes of magnitude 4.5+, 2025](#earthquakes) | 8,559 quakes | Time, Magnitude, Depth km, Place, Region, Latitude, Longitude, Alert, Tsunami flag | [U.S. Geological Survey](https://earthquake.usgs.gov/), public domain |
+| [Earthquakes of magnitude 4.5+, 2025](#earthquakes) | 8,558 quakes | Time, Magnitude, Depth km, Place, Region, Latitude, Longitude, Alert, Tsunami flag | [U.S. Geological Survey](https://earthquake.usgs.gov/), public domain |
 | [Nobel Prize laureates, 1901-2026](#nobel-laureates) | 1,036 prizes | Laureate, Type, Gender, Category, Year, Share, Age at award, Country | [Nobel Prize Outreach](https://www.nobelprize.org/about/developer-zone-2/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Software end of life, 489 products](#software-end-of-life) | 9,374 release cycles | Product, Category, Cycle, Released, EOL date, EOL, Maintained, LTS, Active support until, Support years, Days to EOL, Latest version, Latest release, Release year, Tags | [endoflife.date](https://endoflife.date/), [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) |
 
-The data are snapshots, fetched once on 2026-11-07 and stored with the playground. The page makes no
-call to these services.
+The playground stores snapshots of the data. The earthquakes were fetched on 2026-12-28 and the
+other four data sets on 2026-11-07. The page makes no call to these services.
 [`examples/playground/data/SOURCES.md`](https://github.com/eizedev/pivotkit/blob/main/examples/playground/data/SOURCES.md)
 says how each snapshot was made and what was changed, and has the full terms of each source. At the
 end of each section, you learn how to query the source yourself, live.
@@ -215,8 +215,8 @@ https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&date=
 Every earthquake of magnitude 4.5 or more in 2025, from the USGS catalogue.
 
 - "Time" is in UTC.
-- "Region" is the end of the place name: "92 km S of Lakatoro, Vanuatu" is "Vanuatu". A place at
-  sea such as "southern Mid-Atlantic Ridge" is its own region.
+- "Region" groups places by the last part of their name. "Japan region" counts towards "Japan"
+  because both names occur. "South Sandwich Islands region" keeps its full name.
 - USGS sets "Tsunami flag" for large events in oceanic regions. It does not say that a tsunami
   happened.
 
@@ -236,10 +236,10 @@ and the count again as **% of grand total**.
 **Which regions shook most often? (top 10)** The count of quakes per region, the largest
 magnitude next to it, top 10.
 
-- Read it: Russia leads with 1,870 quakes, most of them aftershocks of the magnitude 8.8 quake off
-  Kamchatka on 29 July. Indonesia (692) and Japan (539) follow.
+- Read it: Russia leads with 1,871 quakes, most of them aftershocks of the magnitude 8.8 quake off
+  Kamchatka on 29 July. Indonesia (692) and Japan (617) follow.
 - Try this: remove "Region" from Rows and add "Depth km" instead, then open its chip menu and group
-  it in ranges of 100. Most quakes (7,430 of 8,559) are shallower than 100 km.
+  it in ranges of 100. Most quakes (7,429 of 8,558) are shallower than 100 km.
 
 **Where were the quakes of 7 and more? Click a count for the quakes** Regions on rows, the tsunami
 flag on columns, filtered to magnitude ranges 7 and 8.

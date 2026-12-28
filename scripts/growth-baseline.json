@@ -133,7 +133,6 @@
         "examples/playground/data/sources.js exports ENDOFLIFE",
         "examples/playground/data/sources.js exports NOBEL",
         "examples/playground/data/sources.js exports daysBetween",
-        "examples/playground/data/sources.js exports quakeRegion",
         "examples/playground/data/sources.js exports season",
         "examples/playground/src/data.js exports assets",
         "examples/playground/src/descriptions.js exports DESCRIPTIONS",

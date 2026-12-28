@@ -33,7 +33,10 @@ CC BY asks to say what was changed. The changes are the mapping functions in `so
   to whole US dollars; trailing spaces of a few region names removed.
 - Earthquakes: event type earthquake, UTC time to the second, depth to 0.1 km,
   coordinates to 0.01 degree. "Region" is the place name after its last
-  comma, without the year and "Earthquake" of named events.
+  comma, without the year and "Earthquake" of named events. "CA" becomes "California" and
+  "Burma" becomes "Burma (Myanmar)". Drop " region" only when the shorter name also occurs in the
+  response. "Japan region" counts towards "Japan", while "South Sandwich Islands region" keeps
+  its full name. "Place" stays as USGS gave it.
 - Nobel laureates: one row per prize of a laureate (persons and organisations).
   "Country" is the birth country of a person or the founding country of an organisation, in today's
   borders as the API names it; "Age at award" is the award year minus the birth year; "Share" is the
