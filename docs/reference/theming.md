@@ -249,6 +249,11 @@ The report's CSS uses one scale for padding, gaps, margins and offsets. A step's
 default in px. For example, `--pk-space-4` is 8 px. A length between two steps is a multiple of one,
 such as `calc(var(--pk-space-1) * 1.5)` for 3 px.
 
+Some space inside a control is part of its shape. Padding set in `em` on buttons, chips and table
+cells follows the size of their text. The spacing steps leave that padding alone. For example,
+`--pk-chip-gap` moves chips closer together or further apart while the space around each name stays
+the same. There is no separate token for the padding around a chip's name.
+
 | Token | Default |
 | --- | --- |
 | `--pk-space-1` | `2px` |
