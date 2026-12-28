@@ -1052,6 +1052,24 @@ test("the web component: a host's docs-url in every link, a function as the prop
     await expect(host.getByTestId("export")).toBeFocused();
 });
 
+test.describe("help headings in a Turkish browser", () => {
+    test.use({ locale: "tr-TR" });
+
+    test("an upper-case English heading joins its built-in group in a German report (#1660)", async ({ page }) => {
+        await page.goto("pages/element-views.html");
+        const host = page.locator("#views");
+        await expect(host.locator(".pk-root")).toBeVisible();
+        await host.evaluate((el, group) => {
+            el.setAttribute("locale", "de-DE");
+            el.helpTopics = { builtIn: ["add-field"], own: [{ id: "vpn", question: "Where is the VPN?", answer: "Open the portal.", group }] };
+        }, HELP_TEXTS.en.groups.fields.toUpperCase());
+        await host.getByTestId("help").click();
+        const fields = host.getByRole("group", { name: HELP_TEXTS.de.groups.fields, exact: true });
+        await expect(fields.getByTestId("help-own-vpn")).toBeVisible();
+        await expect(fields.getByTestId("help-add-field")).toBeVisible();
+    });
+});
+
 test.describe("a page's own questions", () => {
     // the wrong entry below is said in the console
     test.use({ ignoreConsole: [/^pivotkit: helpTopics\.own\[1\] "bad id" is left out: id must be/] });

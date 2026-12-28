@@ -444,6 +444,14 @@ test("helpTopics: an own group named like a built-in one joins it, in either lan
     assert.deepEqual(sections.map((s) => [s.key, ids(s.topics)]), [["fields", ["vpn", "add-field"]]]);
 });
 
+test("helpTopics: custom headings group by the exact English text (#1175)", () => {
+    const topics = helpTopicsOf({
+        builtIn: false,
+        own: [own({ group: { en: "Mine", de: "Meine" } }), own({ id: "lower", group: "mine" }), own({ id: "printer", group: "Mine" })]
+    });
+    assert.deepEqual(helpSections(topics).map((section) => ids(section.topics)), [["vpn", "printer"], ["lower"]]);
+});
+
 test("no built-in question's id is one of the help's own parts: their test ids help-<part> stay apart", () => {
     // every help-<part> the help's code writes as a literal test id
     const src = new URL("../src/", import.meta.url);

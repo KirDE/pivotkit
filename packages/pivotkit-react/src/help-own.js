@@ -40,7 +40,8 @@ export const textLang = (text, lang) => (lang === "de" && text.from === "en" ? "
  * @returns {string | Text}
  */
 function groupOf(text) {
-    const same = (/** @type {string} */ a, /** @type {string} */ b) => a.trim().toLocaleLowerCase() === b.toLocaleLowerCase();
+    // The headings are English or German even when the browser uses Turkish case rules (#1660).
+    const same = (/** @type {string} */ a, /** @type {string} */ b) => a.trim().toLowerCase() === b.toLowerCase();
     const key = Object.keys(HELP_TEXTS.en.groups).find((k) => [text.en, text.de].some((t) => same(t, HELP_TEXTS.en.groups[k]) || same(t, HELP_TEXTS.de.groups[k])));
     return key ?? text;
 }
