@@ -6,10 +6,8 @@
  */
 
 import { useCallback, useRef, useState } from "react";
-import { groupingName } from "./names.js";
 import { NOTICES, activeEntries, tipActionText, tipContext, tipText } from "./notices.js";
 import { withoutFilters } from "./tip-state.js";
-import { groupField, setChart, setTotal, swapAxes } from "./view-ops.js";
 
 /** What the user did in this session, as far as the tips ask (notices.js: tipContext). */
 export function useActivity() {
@@ -29,30 +27,6 @@ export function useActivity() {
     const noteSaved = useCallback(() => setSavedAt(changesRef.current), []);
     const noteDrilled = useCallback(() => setDrilled(true), []);
     return { changes, dragAt, savedAt, drilled, countChange, noteDrag, noteSaved, noteDrilled };
-}
-
-/**
- * The view a tip's action makes of `view`, with its step's note, or null for an action that is no
- * change of the view.
- * @returns {[object, import("./use-steps.js").StepNote] | null}
- */
-function tipStep(action, view, params, { nameOf, labels }) {
-    switch (action) {
-        case "swap":
-            return [swapAxes(view), { step: "swap" }];
-        case "removeFilters":
-            return [withoutFilters(view), { step: "filtersRemoved" }];
-        case "groupDate":
-            return [groupField(view, params.source, params.unit, { name: groupingName(nameOf(params.source), params.unit, labels) }).view, { step: "group", field: nameOf(params.source) }];
-        case "bars":
-            return [setChart(view, "bar"), { step: "chart", type: "bar" }];
-        case "auto":
-            return [setChart(view, "auto"), { step: "chart", type: "auto" }];
-        case "colSubtotalsOff":
-            return [setTotal(view, "colSubtotals", false), { step: "totals" }];
-        default:
-            return null;
-    }
 }
 
 /**
@@ -81,7 +55,12 @@ export function tipsShown({ table, view, display, pivot, encoded, empty, typeOf,
             openViews();
             return;
         }
-        const step = tipStep(action, view, tips.find((t) => t.id === id)?.params ?? {}, { nameOf, labels });
+        // The notice about an empty result has its button even while the tips are loading.
+        if (action === "removeFilters") {
+            commit(withoutFilters(view), { step: "filtersRemoved" });
+            return;
+        }
+        const step = table?.tipStep(action, view, tips.find((t) => t.id === id)?.params ?? {}, { nameOf, labels });
         if (step) {
             commit(...step);
         }

@@ -5,7 +5,7 @@
 // it, and a link or draft never carries values of a field the caller may not see.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { join, sep } from "node:path";
 import { encode, toViewFile, viewFileText } from "pivotkit-core";
@@ -252,6 +252,29 @@ test("a name that is no view says which ones there are; validate_view and descri
         assert.equal(text.status, 200, JSON.stringify(text.data));
     } finally {
         await server.close();
+    }
+});
+
+test("list_sources parses a view file only once and checks a same-size edit with the same timestamp on the next call", async (t) => {
+    const dir = workspace();
+    const path = join(dir, "by-field.json");
+    const stamp = new Date("2026-01-01T00:00:00Z");
+    const file = (field) => JSON.stringify({ name: "By field", view: { rows: [field] } });
+    const visible = file("Region");
+    writeFileSync(path, visible);
+    utimesSync(path, stamp, stamp);
+    const sales = { file: "data/sales.csv", policy: { default: "show", fields: { Secret: "hide" } }, views: { "by-field": "by-field.json" } };
+    const context = await createContext({ sources: { sales }, output: { dir: "out" }, baseDir: dir });
+    const list = async () => (await present(context, "list_sources", {}, { scopes: null, client: "test" })).result.sources[0].views;
+    try {
+        const parse = t.mock.method(JSON, "parse");
+        assert.deepEqual(await list(), [{ name: "by-field", title: "By field" }]);
+        assert.equal(parse.mock.calls.filter((call) => call.arguments[0] === visible).length, 1);
+        writeFileSync(path, file("Secret"));
+        utimesSync(path, stamp, stamp);
+        assert.equal(await list(), undefined);
+    } finally {
+        await context.close();
     }
 });
 

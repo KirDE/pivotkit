@@ -34,7 +34,7 @@ test("bars: every topic a row with what is set that opens a level: Value labels,
     assert.deepEqual([byId(topics, "title").state, byId(topics, "axis").state, byId(topics, "axis").changed], ["No title", "Automatic, zoom slider off", true]);
     assert.deepEqual([byId(topics, "series").state, byId(topics, "series").changed], ["1 of 2 shown", true]);
     assert.deepEqual([byId(topics, "tooltip").state, byId(topics, "tooltip").changed], ["Automatic", false]);
-    // Series: a switch per series, in one group (a switch keeps its level open, levels.jsx)
+    // Series: a switch per series, in one group (a switch keeps its level open, level-menu.jsx)
     const series = choices(byId(topics, "series"));
     assert.deepEqual(series.map((c) => [c.text, c.checkbox, c.checked]), [["Hardware", true, true], ["Services", true, false]]);
     series[1].run();
@@ -143,7 +143,7 @@ test("Reference lines: a level after Tooltip on bars, lines and areas: Average a
     };
     const off = byId(of({ average: false, trend: false, target: null }), "lines");
     assert.deepEqual([off.title, off.kind, off.state, off.changed, off.note], ["Reference lines", "menu", "Off", false, null]);
-    // the switches, as Layout's (a switch keeps its level open, levels.jsx); the Target row opens its form
+    // the switches, as Layout's (a switch keeps its level open, level-menu.jsx); the Target row opens its form
     const [average, trend, extremes, target] = choices(off);
     assert.deepEqual([average.checkbox, average.checked, trend.checkbox, target.open, target.hint], [true, false, true, "linesTarget", "No target"]);
     // the high and low points (#574): a switch between the lines and the target
@@ -370,4 +370,18 @@ test("Entries: a number entry shows as the locale writes it and is stored as 1.5
     choices(entries)[1].run();
     choices(entries)[1].color.pick("#445566");
     assert.deepEqual(patches, [{ hidden: ["1.5", "2.5"] }, { colors: [{ name: "1.5", color: "#112233" }, { name: "2.5", color: "#445566" }] }]);
+});
+
+test("Entries: colours stored as 1.5 and as 1,5 are one entry's: the first shows, a new one replaces both", () => {
+    const patches = [];
+    for (const [first, second] of [["1.5", "1,5"], ["1,5", "1.5"]]) {
+        const entries = byId(chartTopics({
+            view: norm({ rows: ["Region"], cols: ["Price"], values: [{ field: "Revenue", agg: "sum" }], chart: { type: "bar", colors: [{ name: first, color: "#112233" }, { name: second, color: "#445566" }, { name: "gone", color: "#778899" }] } }),
+            drawn: "grouped", labels, entries: [{ name: "1,5", stored: "1.5" }, { name: "2,5", stored: "2.5" }], act: { display: (p) => patches.push(p) }
+        }), "series");
+        assert.equal(choices(entries)[0].color.value, "#112233");
+        assert.deepEqual(entries.groups[1].choices.map((c) => c.text), ["gone"]);
+        choices(entries)[0].color.pick("#abcdef");
+        assert.deepEqual(patches.splice(0), [{ colors: [{ name: "gone", color: "#778899" }, { name: "1.5", color: "#abcdef" }] }]);
+    }
 });

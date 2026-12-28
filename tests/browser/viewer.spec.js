@@ -17,7 +17,7 @@ import { SignJWT } from "jose";
 import { serve } from "pivotkit-server";
 import { encodeViewLink } from "pivotkit-core/link";
 import { localIssuer } from "../../packages/pivotkit-server/test/auth/local-issuer.js";
-import { animationsSettled, expect, test, textOf, toolbar, watchConsole } from "./fixtures.js";
+import { TEXTS, animationsSettled, expect, test, textOf, toolbar, watchConsole } from "./fixtures.js";
 import { HELP_TOPICS } from "../../packages/pivotkit-react/src/help-topics.js";
 import { measure, rgb } from "./report-contrast.js";
 import { removeTempDirs, tempDir } from "../temp-dir.js";
@@ -256,6 +256,40 @@ test("a later link in the same tab opens with its own view or the source's defau
     }
 });
 
+test("Back from another live link in the same tab signs in again and shows the first link's view (#1079)", async ({ page }) => {
+    const viewer = await viewerServer();
+    try {
+        const first = `${viewer.server.url}/live/sales${FRAGMENT}`;
+        const report = page.locator("pivot-report");
+        const table = report.getByTestId("pivot-table");
+        const zones = report.getByTestId("zones-sub");
+        await page.goto(first);
+        await expect(table).toContainText("North");
+        await expect(zones).toContainText(`${TEXTS.zones.rows}: Region`);
+        await report.getByTestId("swap").click();
+        await expect(zones).toContainText(`${TEXTS.zones.cols}: Region`);
+        // A different query opens a new document even though both links use the same source.
+        await page.goto(`${viewer.server.url}/live/sales?other=1#pivot=${encodeViewLink({ ...VIEW, rows: ["Customer"] })}`);
+        await expect(table).toContainText("acme");
+        await expect(zones).toContainText(`${TEXTS.zones.rows}: Customer`);
+        // In all three Playwright engines Back loads the first link anew. A cached page would
+        // still have Region in the columns and make no sign-in request.
+        let signIns = 0;
+        page.on("request", (r) => {
+            if (new URL(r.url()).pathname === "/live/_/sign-in") {
+                signIns++;
+            }
+        });
+        await page.goBack();
+        await expect(table).toContainText("North");
+        await expect(page).toHaveURL(first);
+        await expect(zones).toContainText(`${TEXTS.zones.rows}: Region`);
+        expect(signIns).toBe(1);
+    } finally {
+        await viewer.close();
+    }
+});
+
 test("after a sign-in that ended, a refused sign-in and reloads keep the view the person had", async ({ page }) => {
     const viewer = await viewerServer();
     try {
@@ -483,7 +517,10 @@ test("the Export menu has the CSV for Excel and the unchanged one; rest.browser.
             const report = page.locator("pivot-report");
             await expect(report.getByTestId("pivot-table")).toContainText("North");
             await toolbar(report, "export");
-            await expect(report.getByTestId("export-csv")).toContainText(count ? "Table as CSV for Excel (.csv)" : "Table as CSV (.csv)");
+            // one CSV needs no level of its own
+            await expect(report.getByTestId("topic-csv")).toHaveCount(count);
+            if (count) await report.getByTestId("topic-csv").click();
+            await expect(report.getByTestId("export-csv")).toContainText(count ? "CSV for Excel (.csv)" : "CSV (.csv)");
             await expect(report.getByTestId("export-csv-unchanged")).toHaveCount(count);
         } finally {
             await viewer.close();
