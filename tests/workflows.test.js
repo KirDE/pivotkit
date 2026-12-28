@@ -5,9 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { workspacesToCheck } from "../scripts/check-pack.js";
 import { GUARD_NAMES } from "../scripts/growth.js";
+import { parse } from "yaml";
+import { tempDir } from "./temp-dir.js";
 import { commandsOf, stringsOf, workflow, workflowFiles } from "./workflow.js";
 
 const root = new URL("../", import.meta.url);
@@ -250,7 +253,7 @@ test("the browser tests: main runs all at once; a pull request runs Chromium aft
     const ci = workflow("ci.yml");
     assert.ok("push" in ci.on && "pull_request" in ci.on, "ci.yml runs on push and pull_request");
     assert.ok(ci.on.push.branches?.includes("main"), "ci.yml does not run on a push to main, so main's browser jobs never run");
-    assert.equal(ci.on.pull_request?.paths ?? ci.on.pull_request?.["paths-ignore"] ?? ci.on.pull_request?.types, undefined, "ci.yml runs on every pull request, and a label event does not start it again");
+    assert.equal(ci.on.pull_request?.paths ?? ci.on.pull_request?.["paths-ignore"], undefined, "ci.yml runs on every pull request");
     assert.deepEqual(jobOf("ci.yml", "browser"), {
         if: "github.event_name == 'push'",
         uses: "./.github/workflows/browser.yml"
@@ -263,6 +266,7 @@ test("the browser tests: main runs all at once; a pull request runs Chromium aft
         with: { full: "${{ needs.changes.outputs.full == 'true' }}" }
     });
     const changes = jobOf("ci.yml", "changes");
+    assert.equal(changes.needs, "gate");
     assert.equal(changes.if, "github.event_name == 'pull_request'");
     assert.deepEqual(changes.permissions, { contents: "read", "pull-requests": "read" });
     assert.equal(changes.steps.length, 1);
@@ -292,6 +296,29 @@ test("the browser tests: main runs all at once; a pull request runs Chromium aft
     // the same for its browser jobs (browser.yml, called by ci.yml, so its event is ci.yml's): a second
     // merge to main does not cancel the first merge's browser run (#1435)
     assert.deepEqual(workflow("browser.yml").concurrency, { group: "browser-${{ github.event_name == 'push' && github.sha || github.ref }}", "cancel-in-progress": "${{ github.event_name == 'pull_request' }}" });
+});
+
+// A Dependabot pull request takes no runner before a maintainer read the update and added the label
+// run-ci. Only that label event starts the jobs, so a commit pushed later waits for the label again.
+// Any other label event of a pull request runs everything too: its skipped jobs would replace the
+// results of the run before. browser-done, a required check, fails while the jobs are skipped
+test("a Dependabot pull request runs CI only when the label run-ci is added", () => {
+    const condition = "github.event.pull_request.user.login != 'dependabot[bot]' || (github.event.action == 'labeled' && github.event.label.name == 'run-ci')";
+    const rule = `github.event_name != 'pull_request' || ${condition}`;
+    const files = workflowFiles().filter((file) => "pull_request" in (workflow(file).on ?? {}));
+    assert.deepEqual([...files].sort(), ["ci.yml", "docs.yml", "image.yml", "release-pr.yml"], "a workflow that runs on pull requests needs the condition, and a check here");
+    for (const file of files)
+        assert.deepEqual(workflow(file).on.pull_request.types, ["opened", "synchronize", "reopened", "labeled"], `${file}: GitHub's default events and the label`);
+    assert.equal(jobOf("ci.yml", "gate").if, rule);
+    assert.equal(jobOf("docs.yml", "build").if, rule);
+    assert.equal(jobOf("release-pr.yml", "release-pr").if, rule);
+    assert.equal(jobOf("image.yml", "test").if, `github.event_name == 'push' || github.event_name == 'pull_request' && ( ${condition})`);
+    const { jobs } = workflow("ci.yml");
+    const waits = (name) => name === "gate" || [jobs[name].needs ?? []].flat().some(waits);
+    // browser runs on a push only; browser-done has always(), and reads what the others ended with
+    assert.deepEqual(Object.keys(jobs).filter((name) => !waits(name)), ["browser"], "a job of ci.yml does not wait for gate");
+    const always = Object.keys(jobs).filter((name) => /always\(\)|cancelled\(\)|failure\(\)/.test(jobs[name].if ?? ""));
+    assert.deepEqual(always, ["browser-done"], "a job of ci.yml runs although gate was skipped");
 });
 
 // browser-done is the one browser check main's rules require (#1384): the browser jobs' names change
@@ -455,7 +482,7 @@ test("the publish job runs no package manager call, action or setting beyond its
     }
 });
 
-// The trusted publisher on npm allows staging only (RELEASING.md): a plain npm publish
+// This workflow can only stage on npm: a plain npm publish
 // would fail at release time, after the tag is pushed
 test("the release workflow stages on npm and never publishes directly", () => {
     const commands = releaseCommands();
@@ -474,8 +501,8 @@ test("the release workflow stages on npm and never publishes directly", () => {
     assert.deepEqual(others, [], "release.yml runs an npm registry command other than npm stage publish");
 });
 
-// The OIDC token exists only in the job that waits for the "npm" environment's reviewers, and only a
-// pushed release tag starts the workflow (RELEASING.md)
+// The OIDC token exists only in the job that runs in the "npm" environment, and only a
+// pushed release tag starts the workflow
 test("the release workflow holds the OIDC token only behind the npm environment, on tags only", () => {
     const release = workflow("release.yml");
     assert.deepEqual(Object.keys(release.jobs).sort(), ["build", "publish"], "release.yml has other jobs than build and publish");
@@ -487,8 +514,8 @@ test("the release workflow holds the OIDC token only behind the npm environment,
     assert.deepEqual(Object.keys(release.on.push), ["tags"], "release.yml runs on a push of something other than tags");
 });
 
-// The image reaches ghcr only through the job that waits for the "ghcr" environment's reviewers
-// (RELEASING.md), as the npm packages wait for "npm"
+// The image reaches ghcr only through the job that waits for a maintainer's approval in the "ghcr"
+// environment
 test("the image workflow pushes only behind the ghcr environment", () => {
     const image = workflow("image.yml");
     assert.equal(image.jobs.publish.environment, "ghcr", "the publish job does not wait for the ghcr environment");
@@ -499,32 +526,96 @@ test("the image workflow pushes only behind the ghcr environment", () => {
     assert.equal(image.permissions?.packages, undefined, "packages: write is granted to every job");
 });
 
-// The whole-change check (scripts/whole-change-check.js) runs again when the description is edited,
-// reads only, and gets the description, title and author through env: an expression in a `run` would
-// put text whoever opens the pull request wrote into the shell script
-test("the whole-change check runs on every pull request event that can fix it, reads only, and takes the pull request only through env", () => {
-    const check = workflow("whole-change-check.yml");
-    assert.deepEqual(Object.keys(check.on), ["pull_request"], "the check runs on another event than pull_request (pull_request_target would hold a write token)");
-    assert.deepEqual([...check.on.pull_request.types].sort(), ["edited", "opened", "reopened", "synchronize"]);
-    assert.equal(check.on.pull_request.paths ?? check.on.pull_request["paths-ignore"] ?? check.on.pull_request.branches, undefined, "the script decides what needs the check, on every base branch as ci.yml");
-    assert.deepEqual(check.permissions, { contents: "read" });
-    assert.notEqual(check.concurrency.group, workflow("ci.yml").concurrency.group, "an edit of the description cancels CI");
-    const steps = Object.values(check.jobs).flatMap((job) => {
-        assert.equal(job.permissions, undefined, "a job of the check asks for more permissions");
-        return job.steps;
-    });
-    for (const step of steps) assert.doesNotMatch(String(step.run ?? ""), /\$\{\{/, `"${step.name ?? step.uses}" has an expression in its run`);
-    const run = steps.find((step) => commandsOf(step).includes("node scripts/whole-change-check.js"));
-    assert.ok(run, "no step runs scripts/whole-change-check.js");
-    assert.deepEqual(run.env, {
-        PR_BODY: "${{ github.event.pull_request.body }}",
-        PR_TITLE: "${{ github.event.pull_request.title }}",
-        PR_AUTHOR: "${{ github.event.pull_request.user.login }}",
-    });
-    assert.ok(commandsOf(run).some((line) => /^CHANGED_FILES="\$\(git -c core\.quotepath=off diff --no-renames --name-only HEAD\^1 HEAD\)"$/.test(line)), "the changed files are not the merge commit's difference to its base");
-    const checkout = steps.find((step) => String(step.uses).startsWith("actions/checkout@"));
-    assert.equal(checkout.with["persist-credentials"], false);
-    assert.equal(checkout.with["fetch-depth"], 2, "without the merge commit's parent there is nothing to compare with");
+// latest names the highest pivotkit-server release only (#1487), <major>.<minor> the highest release of
+// that minor version: a patch of an older minor version leaves latest where it is, and an older patch
+// tagged later leaves <major>.<minor> where it is. The publish job's last step
+// runs here in a repository with real tags and a stand-in docker that records what it is asked;
+// the base step runs on this repository's Dockerfile, whose runtime base the labels name
+test("the image moves <major>.<minor> and latest only for the highest release of each and labels its base", () => {
+    const job = jobOf("image.yml", "publish");
+    const at = (id) => job.steps.findIndex((s) => s.id === id);
+    const meta = job.steps[at("meta")];
+    assert.ok(at("base") < at("meta"), "the labels need the base");
+    assert.equal(at("moving"), job.steps.length - 1, "the moving tags move last, after the push and the signature");
+    assert.ok(commandsOf(job.steps[at("moving") - 1]).some((line) => line.startsWith("cosign sign")), "they move right after the signature");
+    assert.equal(meta.with.flavor, "latest=false", "metadata-action would add latest to every release");
+    assert.deepEqual(meta.with.tags.trim().split("\n"), ["type=match,pattern=^pivotkit-server@(\\d+\\.\\d+\\.\\d+)$,group=1"], "metadata-action pushes <version> only: it would move <major>.<minor> for every release");
+    assert.match(meta.with.labels, /^org\.opencontainers\.image\.base\.name=\$\{\{ steps\.base\.outputs\.name \}\}$/m);
+    assert.match(meta.with.labels, /^org\.opencontainers\.image\.base\.digest=\$\{\{ steps\.base\.outputs\.digest \}\}$/m);
+    const repo = tempDir("image-latest");
+    const git = (...args) => {
+        const out = spawnSync("git", ["-c", "user.name=ci", "-c", "user.email=ci@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" });
+        assert.equal(out.status, 0, out.stderr);
+    };
+    mkdirSync(join(repo, "docker"));
+    mkdirSync(join(repo, "bin"));
+    copyFileSync(new URL("docker/Dockerfile", root), join(repo, "docker", "Dockerfile"));
+    writeFileSync(join(repo, "bin", "docker"), '#!/bin/sh\necho "$@" >> "$DOCKER_LOG"\n', { mode: 0o755 });
+    git("init", "--quiet");
+    git("add", ".");
+    git("commit", "--quiet", "-m", "base");
+    git("remote", "add", "origin", repo);
+    // the tags in the order of their versions, not of their making
+    for (const tag of ["pivotkit-server@0.1.5", "pivotkit-server@0.9.0", "pivotkit-server@0.10.0", "pivotkit-server@0.10.1", "pivotkit-server@0.9.1", "pivotkit-server@0.11.0-rc.1", "pivotkit-mcp@9.0.0"]) git("tag", tag);
+    const run = (step, env) => {
+        const output = join(repo, "output");
+        const log = join(repo, "docker.log");
+        writeFileSync(output, "");
+        writeFileSync(log, "");
+        const out = spawnSync("bash", ["-e", "-c", step.run], { cwd: repo, encoding: "utf8", env: { PATH: `${join(repo, "bin")}:${process.env.PATH}`, HOME: repo, GITHUB_OUTPUT: output, DOCKER_LOG: log, IMAGE: "ghcr.io/eizedev/pivotkit", ...env } });
+        assert.equal(out.status, 0, out.stderr);
+        return { outputs: Object.fromEntries(readFileSync(output, "utf8").trim().split("\n").filter(Boolean).map((line) => line.split(/=(.*)/s).slice(0, 2))), docker: readFileSync(log, "utf8").trim() };
+    };
+    const moved = (TAG) => run(job.steps[at("moving")], { TAG, DIGEST: "sha256:" + "a".repeat(64) }).docker.split("\n").filter(Boolean).map((line) => line.split(" ")[4]);
+    assert.deepEqual(moved("pivotkit-server@0.10.1"), ["ghcr.io/eizedev/pivotkit:0.10", "ghcr.io/eizedev/pivotkit:latest"], "the highest release");
+    assert.deepEqual(moved("pivotkit-server@0.9.1"), ["ghcr.io/eizedev/pivotkit:0.9"], "the highest patch of an older minor version");
+    assert.deepEqual(moved("pivotkit-server@0.10.0"), [], "a release with a higher patch, tagged later");
+    assert.deepEqual(moved("pivotkit-server@0.9.0"), [], "an older patch of an older minor version");
+    assert.deepEqual(moved("pivotkit-server@0.1.5"), ["ghcr.io/eizedev/pivotkit:0.1"], "0.1 is its own minor version, not a prefix of 0.10");
+    // "not published" only on the registry's answer that the tag has no manifest; any other answer stops the job
+    const unpublished = job.steps.find((s) => s.name === "The version is not published yet");
+    const inspect = (answer, status) => {
+        writeFileSync(join(repo, "bin", "docker"), `#!/bin/sh\necho '${answer}' >&2\nexit ${status}\n`, { mode: 0o755 });
+        return spawnSync("bash", ["-e", "-c", unpublished.run], { cwd: repo, encoding: "utf8", env: { PATH: `${join(repo, "bin")}:${process.env.PATH}`, IMAGE: "ghcr.io/eizedev/pivotkit", TAG: "pivotkit-server@0.10.2" } }).status;
+    };
+    assert.equal(inspect("ERROR: ghcr.io/eizedev/pivotkit:0.10.2: not found", 1), 0, "buildx: not found");
+    assert.equal(inspect("ERROR: failed to resolve: manifest unknown", 1), 0, "manifest unknown");
+    assert.equal(inspect("Name: ghcr.io/eizedev/pivotkit:0.10.2", 0), 1, "the version exists");
+    assert.equal(inspect("ERROR: denied: permission_denied: the token was not found", 1), 1, "another failure that says not found");
+    assert.equal(inspect("ERROR: dial tcp: lookup ghcr.io: no such host", 1), 1, "the registry did not answer");
+    const runtime = /^FROM (\S+)@(sha256:[0-9a-f]{64})$/m.exec(readFileSync(new URL("docker/Dockerfile", root), "utf8").split(/^(?=FROM )/m).pop());
+    assert.ok(runtime, "the Dockerfile's last stage names its base by digest");
+    assert.deepEqual(run(job.steps[at("base")], {}).outputs, { name: runtime[1], digest: runtime[2] });
+});
+
+// The image's vulnerability findings stay with maintainers (SECURITY.md): only the weekly scan of
+// main uploads them to code scanning, which shows a pull request's findings to everyone who can read
+// it; its issue job writes issues only and runs no code of the repository
+test("the image's scan uploads findings only from the weekly run and fails only pull requests", () => {
+    const image = workflow("image.yml");
+    const scans = Object.entries(image.jobs).flatMap(([name, job]) => (job.steps ?? []).filter((s) => s.uses === "./.github/actions/scan-image").map((step) => ({ name, step })));
+    assert.deepEqual([...new Set(scans.map((s) => s.name))].sort(), ["scan", "test"]);
+    for (const { name, step } of scans) assert.equal(step.with.upload, name === "scan" ? "true" : "false", `${name} "${step.name}"`);
+    assert.equal(scans.find((s) => s.name === "test").step.with.fail, "${{ github.event_name == 'pull_request' }}");
+    assert.equal(scans.find((s) => s.name === "test").step["continue-on-error"], "${{ github.event_name != 'pull_request' }}", "a release waits for the scanner");
+    assert.equal(image.jobs.scan.if, "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.IMAGE_RELEASE_ENABLED == 'true'");
+    for (const [name, job] of Object.entries(image.jobs)) assert.equal(job.permissions?.["security-events"], name === "scan" ? "write" : undefined, `${name} may write to code scanning`);
+    // the action writes the findings to files only, prints their counts, and uploads only when asked
+    const action = parse(readFileSync(new URL(".github/actions/scan-image/action.yml", root), "utf8"));
+    const scan = action.runs.steps.find((s) => s.id === "scan");
+    const grype = commandsOf(scan).find((line) => line.startsWith('"$RUNNER_TEMP/grype/grype"'));
+    assert.ok(grype?.includes("--quiet") && grype.includes("--only-fixed"), "grype prints its table, or counts findings without a fix");
+    assert.deepEqual([...scan.run.matchAll(/--output "([^"]*)"/g)].map((m) => m[1]), ["json=$RUNNER_TEMP/grype.json", "sarif=$RUNNER_TEMP/grype.sarif"], "the findings go to files only");
+    const uploads = action.runs.steps.filter((s) => String(s.uses).startsWith("github/codeql-action/upload-sarif@"));
+    assert.deepEqual(uploads.map((s) => s.if), ["inputs.upload == 'true'"]);
+    assert.deepEqual(Object.keys(action.outputs).sort(), ["blocking", "counts"]);
+    const issue = image.jobs["scan-issue"];
+    assert.deepEqual(issue.permissions, { issues: "write" });
+    assert.match(issue.if, /github\.ref == 'refs\/heads\/main'/);
+    for (const step of issue.steps) {
+        assert.equal(step.uses, undefined, "the issue job uses an action");
+        assert.doesNotMatch(String(step.run), /\$\{\{/, "an expression in the issue job's run");
+    }
 });
 
 // The docs screenshots (#1201, screenshots.yml): the job that installs the dependencies and runs a
@@ -580,4 +671,26 @@ test("the release pull request check runs on every pull request, reads only, and
     const checkout = job.steps.find((step) => String(step.uses).startsWith("actions/checkout@"));
     assert.deepEqual(checkout.with, { "persist-credentials": false, "fetch-depth": 2 });
     assert.ok(stepRunning(job.steps, "node scripts/check-release-pr.js") !== -1, "no step runs scripts/check-release-pr.js");
+});
+
+// the image's docs stage builds the site with the Zensical, stylesheet and footer of the commit of eizedev/brand
+// the public site is built with, so both show the same pages
+test("the image's docs stage pins the brand commit docs.yml builds the site with", () => {
+    const uses = Object.values(workflow("docs.yml").jobs).flatMap((job) => job.steps ?? []).map((step) => step.uses ?? "");
+    const site = uses.map((u) => /^eizedev\/brand\/docs-site@([0-9a-f]{40})$/.exec(u)?.[1]).filter(Boolean);
+    assert.equal(site.length, 1, "docs.yml builds the site with eizedev/brand/docs-site once, pinned by commit");
+    const dockerfile = readFileSync(new URL("docker/Dockerfile", root), "utf8");
+    const pinned = /^ARG BRAND_COMMIT=([0-9a-f]{40})$/m.exec(dockerfile);
+    assert.ok(pinned, "the Dockerfile's docs stage pins BRAND_COMMIT by its full commit");
+    // Dependabot raises the docs.yml pin only: the message is the whole change it leaves to do
+    const files = ["requirements.txt", "site.css", "image-zoom.js", "partials/copyright.html"];
+    const fetched = (file) => `https://raw.githubusercontent.com/eizedev/brand/${site[0]}/docs-site/${file}`;
+    assert.equal(
+        pinned[1],
+        site[0],
+        `docs.yml builds the public site from eizedev/brand ${site[0]}, the image's docs stage from ${pinned[1]}. In docker/Dockerfile, set ARG BRAND_COMMIT=${site[0]} and the --checksum=sha256:... of its ADD lines to the output of: ${files.map((file) => `curl -fsSL ${fetched(file)} | sha256sum`).join(", ")}`
+    );
+    for (const file of files) {
+        assert.match(dockerfile, new RegExp(`^ADD --checksum=sha256:[0-9a-f]{64} https://raw\\.githubusercontent\\.com/eizedev/brand/\\$\\{BRAND_COMMIT\\}/docs-site/${file.replace(".", "\\.")} `, "m"), `the docs stage fetches ${file} with its checksum`);
+    }
 });

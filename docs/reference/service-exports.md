@@ -102,7 +102,9 @@ The exposure policy, for another front end over the same sources.
 | `listsAll` | Whether `describe_source` lists every value of a field. |
 | `stricter` | The stricter of two levels. |
 | `exposeSource` | A source's description, cut to what the policy shows. |
-| `exposeFindings` | A view's findings, cut to what the policy shows. |
+| `exposeFindings` | A view's findings, cut to what the policy shows. It cannot take back what the number of issues left out (`tooManyIssues`) tells, so it needs `exposesItems` beside it. |
+| `exposesItems` | Whether a finding may tell about the items of a field: `env.exposesItems` of the [operations](report.md#operations). A host that calls `render`, or `validate` of pivotkit-core, passes it as `itemHints`: `(field, code) => exposesItems(policy, field, code)`. |
+| `withoutResultSize` | An error of an operation or of `render` as a caller of this policy may read it: `withoutResultSize(error, policy, { fixedLoad })`. The `message` and `details.value` of a `LIMIT_EXCEEDED` name the size of the result or of the data, and so how many rows hold a value: neither may reach a caller who does not see every field, or not the row count. Pass `fixedLoad: true` only where nothing the caller sends, such as a parameter, changes which data you load. |
 | `touchesClosed` | Whether a view uses a field that is not at `show`. |
 | `POLICY_LEVELS` | The exposure levels, as in `pivotkit-server`. |
 | `POLICY_DEFAULTS` | The default policy, as in `pivotkit-server`. |
@@ -175,6 +177,10 @@ Without a token, `createRestHandler` throws a `ConfigError` that says how to mak
   undefined). A function gives a caller who is not signed in at most `BODY_BYTES` (2 MiB) and a
   signed-in one at most `MAX_BODY_BYTES` (64 MiB). `bodyBytesOf(options)` is the server's own:
   `rest.data.maxBytes` for a REST caller that may [send data](rest.md#data), else 2 MiB.
+- `serveFetch` closes a connection whose client stops reading a waiting answer for 60 seconds.
+  A very slow client can be cut off too, since progress shows only in large steps. `limits: { idleMs }`
+  sets another time (`0`: none). `http.answerIdleMs` does not apply to your own `serveFetch`.
+  `onIdle({ idleMs, message })` runs in the request's scope, with a `message` for your log.
 - Each request runs inside `withRequestId(id, fn)`. `requestId()` gives its id anywhere in its work,
   a code source's `load` included, for the host's own log lines. Every log line written inside it
   names the id. `errorDetails({ retryable, retryAfter })` builds an `OperationError`'s details with
@@ -213,6 +219,8 @@ More about the handler:
   `createRestHandler`.
 - `createContext(options, { env })` is where the `{ env }` secrets of a backend's sign-in and of
   `output.upload`'s headers are read, at start and on every use. Default: `process.env`.
+- Files on a network drive need more file threads than Node.js starts:
+  [set `UV_THREADPOOL_SIZE`](network-drives.md#threads).
 - `loopback` says whether the server listens on loopback only. It decides whether `auth: none` is
   allowed, so it must match the address you listen on.
 - `rest.fetch(request, { address })` takes the client's address for the limit on refused tokens.

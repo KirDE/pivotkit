@@ -102,6 +102,21 @@ test("--bom: a CSV file of -o starts with a byte order mark for Excel, stdout no
     assert.ok(bom((await run(["render", "view.json", "--data", "sales.csv", "-f", "csv", "--bom", "on"], { cwd: dir })).bytes));
 });
 
+test("--formula-guard: a ' before a formula in a CSV by default and with on, every text as it is with off", async () => {
+    const dir = fixtureDir();
+    writeFileSync(join(dir, "notes.csv"), "Note,N\r\n=1+1,1\r\n@anna,2\r\n");
+    const render = (...flags) => run(["render", "notes.csv", "--rows", "Note", "--values", "sum:N", "-f", "csv", ...flags], { cwd: dir });
+    const guarded = (await render()).stdout;
+    assert.match(guarded, /\n'@anna,2\r\n'=1\+1,1\r\n/);
+    assert.equal((await render("--formula-guard", "on")).stdout, guarded);
+    assert.equal((await render("--formula-guard", "off")).stdout, guarded.replaceAll("'", ""));
+    const wrong = await render("--formula-guard", "no");
+    assert.equal(wrong.code, 2);
+    assert.match(wrong.stderr, /--formula-guard/);
+    const html = await run(["render", "notes.csv", "--rows", "Note", "--values", "sum:N", "-f", "html", "--formula-guard", "off"], { cwd: dir });
+    assert.match(html.stderr, /--formula-guard does nothing in html \(only in csv\)/);
+});
+
 test("-o names the format by a known extension; another extension or none is a usage error, not HTML in a .pdf", async () => {
     const dir = fixtureDir();
     for (const [file, message] of [["report.pdf", /report\.pdf: \.pdf is no format pivotkit writes; give -f html, csv, json, xlsx, svg/], ["report", /report: no extension to take the format from/]]) {
@@ -426,6 +441,11 @@ test("a view file's type that the data's values do not fit is not applied: a war
     const warning = JSON.parse(r.stdout).findings.find((f) => f.code === "typeFromViewFailed");
     assert.equal(warning?.severity, "warning");
     assert.match(warning.message, /"Units".*number.*many/);
+    // of a long value the message shows its start only
+    writeFileSync(join(dir, "long.csv"), "Region,Units\nNorth,a value that is confidential\n");
+    const long = await run(["render", "view.pivotkit.json", "--data", "long.csv", "-f", "csv", "--json", "-o", "long-out.csv"], { cwd: dir });
+    assert.match(long.stdout, /its value \\"a value that is conf…\\" \(row 1\)/);
+    assert.ok(!long.stdout.includes("confidential"));
     // the values stay: never blanked by a type that does not fit
     assert.match(readFileSync(join(dir, "out.csv"), "utf8"), /many,1/);
     assert.equal((await run(["render", "view.pivotkit.json", "--data", "data.csv", "-f", "csv", "--strict"], { cwd: dir })).code, 1);
@@ -454,14 +474,32 @@ test("render --numbers shown warns about the values it writes as 0 that are not 
     for (const format of ["csv", "json"]) {
         const shown = await run([...layout, "-f", format, "--numbers", "shown"], { cwd: dir });
         assert.equal(shown.code, 0, shown.stderr);
-        assert.match(shown.stderr, /2 values are written as 0 though they are not 0, at the decimals the view shows: --numbers full writes all digits/);
+        assert.match(shown.stderr, /shownZeros: 2 non-zero values round to 0/);
         const full = await run([...layout, "-f", format, "--numbers", "full"], { cwd: dir });
         assert.equal(full.code, 0, full.stderr);
-        assert.doesNotMatch(full.stderr, /written as 0/);
+        assert.doesNotMatch(full.stderr, /shownZeros/);
     }
+    const strict = await run([...layout, "--strict", "--numbers", "shown", "-o", "strict.csv", "--json"], { cwd: dir });
+    assert.equal(strict.code, 1, strict.stdout);
+    assert.equal(JSON.parse(strict.stdout).findings.find((f) => f.code === "shownZeros")?.severity, "warning");
+    assert.ok(!existsSync(join(dir, "strict.csv")));
     writeFileSync(join(dir, "one.csv"), "Region,Sales\nNorth,0.001\nSouth,2.5\n");
     const one = await run(["render", "one.csv", "--rows", "Region", "--values", "sum:Sales", "-f", "csv", "--numbers", "shown"], { cwd: dir });
-    assert.match(one.stderr, /1 value is written as 0 though it is not 0/);
+    assert.equal(one.code, 0, one.stderr);
+    assert.match(one.stderr, /shownZeros: 1 non-zero value rounds to 0/);
+});
+
+test("render --numbers shown applies exportText to the CSV even when the count uses a longer JSON text", async () => {
+    const input = "Region,Sales\nNorth,0.001\nSouth,2\n";
+    const csv = ["render", "--data", "-", "--data-format", "csv", "--rows", "Region", "--values", "sum:Sales", "-f", "csv", "--numbers", "shown"];
+    const fits = await run([...csv, "--limit", "exportText=45"], { input });
+    assert.equal(fits.code, 0, fits.stderr);
+    assert.match(fits.stdout, /North,0\r?\n/);
+    assert.match(fits.stderr, /shownZeros/);
+    const over = await run([...csv, "--limit", "exportText=10"], { input });
+    assert.equal(over.code, 2);
+    assert.match(over.stderr, /limits\.exportText/);
+    assert.equal(over.stdout, "");
 });
 
 test("render --numbers shown|full and --flat-header: csv and json as a server writes them (#553)", async () => {

@@ -1,6 +1,6 @@
 ---
 title: Your own name, colours and links
-description: Run pivotkit-server and pivotkit-mcp under your own name - the name end users see, your own documentation address or no links at all, an icon, your accent colour on the server's pages, a support link on the viewer page, and your own page at / - for intranet and air-gapped deployments.
+description: Run pivotkit-server and pivotkit-mcp under your own name - the name end users see, your own documentation address or no links at all, your own address for the JSON Schema, an icon, your accent colour on the server's pages, a support link on the viewer page, and your own page at / - for intranet and air-gapped deployments.
 ---
 
 # Your own name, colours and links
@@ -22,16 +22,19 @@ desk. It can also send `/` to its own page.
 | --- | --- | --- |
 | `branding.name` | `pivotkit` | The name end users and clients see. 1 to 60 characters, no control or direction characters |
 | `branding.docsUrl` | `https://pivotkit.eize.dev/` | The base of every documentation link the server hands out. `null`: no documentation links at all |
+| `branding.schemaUrl` | `https://pivotkit.eize.dev/schema/` | The folder of the [view file's JSON Schema](#schema), written into `$schema` of the view files the server makes |
 | `branding.icon` | none | A PNG file of at most 64 KiB, relative to the configuration file. The icon of the MCP server and its page, served at `/icon.png` |
 | `branding.colors` | pivotkit's blue | The accent and the text on it, for light and dark, on the viewer, download and MCP pages ([colours](#colors)) |
 | `branding.support` | none | A name and a link of your help desk, on the viewer page ([support](#support)) |
 | `http.page.url` | none | `/` sends a browser to this address instead of the built-in page. A browser that opens `/mcp` goes there too |
+| `docs.serve` | `"auto"` | Whether `/docs/` serves the documentation the [container image](container.md#docs) brings: `"auto"` while `branding.name` is pivotkit's, `"on"` with any name, `"off"` never. An installation from npm has no pages |
 
 ```json
 {
   "branding": {
     "name": "Sales Team",
     "docsUrl": null,
+    "schemaUrl": "https://intranet.example/pivotkit-schema/",
     "icon": "team-icon.png",
     "colors": {
       "light": { "accent": "#0b6e4f", "accentText": "#ffffff" },
@@ -65,6 +68,9 @@ digits and dashes, such as `sales-team`. A name without any of these gives `pivo
 - the server's key in the client configurations on the MCP page, such as `"sales-team"`
 - the `realm` of the 401 answer with static tokens: `sales-team` for REST, `sales-team-mcp` for MCP
 
+A name of your own also turns off the documentation the container image serves at `/docs/`, since
+its pages name pivotkit. `docs.serve: "on"` serves them anyway ([the documentation](container.md#docs)).
+
 ## Documentation links { #docs }
 
 Give `branding.docsUrl` the address of your own copy of this site. The server adds the same paths
@@ -91,12 +97,35 @@ The settings change the operator's output too:
 - `pivotkit-server source-from-openapi --config <file>` links its notes under the file's
   `branding.docsUrl`. It reads only that key of the file.
 
-These still name pivotkit.eize.dev, since they name the format or the program:
+The `--help` texts of `pivotkit-server`, `pivotkit-mcp` and `pivotkit` still name pivotkit.eize.dev,
+and so do some messages of `pivotkit` and the view files `pivotkit example` writes.
 
-- `$schema` in view files that `suggest_view`, `pivotkit render --save-view` and `pivotkit draft`
-  write. It is a validation reference that nothing fetches. In the browser, pivotkit-react's
-  [`schemaUrl`](react.md#prop-schemaurl) sets it.
-- the `--help` texts of `pivotkit-server`, `pivotkit-mcp` and `pivotkit`
+## The schema of view files { #schema }
+
+A view file names its JSON Schema in `$schema`. pivotkit never fetches it, but an editor does, to
+check the file while you write. In a network without internet access, point it at a copy:
+
+1. Serve the schema files in your network:
+    - The container image has them under `/docs/schema/`, without sign-in. With a `branding.name` of
+      your own, that path answers only with `docs.serve: "on"` ([the documentation](container.md#docs)).
+    - Any web server can serve the files of the installed pivotkit-core's `schema/` folder. Copy them again after
+      every update: a schema gains keys, and an older copy marks them as errors.
+2. Give the address of that folder, without a file's name, to what writes your view files:
+    - **The server**: `branding.schemaUrl`, such as `https://reports.example.com/docs/schema/`. The
+      drafts of `suggest_view` (MCP) and `POST /views/suggest` (REST) and the report on the
+      [viewer page](records.md#records-viewer) then write it.
+    - **The command line** on local files: `--schema-url` or `PIVOTKIT_SCHEMA_URL`
+      ([options](cli.md#options)). With a server, `pivotkit describe --suggest` writes the server's.
+    - **A report in your own page**: [`schemaUrl`](react.md#prop-schemaurl). It takes the whole
+      address, with the file's name.
+3. Allow the address in your editor where it asks for that. VS Code loads schemas only from the hosts
+   in its setting `json.schemaDownload.trustedDomains`.
+
+`check-config` shows the server's address. With `http.publicUrl` set, it also warns when the address
+lies under this server's `/docs/` but the server does not serve it.
+
+Files written before keep their address. The schemas' own `$id` stays pivotkit.eize.dev, as it is
+their name.
 
 ## The icon { #icon }
 
@@ -104,8 +133,8 @@ These still name pivotkit.eize.dev, since they name the format or the program:
 file, another format or a larger file stops the start.
 
 - MCP clients get it in `serverInfo.icons` as a `data:` address, with its size.
-- The MCP page and the download pages show it as their favicon. Their Content-Security-Policy then
-  allows `data:` images.
+- The MCP page and the download pages show it as their favicon
+  ([their policies](../security.md#server-pages)).
 - `/icon.png` serves it without sign-in. Without `branding.icon`, `/icon.png` is not found.
 
 ## Colours { #colors }
@@ -122,9 +151,9 @@ out keeps pivotkit's blue.
 
 - Only the accent changes. The report's zone, chart and warning colours stay, and so do the pages'
   backgrounds and fonts.
-- No page's Content-Security-Policy is loosened. The viewer page loads the colours as a file of its
-  own, `/live/_/brand.css`. The download and MCP pages carry them in their style, which the policy
-  allows by its hash.
+- The colours loosen no page's Content-Security-Policy. The viewer page loads the colours as a
+  file of its own, `/live/_/brand.css`. The download and MCP pages carry them in their style, which
+  the policy allows by its hash.
 - `check-config` warns when `accentText` on `accent` is below 4.5:1. So it does for `accent` on the
   page, or on the light tint the report mixes from it for a chosen tab or a badge. The server starts
   anyway, and its log says the same once.
@@ -179,6 +208,7 @@ files carry no metadata.
 Branding:
   name: Sales Team
   documentation links: none (branding.docsUrl null)
+  schema of view files: https://intranet.example/pivotkit-schema/view-file-2.json
   icon: /srv/pivotkit/team-icon.png, 64x64 PNG
   page: / goes to https://intranet.example/reports-help, and a browser that opens /mcp too
   colors: light accent #0b6e4f, text #ffffff; dark accent #5fd6ac, text #0d1117

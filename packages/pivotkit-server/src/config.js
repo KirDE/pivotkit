@@ -6,7 +6,7 @@
  * the help and the checks cannot drift apart.
  */
 
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { LIMITS, closest } from "pivotkit-core";
 import { OPERATION_NAMES } from "pivotkit-report/operations";
@@ -15,9 +15,11 @@ import { POLICY_LEVELS } from "./policy.js";
 import { STATS_DISTINCT } from "./stats.js";
 import { expiryOf } from "./signed-tokens.js";
 import { FRAGMENTS, composeSlots } from "./options/index.js";
+import { ANSWER_IDLE_RANGE, CONNECTION_LIMITS } from "./listen.js";
 import { SERVER_LIMITS } from "./server-limits.js";
 import { PAGE } from "./options/branding.js";
 import { CREATE_NEEDS_FILE, ConfigError, checkOrigins, configErrorOf } from "./options/shared.js";
+import { parseJson } from "./json-text.js";
 import { linkParamsProblem } from "./link-params.js";
 
 /** The error of a wrong option (options/shared.js, so a fragment can throw it without importing this module). */
@@ -81,8 +83,9 @@ export { ConfigError } from "./options/shared.js";
  * @property {string} [locale]
  * @property {string} [timeZone]
  * @property {{ workers?: number, timeMs?: number, memoryMb?: number, queueMs?: number }} [compute]
- * @property {{ host?: string, port?: number, publicUrl?: string, allowHosts?: string[], allowOrigins?: string[], page?: boolean | { sources?: boolean, url?: string }, enable?: Array<"mcp" | "rest">, trustProxy?: boolean, graceMs?: number, maxConnectionsPerAddress?: number }} [http]
- * @property {{ name?: string, docsUrl?: string | null, icon?: string, colors?: { light?: { accent: string, accentText: string }, dark?: { accent: string, accentText: string } }, support?: { name: string, url: string } }} [branding]  the operator's name, documentation, icon, colours and support (options/branding.js)
+ * @property {{ host?: string, port?: number, publicUrl?: string, allowHosts?: string[], allowOrigins?: string[], page?: boolean | { sources?: boolean, url?: string }, enable?: Array<"mcp" | "rest">, trustProxy?: boolean, graceMs?: number, maxConnectionsPerAddress?: number, answerIdleMs?: number }} [http]
+ * @property {{ name?: string, docsUrl?: string | null, schemaUrl?: string, icon?: string, colors?: { light?: { accent: string, accentText: string }, dark?: { accent: string, accentText: string } }, support?: { name: string, url: string } }} [branding]  the operator's name, documentation, schema address, icon, colours and support (options/branding.js)
+ * @property {{ serve?: "auto" | "on" | "off" }} [docs]  whether /docs/ serves the documentation the container image brings (options/docs.js)
  * @property {AuthOptions} [auth]
  * @property {RestOptions} [rest]
  * @property {{ rateLimit?: { perMinute?: number, burst?: number, failedAuthPerMinute?: number }, concurrency?: number, data?: false | { rows?: number, cells?: number, bytes?: number } }} [mcp]  the MCP endpoint over HTTP: its limits per caller, and per address for refused tokens; data: inline data off, or a lower cap
@@ -108,7 +111,7 @@ export { ConfigError } from "./options/shared.js";
  * @property {number} [concurrency]  requests of one caller at once (default 4)
  * @property {{ maxBytes?: number }} [data]  the largest body of a caller that may send data (default 10 MiB, at most 64 MiB)
  * @property {{ maxRows?: number, maxCells?: number, concurrency?: number, waitMs?: number, loadMs?: number, idleMs?: number, writeMs?: number }} [records]  the rows route's bounds (options/records.js RECORDS_DEFAULTS)
- * @property {{ origins?: string[], minutes?: number, key?: { env?: string, file?: string, create?: boolean }, levels?: string[], viewer?: boolean }} [browser]  the browser path: browser tokens, the pages that read rows with them and the viewer page (options/browser.js)
+ * @property {{ origins?: string[], minutes?: number, key?: { env?: string, file?: string, create?: boolean }, levels?: string[], viewer?: boolean, unchangedCsv?: boolean }} [browser]  the browser path: browser tokens, the pages that read rows with them and the viewer page (options/browser.js)
  */
 
 /**
@@ -189,7 +192,7 @@ const BASE_SLOTS = {
     // a profile's and files.policy's keys; a source's and the server's add the "values" settings,
     // which belong to the data, not to a caller (a profile never gets the automatic rule) or a file: path
     policy: { default: { enum: POLICY_LEVELS }, fields: { map: { enum: POLICY_LEVELS } }, items: "integer", rows: "boolean", counts: "boolean", inline: { or: [{ const: false }, { object: { cells: "integer", bytes: "integer" } }] }, results: "boolean" },
-    http: { host: "string", port: "integer", publicUrl: "string", allowHosts: "strings", allowOrigins: "strings", page: PAGE, enable: { list: { enum: ENDPOINTS } }, trustProxy: "boolean", graceMs: "integer", maxConnectionsPerAddress: "integer" },
+    http: { host: "string", port: "integer", publicUrl: "string", allowHosts: "strings", allowOrigins: "strings", page: PAGE, enable: { list: { enum: ENDPOINTS } }, trustProxy: "boolean", graceMs: "integer", maxConnectionsPerAddress: "integer", answerIdleMs: "integer" },
     auth: {
         mode: { enum: ["none", "token", "oauth"] },
         allowUnauthenticated: "boolean",
@@ -424,9 +427,7 @@ function rules(options, range) {
     if (options.output?.baseUrl) {
         urlOf(options.output.baseUrl, "output.baseUrl");
     }
-    if (options.http?.maxConnectionsPerAddress !== undefined && options.http.maxConnectionsPerAddress > 256) {
-        range("http.maxConnectionsPerAddress: 0 (no bound) to 256");
-    }
+    connectionRules(options.http, range);
     if (options.compute?.workers !== undefined && options.compute.workers > 16) {
         range("compute.workers: at most 16");
     }
@@ -442,6 +443,17 @@ function rules(options, range) {
     // each feature's own rules, in the fragments' order
     for (const fragment of FRAGMENTS) {
         fragment.validate(options, range);
+    }
+}
+
+/** The ranges of the options that bound connections (listen.js connectionLimitsOf); 0 switches either off. */
+function connectionRules({ maxConnectionsPerAddress = 0, answerIdleMs = 0 } = {}, range) {
+    if (maxConnectionsPerAddress > CONNECTION_LIMITS.total) {
+        range(`http.maxConnectionsPerAddress: 0 (no bound) to ${CONNECTION_LIMITS.total}`);
+    }
+    const { min, max } = ANSWER_IDLE_RANGE;
+    if (answerIdleMs !== 0 && (answerIdleMs < min || answerIdleMs > max)) {
+        range(`http.answerIdleMs: 0 (no limit), or from ${min} to ${max}`);
     }
 }
 
@@ -469,7 +481,7 @@ function urlOf(text, path) {
 function publicUrlOf(text) {
     const url = resourceUrlOf(text, "http.publicUrl (or --public-url)");
     if (url.pathname !== "/") {
-        throw new ConfigError("http.publicUrl (or --public-url): the address has a path, and pivotkit serves at the root of its host. Write the origin only, such as https://reports.example.com. On a shared host, give pivotkit a host name of its own, such as a subdomain, or route its paths at the root: /mcp, /.well-known/, /api/v1, /openapi.json, /downloads/, /live/ and /, and /icon.png with branding.icon");
+        throw new ConfigError("http.publicUrl (or --public-url): the address has a path, and pivotkit serves at the root of its host. Write the origin only, such as https://reports.example.com. On a shared host, give pivotkit a host name of its own, such as a subdomain, or route its paths at the root: /mcp, /.well-known/, /api/v1, /openapi.json, /downloads/, /live/ and /, /icon.png with branding.icon, and /docs/ in the container image");
     }
     return url;
 }
@@ -501,16 +513,12 @@ function resourceUrlOf(text, path) {
 export async function loadConfig(file) {
     let text;
     try {
-        text = await readFile(file, "utf8");
+        // synchronous: the file threads get their number from this file (file-threads.js)
+        text = readFileSync(file, "utf8");
     } catch (e) {
         throw new ConfigError(`${file}: ${e?.code === "ENOENT" ? "not found" : "cannot be read"}`);
     }
-    let options;
-    try {
-        options = JSON.parse(text.replace(/^\uFEFF/, ""));
-    } catch (e) {
-        throw new ConfigError(`${file}: not valid JSON (${String(e.message).slice(0, 120)})`);
-    }
+    const options = parseJson(text, (problem) => new ConfigError(`${file}: ${problem}`));
     validateOptions(options);
     return { ...options, baseDir: options.baseDir ? resolve(dirname(resolve(file)), options.baseDir) : dirname(resolve(file)) };
 }

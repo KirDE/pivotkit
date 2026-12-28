@@ -73,6 +73,11 @@ const LAYOUT_OPTIONS = Object.freeze({
     map: { type: "string", multiple: true, value: "old=new", text: "The view's field old is the data's new (a column renamed since the view was made): --map Revenue=Turnover." }
 });
 
+/** @type {Readonly<Record<string, OptionSpec>>} The options of a view file the CLI writes (render --save-view, describe --suggest). */
+const VIEW_FILE_OPTIONS = Object.freeze({
+    "schema-url": { type: "string", value: "url", env: "PIVOTKIT_SCHEMA_URL", where: "local", text: "The folder of the view file's JSON Schema, written into $schema of the view file this command saves (default pivotkit's site); for editors without internet access." }
+});
+
 /** The default of --timeout, in seconds. */
 export const REMOTE_TIMEOUT = 30;
 
@@ -120,6 +125,7 @@ export const COMMANDS = Object.freeze({
             ...LAYOUT_OPTIONS,
             ...REMOTE_OPTIONS,
             "save-view": { type: "string", value: "file", complete: "file", where: "local", text: "Also write the view used as a view file (after --map; with layout flags or --suggest the view they make)." },
+            ...VIEW_FILE_OPTIONS,
             format: { type: "string", short: "f", value: "format", choices: ["html", "csv", "json", "xlsx", "svg"], text: "The output's format; default -o's extension (another one is an error), html on stdout. xlsx holds the table; the chart is in html or svg." },
             output: { type: "string", short: "o", value: "file", complete: "file", text: "Write to this file (replaced if it is a file) instead of stdout; the data file and the view file are refused." },
             template: { type: "string", value: "file", complete: "file", where: "local", formats: ["html"], text: "html: the print template with {{placeholders}} (default the built-in one)." },
@@ -130,6 +136,7 @@ export const COMMANDS = Object.freeze({
             numbers: { type: "string", value: "how", choices: ["full", "shown"], formats: ["csv", "json"], text: "csv, json: numbers with full precision (full, the default) or rounded to the decimals the view shows (shown), as the services write them." },
             "flat-header": { type: "boolean", formats: ["csv"], text: 'csv: one header row instead of one per column field; each column says its labels joined with " / ".' },
             bom: { type: "string", value: "when", where: "local", choices: ["auto", "on", "off"], formats: ["csv"], text: "csv: a byte order mark first, so Excel reads UTF-8: auto (in a file of -o, not on stdout), on or off." },
+            "formula-guard": { type: "string", value: "when", where: "local", choices: ["on", "off"], formats: ["csv"], text: "csv: a ' before text a spreadsheet would run as a formula: on (the default), or off for a database or another program, which gets every text as it is. Do not open such a file in Excel." },
             lenient: { type: "boolean", where: "local", text: "Write the output also when the view has errors (as the report shows it); the exit code is still 1." },
             strict: { type: "boolean", text: "Warnings are findings too (exit 1)." }
         },
@@ -151,6 +158,7 @@ export const COMMANDS = Object.freeze({
             ...LAYOUT_OPTIONS,
             ...REMOTE_OPTIONS,
             output: { type: "string", short: "o", value: "file", complete: "file", text: "--suggest: write the draft view file here (replaced if it is a file) instead of stdout; the data file is refused." },
+            ...VIEW_FILE_OPTIONS,
             lenient: { type: "boolean", where: "local", text: "--suggest: write the draft also when the data has nothing to group by (a count of rows); the exit code is still 1." },
             strict: { type: "boolean", text: "Warnings are findings too (exit 1)." },
             as: { type: "string", value: "kind", where: "local", choices: ["view", "data"], text: "Read the input as a view or as data (default: a view when it is one)." },

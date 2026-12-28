@@ -6,7 +6,7 @@
  */
 
 import { resolve as resolvePath } from "node:path";
-import { encode, outsideLimits, viewFileText } from "pivotkit-core";
+import { LIMITS, encode, outsideLimits, viewFileText } from "pivotkit-core";
 import { CliError, asCliError, printable, shortName, writeSafe } from "pivotkit-node/files";
 import { readData, withViewTypes } from "./data.js";
 import { explained, withDataHint, withJsonPosition } from "./explain.js";
@@ -35,8 +35,9 @@ export async function renderCommand(positionals, values, ctx) {
     const { made, view, data } = await renderSource(positionals, values, ctx);
     const findings = [...data.notes, ...(made?.findings ?? /** @type {any} */ (view).findings ?? []), ...ignoredOptions(values, format)];
     const env = await renderEnv(values, ctx, data, { format, fromLayout: Boolean(made) });
-    // inline only for its count of zeros: the services' answer says the same (#662)
-    const input = { source: data.name, view: view.view, format, ...renderInputs(values), ...(values.numbers === "shown" ? { inline: { numbers: "shown" } } : {}) };
+    // Ask for the same count of rounded zeros as the services' inline answer (#662).
+    const countZeros = values.numbers === "shown" && (format === "csv" || format === "json");
+    const input = { source: data.name, view: view.view, format, ...renderInputs(values), ...(countZeros ? { inline: { numbers: "shown" } } : {}) };
     const { result, file: rendered, inline } = await runOperation("render_view", input, env, values.template);
     // the view's findings (the data's notes are in already), explained against the data
     const viewFindings = result.findings.filter((f) => !data.notes.includes(f));
@@ -131,16 +132,23 @@ async function renderEnv(values, ctx, data, { format, fromLayout }) {
     const echarts = format === "svg" || format === "html" ? await import("echarts") : undefined;
     const width = intOption("width", values.width, 100, 8000);
     const height = intOption("height", values.height, 100, 8000);
+    const env = operationEnv(ctx, data);
+    // The file keeps the requested limit. The count also builds a JSON text, which can be
+    // longer than the CSV. Keep the usual bound on that internal text even for a shorter file.
+    if (format === "csv" && values.numbers === "shown" && env.limits?.exportText !== undefined && env.limits.exportText < LIMITS.exportText) {
+        env.limits = { ...env.limits, exportText: LIMITS.exportText };
+    }
     return {
-        ...operationEnv(ctx, data),
+        ...env,
         // a view from the layout flags: an item of --filter that is none of the field's values is a warning with the one meant
         ...(fromLayout ? { unknownItems: true } : {}),
         ...(echarts ? { echarts } : {}),
         renderOptions: {
+            ...limitsOption(ctx.limits),
             strict: !values.lenient,
             ...(template !== undefined ? { template } : {}),
             // a byte order mark lets Excel read a CSV file as UTF-8; a program reading stdout gets none
-            ...(format === "csv" ? { bom: values.bom === "on" || ((values.bom ?? "auto") === "auto" && Boolean(values.output)) } : {}),
+            ...(format === "csv" ? { bom: values.bom === "on" || ((values.bom ?? "auto") === "auto" && Boolean(values.output)), formulaGuard: values["formula-guard"] !== "off" } : {}),
             ...(width || height ? { size: { ...(width ? { width } : {}), ...(height ? { height } : {}) } } : {})
         }
     };
@@ -153,7 +161,7 @@ async function renderEnv(values, ctx, data, { format, fromLayout }) {
  */
 function shownZeros(zeros) {
     const one = zeros === 1;
-    return { severity: "warning", code: "shownZeros", path: "", message: `${zeros} value${one ? " is" : "s are"} written as 0 though ${one ? "it is" : "they are"} not 0, at the decimals the view shows: --numbers full writes all digits` };
+    return { severity: "warning", code: "shownZeros", path: "", message: `${zeros} non-zero value${one ? " rounds" : "s round"} to 0 at the precision shown. Use JSON with --numbers full to keep 15 significant digits` };
 }
 
 /**
@@ -208,7 +216,7 @@ async function saveView(view, data, values, ctx, known) {
     const read = viewFileOf(view.view);
     const viewUsed = normalized(/** @type {any} */ (read.view ?? {}), encoded, outsideLimits(ctx.limits));
     const name = values.title ?? (read.name || "");
-    const file = await viewFileFor(viewUsed, data, encoded, { name, ...(read.description ? { description: read.description } : {}), version: versions()["pivotkit-cli"] });
+    const file = await viewFileFor(viewUsed, data, encoded, { name, ...(read.description ? { description: read.description } : {}), version: versions()["pivotkit-cli"], schemaFolder: values["schema-url"] });
     const bytes = new TextEncoder().encode(viewFileText(file));
     try {
         await writeSafe(values["save-view"], bytes, { cwd: ctx.io.cwd, allow: ctx.allow });

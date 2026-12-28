@@ -32,9 +32,9 @@ A view's `filters` are a list. Every filter names a field and a `type`. All filt
 
 | `type` | What | Fields |
 | --- | --- | --- |
-| `in` | Keep the listed `items` (with `not: true`, drop them). A blank is no item: `blanks` decides it. | any |
+| `in` | Keep the listed `items` (with `not: true`, drop them). A blank is no item: `blanks` decides it. A number is written plainly in every language, `1.5`. | any |
 | `blank` | Keep the blank items (with `not: true`, every other). | any |
-| `text` | Compare an item's text: `op` `equals`, `contains`, `beginsWith`, `endsWith`; `value` the text; `on` `"value"` (a text field's own value, the default) or `"label"` (the label the table shows, for any field); `match` how text is folded ([Text matching](#text-matching)). | text; any with `on: "label"` |
+| `text` | Compare an item's text: `op` `equals`, `contains`, `beginsWith`, `endsWith`; `value` the text; `on` `"value"` (a text field's own value, the default) or `"label"` (the label the table shows, for any field; a number matches as `1.5` in every language, also where the table shows `1,5`. The label of a number range, a date or a grouping of one depends on the language: a rule on `1,5 – 2` or `März` finds nothing in an English report); `match` how text is folded ([Text matching](#text-matching)). | text; any with `on: "label"` |
 | `compare` | The item itself compared with `value`: a number, a date or a grouping's key. `op` `=`, `>`, `>=`, `<`, `<=`, `between` (with `value2`). | number, date |
 | `relative` | The dates of a range that moves with today: `direction` `last`, `next`, `this` or `before`, `count` and `unit` `hour` to `year`, by whole units or rolling, counted from today or from an `anchor` ([Relative date ranges](#relative-date-ranges)). | date, a grouping of a date |
 | `value` | A condition on an aggregated value. `op` as `compare`'s. | any |
@@ -203,7 +203,7 @@ with the value at the cut.
 
 Each field on rows or columns has its own sort:
 
-- `by: "label"` sorts by the item's label. Text sorts in natural order for the locale ("Item 2" before
+- `by: "label"` sorts by the item's label. Text sorts in natural order for the [locale](limits.md#locale) ("Item 2" before
   "Item 10"). Numbers and dates sort by value. This is the default, except for
   [month and day names](#calendar-order). Blank sorts last.
 - `by: "value"` sorts by an aggregated value. `value` names which one. The default is the view's
@@ -216,7 +216,8 @@ Each field on rows or columns has its own sort:
   is back.
 - `by: "custom"` sorts in an order of your own, like Excel's custom lists. The `items` come first, in
   their order, named as filter items name them. The field's other items follow by label. `order:
-  "desc"` reverses both. Blank sorts last unless it is listed (`null`).
+  "desc"` reverses both. Blank sorts last unless it is listed (`null`). Without `items` it is the
+  field's own order: the calendar order, or in the report the host's `order`.
 
 ### Month and day names { #calendar-order }
 
@@ -227,7 +228,8 @@ names count. `encode()` finds them and gives the field its items in that order a
 it as a `custom` sort. So the report, the CLI, the server, MCP and every export show the same order. The order stays
 in the data, not in the view: a view saved on January to June sorts July and August into place when
 the data has them. A sort entry of the view wins: `{ "field": "Month", "by": "label" }` sorts the
-months A to Z.
+months A to Z, and `{ "field": "Month", "by": "custom", "order": "desc" }`, without `items`, sorts
+December first. While the data has too few months for a calendar order, that entry sorts by label.
 
 The menu of a row or column field writes these entries ([Sorting](../use/filters.md#sorting) has the
 menu as people see it):
@@ -237,7 +239,8 @@ menu as people see it):
 | "A to Z", "Z to A" | a `label` sort |
 | "Largest … first", "Smallest … first" | a `value` sort naming the value. Without a value the sort counts rows. |
 | "Custom order" | a `custom` sort |
-| "Calendar order" | no entry: [month or day names](#calendar-order) sort in calendar order without one |
+| "Calendar order" ([month or day names](#calendar-order) without the host's order) | no entry: they sort in calendar order without one |
+| "Calendar order, reversed" (the same fields) | a `custom` sort with `order: "desc"` and no `items`, so a later month falls into place |
 | "Default order" | no entry: the field's entry is removed, and the host's order or the calendar order comes back |
 
 A click on a header of the table writes the same entries
@@ -254,14 +257,11 @@ field, or when the host gives the field an order with the report's `fieldDefault
 calendar order. The report sorts a field with such an order in it as soon as you place it on Rows or
 Columns. The order is a `custom` sort in the view, so a saved template keeps it. Items it does not
 list follow by label. A view or template with the field on Rows or Columns and no sort entry for it
-gets the same `custom` sort when the report shows it.
+gets the same `custom` sort when the report shows it. A `custom` sort without `items` gets the host's
+items and keeps its `order`.
 
-A field of [month or day names](#calendar-order) without the host's order has "Calendar order"
-instead: choosing it writes no entry. A reversed calendar order is not offered: as a `custom` sort it
-would store today's items ([#1410](https://github.com/eizedev/pivotkit/issues/1410)).
-
-In both cases "A to Z" in the menu is a sort entry of its own, so the field's order does not come
-back, and "Default order" removes the entry.
+For a field with the host's order or a calendar order, "A to Z" in the menu is a sort entry of its
+own, so the field's order does not come back, and "Default order" removes the entry.
 
 ## What the report's menus write { #filters-in-the-ui }
 

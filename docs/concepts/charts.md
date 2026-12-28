@@ -105,8 +105,9 @@ A pie, a donut and a heatmap always show the slice or cell under the pointer.
 
 `chart.hidden` names the legend entries that are hidden: series of bars, lines and areas, or slices
 of a pie or a donut. A click on the legend adds or removes a name. A name no entry has is kept and
-does nothing. Names are the labels the chart shows, so they follow the data and its labels. A
-hidden series does not count in a 100 % stack.
+does nothing. Names are the labels the chart shows, so they follow the data and the language: dates,
+yes and no, blanks, number ranges, "Sum of Units". Only a number is `1.5` in every language, also
+where the chart shows `1,5`. A hidden series does not count in a 100 % stack.
 `chart.tooltipShare` adds each value's share of the total to the tooltip:
 
 - With two or more series in the chart, a share of the category's total: the sum of the series shown
@@ -130,12 +131,11 @@ shows. A fixed colour per name keeps it the same in every chart.
 - Names match series of bars, lines and areas, slices of a pie or a donut, and tiles of a treemap,
   without regard to case. A heatmap has no series to colour.
 - A treemap draws a colour too pale for its text darker ([Theming](../reference/theming.md#chart-colours)).
-- A view's colour is `#rgb` or `#rrggbb`, one colour for both themes. The host's is hex of 3, 4, 6 or 8 digits, `rgb()`,
-  `rgba()`, `hsl()`, `hsla()` or a CSS name. In a browser the name must be one it reads. Other values
-  are left out.
-- The chart image, the SVG, the HTML report and a print show the colours. Files take the host's
-  light colours. pivotkit-report's `render` takes them as its `colorMap` option, a pair too, of
-  which it draws the light one.
+- A view's colour holds for both themes. The host's is hex of 3, 4, 6 or 8 digits, `rgb()`, `rgba()`,
+  `hsl()`, `hsla()` or a CSS name, in a browser one it reads. Other values are left out.
+- The chart image, the SVG, the HTML report and a print show the colours, of a pair the light one. An
+  HTML report read on a dark screen uses the dark one. pivotkit-report's `render` takes the same map
+  as its `colorMap` option.
 
 ```jsx
 <PivotReport colorMap={{ Failed: "#e3000f", Success: ["#287233", "#4caf50"] }} />
@@ -294,24 +294,22 @@ One console warning names what it left out. The check loads with ECharts. The re
 `chartOptions` by value, so a host may build a new object on every render. The report's own
 formatters, which write numbers in the user's language, stay.
 
-**No markup, addresses or templates.** Some ECharts options are not data:
-
-- ECharts writes a string `formatter` of the tooltip, and the tooltip's `content`, into the page as
-  HTML (`innerHTML`). The page would run what they hold. They would also replace the report's tooltip
-  of plain text nodes, the one a strict Content-Security-Policy allows.
-- A title's `link` and `sublink` open a window.
-
-So the report leaves out these keys wherever they are in `chartOptions`, and the warning names each
-one:
+**No markup, addresses or templates.** Some ECharts options are not data. The report leaves them out
+wherever they are in `chartOptions`, and the warning names each one:
 
 | Left out | Why |
 | --- | --- |
-| a string `formatter` (any depth: tooltip, labels, legend, axes) and a string `content` | written as HTML in the tooltip; the others are templates of the same kind and refer to `rich` |
+| a string `formatter` (any depth: tooltip, labels, legend, axes), a string `content` and a data item's `tooltip` as a string | ECharts writes them into the tooltip as HTML, and the page would run what they hold. They would also replace the report's tooltip of plain text nodes, the one a strict Content-Security-Policy allows. In labels, the legend and the axes they are templates that refer to `rich` |
 | `rich` | text styles that templates refer to |
-| `link`, `sublink`, `target`, `subtarget`, `linkTarget` | open an address |
-| `image` and any text that starts with `image://` (a symbol) | load an address |
+| `link`, `sublink`, `target`, `subtarget`, `linkTarget` | open an address in a window |
+| `image` and any text that starts with `image://` or `emptyImage://` (a symbol) | load an address |
 | `extraCssText`, `className`, `appendTo`, `appendToBody`, `renderMode` | change the tooltip's element and where it lives |
+| a text that is not plain CSS in `tooltip`, `cursor`, `align`, `decoration`, `lineHeight`, `transitionDuration`, or a key with `color`, `font`, `padding`, `border` or `shadow` in its name | ECharts writes it into the CSS of the tooltip or the chart as it is. The tooltip takes what it does not set from the top of the option |
+| a text with `<` in `lang` or as a `title` (`toolbox.feature.dataView`) | on a page that registers ECharts' toolbox, its data view writes it as HTML. `title.text` keeps every character |
+
+Plain CSS is a colour (`#c00`, `rebeccapurple`, `rgba()`, `hsl()`, `oklch()`, `var(--brand)`), a size, a
+word such as `bold` or `pointer`, or a list of fonts. Only a font's name may have quotes. `calc()` passes too, and
+`url()` never does.
 
 What is left of `chartOptions` is styles, sizes, numbers and names. Nothing in it is markup or an
-address, and nothing in it runs. The rule follows ECharts 6.1.0, its `TooltipHTMLContent` and
-`windowOpen`.
+address, and nothing in it runs. The rule follows the options ECharts 6.1.0 reads.

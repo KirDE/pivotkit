@@ -7,7 +7,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { DESCRIBE_LABELS, PivotkitError, encode } from "pivotkit-core";
 import { readFile } from "pivotkit-core/import";
 import xlsxReader from "pivotkit-xlsx";
-import { REPORT_LIMITS, render } from "pivotkit-report";
+import { DARK_TOKENS, LIGHT_TOKENS, REPORT_LIMITS, render } from "pivotkit-report";
 import { FIXED, SALES, bodyCells, echarts, svgTexts } from "./fixtures.js";
 
 const BY_REGION = { rows: ["Region", "Product"], values: [{ field: "Units", agg: "sum" }] };
@@ -269,6 +269,7 @@ test("options are checked: an unknown format, a chart size out of range, SVG wit
     await assert.rejects(render(BY_REGION, SALES, { format: "html", chart: "on" }), option("chart"));
     await assert.rejects(render(BY_REGION, SALES, { format: "html", chartEmbed: "svg" }), option("chartEmbed"));
     await assert.rejects(render(BY_REGION, SALES, { format: "csv", bom: "no" }), option("bom"));
+    await assert.rejects(render(BY_REGION, SALES, { format: "csv", formulaGuard: "off" }), option("formulaGuard"));
     // texts are texts and the table's cells a whole number of at least 1: not a TypeError deep inside, not an empty table
     for (const [key, wrong] of [["title", 5], ["description", {}], ["source", ["a"]], ["labels", "de"], ["texts", 1], ["tableCells", Number.NaN], ["tableCells", 0], ["tableCells", 10.5], ["tableCells", "100"]]) {
         await assert.rejects(render(BY_REGION, SALES, { format: "html", [key]: wrong, ...FIXED }), option(key), `${key} ${String(wrong)}`);
@@ -307,6 +308,15 @@ test("CSV: a byte order mark by default, none with bom: false", async () => {
     assert.deepEqual(without.body, withBom.body.slice(3));
 });
 
+test("CSV: formulas guarded by default; formulaGuard: false writes every text as it is", async () => {
+    const data = [{ Note: "@anna", N: 2 }, { Note: "=1+1", N: 1 }];
+    const view = { version: 2, rows: ["Note"], values: [{ field: "N", agg: "sum" }] };
+    const text = async (options) => (await render(view, data, { format: "csv", bom: false, ...FIXED, ...options })).text;
+    assert.match(await text({}), /\n'@anna,2\r\n'=1\+1,1\r\n/);
+    assert.equal(await text({ formulaGuard: true }), await text({}));
+    assert.equal(await text({ formulaGuard: false }), (await text({})).replaceAll("'", ""));
+});
+
 test("a limit throws PivotkitError LIMIT_EXCEEDED before the work", async () => {
     await assert.rejects(render(BY_REGION, SALES, { format: "csv", limits: { rows: 5 } }), (e) => e.code === "LIMIT_EXCEEDED" && e.details.limit === "rows");
     await assert.rejects(render(BY_REGION, SALES, { format: "csv", limits: { cells: 10 } }), (e) => e.code === "LIMIT_EXCEEDED" && e.details.limit === "cells");
@@ -325,15 +335,15 @@ test("a table over tableCells is cut after the last whole row, says so in the re
 test("HTML with the chart: an image of the SVG when the view shows the chart, a warning without ECharts", async () => {
     const view = { ...BY_REGION, display: "chart" };
     const r = await render(view, SALES, { format: "html", echarts, ...FIXED });
-    const src = /<img alt="Chart: Report" width="800" height="480" src="data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)">/.exec(r.text);
+    const src = /<img alt="Chart: Report" width="800" height="480" class="pk-chart-light" src="data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)">/.exec(r.text);
     assert.ok(src, "the chart as a data: image");
     const svg = new TextDecoder().decode(Uint8Array.from(atob(src[1]), (c) => c.charCodeAt(0)));
     assert.ok(svgTexts(svg).includes("North"));
     const inline = await render(view, SALES, { format: "html", echarts, chartEmbed: "inline", ...FIXED });
-    assert.match(inline.text, /<figure class="pk-report-chart"><svg /);
+    assert.match(inline.text, /<figure class="pk-report-chart"><svg class="pk-chart-light" /);
     // the table and the chart side by side (#51): the report has both
     const both = await render({ ...BY_REGION, display: "both" }, SALES, { format: "html", echarts, chartEmbed: "inline", ...FIXED });
-    assert.match(both.text, /<figure class="pk-report-chart"><svg /);
+    assert.match(both.text, /<figure class="pk-report-chart"><svg class="pk-chart-light" /);
     assert.ok(both.text.includes("<table"));
     const table = await render(BY_REGION, SALES, { format: "html", echarts, ...FIXED });
     assert.ok(!table.text.includes("pk-report-chart\""), "a table view has no chart unless asked");
@@ -343,6 +353,32 @@ test("HTML with the chart: an image of the SVG when the view shows the chart, a 
     assert.ok(without.text.includes("<table"));
     // asked for by name, a chart without ECharts is a wrong option, not a warning
     await assert.rejects(render(view, SALES, { format: "html", chart: true, ...FIXED }), (e) => e instanceof PivotkitError && e.code === "INVALID_OPTION" && e.details.option === "echarts");
+});
+
+test("HTML chart synchronization (#988): light and dark chart variants follow light/dark tokens and [light, dark] colorMap", async () => {
+    const decodeImg = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    const both = await render({ ...BY_REGION, display: "both" }, SALES, { format: "html", echarts, colorMap: { "Sum of Units": ["#114488", "#66aaff"] }, ...FIXED });
+    const imgs = [...both.text.matchAll(/<img [^>]*src="data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)">/g)];
+    assert.equal(imgs.length, 2, "light and dark chart images");
+    assert.match(imgs[0][0], /class="pk-chart-light"/);
+    assert.match(imgs[1][0], /class="pk-chart-dark"/);
+    const lightSvg = decodeImg(imgs[0][1]);
+    const darkSvg = decodeImg(imgs[1][1]);
+    assert.ok(lightSvg.includes(`fill="${LIGHT_TOKENS["--pk-surface"]}"`) && lightSvg.includes('fill="#114488"'));
+    assert.ok(darkSvg.includes(`fill="${DARK_TOKENS["--pk-surface"]}"`) && darkSvg.includes('fill="#66aaff"'));
+    // darkTokens reach the dark inline chart while light tokens remain on the light SVG
+    const custom = await render({ ...BY_REGION, display: "both" }, SALES, {
+        format: "html",
+        echarts,
+        chartEmbed: "inline",
+        tokens: { "--pk-surface": "#fafafa", "--pk-chart-1": "#c00000" },
+        darkTokens: { "--pk-surface": "#101418", "--pk-chart-1": "#ff7a7a" },
+        ...FIXED
+    });
+    const svgs = custom.text.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
+    assert.equal(svgs.length, 2);
+    assert.ok(svgs[0].includes('class="pk-chart-light"') && svgs[0].includes('fill="#fafafa"') && svgs[0].includes('fill="#c00000"'));
+    assert.ok(svgs[1].includes('class="pk-chart-dark"') && svgs[1].includes('fill="#101418"') && svgs[1].includes('fill="#ff7a7a"'));
 });
 
 test("an Excel workbook of a view that shows the chart holds the table and says the chart is not in it (#360)", async () => {
@@ -370,4 +406,17 @@ test("a chart over REPORT_LIMITS.categories categories draws the first ones and 
     assert.ok(!labels.includes("I50"));
     assert.deepEqual(r.issues.map((i) => i.code), ["chartCut"]);
     assert.equal(r.summary.truncated, true);
+});
+
+test("limits.exportText bounds every format that writes the table, after escaping", async () => {
+    const data = Array.from({ length: 10 }, (_, i) => ({ id: i, t: "&".repeat(1_000) }));
+    const view = { rows: ["id"], values: [{ field: "t", agg: "first" }] };
+    for (const format of ["csv", "json", "xlsx", "html"]) {
+        await assert.rejects(render(view, data, { format, ...FIXED, limits: { exportText: 9_000 } }), (e) => e instanceof PivotkitError && e.code === "LIMIT_EXCEEDED" && e.details.limit === "exportText", format);
+    }
+    // "&amp;" in HTML and in the workbook's XML: five times the 11,000 characters of the CSV
+    const limits = { exportText: 20_000 };
+    assert.equal((await render(view, data, { format: "csv", ...FIXED, limits })).ok, true);
+    await assert.rejects(render(view, data, { format: "html", ...FIXED, limits }), /limits\.exportText/);
+    await assert.rejects(render(view, data, { format: "xlsx", ...FIXED, limits }), /limits\.exportText/);
 });

@@ -49,7 +49,7 @@ total is within the [growth tolerance](AGENTS.md#commands) and yours to make. If
 
 - on a function or docs page that is already in `scripts/growth-baseline.json` under the same file
   and name, also when your change made it bigger, or on the total of all docs pages beyond the
-  tolerance: name it in the pull request's whole-change check with why it grew, for example
+  tolerance: name it in the pull request's Summary with why it grew, for example
   "growth fails on the known entry `LevelMenu`: ...". The red check is expected, and the maintainer decides before the merge. CI skips
   the later steps of that job, so run `npm test` and `npm run types` locally and say so.
 - because an entry shrank: run `node scripts/growth.js --update` and commit the baseline.
@@ -74,7 +74,7 @@ package's tests and the node, cli and server tests on Windows and macOS; once th
 every spec in Chromium, unless the change touches only docs, Markdown or the Angular example. The
 check `browser-done` sums them up: it passes when they passed or were not needed. Main
 runs them in Firefox and WebKit too; when a pull request needs that before the merge, a maintainer
-adds the label `full-browser` and re-runs the workflow. Run more locally only to reproduce a
+adds the label `full-browser`, which starts CI again. Run more locally only to reproduce a
 CI job that failed:
 
 ```bash
@@ -107,6 +107,8 @@ Preview the site:
 ```bash
 npm run docs:demo
 curl -fsSo docs/assets/site.css https://raw.githubusercontent.com/eizedev/brand/<commit>/docs-site/site.css
+curl -fsSo docs/assets/image-zoom.js https://raw.githubusercontent.com/eizedev/brand/<commit>/docs-site/image-zoom.js
+curl -fsSo overrides/partials/copyright.html https://raw.githubusercontent.com/eizedev/brand/<commit>/docs-site/partials/copyright.html
 uvx zensical@<version> serve
 ```
 
@@ -131,8 +133,6 @@ After `uvx zensical@<version> build --strict`, `node scripts/check-readme-links.
 ## Pull request
 
 - Link the issue. Write `Fixes #n` in the description, not in commit messages.
-- A change to docs or code fills in the template's whole-change check: what you read whole, and how
-  you reshaped it instead of appending. CI fails without it; editing the description runs it again.
 - Say what you tested.
 - An independent review before you open the pull request is strongly recommended.
   [PRODUCT.md](PRODUCT.md#what-a-contribution-delivers) says why; [AGENTS.md](AGENTS.md#reviews)

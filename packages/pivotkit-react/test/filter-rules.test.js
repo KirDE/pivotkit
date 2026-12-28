@@ -2,16 +2,19 @@
 // search entries made from what is typed ("last 3 years", "from 2022").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PivotkitError, computePivot, encode, normalize, relativeDateRange } from "pivotkit-core";
+import { PivotkitError, computePivot, encode, normalize, relativeDateRange, toSeries } from "pivotkit-core";
 import { belowLimits } from "../src/limits-context.js";
 import { fill, plural } from "../src/labels.js";
 // the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
 import "../src/deferred.js";
-import { QUICK_UNITS, RULES_MAX, RULE_TYPES, conditionKind, filterState, itemTotals, keepsBlanks, rowsInRange, setRuleBlanks, setTopFilter, setLabelFilter, textOn, quickChoice, removeRules, resetFilter, ruleKind, ruleText, setAnchor, setItemFilter, setQuickRange, setRule, setYearsCombined, yearRules } from "../src/menu-ops.js";
-import { axisTopics, filterZoneTopics, searchEntries, searchHits } from "../src/menu-topics.js";
+import { QUICK_UNITS, RULES_MAX, RULE_TYPES, conditionKind, filterState, itemTotals, keepsBlanks, rowsInRange, setRuleBlanks, setTopFilter, setLabelFilter, textOn, totalRange, quickChoice, removeRules, resetFilter, ruleKind, ruleText, setAnchor, setItemFilter, setQuickRange, setRule, storedNumberText, setYearsCombined, yearRules } from "../src/menu-ops.js";
+import { colorsDrawn, legendEntries } from "../src/chart-entries.js";
+import { shownOnly } from "../src/chart-legend.js";
+import { axisTopics, chartTopics, filterZoneTopics, searchEntries, searchHits } from "../src/menu-topics.js";
 import { compareText, itemRuleText, namedUntil, rangeShare, rangeText, relativeText } from "../src/names.js";
-import { addField, dateSpan, filterZoneFields, filtersOf, groupField, selectedItems } from "../src/view-ops.js";
+import { addField, dateSpan, filterZoneFields, filtersOf, groupField, rowFolding, selectedItems } from "../src/view-ops.js";
 import { MENU } from "./helpers.js";
+import { longKeys, longTexts } from "../../../tests/long-keys.js";
 
 const data = encode([
     { Region: "North", Units: 3, Price: 10, Released: "2019-05-01" },
@@ -632,4 +635,72 @@ test("belowLimits gives the fallback only for a limit the data or view is over; 
     assert.throws(() => belowLimits(() => { throw new PivotkitError("INVALID_ARGUMENT", "a defect"); }, "none"), /a defect/);
     assert.throws(() => belowLimits(() => { throw new TypeError("a bug"); }, "none"), TypeError);
     assert.equal(belowLimits(() => 3, "none"), 3);
+});
+
+test("a rule on a number's name: typed with a decimal comma, stored with a point, shown with the comma (#1481)", () => {
+    const stored = (list, locale) => list.map((t) => storedNumberText(t, locale));
+    assert.deepEqual(stored(["1,5", "1,", ",5", "15", "1.5", "1.234,5", "1,5, 2"], "de-DE"), ["1.5", "1.", ".5", "15", "1.5", "1.234,5", "1,5, 2"]);
+    assert.deepEqual(stored(["1,5"], "en-US"), ["1,5"]);
+    const sizes = encode([{ Size: 1.5 }, { Size: 2.5 }]);
+    const say = (locale, labels) => {
+        const { view } = normalize({ rows: ["Size"], filters: [{ field: "Size", type: "text", on: "label", op: "contains", value: "1.5" }] }, sizes);
+        return ruleText(view, view.filters[0], { labels, locale, timeZone: "UTC", date: false, number: true });
+    };
+    assert.match(say("de-DE", MENU.de), /1,5/);
+    assert.match(say("en-US", MENU.en), /1\.5/);
+    // the field's menu says a rule its chip does not (a field in Values) the same way
+    const onValues = setLabelFilter(normalize({ values: [{ field: "Size", agg: "sum" }] }, sizes).view, "Size", { op: "contains", value: "1.5", on: "label" });
+    assert.match(filterState(onValues, "Size", null, MENU.de, "de-DE", sizes), /1,5/);
+    // a text with two marks is no number a rule reads: stored as typed, shown as stored
+    const two = { type: "text", field: "Size", on: "label", op: "contains", value: storedNumberText("1.234,5", "de-DE") };
+    assert.match(ruleText(onValues, two, { labels: MENU.de, locale: "de-DE", timeZone: "UTC", date: false, number: true }), /1\.234,5/);
+    // saved in one language, opened in the other: the same items, negated too
+    for (const [typed, from, to] of [["1,5", "de-DE", "en-US"], ["1.5", "en-US", "de-DE"]]) {
+        for (const [op, kept] of [["contains", [1.5]], ["notContains", [2.5]]]) {
+            const view = setLabelFilter(normalize({ rows: ["Size"] }, sizes).view, "Size", { op, value: storedNumberText(typed, from), on: textOn(sizes, "Size") });
+            const opened = computePivot(sizes, { ...view, formatting: { locale: to } });
+            assert.deepEqual(opened.rowNodes.filter((n) => n.parent).map((n) => n.key), kept, `${op} ${from} to ${to}`);
+        }
+    }
+});
+
+test("menus, the legend and folded groups find long items of one length fast", async () => {
+    const texts = longTexts(60);
+    const data = encode(texts.map((Text, i) => ({ Text, n: i })));
+    const v = normalize({ rows: ["Text"], values: [{ field: "n", agg: "sum" }] }, data).view;
+    const series = texts.map((name) => ({ name, storedName: name }));
+    const entries = texts.map((name) => ({ name, stored: name }));
+    const chart = (type) => ({ getOption: () => ({ color: ["#111111", "#222222"], series: type === "pie" ? [{ type, data: series }] : series.map(({ name }) => ({ type, name })) }) });
+    for (const [name, work] of Object.entries({
+        setItemFilter: () => setItemFilter(v, "Text", texts.slice(1), texts),
+        itemTotals: () => itemTotals(data, v, "Text", { field: "n", agg: "sum" }, []),
+        shownOnly: () => shownOnly(toSeries(computePivot(data, { ...v, rows: [], cols: ["Text"] })), [texts[0]], false),
+        rowFolding: () => rowFolding({ rows: ["Text", "n"], collapsed: { rows: [] } }, texts.map((text) => [text])),
+        legendEntries: () => legendEntries("bar", { categories: [], storedCategories: [], series }),
+        "the colours a chart draws": () => colorsDrawn(chart("bar")),
+        "the colours of slices": () => colorsDrawn(chart("pie")),
+        "Chart settings: Entries": () => chartTopics({ view: v, drawn: "bar", labels: MENU.en, entries, act: { display() {} }, drawnColors: new Map() })
+    })) {
+        const { keys, ofOneLength } = await longKeys(work);
+        assert.ok(keys >= 59 && ofOneLength <= 4, `${name}: ${ofOneLength} of ${keys} keys of one length`);
+    }
+});
+
+test("the items with the lowest and the highest total are named, long ones too", () => {
+    const [low, high] = longTexts(2);
+    const totals = (rows) => {
+        const encoded = encode(rows);
+        return itemTotals(encoded, normalize({ rows: ["Text"], values: [{ field: "n", agg: "sum" }] }, encoded).view, "Text", { field: "n", agg: "sum" }, []).totals;
+    };
+    assert.deepEqual(totalRange(totals([{ Text: "b", n: 5 }, { Text: high, n: 9 }, { Text: low, n: 1 }])), [{ item: low, total: 1 }, { item: high, total: 9 }]);
+    assert.equal(totalRange(new Map([["b", { item: "b", total: null }]])), null);
+    assert.equal(totalRange(new Map()), null);
+});
+
+test("the colour beside an entry is the one its chart draws, also for a long name", () => {
+    const [name] = longTexts(1);
+    const v = normalize({ rows: ["Region"], values: [{ field: "Units", agg: "sum" }] }, data).view;
+    const drawnColors = colorsDrawn({ getOption: () => ({ color: ["#123456"], series: [{ type: "bar", name }] }) });
+    const topic = chartTopics({ view: v, drawn: "bar", labels: MENU.en, entries: [{ name, stored: name }], act: { display() {} }, drawnColors }).find((t) => t.id === "series");
+    assert.equal(topic.groups[0].choices[0].color.value, "#123456");
 });

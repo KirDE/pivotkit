@@ -8,6 +8,8 @@
  *   the metadata documents, the OpenAPI document, the page, the viewer page's help, check-config).
  *   `null`: no link at all;
  *   a problem's `type` is then "about:blank" (RFC 9457 4.2.1), its `code` stays.
+ * - `branding.schemaUrl`: the folder of the view file's schema in the operator's network, named in
+ *   `$schema` of a draft (suggest_view) and of the files the viewer page's report saves.
  * - `branding.icon`: a PNG, read once at start: the MCP server's `serverInfo.icons`, the page's
  *   favicon, and `/icon.png` without sign-in.
  * - `http.page.url`: `/` (and a browser that opens /mcp) is sent there instead of the built-in page,
@@ -22,10 +24,10 @@
 import { readFile, stat } from "node:fs/promises";
 import { pathOf } from "./config.js";
 import { ConfigError } from "./options/shared.js";
-import { DOCS_SITE, docsOf } from "./options/branding.js";
+import { DOCS_SITE, docsOf, schemaOf } from "./options/branding.js";
 import { colorsOf } from "./brand-colors.js";
 
-export { DOCS_SITE, docsLink, docsOf } from "./options/branding.js";
+export { DOCS_SITE, docsLink, docsOf, schemaOf } from "./options/branding.js";
 
 /** The name when the operator sets none. */
 export const DEFAULT_NAME = "pivotkit";
@@ -35,6 +37,13 @@ export const ICON_MAX_BYTES = 64 * 1024;
 
 /** The route of the icon. */
 export const ICON_PATH = "/icon.png";
+
+/**
+ * The favicon of a page without the operator's icon: an empty data: image. Without any favicon a
+ * browser asks for /favicon.ico, which the download and MCP pages' policy (default-src 'none')
+ * refuses with an error in its console; their policy allows data: images for this.
+ */
+export const EMPTY_ICON_LINK = '<link rel="icon" href="data:,">';
 
 /** The first eight bytes of every PNG file. */
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -72,6 +81,7 @@ export function slugOf(name) {
  * @property {string} name  what end users see (branding.name, else "pivotkit")
  * @property {string} slug  the name as an identifier (slugOf)
  * @property {string | null} docs  the documentation's base (docsOf)
+ * @property {string | null} schema  the `$schema` of the view files, null for pivotkit's (schemaOf)
  * @property {{ bytes: Buffer, src: string, width: number, height: number, path: string } | null} icon  src: a data: address
  * @property {string | null} pageUrl  where / goes (http.page.url)
  * @property {import("./brand-colors.js").BrandColors | null} colors  the accent and the text on it (colorsOf)
@@ -104,23 +114,25 @@ export async function iconOf(options) {
     if (given === undefined) {
         return null;
     }
+    // the resolved path, as check-config's source lines print it: a relative name says nothing of
+    // where the server looked
     const path = pathOf(options, given);
     const info = await stat(path).catch((e) => e);
     if (info instanceof Error) {
-        throw new ConfigError(`branding.icon: ${/** @type {any} */ (info).code === "ENOENT" ? "not found" : "cannot be read"} (${given})`);
+        throw new ConfigError(`branding.icon: ${/** @type {any} */ (info).code === "ENOENT" ? "not found" : "cannot be read"} (${path})`);
     }
     if (!info.isFile()) {
-        throw new ConfigError(`branding.icon: not a file (${given})`);
+        throw new ConfigError(`branding.icon: not a file (${path})`);
     }
     if (info.size > ICON_MAX_BYTES) {
-        throw new ConfigError(`branding.icon: ${info.size} bytes, more than the ${ICON_MAX_BYTES / 1024} KiB an icon may have (${given})`);
+        throw new ConfigError(`branding.icon: ${info.size} bytes, more than the ${ICON_MAX_BYTES / 1024} KiB an icon may have (${path})`);
     }
     const bytes = await readFile(path).catch(() => {
-        throw new ConfigError(`branding.icon: cannot be read (${given})`);
+        throw new ConfigError(`branding.icon: cannot be read (${path})`);
     });
     const png = pngOf(bytes);
     if ("problem" in png) {
-        throw new ConfigError(`branding.icon: ${png.problem} (${given})`);
+        throw new ConfigError(`branding.icon: ${png.problem} (${path})`);
     }
     return { bytes, src: `data:image/png;base64,${bytes.toString("base64")}`, width: png.width, height: png.height, path };
 }
@@ -134,11 +146,11 @@ export async function brandingOf(options) {
     const name = options.branding?.name ?? DEFAULT_NAME;
     const page = options.http?.page;
     const support = options.branding?.support;
-    return { name, slug: slugOf(name), docs: docsOf(options), icon: await iconOf(options), pageUrl: typeof page === "object" && page?.url ? new URL(page.url).href : null, colors: colorsOf(options), support: support ? { name: support.name, url: new URL(support.url).href } : null };
+    return { name, slug: slugOf(name), docs: docsOf(options), schema: schemaOf(options), icon: await iconOf(options), pageUrl: typeof page === "object" && page?.url ? new URL(page.url).href : null, colors: colorsOf(options), support: support ? { name: support.name, url: new URL(support.url).href } : null };
 }
 
 /** The branding of a configuration without any branding: pivotkit's. */
-const DEFAULT_BRANDING = Object.freeze({ name: DEFAULT_NAME, slug: DEFAULT_NAME, docs: DOCS_SITE, icon: null, pageUrl: null, colors: null, support: null });
+const DEFAULT_BRANDING = Object.freeze({ name: DEFAULT_NAME, slug: DEFAULT_NAME, docs: DOCS_SITE, schema: null, icon: null, pageUrl: null, colors: null, support: null });
 
 /** The branding of a context, or the defaults for a context made without one (a host's own). */
 export const brandingOfContext = (context) => /** @type {Branding} */ (context?.branding ?? DEFAULT_BRANDING);

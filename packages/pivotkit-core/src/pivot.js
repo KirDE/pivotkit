@@ -10,7 +10,8 @@
  * a pivot of two high-cardinality fields stays small here; the dense grid is limited in toGrid().
  * Many high-cardinality fields on both axes still make many nodes and cells: the trees count their
  * nodes against `limits.groups` and the cell index its cells against `limits.pivotCells` while they
- * grow, so such a view throws LIMIT_EXCEEDED before it fills the memory.
+ * grow, so such a view throws LIMIT_EXCEEDED before it fills the memory. Lists of distinct values
+ * repeat their texts in every subtotal and total: their characters count against `limits.listText`.
  */
 
 import { aggregatorOf } from "./aggregators.js";
@@ -18,11 +19,12 @@ import { derivedColumn } from "./derive.js";
 import { PivotkitError, checkLimit, expect } from "./errors.js";
 import { isEncoded } from "./encode.js";
 import { applyFilters, todayOf } from "./filters.js";
-import { DEFAULT_LABELS, labelOf, ranksOf } from "./labels.js";
+import { DEFAULT_LABELS, isNumberColumn, labelOf, listSeparator, ranksOf } from "./labels.js";
 import { KEEPS_VALUES_WEIGHT, resolveLimits } from "./limits.js";
 import { SHOW_AS } from "./show-as.js";
+import { textKey } from "./text-key.js";
 import { buildTree, groupBy } from "./tree.js";
-import { resolveLocale, optionsOf, shown, unknownOptionLocale } from "./util.js";
+import { DEFAULT_LOCALE, isPlainObject, optionsOf, resolveCollation, resolveLocale, shown, unknownOptionLocale } from "./util.js";
 import { issueOf, normalize } from "./view.js";
 
 /** @typedef {import("./tree.js").PivotNode} PivotNode */
@@ -30,7 +32,7 @@ import { issueOf, normalize } from "./view.js";
 /**
  * @typedef {object} PivotContext  what the steps of one computePivot() call share
  * @property {import("./view.js").View} view
- * @property {string} locale
+ * @property {string} locale  the labels a text filter reads: those the table shows
  * @property {number} today  wall-clock ms of `options.now` in the data's time zone (relative date ranges)
  * @property {(name: string | null) => import("./encode.js").Column | null} columnOf
  * @property {typeof groupBy} groupBy
@@ -42,6 +44,7 @@ import { issueOf, normalize } from "./view.js";
  * @property {import("./view.js").View} view       the normalized view
  * @property {import("./view.js").Issue[]} issues  what normalize() dropped, and a time zone mismatch
  * @property {string} locale                        resolved: view, then options, then "en-US"
+ * @property {string} collationLocale               text order: view, then options.collationLocale, then `locale`
  * @property {string} timeZone                      the data's time zone
  * @property {import("./encode.js").Encoded} encoded
  * @property {Int32Array} rows                      source row indices left after all filters
@@ -63,7 +66,7 @@ import { issueOf, normalize } from "./view.js";
  * @property {(row: PivotNode, col: PivotNode, valueIndex: number) => number | string | null} value  raw aggregate
  * @property {(row: PivotNode, col: PivotNode, valueIndex: number) => number | string | null} display  after show-as
  * @property {(row: PivotNode, col: PivotNode) => boolean} hasRows  whether any source row is behind a cell
- * @property {(axis: "rows" | "cols", node: PivotNode, labels?: Partial<import("./labels.js").Labels>) => string} label
+ * @property {(axis: "rows" | "cols", node: PivotNode, labels?: Partial<import("./labels.js").Labels>, stored?: boolean) => string} label  a node's label; `stored`: as a view names it, a number item as "1.5" whatever the language, any other as shown
  */
 
 const refKey = (ref) => `${ref.agg}\u0000${ref.field ?? ""}`;
@@ -85,10 +88,26 @@ function columnResolver(encoded, view) {
     };
 }
 
-/** A kernel of an aggregator over a column for `cells` cells. */
-function kernelFor(encoded, ref, column, cells, locale) {
-    const ranks = column ? ranksOf(column, locale, encoded.cache) : null;
-    return aggregatorOf(ref.agg).create(column, cells, ranks, (code) => labelOf(column, column.dict[code], locale));
+/**
+ * A kernel of an aggregator over a column for `cells` cells. `grow` is told the characters its lists
+ * of distinct values grow by.
+ */
+function kernelFor(encoded, view, ref, column, cells, { locale, collationLocale }, grow) {
+    const ranks = column ? ranksOf(column, collationLocale, encoded.cache) : null;
+    return aggregatorOf(ref.agg).create(column, cells, ranks, (code) => labelOf(column, column.dict[code], locale), listSeparator(view, encoded, [ref.field ?? null], locale), grow);
+}
+
+/**
+ * Counts the characters of lists of distinct values against `limits.listText` while the lists grow, so
+ * a list too long is never joined.
+ * @param {number} max
+ */
+function listCounter(max) {
+    let used = 0;
+    return (/** @type {number} */ length) => {
+        used += length;
+        checkLimit("listText", used, max, "characters in lists of distinct values");
+    };
 }
 
 /**
@@ -159,11 +178,12 @@ function indexCells(rows, rowTree, colTree, maxCells) {
  * whether any row is behind a cell.
  * @returns {{ value: (rowNode: PivotNode, colNode: PivotNode, measure: number) => number | string | null, has: (rowNode: PivotNode, colNode: PivotNode) => boolean }}
  */
-function aggregateCells(data, measures, columnOf, locale, rows, rowTree, colTree, maxCells) {
+function aggregateCells(data, view, measures, columnOf, locales, rows, rowTree, colTree, limits) {
     const nCol = colTree.nodes.length;
-    const { cellIndex, pairOf, cells, perPair } = indexCells(rows, rowTree, colTree, maxCells);
+    const { cellIndex, pairOf, cells, perPair } = indexCells(rows, rowTree, colTree, limits.pivotCells);
     const nCells = cellIndex.size;
-    const kernels = measures.map((m) => kernelFor(data, m, m.field ? columnOf(m.field) : null, nCells, locale));
+    const countList = listCounter(limits.listText);
+    const kernels = measures.map((m) => kernelFor(data, view, m, m.field ? columnOf(m.field) : null, nCells, locales, (length) => countList(length * Math.max(1, m.shown))));
     for (const kernel of kernels) {
         for (let i = 0; i < rows.length; i++) {
             const start = pairOf[i] * perPair;
@@ -194,15 +214,26 @@ function aggregateCells(data, measures, columnOf, locale, rows, rowTree, colTree
 /**
  * Sorts the children of every node: by label (natural order, blank last), by a value or in a custom
  * order, per field. A field the view does not sort goes by label, or in its column's calendar order
- * when it holds month or day names (Column.order).
+ * when it holds month or day names (Column.order). A custom sort without `items` means that order too,
+ * so "desc" reverses it.
  */
 function sortAxis(tree, fields, columns, sortOf, valueOfNode, ranks) {
+    // the place of each item in its custom order, by level
+    const placesAt = new Map();
+    const placesOf = (depth, items) => {
+        let places = placesAt.get(depth);
+        if (!places) {
+            places = new Map(items.map((item, i) => [textKey(item), i]));
+            placesAt.set(depth, places);
+        }
+        return places;
+    };
     const walk = (node) => {
         if (node.children.length === 0) {
             return;
         }
         const own = columns[node.depth].order;
-        const spec = sortOf.get(fields[node.depth]) ?? (own ? { by: "custom", order: "asc", items: own } : { by: "label", order: "asc" });
+        const spec = sortOf.get(fields[node.depth]) ?? (own ? { by: "custom", order: "asc" } : { by: "label", order: "asc" });
         const dir = spec.order === "desc" ? -1 : 1;
         const r = ranks(columns[node.depth]);
         const rank = (n) => (n.code < 0 ? Infinity : r[n.code]);
@@ -219,11 +250,11 @@ function sortAxis(tree, fields, columns, sortOf, valueOfNode, ranks) {
         };
         if (spec.by === "custom") {
             // listed items first in the list's order, the rest after them by label; blank last
-            const place = new Map(spec.items.map((item, i) => [item, i]));
-            const listed = (n) => (place.has(n.key) ? place.get(n.key) : Infinity);
+            const places = placesOf(node.depth, spec.items ?? own ?? []);
+            const listed = new Map(node.children.map((c) => [c, places.get(textKey(c.key)) ?? Infinity]));
             node.children.sort((a, b) => {
-                const pa = listed(a);
-                const pb = listed(b);
+                const pa = listed.get(a);
+                const pb = listed.get(b);
                 if (pa === Infinity && pb === Infinity) {
                     return byLabel(a, b);
                 }
@@ -288,13 +319,15 @@ function displayOf(view, rowRoot, colRoot, value) {
  *
  * @param {import("./encode.js").Encoded} data  from encode()
  * @param {unknown} viewInput  a view; normalized here, so it may come straight from a user
- * @param {{ locale?: string, now?: Date | number | string, limits?: Partial<import("./limits.js").Limits>, strict?: boolean }} [options]  locale: used
- *   when the view names none (natural sort, label filters, labels); default "en-US". now: today for
+ * @param {{ locale?: string, collationLocale?: string, now?: Date | number | string, limits?: Partial<import("./limits.js").Limits>, strict?: boolean, itemHints?: import("./view.js").ItemHints }} [options]  locale: used
+ *   when the view names none (natural sort, label filters, labels); default "en-US". collationLocale:
+ *   the locale of the natural sort alone, when the view names none; default `locale` (#1480).
+ *   now: today for
  *   relative date ranges ("the last 5 years"), a Date, epoch ms or an ISO string read in the data's
  *   time zone; default the current time (an invalid one throws INVALID_OPTION). limits: the view
  *   limits for normalize(), `work` for the cell updates (computed before the trees are built),
  *   `groups` for the nodes of both key trees and `pivotCells` for the cells (each counted while it
- *   grows); more throws a PivotkitError (LIMIT_EXCEEDED). strict: a view with an error issue (a field
+ *   grows), `listText` for the characters of lists of distinct values; more throws a PivotkitError (LIMIT_EXCEEDED). strict: a view with an error issue (a field
  *   the data lacks, a time zone that is not the data's) throws INVALID_VIEW with the issues in
  *   `details.issues`, instead of pivoting what is left of it (#563); default false
  * @returns {PivotResult}
@@ -306,9 +339,13 @@ export function computePivot(data, viewInput, options) {
     const limits = resolveLimits(options);
     const { view, issues } = normalize(viewInput, data, options);
     const locale = resolveLocale(view.formatting.locale, options.locale);
-    // an option's locale the runtime has no data for: the default, said as a warning (the view's own wins)
-    if (!view.formatting.locale && unknownOptionLocale(options.locale)) {
-        issues.push(issueOf("locale", `unknown locale ${JSON.stringify(options.locale)}; ${locale} is used`, "unknownLocale", { value: shown(options.locale) }, "warning"));
+    const collationLocale = resolveCollation(view.formatting.locale, options);
+    const locales = { locale, collationLocale };
+    // an option's locale the runtime has no data for: what is used instead, said as a warning (the view's own wins)
+    for (const [name, used] of Object.entries(locales)) {
+        if (!view.formatting.locale && unknownOptionLocale(options[name])) {
+            issues.push(issueOf(name, `unknown locale ${JSON.stringify(options[name])}; ${used} is used`, "unknownLocale", { value: shown(options[name]) }, "warning"));
+        }
     }
     if (view.formatting.timeZone && view.formatting.timeZone !== data.timeZone) {
         issues.push(issueOf("formatting.timeZone", `the view was made for ${view.formatting.timeZone}, the data is encoded in ${data.timeZone}; pass timeZone to encode()`, "timeZoneMismatch", { value: view.formatting.timeZone, zone: data.timeZone }));
@@ -320,7 +357,7 @@ export function computePivot(data, viewInput, options) {
         }
     }
     const columnOf = columnResolver(data, view);
-    const ranks = (column) => ranksOf(column, locale, data.cache);
+    const ranks = (column) => ranksOf(column, collationLocale, data.cache);
 
     /** @type {PivotContext} */
     const ctx = {
@@ -330,7 +367,7 @@ export function computePivot(data, viewInput, options) {
         columnOf,
         groupBy,
         aggregateGroups: (ref, rows, groupOf, groupCount) => {
-            const kernel = kernelFor(data, ref, ref.field ? columnOf(ref.field) : null, groupCount, locale);
+            const kernel = kernelFor(data, view, ref, ref.field ? columnOf(ref.field) : null, groupCount, locales, listCounter(limits.listText));
             for (let i = 0; i < rows.length; i++) {
                 kernel.add(groupOf[i], rows[i]);
             }
@@ -354,11 +391,15 @@ export function computePivot(data, viewInput, options) {
         const key = refKey(ref);
         if (!measureIndex.has(key)) {
             measureIndex.set(key, measures.length);
-            measures.push({ field: ref.field, agg: ref.agg });
+            measures.push({ field: ref.field, agg: ref.agg, shown: 0 });
         }
         return measureIndex.get(key);
     };
     const valueMeasure = view.values.map(addMeasure);
+    // how many values show a measure: each writes its lists
+    for (const m of valueMeasure) {
+        measures[m].shown++;
+    }
     for (const s of view.sort) {
         if (s.by === "value") {
             addMeasure(s.value);
@@ -375,7 +416,7 @@ export function computePivot(data, viewInput, options) {
     const rowTree = { ...buildTree(rowColumns, rows, { max: limits.groups, used: 0 }), depth: rowColumns.length };
     const colTree = { ...buildTree(colColumns, rows, { max: limits.groups, used: rowTree.nodes.length }), depth: colColumns.length };
 
-    const { value: measureValue, has: hasRows } = aggregateCells(data, measures, columnOf, locale, rows, rowTree, colTree, limits.pivotCells);
+    const { value: measureValue, has: hasRows } = aggregateCells(data, view, measures, columnOf, locales, rows, rowTree, colTree, limits);
 
     const sortOf = new Map(view.sort.map((s) => [s.field, s]));
     // a row field sorted by a value in one column (its items, outermost first): that column's node,
@@ -406,7 +447,7 @@ export function computePivot(data, viewInput, options) {
     return {
         view,
         issues,
-        locale,
+        ...locales,
         timeZone: data.timeZone,
         encoded: data,
         rows,
@@ -426,12 +467,12 @@ export function computePivot(data, viewInput, options) {
         value,
         display,
         hasRows,
-        label: (axis, node, labels = DEFAULT_LABELS) => {
+        label: (axis, node, labels = DEFAULT_LABELS, stored) => {
             if (!node.parent) {
                 return labels.grandTotal ?? DEFAULT_LABELS.grandTotal;
             }
             const column = (axis === "cols" ? colColumns : rowColumns)[node.depth - 1];
-            return labelOf(column, node.key, locale, labels);
+            return labelOf(column, node.key, stored && isNumberColumn(column) ? DEFAULT_LOCALE : locale, labels);
         }
     };
 }
@@ -443,5 +484,5 @@ export function computePivot(data, viewInput, options) {
  */
 export function isPivotResult(result) {
     const r = /** @type {any} */ (result);
-    return r !== null && typeof r === "object" && typeof r.display === "function" && r.rowRoot !== undefined;
+    return isPlainObject(r) && typeof r.display === "function" && r.rowRoot !== undefined;
 }

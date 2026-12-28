@@ -6,6 +6,136 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-27
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.16.1` (was `^0.16.0`) and `pivotkit-report` `^0.12.1` (was
+  `^0.12.0`).
+
+### Security
+
+- This release fixes a vulnerability. Update every pivotkit package you use. Details:
+  [security advisory](https://github.com/eizedev/pivotkit/security/advisories/GHSA-r64w-5r7h-rfjv).
+
+## [0.19.0] - 2026-12-23
+
+### Added
+
+- The Export menu, Source data and the drill-down offer each CSV twice: "CSV for Excel", with a `'` before
+  text a spreadsheet would run as a formula, and "CSV, unchanged" for other programs, whose file name
+  ends in `-unchanged` ([which one is for what](https://pivotkit.eize.dev/use/export/#csv-for-excel-or-unchanged)). `unchangedCsv={false}` leaves the
+  unchanged ones out. `onExport` gets `formulaGuard` with a CSV file. New texts: `exportCsvForExcel`,
+  `exportCsvUnchanged`, `exportDataCsvForExcel`, `exportDataCsvUnchanged`, `drillCsvForExcel`,
+  `drillCsvUnchanged`, `csvForExcel` and `csvForPrograms`, and in `settingInfo` `csvOther`,
+  `exportCsvUnchanged`, `exportDataCsvUnchanged` and `drillCsvUnchanged`
+  ([localisation](https://pivotkit.eize.dev/reference/localisation/#csv-texts)).
+- **Calendar order, reversed** in the menu of a field of month or day names: December or Sunday first.
+  The view stores no months, so months that newer data adds fall into place. New texts:
+  `sortCalendarDesc` and `stateCalendarDesc`. A saved `custom` sort without `items` takes the
+  host's order (`fieldDefaults.order`) in its own direction
+  ([#1410](https://github.com/eizedev/pivotkit/issues/1410)).
+- The preview of a workbook says how many formulas have no saved result and are empty, and what to do.
+  New text: `notes.FORMULAS_WITHOUT_VALUE` in `labels.dataImport`. A saved view's sheet with such
+  formulas no longer loads by itself: its preview stays open with the note, and **Load data** opens the
+  view ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- The import has texts for a file over `limits.repeatedText` (`limitWhat.repeatedText`) and for cells that
+  lack content for some versions of Excel only (`notes.CELLS_LEFT_OUT`), both in `labels.dataImport`.
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.16.0` (was `^0.15.1`) and `pivotkit-report` `^0.12.0` (was `^0.11.2`).
+- **Breaking:** Export → Source data → All rows as CSV for Excel has the separator and the decimal mark of the
+  report's language, as the table's CSV has: `;` and `1234,5` in German. A German Excel opens it with a
+  double click. A blank stands before a time in every language, `2026-07-03 08:15:00`, not a `T`. A program that reads the file, also from `onExport`, takes the unchanged CSV, which has `,`,
+  `.` and the `T` in every language ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- **Breaking:** the text `notes.ERROR_CELLS` in `labels.dataImport` is one text, no longer one per plural
+  form, and also names impossible dates. A host's own needs the same, or the built-in one shows
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- The note on a file over a limit tells the reader to ask the people who run the application to raise it.
+  It spoke of "a host".
+- **Breaking:** the note `SEPARATOR` in the `notes` of `onDataLoad` has only `separator` in its `params`.
+  The English word, `name`, is gone
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18),
+  [#940](https://github.com/eizedev/pivotkit/issues/940)).
+- After loading a file or pasted data, a bar at the top of the report says what was loaded: the file,
+  the sheet of a workbook, the rows and the columns. It offers **Show fields** and **Undo**, and stays
+  until the report changes or the bar is closed. It replaces the status note, which was gone after six
+  seconds. New texts in `labels.dataImport`: `loadedSheet` (in place of `loaded` for a workbook)
+  and `loadedShowFields`. A test that looks for the note's text (`.pk-toast`) finds it in
+  `[data-testid="load-bar"]`
+  ([#1467](https://github.com/eizedev/pivotkit/issues/1467)).
+- The bar after a load and the message that reading a server's rows failed do not fold the zones of a
+  report that has just enough room for them
+  ([#1467](https://github.com/eizedev/pivotkit/issues/1467)).
+- Export → HTML report: the chart is dark on a dark screen, like the table next to it, with the dark
+  colour of a `colorMap` pair. The file holds the chart twice and is larger by about its size. Paper
+  and a print stay light
+  ([#988](https://github.com/eizedev/pivotkit/issues/988),
+  [#989](https://github.com/eizedev/pivotkit/pull/989), thanks @harshita-jangra).
+- **Breaking:** a number item in a heading, a filter list, the chart and an export has the locale's
+  decimal mark: `1234,5` for `de-DE`, not `1234.5`. `; ` stands between such numbers in a list, also in
+  a filter's chip, the tooltip of a heatmap and the menu at a point of the chart: `1; 1,5`. A rule on a
+  number's name takes `1,5` there, and the view stores `1.5`, so it keeps the same rows in every language
+  ([pivotkit-core's changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18), [#1481](https://github.com/eizedev/pivotkit/issues/1481)).
+
+### Fixed
+
+- Filter menus, the chart's legend and folded groups stay quick with thousands of texts of more than 16,383
+  characters. A number of very many digits typed into a field no longer holds the page.
+- A downloaded file's name no longer keeps characters that turn the direction of text, such as U+202E from a
+  value's name in the drill-down.
+- `persistView="session"` stores nothing while a loaded file's data is shown, since the view holds
+  values of the file. A reload shows the host's data with the view from before the file
+  ([keeping the view per tab](https://pivotkit.eize.dev/concepts/sharing/#keeping-the-view-per-tab)).
+- **Back to original data** shows the view the host's data had also after more than three loads in a
+  row. It kept the last file's view.
+- The docs of `onExport` said it gets every copy. It gets every copy of the report's data, not **Copy
+  link** and **Copy view as JSON** in the Views menu, which hold the view
+  ([onExport](https://pivotkit.eize.dev/reference/react/#prop-onexport)).
+- A printed report's details are as large as its table, not larger ([#1492](https://github.com/eizedev/pivotkit/issues/1492)).
+- The import preview names a file's separator in German: "Werte getrennt durch Semikolons" instead
+  of "semicolons". A host's own language gives the names in the new text `dataImport.separatorNames`
+  ([#940](https://github.com/eizedev/pivotkit/issues/940),
+  [#945](https://github.com/eizedev/pivotkit/pull/945), thanks @harshita-jangra).
+- In the Views menu, Delete and Publish of a saved view whose sheet is shown under its name, and the
+  question before them, name the sheet too: two views of one name, one per sheet, no longer sound
+  alike to a screen reader. Three new texts: `viewOnSheet`, `deleteConfirmSheet` and
+  `publishConfirmSheet` ([#1472](https://github.com/eizedev/pivotkit/issues/1472),
+  [#1483](https://github.com/eizedev/pivotkit/pull/1483), thanks @KirDE).
+- The **Fields** opener of the field list folded to a rail takes the rail's whole width. The field
+  list's padding had left it 15 px of 40, narrower than its upright label: Show me's ring ran through
+  the word, and the label stood off the rail's middle ([#1471](https://github.com/eizedev/pivotkit/issues/1471),
+  [#1486](https://github.com/eizedev/pivotkit/pull/1486), thanks @KirDE).
+- On a slow machine, removing a field from a zone or dismissing a tip could lose the focus to the
+  page. It goes to the next chip or the zone, and to the next tip or the report, as it does otherwise
+  ([#1551](https://github.com/eizedev/pivotkit/issues/1551)).
+- A CSV file of the report or the drill-down with one column has a value that holds a comma, a semicolon,
+  `|` or a tab in quotes, such as `"1,5"`, also in the unchanged CSV
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+
+### Security
+
+- **Breaking:** `chartOptions` is cleaned in full. Some of its texts still reached the page as markup or CSS,
+  which matters where the options come from people you do not trust. Colours, fonts, `cursor` and the
+  tooltip's settings, also those it takes from the top of the option, pass only as plain CSS. A data item's
+  `tooltip` as a text, an `emptyImage://` symbol and markup in the toolbox's texts no longer pass. Colour
+  functions, `var()`, font names in quotes and cursors such as `pointer` stay. The console names what was
+  left out ([charts](https://pivotkit.eize.dev/concepts/charts/#chartoptions-for-developers),
+  [upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- Text in the CSV files of the report and the drill-down could start a formula in a spreadsheet that
+  splits at another separator than the file's. It gets a `'` there now, after a comma, a semicolon, `|`
+  or a tab. The fix is in pivotkit-core
+  ([its changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [what is guarded](https://pivotkit.eize.dev/security/#exports)).
+- A report whose lists of distinct values have more than 25,000,000 characters in all shows a message in
+  place of the table: a view could turn a small table into a report that used up the browser's memory (`limits.listText`, [limits](https://pivotkit.eize.dev/concepts/limits/#limits)). The text is `tooMuchListText` in `labels`.
+- An export whose cells hold more than 300,000,000 characters in all is refused with a note
+  (`limits.exportText`, [limits](https://pivotkit.eize.dev/concepts/limits/#limits)). The text is `exportTooLong` in `labels`.
+- The copies and downloads of a drill-down keep to the report's `limits`, for a loaded file to its
+  `importLimits`. They used the defaults, so neither a higher nor a lower value of the host held there.
+
 ## [0.18.1] - 2026-12-15
 
 ### Fixed
@@ -152,7 +282,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   `order` wins and keeps the name **Custom order**. Top N on such a field ranks the items it keeps by
   its value, as on a field in A to Z; **Default order** brings the calendar back. The chart's tip to
   switch a line to bars counts the calendar as an order. See pivotkit-core's
-  changelog ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
+  changelog ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
 - npm keyword `data-analysis` in place of `self-service-bi`, as the repository's topics:
   pivotkit is no BI suite ([#840](https://github.com/eizedev/pivotkit/issues/840)).
 - **Breaking:** Top N also sorts the items it keeps by the value it ranks by, largest first, when the field is
@@ -220,7 +350,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   maintained rewrite of dnd-kit, instead of `@dnd-kit/core` 6.3.1 and `@dnd-kit/sortable` 10.0.0,
   which have had no release since December 2024. An import map names `@dnd-kit/dom` instead of the
   two old packages. Dragging looks and works as before, by mouse, touch and keyboard
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-15), [#1228](https://github.com/eizedev/pivotkit/issues/1228)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/a8f2486b91f82caddd2832949946f9414a2f8602/docs/getting-started/upgrading.md?plain=1#L135), [#1228](https://github.com/eizedev/pivotkit/issues/1228)).
 - Drag and drop's library is no longer in the first load. It loads in a module of its own
   (`dnd-run.js`) when a pointer first moves over a field, chip or header, presses one, or the focus
   reaches one. A press that comes before it carries on once it is there, if the pointer is still
@@ -301,7 +431,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   and the order in words. The value's name still shows the sort as well. Before, only the value's
   name showed it. No header showed the sort when a filter hid the sorted column, when two values
   had no Grand Total column, or when the value gives no number
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-14), [#1219](https://github.com/eizedev/pivotkit/issues/1219)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/13c2808af527572c077a2c83b56ff2c0bb5c5d44/docs/getting-started/upgrading.md?plain=1#L118), [#1219](https://github.com/eizedev/pivotkit/issues/1219)).
 - The field list's note that no field matches the search ends in "…" after three lines. A long
   search, such as a pasted JSON array, printed the whole text and ran past the bottom of the panel
   ([#1271](https://github.com/eizedev/pivotkit/issues/1271)).
@@ -323,12 +453,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   `help-<id>`, so it never meets one of the help's own test ids. An own question may now take an id
   such as `all`, `shortcuts` or `docs`; only a built-in question's id stays taken. Tests that select
   an own question by `help-<id>` select `help-own-<id>` instead
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-13), [#1147](https://github.com/eizedev/pivotkit/issues/1147)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/7b34f67e9055d36233bdcc02734954cfad420f7c/docs/getting-started/upgrading.md?plain=1#L118), [#1147](https://github.com/eizedev/pivotkit/issues/1147)).
 - **Breaking:** a `docsUrl` function that returns `undefined` for a built-in question gives it its default link,
   the pivotkit docs page or the base URL's. `null` and `false` still give none. Before, `undefined`
   gave none as well: a function that returns nothing for the questions it has no page for now links
   them to the pivotkit docs, so return `null` there to keep them without a link
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-13), [#1181](https://github.com/eizedev/pivotkit/issues/1181)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/7b34f67e9055d36233bdcc02734954cfad420f7c/docs/getting-started/upgrading.md?plain=1#L118), [#1181](https://github.com/eizedev/pivotkit/issues/1181)).
 - A row label keeps its words whole while the first value column still fits beside the labels:
   "Applications" stays on one line on a phone instead of breaking inside the word. Where a whole
   word would push the first value column out of view, it breaks as before. A virtual table (300
@@ -341,7 +471,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 - A help link address starting with `//` or holding a backslash is no longer taken: `docsUrl`,
   `helpLink` and an own question's `docs` give no link for it. A relative address now stays on the
-  page's host ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-13), [#1246](https://github.com/eizedev/pivotkit/pull/1246)).
+  page's host ([upgrading](https://github.com/eizedev/pivotkit/blob/7b34f67e9055d36233bdcc02734954cfad420f7c/docs/getting-started/upgrading.md?plain=1#L118), [#1246](https://github.com/eizedev/pivotkit/pull/1246)).
 - A screen reader no longer reads the arrow "↗" after the help's links **Read more in the docs** and
   **Documentation**. It reads the link's text and "(opens in a new tab)"; the arrow still shows
   ([#1244](https://github.com/eizedev/pivotkit/pull/1244)).
@@ -819,7 +949,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   that also lists pivotkit-core updates both together, or it gets two copies.
 - `onCellClick` for a chart point comes at **Show the rows** or a double click, no longer at the
   click that opens the point's menu
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#53](https://github.com/eizedev/pivotkit/issues/53)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L138), [#53](https://github.com/eizedev/pivotkit/issues/53)).
 - A sheet on a phone closes at a click on its scrim only when the press started there.
 - A field's filter says "Only if the name…" with "(any name)" instead of "Text condition". While
   every value is ticked and no condition is set, its count says "All 14 selected · nothing filtered
@@ -843,7 +973,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   view.", "This is neither a view in JSON nor a link to a report.", "This link is damaged or not a
   link to a report." and "This view comes from a newer version and cannot be read here. Update the
   application to open it." The notes about unused parts of a view say the same
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#612](https://github.com/eizedev/pivotkit/issues/612)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L138), [#612](https://github.com/eizedev/pivotkit/issues/612)).
 - The month names of a combined month grouping and of the grouping hint come from pivotkit-core's
   `monthName`, so the names are defined in one place. They read as before
   ([#662](https://github.com/eizedev/pivotkit/issues/662)).
@@ -851,7 +981,7 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 ### Deprecated
 
 - PK-DEP-0001: the type `ViewInput`. Use `PivotView`, the same type. `ViewInput` goes no earlier than
-  2.0.0 ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-8-2), [#563](https://github.com/eizedev/pivotkit/issues/563)).
+  2.0.0 ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L138), [#563](https://github.com/eizedev/pivotkit/issues/563)).
 
 ### Fixed
 
@@ -2142,7 +2272,9 @@ First release.
   weather (Open-Meteo), countries (World Bank), earthquakes (USGS), Nobel laureates and the release
   cycles of software products (endoflife.date).
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.18.1...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.19.1...HEAD
+[0.19.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.19.0...pivotkit-react@0.19.1
+[0.19.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.18.1...pivotkit-react@0.19.0
 [0.18.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.18.0...pivotkit-react@0.18.1
 [0.18.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.17.1...pivotkit-react@0.18.0
 [0.17.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-react@0.17.0...pivotkit-react@0.17.1

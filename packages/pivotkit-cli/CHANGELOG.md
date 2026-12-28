@@ -6,11 +6,89 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** On local CSV and JSON exports, `render --strict --numbers shown` now exits with 1
+  when a non-zero value rounds to 0. The new warning `shownZeros` counts these values. Use
+  JSON with `--numbers full` to keep 15 significant digits. Runs with a server are unchanged
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#next),
+  [#662](https://github.com/eizedev/pivotkit/issues/662),
+  [#1343](https://github.com/eizedev/pivotkit/pull/1343), thanks @KirDE).
+
+## [0.12.1] - 2026-12-27
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.16.1` (was `^0.16.0`), `pivotkit-xlsx` `^0.13.1` (was `^0.13.0`),
+  `pivotkit-report` `^0.12.1` (was `^0.12.0`) and `pivotkit-node` `^0.7.1` (was `^0.7.0`).
+
+### Security
+
+- This release fixes a vulnerability. Update every pivotkit package you use. Details:
+  [security advisory](https://github.com/eizedev/pivotkit/security/advisories/GHSA-r64w-5r7h-rfjv).
+
+## [0.12.0] - 2026-12-23
+
 ### Added
 
-- `render --numbers shown` warns (`shownZeros`) when it writes values as 0 that are not 0, with their
-  count, as the services' inline answer does. With `--strict`, the warning fails the run
-  ([#662](https://github.com/eizedev/pivotkit/issues/662)).
+- `--schema-url` and `PIVOTKIT_SCHEMA_URL` name the folder that holds the view file's JSON Schema in
+  your network. `render --save-view` and `describe --suggest` write that address into `$schema`, so
+  editors without internet access can check the file
+  ([your own schema address](https://pivotkit.eize.dev/reference/branding/#schema),
+  [#1476](https://github.com/eizedev/pivotkit/issues/1476)).
+- `render --formula-guard off` writes a CSV with every text as it is, for a database or another program
+  ([options](https://pivotkit.eize.dev/reference/cli/)).
+
+### Changed
+
+- Depends on `pivotkit-core` `^0.16.0` (was `^0.15.1`), `pivotkit-node` `^0.7.0` (was `^0.6.2`),
+  `pivotkit-report` `^0.12.0` (was `^0.11.2`) and `pivotkit-xlsx` `^0.13.0` (was `^0.12.1`).
+- **Breaking:** a number item in what `render` writes, except in `xlsx`, has the locale's decimal mark:
+  `1234,5` for `de-DE`, not `1234.5`. A list of distinct numbers has `; ` between its items there
+  ([pivotkit-core's changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18), [#1481](https://github.com/eizedev/pivotkit/issues/1481)).
+- **Breaking:** `render`, `validate` and `describe` warn about a workbook's formulas that were saved
+  without their result (`FORMULAS_WITHOUT_VALUE`), so with `--strict` they exit 1 for it. Open the workbook in Excel and
+  save it, write it with `Export-Excel -Calculate`, or run without `--strict`
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+- The HTML report's chart is dark on a dark screen, like the table next to it; the file is larger by
+  about the size of the chart. A print template that sets its chart colours only in a plain `:root`
+  rule shows the default dark colours there: set yours in its rule for a dark screen too
+  ([dark mode](https://pivotkit.eize.dev/reference/print-template/#dark-mode),
+  [#988](https://github.com/eizedev/pivotkit/issues/988)).
+- The Corporate template of `pivotkit example templates` keeps the company colour in the chart's first
+  series and the heatmap on a dark screen, when you let it turn dark. In a copy you made before, add
+  `--pk-chart-1` and `--pk-heat-high` to its two rules for a dark screen.
+
+### Fixed
+
+- `--filter "Units>=..."` with a number of very many digits is answered at once.
+- The warning `typeFromViewFailed` shows at most 20 characters of the value that does not fit, not up to
+  200. The error for a data file that is no valid JSON no longer quotes the start of the file
+  ([messages](https://pivotkit.eize.dev/reference/cli/#files)).
+- The CSV that `render` writes: a file of one column has a value that holds a comma, a semicolon, `|` or
+  a tab in quotes, such as `"1,5"`
+  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-18)).
+
+### Security
+
+- A crafted Excel file of a few kilobytes could keep a command busy for minutes or use up its memory. It is
+  refused with an error now. The fixes are in pivotkit-xlsx and pivotkit-core ([what it refuses](https://pivotkit.eize.dev/security/#untrusted-workbooks)).
+- The CSV that `render` writes could start a formula in a spreadsheet that splits at
+  another separator than the file's. Text gets a `'` there now, after a comma, a semicolon, `|` or a
+  tab. The fix is in pivotkit-core
+  ([its changelog](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-core/CHANGELOG.md),
+  [what is guarded](https://pivotkit.eize.dev/security/#exports)).
+- `pivotkit login` names every permission (scope) it asks for before it prints the address and the
+  code, and says which ones the server named. A server's list too long to show whole is refused.
+- A report whose lists of distinct values have more than 25,000,000 characters in all is refused with
+  `LIMIT_EXCEEDED`. `--limit listText=n` sets another value ([limits](https://pivotkit.eize.dev/concepts/limits/#limits)).
+- An export whose cells hold more than 300,000,000 characters in all is refused with `LIMIT_EXCEEDED`.
+  `--limit exportText=n` sets another value ([limits](https://pivotkit.eize.dev/concepts/limits/#limits)).
+- `pivotkit login` warns when the address that already holds the code is on another host than the
+  sign-in provider. It checked only the plain address.
+- `pivotkit login`, `token` and `logout` print hosts and addresses whole. One of more than 200 characters
+  lost its end, which says whose host it is, and an address to open did not work. This also holds for an `http://` address that a server reports.
 
 ## [0.11.2] - 2026-12-14
 
@@ -34,7 +112,7 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 - **Breaking:** `pivotkit render` and the other commands that print a pivot sort a text field of month or day
   names, such as a `Month` column of "Jan" to "Jun", in calendar order when the view does not sort
   it, from pivotkit-core. `{ "field": "Month", "by": "label" }` in the view keeps A to Z
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#from-0-16), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/ebc83c50efad58c33a2f4f8aa7a0601fc22d4491/docs/getting-started/upgrading.md?plain=1#L146), [#1297](https://github.com/eizedev/pivotkit/issues/1297)).
 
 ### Fixed
 
@@ -156,7 +234,7 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 - Depends on `pivotkit-core` `^0.9.0`, `pivotkit-report` `^0.5.0` and `pivotkit-xlsx` `^0.6.0`.
 - **Breaking:** needs Node 24 or later. Node 22 is no longer supported
-  ([upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#node-24), [#519](https://github.com/eizedev/pivotkit/issues/519)).
+  ([upgrading](https://github.com/eizedev/pivotkit/blob/152bc7809fd41021a0650996f685e657cf1fbb89/docs/getting-started/upgrading.md?plain=1#L176), [#519](https://github.com/eizedev/pivotkit/issues/519)).
 - A network error with a proxy variable set names `NODE_USE_ENV_PROXY=1`, or `--use-env-proxy` from
   Node 24.5.0.
 
@@ -430,7 +508,9 @@ First release.
   usage error instead of HTML in a `.pdf`.
 - An option that does nothing in the chosen format (`--width` with `csv`) is a warning `ignoredOption`.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.11.2...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.12.1...HEAD
+[0.12.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.12.0...pivotkit-cli@0.12.1
+[0.12.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.11.2...pivotkit-cli@0.12.0
 [0.11.2]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.11.1...pivotkit-cli@0.11.2
 [0.11.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.11.0...pivotkit-cli@0.11.1
 [0.11.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-cli@0.10.1...pivotkit-cli@0.11.0

@@ -4,6 +4,7 @@
  * colour. Only a drawn chart needs this module.
  */
 import { EXTREME_INKS } from "./defaults.js";
+import { textKey } from "./text-key.js";
 
 /**
  * A colour a host may name: hex of 3, 4, 6 or 8 digits, rgb(), rgba(), hsl(), hsla() or a CSS colour
@@ -26,27 +27,29 @@ function plainColor(color) {
  * entries first, then the host's map, else the palette's colour of the place. ECharts hands its
  * palette only to the series without a colour, so a fixed colour would move the others' colours; a
  * colour for every place keeps them where they are.
- * @param {ReadonlyArray<{ name: string, color: string }> | undefined} viewColors  the view's chart.colors
+ * @param {ReadonlyArray<{ name: string, color: string }> | undefined} viewColors  the view's chart.colors, by the names shown
  * @param {unknown} hostMap  the host's colorMap: `{ [name]: color }`; a colour that is not PLAIN_COLOR
  *   is left out
  * @param {readonly string[] | undefined} palette  the theme's colours
+ * @param {(stored: string) => string} [shown]  the name shown for one of hostMap (chart-names.js)
  * @returns {(name: unknown, place: number) => string | null}
  */
-export function colorLookup(viewColors, hostMap, palette) {
+export function colorLookup(viewColors, hostMap, palette, shown = (n) => n) {
     const colors = new Map();
+    const keyOf = (/** @type {string} */ name) => textKey(name.toLowerCase());
     if (hostMap !== null && typeof hostMap === "object" && !Array.isArray(hostMap)) {
         for (const name of Object.keys(hostMap)) {
             const color = /** @type {Record<string, unknown>} */ (hostMap)[name];
             if (typeof color === "string" && plainColor(color.trim())) {
-                colors.set(name.toLowerCase(), color.trim());
+                colors.set(keyOf(shown(name)), color.trim());
             }
         }
     }
     for (const { name, color } of Array.isArray(viewColors) ? viewColors : []) {
-        colors.set(name.toLowerCase(), color);
+        colors.set(keyOf(name), color);
     }
     const fallback = (/** @type {number} */ place) => (palette?.length ? palette[place % palette.length] : null);
-    return (name, place) => (colors.size ? (colors.get(String(name).toLowerCase()) ?? fallback(place)) : null);
+    return (name, place) => (colors.size ? (colors.get(keyOf(String(name))) ?? fallback(place)) : null);
 }
 
 /**

@@ -10,12 +10,11 @@
  * - The header is found below a title block, values are cleaned and typed by import-table.js.
  */
 
-import { ROW_STEP, bytesOf, createTable, fileError, fileName, limitError, pause, readOptions } from "./import-table.js";
+import { ROW_STEP, bytesOf, createTable, fileError, fileName, limitError, readOptions } from "./import-table.js";
 import { decodeText } from "./import-text.js";
-import { localeDecimal } from "./locale-decimal.js";
+import { localeDecimal, pause } from "./util.js";
 
 const CANDIDATES = [",", ";", "\t", "|"];
-const SEPARATOR_NAMES = { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "vertical bars" };
 /** Characters of the start of a file the separator is guessed from. */
 const SAMPLE_CHARS = 65_536;
 const SAMPLE_ROWS = 100;
@@ -187,7 +186,7 @@ export async function read(file, options) {
         hints: { decimal: sep === ";" ? "," : localeDecimal(o.locale) }
     });
     table.note("ENCODING", { encoding });
-    table.note("SEPARATOR", { separator: sep, name: SEPARATOR_NAMES[sep] ?? `"${sep}"` });
+    table.note("SEPARATOR", { separator: sep });
 
     // splitRows runs synchronously; between steps of ROW_STEP rows the event loop gets a turn
     let at = start;

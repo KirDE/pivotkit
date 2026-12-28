@@ -39,6 +39,7 @@
  * @typedef {import("./view.js").SortSpec} SortSpec
  * @typedef {import("./view.js").Issue} Issue
  * @typedef {import("./view.js").IssueParams} IssueParams
+ * @typedef {import("./view.js").ItemHints} ItemHints
  * @typedef {import("./pivot.js").PivotResult} PivotResult
  * @typedef {import("./tree.js").PivotNode} PivotNode
  * @typedef {import("./grid.js").Grid} Grid
@@ -70,10 +71,12 @@ export { relativeDateRange } from "./filters.js";
 export { MAX_DATE_MS, isDateMs } from "./time.js";
 export { foldText, MATCH_DEFAULTS } from "./text-match.js";
 export { closest, HINT_LIMITS } from "./hints.js";
+export { textKey } from "./text-key.js";
 export { numberRepeats, toGrid } from "./grid.js";
 export { autoChartType, toSeries } from "./chart-series.js";
 export { toEChartsOption } from "./chart.js";
-export { chartPlan, swapAxes, CHART_COLORS, referenceLineRules, stacksToPercent, valueAddsUp } from "./chart-plan.js";
+export { chartPlan, swapAxes, CHART_COLORS, stacksToPercent, valueAddsUp } from "./chart-plan.js";
+export { referenceLineRules } from "./chart-line-rules.js";
 export { chartThemeFrom } from "./chart-theme.js";
 export { createHistory } from "./history.js";
 export { formatter, isFormat } from "./format.js";
@@ -81,7 +84,7 @@ export { aggregatorsFor, AGGREGATOR_ALIASES } from "./aggregators.js";
 export { CATALOG } from "./catalog.js";
 export { describeSource, describeView, DESCRIBE_LIMITS } from "./describe.js";
 export { DESCRIBE_LABELS, describeLabels } from "./describe-labels.js";
-export { DEFAULT_LABELS, GROUPING_NAMES, PLURAL_CATEGORIES, REPORT_LABELS, ROW_COUNT_TEXTS, fieldLabel, groupingName, pluralForm, reportLabels, withFieldLabels } from "./labels.js";
+export { DEFAULT_LABELS, GROUPING_NAMES, PLURAL_CATEGORIES, REPORT_LABELS, ROW_COUNT_TEXTS, fieldLabel, groupingName, listSeparator, numberItemText, pluralForm, reportLabels, withFieldLabels } from "./labels.js";
 export { fieldDefaultsFromSchema } from "./schema.js";
 export { COLOR_SCALES, DEFAULT_THEME } from "./defaults.js";
 export { ISSUE_CAP, LIMITS, OUTSIDE_LIMITS, outsideLimits } from "./limits.js";

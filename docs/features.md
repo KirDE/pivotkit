@@ -92,8 +92,8 @@ the short version. The [comparison](compare.md) sets pivotkit beside other pivot
 ## Totals and sorting { #sorting }
 
 - Subtotals and grand totals on or off per axis ([totals](use/fields.md#the-table)).
-- Sorting by label, by any value or in a custom order, and back to the default order. A click on a
-  header sorts ([sorting](use/filters.md#sorting)).
+- Sorting by label, by any value or in a custom order, and back to the default order. Month and day names
+  sort in calendar order, also reversed. A click on a header sorts ([sorting](use/filters.md#sorting)).
 
 ## The rows behind a number { #drill-down }
 
@@ -187,15 +187,16 @@ the short version. The [comparison](compare.md) sets pivotkit beside other pivot
 - Exports and copies ([export and copy](use/export.md)):
     - The table as an Excel workbook: merged headers, bold totals, number formats, and colour scales
       and data bars as Excel's own conditional formats.
-    - A CSV safe to open.
+    - A CSV for Excel, with a guard against formulas, and an unchanged one for other programs
+      ([which one](use/export.md#csv-for-excel-or-unchanged)).
     - An HTML report.
     - The chart as PNG or SVG.
     - Print, or save as PDF.
     - Copy the table, or its data as JSON.
 - **Source data**, where the application turns it on: every row behind the report as CSV or JSON,
   for your own analysis or the command line ([the table or the rows](use/export.md#the-table-or-the-rows-behind-it)).
-- Developers: `fileName`, `exportData`, and every file and copy through `onExport`
-  ([React props](reference/react.md#prop-exportdata)).
+- Developers: `fileName`, `exportData`, `unchangedCsv`, and every file and every copy of the data
+  through `onExport` ([React props](reference/react.md#prop-exportdata)).
 
 ## Reports without a browser and the command line { #reports-without-a-browser }
 
@@ -263,15 +264,21 @@ the short version. The [comparison](compare.md) sets pivotkit beside other pivot
     - Distroless, non-root, read-only, with health checks.
     - Signed, with provenance and an SBOM.
     - One `docker run` serves example data and makes its own token at the first start.
+    - It serves this documentation at `/docs/` for installations without internet access
+      ([the documentation](reference/container.md#docs)).
 - A log for operations, as JSON lines with request ids and outcomes, with examples for Docker's
   log drivers ([operations and logs](reference/operations.md)).
 - Your own name and links for intranet deployments ([your own name and links](reference/branding.md)):
     - The name people and clients see, and an icon.
-    - Your own documentation address, or no documentation links at all.
+    - Your own documentation address, or no documentation links at all, and your own address for the
+      view file's JSON Schema.
     - Your accent colour on the server's pages, and your help desk on the viewer page.
     - `/` sends a browser to your own page.
 
 ## AI clients (MCP) { #mcp }
+
+MCP, the Model Context Protocol, is an open standard. With it, AI clients such as Claude use the
+tools a server offers.
 
 - `pivotkit-mcp` ([getting started](getting-started/mcp.md), [pivotkit-mcp](reference/mcp.md), [security](security.md#mcp)):
     - Tools to list and describe sources, and to suggest a draft view.

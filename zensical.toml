@@ -11,6 +11,7 @@ repo_name = "eizedev/pivotkit"
 edit_uri = "edit/main/docs/"
 copyright = "MIT licensed"
 extra_css = ["assets/site.css", "assets/pivotkit.css"]
+extra_javascript = ["assets/image-zoom.js"]
 # docs/AGENTS.md holds the rules for writing these pages; it is not a page of the site.
 # The repository checks leave it out too: isSitePage in tests/markdown-files.js.
 exclude_docs = """
@@ -74,6 +75,7 @@ nav = [
     { "pivotkit-mcp" = "reference/mcp.md" },
     { "Data sources" = "reference/sources.md" },
     { "Code sources" = "reference/code-sources.md" },
+    { "Files on a network drive" = "reference/network-drives.md" },
     { "Download links" = "reference/delivery.md" },
     { "Your own name and links" = "reference/branding.md" },
     { "Sign-in and identity providers" = "reference/sign-in.md" },

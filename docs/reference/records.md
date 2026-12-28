@@ -146,7 +146,7 @@ limit wins.
 | `rest.records.concurrency` | 1 | Rows requests at once over all callers, one per person (1 to 64). Keep it below `compute.workers` (default 2) |
 | `rest.records.waitMs` | 5000 | How long a request waits for a place before 503 `BUSY` (0 to 60000; 0: no wait) |
 | `rest.records.loadMs` | 10000 | How long a code or HTTP source may load for a rows request before 502 `SOURCE_UNAVAILABLE` (1000 to 600000). The source's own `timeMs` ends it sooner when it is shorter |
-| `rest.records.idleMs` | 30000 | A reader that reads nothing for this long loses its place (1000 to 600000) |
+| `rest.records.idleMs` | 30000 | A reader that reads nothing for this long loses its place (1000 to 600000). The server's own limit, [`http.answerIdleMs`](mcp.md#http), gives way to a longer one. Then raise `writeMs` too, which still ends the answer |
 | `rest.records.writeMs` | 10000, at most `compute.timeMs` | A reader that has not read the whole answer within this time loses its place (1000 to 600000, not above `compute.timeMs`) |
 | `sources.<id>.records.maxRows` | `rest.records.maxRows` | A lower row limit for one source. It cannot be higher than the server's |
 
@@ -365,6 +365,7 @@ titles, and `create_link` takes `group` by its title too:
 | `rest.browser.key` | made in the state directory | The key of the tokens and of `pk-access`: a secret like `output.downloads.key` (`{ "env" }` or `{ "file" }`, 32 bytes or more) |
 | `rest.browser.levels` | `["signedIn"]` | The access levels live links may carry: `me`, `signedIn`, `group` |
 | `rest.browser.viewer` | `false` | The server's own [viewer page](#records-viewer) for live links, at `/live/<source>` |
+| `rest.browser.unchangedCsv` | `true` | The viewer page's Export menu has the CSV [for Excel and unchanged](../use/export.md#csv-for-excel-or-unchanged). `false`: only the one with a `'` against formulas |
 | `rest.browser.groupTitles` | none | [Titles](#records-group-titles) for groups of the groups claim: `[{ "group", "title" }]`, at most 1,000 |
 
 - With a state directory, the server makes the key at the first start where a profile reads rows
@@ -415,11 +416,11 @@ as [Open a shared live report](../use/open-a-shared-report.md).
   does the first link opened again after it ([what the tab keeps](../privacy.md#records)).
 - The callback checks the ID token as a sign-in link does. The access token of the same answer must
   name the same issuer and subject. The page gets only the browser token, never the person's tokens.
-- A short cookie, `__Host-pivotkit-live`, holds the sign-in under way. The answer clears it. No
-  session follows: when the report needs a new browser token, it says that the sign-in ended, with
-  **Sign in again**. The page does not leave on its own when the report needs a new token. After
-  the sign-in, the report comes back with the view the person had. A link over 2,048 characters gets "Link too long" (414): its sign-in
-  would not fit the cookie.
+- A short cookie, `__Host-pivotkit-live`, holds the sign-in under way. The answer clears it.
+- No session follows: when the report needs a new browser token, it says that the sign-in ended,
+  with **Sign in again**. The page does not leave on its own. After the sign-in, the report comes
+  back with the view the person had.
+- A link over 2,048 characters gets "Link too long" (414): its sign-in would not fit the cookie.
 - A used sign-in is marked in the server's memory, so a callback replayed on another replica fails
   only at the provider, which takes a code once.
 - A sign-in counts against the person's REST rate limit and concurrency (`rest.rateLimit`), as a

@@ -8,7 +8,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { linkNow, loadLink, readLinkParam, readStoredView, shareBase, writeStoredView } from "./share.js";
+import { linkFragment } from "pivotkit-core";
+import { linkNow, loadLink, readStoredView, shareBase, writeStoredView } from "./share.js";
 import { useIsoLayoutEffect } from "./iso.js";
 import { sessionStore } from "./storage.js";
 
@@ -73,7 +74,7 @@ function openWith(read, asStep, report, setCheck) {
  *   layout effect after every render); kept: the report was mounted again with its file's data (data-keep.js): its own view comes back
  */
 export function useShareLink(props, report) {
-    const { latest, kept, history, encoded, limits } = report;
+    const { latest, kept, history, data, encoded, limits } = report;
     const { shareLink, storageKey, persistView } = props;
     const [opening, setOpening] = useState(false);
     const appliedLink = useRef(/** @type {string | null} */ (null));
@@ -104,7 +105,7 @@ export function useShareLink(props, report) {
             return;
         }
         const page = here();
-        const link = shareLink ? readLinkParam(page?.hash ?? "", storageKey) : null;
+        const link = shareLink ? linkFragment(page?.hash ?? "", storageKey) : null;
         if (link) {
             openLink(link);
         } else if (persistView === "session") {
@@ -121,7 +122,7 @@ export function useShareLink(props, report) {
             return undefined;
         }
         const onHash = () => {
-            const link = readLinkParam(here()?.hash ?? "", storageKey);
+            const link = linkFragment(here()?.hash ?? "", storageKey);
             if (link && link !== appliedLink.current) {
                 openLink(link, true);
             }
@@ -129,12 +130,15 @@ export function useShareLink(props, report) {
         window.addEventListener("hashchange", onHash);
         return () => window.removeEventListener("hashchange", onHash);
     }, [shareLink, storageKey, openLink]);
-    // the tab keeps the view shown (persistView="session"); Reset stores the start view the same way
+    // the tab keeps the view shown (persistView="session"); Reset stores the start view the same way. A
+    // view of a loaded file's data holds values of the file, so nothing is written while it is shown,
+    // nor on the way back until the host has passed back its own data's view (history.late)
+    const keeps = persistView === "session" && !data.imported && !history.late;
     useEffect(() => {
-        if (persistView === "session") {
+        if (keeps) {
             writeStoredView(storageKey, sessionStore(), JSON.parse(history.viewKey));
         }
-    }, [persistView, storageKey, history.viewKey]);
+    }, [keeps, storageKey, history.viewKey]);
     return {
         context: shareContext(props, report),
         opening,

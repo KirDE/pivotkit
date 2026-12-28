@@ -130,6 +130,24 @@ Each cell has these keys:
 Value cells also carry `rowPath`, `colPath` and `valueIndex`.
 [`cellRows`](../reference/core.md#drill-down) turns them into the source rows behind the cell.
 
+## Two locales { #collation-locale }
+
+`locale` orders text and writes numbers, dates and month names. A host whose readers' language and
+date format differ passes a second one, `collationLocale`, to `computePivot` and `fieldItems`:
+
+```js
+// German text order, English month names
+const result = computePivot(data, view, { locale: "en-GB", collationLocale: "de-DE" });
+```
+
+- `collationLocale` orders text and does nothing else. A text filter on a label (`on: "label"`) reads
+  the label the table shows, here "May".
+- Without it, `locale` does both.
+- A view's own `formatting.locale` wins over both options, so such a view reads the same in every host.
+- One the runtime does not know gives way to `locale`, with the warning `unknownLocale`.
+
+`result.collationLocale` is the one used.
+
 ## On a server
 
 Everything except the browser download works in Node. Build the workbook and send it:

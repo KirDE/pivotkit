@@ -2,8 +2,8 @@
 // line, the numbers, and the marks of the ECharts option (markLine), for bars, lines and areas.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartThemeFrom, computePivot, emptyView, encode, normalize, referenceLineRules, toEChartsOption, toSeries, valueAddsUp } from "pivotkit-core";
-import { decorateOption, referenceLineChecks, referenceLines } from "pivotkit-core/chart";
+import { chartThemeFrom, computePivot, emptyView, encode, normalize, referenceLineRules, toEChartsOption, toSeries, valueAddsUp } from "../../src/index.js";
+import { decorateOption, referenceLineChecks, referenceLines } from "../../src/chart-style.js";
 import { MONTH, MONTHLY } from "./fixtures.js";
 
 const data = encode(MONTHLY);
@@ -55,6 +55,9 @@ test("which charts get which lines: none on a pie, donut or heatmap; a trend onl
     // months sorted by their revenue: the order is the values', a trend along it would be made up
     assert.equal(v({ type: "bar" }, { sort: [{ field: "Month", by: "value", order: "desc", value: { field: "Revenue", agg: "sum" } }] }).trend, false);
     assert.equal(v({ type: "bar" }, { sort: [{ field: "Month", by: "label", order: "desc" }] }).trend, true);
+    // a custom sort without items is the months' own order (#1410); one with items is a hand's
+    assert.equal(v({ type: "bar" }, { sort: [{ field: "Month", by: "custom", order: "desc" }] }).trend, true);
+    assert.equal(v({ type: "bar" }, { sort: [{ field: "Month", by: "custom", items: ["2025-02"], order: "asc" }] }).trend, false);
 });
 
 test("stacked: lines of the stack's total only when every value adds up", () => {

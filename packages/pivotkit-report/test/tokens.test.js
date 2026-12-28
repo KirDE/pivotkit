@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_THEME } from "pivotkit-core";
 import { DARK_TOKENS, LIGHT_TOKENS, SHAPE_TOKENS, SIZE_TOKENS, WEIGHT_TOKENS, render } from "pivotkit-report";
+import { cleanTokens } from "../src/tokens.js";
 import { SALES } from "./fixtures.js";
 
 const css = readFileSync(new URL("../../pivotkit-react/src/styles.css", import.meta.url), "utf8");
@@ -170,6 +171,15 @@ test("a token value with a line break in a string, or url( anywhere, is left out
     for (const name of Object.keys(hostile)) assert.ok(!r.text.includes(`${name}:"`), name);
 });
 
+test("each check of a token's value holds alone: the functions, url( in a string, a line break in a string", () => {
+    // a font's name may be a quoted string, so only one check stands between each of these and the CSS
+    const kept = '"Segoe UI", sans-serif';
+    assert.deepEqual(cleanTokens({ "font-family": kept }), { "font-family": kept });
+    for (const hostile of ['image-set("a.png" 1x)', 'src("a.png")', '"url(a.png)"', '"URL(a.png)"', '"a\nb"', '"a\rb"', '"a\fb"']) {
+        assert.deepEqual(cleanTokens({ "font-family": hostile }), {}, JSON.stringify(hostile));
+    }
+});
+
 test("print: landscape from more than 8 columns, a smaller font from more than 16", async () => {
     const wide = (n) => Array.from({ length: n }, (_, i) => ({ Region: "North", Month: `M${String(i).padStart(2, "0")}`, Units: i }));
     const view = { rows: ["Region"], cols: ["Month"], values: [{ field: "Units", agg: "sum" }] };
@@ -178,8 +188,11 @@ test("print: landscape from more than 8 columns, a smaller font from more than 1
     const nine = await render(view, wide(8), { format: "html" });
     assert.match(nine.text, /@page\{margin:12mm;size:landscape;\}/);
     assert.ok(!nine.text.includes(".pk-table{font-size:"));
+    assert.ok(nine.text.includes(".pk-report-details{font-size:var(--pk-print-size)}"));
     const many = await render(view, wide(20), { format: "html" });
     assert.ok(many.text.includes(".pk-table{font-size:var(--pk-print-small)}"));
+    // the details as large as the table (#1492)
+    assert.ok(many.text.includes(".pk-report-details{font-size:var(--pk-print-small)}"));
     assert.match(many.text, /thead\{display:table-header-group\}/);
     assert.match(many.text, /tr\{break-inside:avoid\}/);
 });
