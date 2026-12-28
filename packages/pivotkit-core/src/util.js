@@ -34,6 +34,9 @@ export const get = (obj, key) => (isPlainObject(obj) && Object.hasOwn(obj, key) 
 /** The number, or null for anything that is not a finite number. */
 export const finite = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
+/** The text is already clean. Only a surrogate left by the cut can now match HIDDEN. */
+const cut = (text, max) => text.slice(0, max).replace(HIDDEN, "");
+
 /**
  * A value from a view as an issue's params show it: a text as it is, anything else as JSON, at most
  * 100 characters (an issue quotes user input; it must stay short).
@@ -50,7 +53,7 @@ export function shown(value) {
     // the value goes into an issue a UI shows: no controls, invisible or direction characters; the
     // invisible ones go first, so a run of controls around them is one space
     const clean = text.slice(0, 400).replace(HIDDEN_ALL, "").replace(SPACED, " ");
-    return clean.length > 100 ? `${clean.slice(0, 99)}…` : clean;
+    return clean.length > 100 ? `${cut(clean, 99)}…` : clean;
 }
 
 /** "#abc" or "#aabbcc" -> "aabbcc" */
@@ -270,7 +273,7 @@ export function plainText(value, max, { id = false } = {}) {
     if (text.length <= max) {
         return text;
     }
-    return id ? text.slice(0, max) : `${text.slice(0, max - 1).trimEnd()}…`;
+    return id ? cut(text, max) : `${cut(text, max - 1).trimEnd()}…`;
 }
 
 /** Lets the event loop run (a UI paints, an abort arrives) during a long read. */
