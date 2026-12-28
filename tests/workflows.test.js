@@ -47,6 +47,8 @@ test("the Playwright container image matches @playwright/test in package-lock.js
     }
 });
 
+const REPOSITORY_CHECKS = 'node scripts/test-run.js node --test "tests/*.test.js"';
+
 // a process killed without its exit event, or a child that makes directories outside the run's id,
 // leaves directories that test-run.js does not count: CI compares all pivotkit-* names around the
 // tests (#526)
@@ -54,10 +56,11 @@ test("CI's test job fails when the tests leave any pivotkit-* directory in the t
     const steps = jobOf("ci.yml", "test").steps;
     const save = stepRunning(steps, "node scripts/temp-dirs.js save ");
     const tests = stepRunning(steps, "npm run coverage");
-    const repository = stepRunning(steps, 'node scripts/test-run.js node --test "tests/*.test.js"');
+    const repository = stepRunning(steps, REPOSITORY_CHECKS);
     const check = stepRunning(steps, "node scripts/temp-dirs.js check ");
-    assert.ok(save !== -1 && tests !== -1 && save < tests, "the names are saved before the tests");
-    assert.ok(repository !== -1 && check > repository, "they are compared after the repository checks");
+    assert.ok(save !== -1 && save < repository, "the names are saved before the repository checks");
+    assert.ok(repository < tests, "the repository checks run before coverage");
+    assert.ok(tests < check, "the names are compared after coverage");
 });
 
 // one step per growth guard, so a failing guard names itself in the run's step list
@@ -82,21 +85,30 @@ test("CI's test job and the release build verify the registry signatures right a
 
 // the size steps run on the Node release its size check names (zlibNote): that release's bundled
 // zlib gives the numbers CI checks against the budgets. The job's Node of that line is the newest
-// one, so a setup-node step before the size steps installs the release (#1010)
-test("CI measures the web component's size on the Node release pivotkit-element's build.js names", async () => {
+// one, so setup-node installs that release (#1010), then restores the matrix's Node for the tests (#1565)
+test("CI builds before the quick checks, measures both sizes on SIZE_NODE and tests on the matrix's Node", async () => {
     const { SIZE_NODE } = await import("../packages/pivotkit-element/build.js");
     const [major] = SIZE_NODE.split(".");
-    const job = jobOf("ci.yml", "test");
-    const at = stepRunning(job.steps, "npm run size -w pivotkit-element");
-    assert.ok(at !== -1, "no step runs npm run size -w pivotkit-element");
-    const step = job.steps[at];
-    assert.deepEqual(commandsOf(step), ["npm run size -w pivotkit-element"]);
-    assert.equal(step.if, `matrix.node == '${major}'`);
-    assert.ok(job.strategy.matrix.node.includes(major), `the test job's Node matrix has no ${major}`);
-    const setups = job.steps.slice(0, at).filter((s) => String(s.uses ?? "").startsWith("actions/setup-node@"));
-    const last = setups.at(-1);
-    assert.equal(String(last?.with?.["node-version"]), SIZE_NODE, "the last setup-node step before the size step installs SIZE_NODE");
-    assert.equal(last.if, step.if);
+    const { steps, strategy } = jobOf("ci.yml", "test");
+    const setupBefore = (at) => steps.slice(0, at).findLast((s) => s.uses?.startsWith("actions/setup-node@"));
+    const build = stepRunning(steps, "npm run build -w pivotkit-react");
+    const repository = stepRunning(steps, REPOSITORY_CHECKS);
+    assert.ok(build !== -1, "the playground's text tests import pivotkit-react/labels from dist/");
+    assert.equal(steps[build].if, undefined, "every Node needs the build");
+    assert.ok(strategy.matrix.node.includes(major), `the test job's Node matrix has no ${major}`);
+    const condition = `matrix.node == '${major}'`;
+    for (const command of ["npm run size -w pivotkit-element", "npm run size -w pivotkit-xlsx"]) {
+        const at = stepRunning(steps, command);
+        assert.ok(build < at && at < repository, `${command} runs between the build and the repository checks`);
+        assert.deepEqual(commandsOf(steps[at]), [command]);
+        assert.equal(steps[at].if, condition);
+        assert.equal(setupBefore(at)?.with?.["node-version"], SIZE_NODE, command);
+        assert.equal(setupBefore(at).if, condition);
+    }
+    const restored = setupBefore(repository);
+    assert.equal(restored?.with?.["node-version"], "${{ matrix.node }}");
+    assert.equal(restored.if, condition);
+    assert.equal(setupBefore(stepRunning(steps, "npm run coverage")), restored);
 });
 
 // a value that starts with "-" is read as an option: node -e ends the step with "bad option" (#660),
@@ -231,9 +243,11 @@ test("the browser jobs cover every engine and every shard on React 18 and 19", a
         assert.equal(weights.length, targets.filter((t) => t.browser === browser).length, `${browser}: one weight per shard`);
         assert.ok(weights.every((w) => w > 0), `${browser}: no shard without tests`);
     }
+    // Both jobs share these steps. A slow container start must leave the tests their own limit.
+    assert.equal(step["timeout-minutes"], 15, "each Playwright shard has its own 15 minutes");
     for (const job of [chromium, others]) {
         const minutes = job["timeout-minutes"];
-        assert.ok(minutes > 0 && minutes <= 15, `browser job timeout ${minutes} minutes`);
+        assert.equal(minutes, 30, "the job allows another 15 minutes for the container, build and uploads");
     }
 });
 
@@ -514,6 +528,32 @@ test("the release workflow holds the OIDC token only behind the npm environment,
     assert.deepEqual(Object.keys(release.on.push), ["tags"], "release.yml runs on a push of something other than tags");
 });
 
+// The waits, token masking and hardening flags belong to the same helper on both runners (#1518).
+// tests/image-helpers.test.js runs the helper with a stand-in for Docker.
+test("the image test uses the helpers in each step, keeping the different ways of starting the image", () => {
+    const steps = jobOf("image.yml", "test").steps;
+    const source = ". ./docker/image-test.sh";
+    const check = (name, ...calls) => {
+        const lines = commandsOf(steps.find((s) => s.name === name));
+        let at = lines.indexOf(source);
+        assert.ok(at >= 0, `${name} must load ${source}`);
+        for (const call of calls) {
+            at = lines.findIndex((line, i) => i > at && line.includes(call));
+            assert.ok(at >= 0, `${name} is missing or out of order: ${call}`);
+        }
+    };
+    check("First start without any configuration", "run_hardened pk ", "wait_healthy pk", "read_masked token show_admin pk", "docker restart pk", "wait_healthy pk", 'run_read_only "$n"', "wait_healthy r1", "wait_healthy r2", "read_masked raced show_admin r1");
+    check("What a start refuses", "run_read_only pk-ro-out ", "wait_started pk-ro-out", "docker run -d --name pk-layer pivotkit:test", "wait_started pk-layer");
+    check("The viewer page with pivotkit-element's files", "run_hardened pk-viewer ", "before_check 1 viewer_ready", "viewer_ready ||");
+    check("The documentation under /docs", "run_read_only pivotkit --network pk-docs", "before_check 1 started pivotkit", '"docs":"served"', "run_read_only pk-named ", "before_check 1 started pk-named", '"docs":"off"');
+    check("Run it as an operator would, with tokens of your own", "run_hardened pivotkit ", "before_check 2 healthy pivotkit", "docker logs pivotkit", "healthy pivotkit", "read_masked token cat", "read_masked export_token cat");
+    check("The Compose example", 'cd "$work"', "read_masked token docker compose exec -T pivotkit pivotkit-server token show admin");
+    check("Without a network", "run_hardened pk-offline --network none", "before_check 1 started pk-offline", "started pk-offline ||", "read_masked token show_admin pk-offline");
+    for (const step of steps) {
+        for (const line of commandsOf(step)) assert.doesNotMatch(line, /seq 1 30|::add-mask::|--security-opt no-new-privileges/, step.name);
+    }
+});
+
 // The image reaches ghcr only through the job that waits for a maintainer's approval in the "ghcr"
 // environment
 test("the image workflow pushes only behind the ghcr environment", () => {
@@ -680,7 +720,9 @@ test("the image's docs stage pins the brand commit docs.yml builds the site with
     const site = uses.map((u) => /^eizedev\/brand\/docs-site@([0-9a-f]{40})$/.exec(u)?.[1]).filter(Boolean);
     assert.equal(site.length, 1, "docs.yml builds the site with eizedev/brand/docs-site once, pinned by commit");
     const dockerfile = readFileSync(new URL("docker/Dockerfile", root), "utf8");
-    const pinned = /^ARG BRAND_COMMIT=([0-9a-f]{40})$/m.exec(dockerfile);
+    const docs = dockerfile.split(/^FROM /m).find((stage) => / AS docs$/m.test(stage));
+    assert.ok(docs, "the image builds the site in the docs stage");
+    const pinned = /^ARG BRAND_COMMIT=([0-9a-f]{40})$/m.exec(docs);
     assert.ok(pinned, "the Dockerfile's docs stage pins BRAND_COMMIT by its full commit");
     // Dependabot raises the docs.yml pin only: the message is the whole change it leaves to do
     const files = ["requirements.txt", "site.css", "image-zoom.js", "partials/copyright.html"];
@@ -688,9 +730,15 @@ test("the image's docs stage pins the brand commit docs.yml builds the site with
     assert.equal(
         pinned[1],
         site[0],
-        `docs.yml builds the public site from eizedev/brand ${site[0]}, the image's docs stage from ${pinned[1]}. In docker/Dockerfile, set ARG BRAND_COMMIT=${site[0]} and the --checksum=sha256:... of its ADD lines to the output of: ${files.map((file) => `curl -fsSL ${fetched(file)} | sha256sum`).join(", ")}`
+        `docs.yml builds the public site from eizedev/brand ${site[0]}, the image's docs stage from ${pinned[1]}. In docker/Dockerfile, set ARG BRAND_COMMIT=${site[0]} and the SHA-256 values of its fetch lines to the output of: ${files.map((file) => `curl -fsSL ${fetched(file)} | sha256sum`).join(", ")}`
     );
-    for (const file of files) {
-        assert.match(dockerfile, new RegExp(`^ADD --checksum=sha256:[0-9a-f]{64} https://raw\\.githubusercontent\\.com/eizedev/brand/\\$\\{BRAND_COMMIT\\}/docs-site/${file.replace(".", "\\.")} `, "m"), `the docs stage fetches ${file} with its checksum`);
-    }
+    const fetches = /^RUN <<'BRAND'\n([\s\S]*?)^BRAND$/m.exec(docs);
+    assert.ok(fetches, "the docs stage checks the downloads before installing Zensical");
+    assert.ok(fetches.index < docs.indexOf("pip install"));
+    const script = fetches[1];
+    assert.ok(script.includes('https://raw.githubusercontent.com/eizedev/brand/${BRAND_COMMIT}/docs-site/$1'));
+    assert.match(script, /^set -eu$/m);
+    assert.match(script, /curl --fail --retry 2 .* --output "\$1"/);
+    assert.ok(script.includes(`printf '%s  %s\\n' "$2" "$1" | sha256sum --check --strict -`));
+    assert.deepEqual([...script.matchAll(/^fetch (\S+) [0-9a-f]{64}$/gm)].map((m) => m[1]), files);
 });

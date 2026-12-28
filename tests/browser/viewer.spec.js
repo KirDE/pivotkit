@@ -17,7 +17,7 @@ import { SignJWT } from "jose";
 import { serve } from "pivotkit-server";
 import { encodeViewLink } from "pivotkit-core/link";
 import { localIssuer } from "../../packages/pivotkit-server/test/auth/local-issuer.js";
-import { animationsSettled, expect, test, textOf, toolbar, watchConsole } from "./fixtures.js";
+import { TEXTS, animationsSettled, expect, test, textOf, toolbar, watchConsole } from "./fixtures.js";
 import { HELP_TOPICS } from "../../packages/pivotkit-react/src/help-topics.js";
 import { measure, rgb } from "./report-contrast.js";
 import { removeTempDirs, tempDir } from "../temp-dir.js";
@@ -251,6 +251,40 @@ test("a later link in the same tab opens with its own view or the source's defau
         await open(`${link.pathname}${link.search}`);
         await expect(empty).toBeVisible();
         await expect(report.getByTestId("pivot-table")).toHaveCount(0);
+    } finally {
+        await viewer.close();
+    }
+});
+
+test("Back from another live link in the same tab signs in again and shows the first link's view (#1079)", async ({ page }) => {
+    const viewer = await viewerServer();
+    try {
+        const first = `${viewer.server.url}/live/sales${FRAGMENT}`;
+        const report = page.locator("pivot-report");
+        const table = report.getByTestId("pivot-table");
+        const zones = report.getByTestId("zones-sub");
+        await page.goto(first);
+        await expect(table).toContainText("North");
+        await expect(zones).toContainText(`${TEXTS.zones.rows}: Region`);
+        await report.getByTestId("swap").click();
+        await expect(zones).toContainText(`${TEXTS.zones.cols}: Region`);
+        // A different query opens a new document even though both links use the same source.
+        await page.goto(`${viewer.server.url}/live/sales?other=1#pivot=${encodeViewLink({ ...VIEW, rows: ["Customer"] })}`);
+        await expect(table).toContainText("acme");
+        await expect(zones).toContainText(`${TEXTS.zones.rows}: Customer`);
+        // In all three Playwright engines Back loads the first link anew. A cached page would
+        // still have Region in the columns and make no sign-in request.
+        let signIns = 0;
+        page.on("request", (r) => {
+            if (new URL(r.url()).pathname === "/live/_/sign-in") {
+                signIns++;
+            }
+        });
+        await page.goBack();
+        await expect(table).toContainText("North");
+        await expect(page).toHaveURL(first);
+        await expect(zones).toContainText(`${TEXTS.zones.rows}: Region`);
+        expect(signIns).toBe(1);
     } finally {
         await viewer.close();
     }
