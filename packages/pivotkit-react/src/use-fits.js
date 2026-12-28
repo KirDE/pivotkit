@@ -2,11 +2,12 @@
  * Whether a line of text fits its box whole: the zones' folded summary shows its list of fields where
  * it fits, else a count (zones.jsx). The text's own width is measured while it shows whole, before the
  * first paint and whenever it changes (a font that loads); a resize of the box compares that width
- * with the width the box has now. use-tabs-fit.js measures the tabs' long form the same way.
+ * with the width the box has now.
  */
 
 import { useRef, useState } from "react";
 import { useIsoLayoutEffect } from "./iso.js";
+import { observeFit } from "./observe-fit.js";
 
 /**
  * @param {React.RefObject<HTMLElement | null>} box  the line: one line high, as wide as its place
@@ -30,25 +31,13 @@ export function useFits(box, text, key) {
         if (fits && !text.current) {
             need.current = 0;
         }
-        const check = () => {
+        return observeFit(el, [text.current], (room) => {
             if (text.current) {
                 need.current = text.current.getBoundingClientRect().width;
             }
-            // both widths from their boxes, so they scale alike under a host's transform; half a
-            // pixel for rounding
-            const now = need.current <= el.getBoundingClientRect().width + 0.5;
+            const now = need.current <= room;
             setState((old) => (old.key === key && old.fits === now ? old : { key, fits: now }));
-        };
-        check();
-        if (typeof ResizeObserver !== "function") {
-            return undefined;
-        }
-        const ro = new ResizeObserver(check);
-        ro.observe(el);
-        if (text.current) {
-            ro.observe(text.current);
-        }
-        return () => ro.disconnect();
+        });
     }, [key, fits]);
     return fits;
 }

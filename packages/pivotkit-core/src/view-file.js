@@ -192,8 +192,14 @@ export function viewFileFields(view) {
 
 /** The schema fields of an Encoded (or of anything with schema.fields), by lower-case name. */
 export function fieldsOf(data) {
-    const fields = data && data.schema && Array.isArray(data.schema.fields) ? data.schema.fields : [];
-    return new Map(fields.filter((f) => f && typeof f.name === "string").map((f) => [f.name.toLowerCase(), f]));
+    const fields = data?.schema?.fields;
+    const known = new Map();
+    for (const f of Array.isArray(fields) ? fields : []) {
+        if (typeof f?.name === "string") {
+            known.set(f.name.toLowerCase(), f);
+        }
+    }
+    return known;
 }
 
 /**
@@ -321,6 +327,10 @@ export function fromViewFile(input, options = {}) {
         return fail("notView", "not a JSON object");
     }
     const issue = (path, message) => read.issues.push({ path, message });
+    // Check types while reading the source, before its names lose control characters.
+    const known = fieldsOf(options.data);
+    /** @type {ViewFileCompatibility["changed"]} */
+    const changed = [];
     let view;
     if (get(doc, "format") === VIEW_FILE_FORMAT) {
         read.envelope = true;
@@ -348,7 +358,7 @@ export function fromViewFile(input, options = {}) {
         if (isPlainObject(generator) && typeof get(generator, "name") === "string") {
             read.generator = { name: textOrEmpty(get(generator, "name"), VIEW_FILE_LIMITS.name), version: textOrEmpty(get(generator, "version"), VIEW_FILE_LIMITS.name) };
         }
-        read.source = readSource(get(doc, "source"), issue, resolveLimits(options));
+        read.source = readSource(get(doc, "source"), issue, resolveLimits(options), known, changed);
     } else {
         // a bare view, or a template { name, view }
         const inner = get(doc, "view");
@@ -369,7 +379,7 @@ export function fromViewFile(input, options = {}) {
     // a view file leaves the newer chart keys out at their defaults: its view gets them back; a bare view stays as given
     read.view = /** @type {Record<string, unknown>} */ (read.envelope ? newerChartKeys(view, true) : view);
     if (options.data) {
-        read.compatible = compatibility(read, options.data, options.sourceId);
+        read.compatible = compatibility(read, known, options.sourceId, changed);
     }
     return read;
 }
@@ -409,7 +419,7 @@ export function paramsOf(raw, limits, issue) {
 }
 
 /** The source of an envelope: id, name, fields and params as plain text, the rest left out with an issue. */
-function readSource(raw, issue, limits) {
+function readSource(raw, issue, limits, known, changed) {
     if (raw === undefined) {
         return null;
     }
@@ -441,15 +451,24 @@ function readSource(raw, issue, limits) {
             }
             source.fields = [];
             fields.slice(0, VIEW_FILE_LIMITS.fields).forEach((f, i) => {
-                const fieldName = textOrEmpty(get(f, "name"), VIEW_FILE_LIMITS.name);
-                const type = get(f, "type");
+                const key = get(f, "name");
+                const fieldName = textOrEmpty(key, VIEW_FILE_LIMITS.name);
                 if (!fieldName) {
                     issue(`source.fields[${i}]`, "no name");
-                } else if (!FIELD_TYPES.includes(type)) {
+                    return;
+                }
+                let type = get(f, "type");
+                if (!FIELD_TYPES.includes(type)) {
                     issue(`source.fields[${i}].type`, `unknown type ${JSON.stringify(type)}`);
-                    source.fields?.push({ name: fieldName, type: "string" });
-                } else {
-                    source.fields?.push({ name: fieldName, type });
+                    type = "string";
+                }
+                const entry = { name: fieldName, type };
+                source.fields?.push(entry);
+                // Match the name as saved. The plain text for display can name a different field
+                // (a line break becomes a space). Never look up a truncated prefix.
+                const column = key.length <= VIEW_FILE_LIMITS.name && known.get(key.toLowerCase());
+                if (column && column.type !== type) {
+                    changed.push({ ...entry, dataType: String(column.type) });
                 }
             });
         }
@@ -461,14 +480,9 @@ function readSource(raw, issue, limits) {
  * How a read view fits the data: the same source, its fields there with their types.
  * @returns {ViewFileCompatibility}
  */
-function compatibility(read, data, sourceId) {
-    const known = fieldsOf(data);
-    const listed = read.source?.fields;
+function compatibility(read, known, sourceId, changed) {
     const needs = viewFileFields(read.view);
     const missing = needs.filter((n) => !known.has(n.toLowerCase()));
-    const changed = (listed ?? [])
-        .filter((f) => known.has(f.name.toLowerCase()) && known.get(f.name.toLowerCase()).type !== f.type)
-        .map((f) => ({ name: f.name, type: f.type, dataType: String(known.get(f.name.toLowerCase()).type) }));
     const fileId = read.source?.id;
     /** @type {"same" | "other" | "unknown"} */
     const same = typeof sourceId === "string" && sourceId && fileId ? (fileId === sourceId ? "same" : "other") : "unknown";

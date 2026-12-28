@@ -127,6 +127,13 @@ test("fieldDefaultsFromSchema: bad input throws, hostile input is capped and nev
     assert.deepEqual(e.s.order.slice(0, 3), ["a", null, 2]);
 });
 
+test("fieldDefaultsFromSchema: long labels keep whole characters before the ellipsis (#904)", () => {
+    const prefix = "a".repeat(SCHEMA_CAPS.label - 3);
+    const fields = fd({ properties: { x: { title: prefix + " 😀!" }, y: { title: prefix + "😀ab" } } });
+    assert.equal(fields.x.label, prefix + "…");
+    assert.equal(fields.y.label, prefix + "😀…");
+});
+
 test("fieldDefaultsFromSchema: a $ref is read once; what cannot be read is an issue, never a silent cut", () => {
     // 1,000 fields that all use the same shared parts: every field is read
     // (about 50 schema objects per field without reuse: 50,000, over SCHEMA_CAPS.steps)
