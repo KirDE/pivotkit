@@ -4,13 +4,14 @@
  * button runs. The notices (the result is cut or empty) come first, from notices.js, which the first
  * load has. The tips follow: at most TIP_LIMIT at a time, the most important first, each can be
  * dismissed, and a host can allow some or none (the `tips` prop). A new tip is one row here, its id in
- * tip-state.js, its text in every language and, for a button, its action in use-tips.js (tipStep).
+ * tip-state.js, its text in every language and, for a button, a view change in tipStep below.
  */
 
 import { CATALOG, stacksToPercent, suggestDateUnit, valueAddsUp } from "pivotkit-core";
 import { CHART_TYPES, MANY_SERIES, SLICE_TYPES, chartPlan } from "./chart-types.js";
+import { groupingName } from "./names.js";
 import { NOTICES, activeEntries, chart, fieldName, seriesOf } from "./notices.js";
-import { ownOrderOf, shownSort, sourceOf } from "./view-ops.js";
+import { groupField, ownOrderOf, setChart, setTotal, shownSort, sourceOf, swapAxes } from "./view-ops.js";
 
 export { TIP_LIMIT, tipActionText, tipContext, tipText } from "./notices.js";
 
@@ -226,3 +227,24 @@ export const TIPS = Object.freeze([
  * @param {Parameters<typeof activeEntries>[2]} options
  */
 export const activeTips = (ctx, options) => activeEntries(TIPS, ctx, options);
+
+/**
+ * The change of view a tip offers and the step's note. Opening Views stays in use-tips.js.
+ * @returns {[object, import("./use-steps.js").StepNote] | null}
+ */
+export function tipStep(action, view, params, { nameOf, labels }) {
+    switch (action) {
+        case "swap":
+            return [swapAxes(view), { step: "swap" }];
+        case "groupDate":
+            return [groupField(view, params.source, params.unit, { name: groupingName(nameOf(params.source), params.unit, labels) }).view, { step: "group", field: nameOf(params.source) }];
+        case "bars":
+            return [setChart(view, "bar"), { step: "chart", type: "bar" }];
+        case "auto":
+            return [setChart(view, "auto"), { step: "chart", type: "auto" }];
+        case "colSubtotalsOff":
+            return [setTotal(view, "colSubtotals", false), { step: "totals" }];
+        default:
+            return null;
+    }
+}

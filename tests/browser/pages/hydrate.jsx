@@ -7,7 +7,9 @@ import { renderToString } from "react-dom/server.browser";
 import { PivotReport } from "pivotkit-react";
 import { DATASETS } from "../../../examples/playground/src/data.js";
 
-const report = <PivotReport data={DATASETS.sales.make(500)} dataKey="sales-500" defaultView={DATASETS.sales.presets[0].view} storageKey="hydrate" height={600} />;
+const query = new URLSearchParams(location.search);
+const empty = query.has("empty");
+const report = <PivotReport data={DATASETS.sales.make(500)} dataKey="sales-500" defaultView={empty ? undefined : DATASETS.sales.presets[0].view} allowImport={empty} locale={query.get("lang") ?? "en-US"} storageKey="hydrate" height={600} />;
 const container = document.getElementById("app");
 // as on a server: no storage while the HTML is made, then the browser's again
 const own = Object.getOwnPropertyDescriptor(window, "localStorage");

@@ -52,6 +52,7 @@ import { Skeleton } from "./skeleton.jsx";
 import { Toasts, useToasts } from "./toasts.jsx";
 import { FormNameContext, activeIn, useFormPrefix } from "./dom.js";
 import { ReportToolbar } from "./report-toolbar.jsx";
+import { stableKey } from "./prop-key.js";
 import { useChartState } from "./use-chart-state.js";
 import { useDismissed } from "./use-dismissed.js";
 import { useDrawer } from "./use-drawer.js";
@@ -263,7 +264,7 @@ function useTipsTable() {
  */
 function WaitingReport({ locale = "en-US", labels: customLabels, theme = "auto", height = 640, className, label, view, defaultView, zones, loadingIndicator, silent = false, slow = null, failed = null }) {
     const root = useRef(/** @type {HTMLDivElement | null} */ (null));
-    const labelsKey = JSON.stringify(customLabels ?? null);
+    const labelsKey = stableKey(customLabels);
     const labels = useMemo(() => resolveLabels(locale, JSON.parse(labelsKey)), [locale, labelsKey]);
     const themeName = useResolvedTheme(theme, root);
     const { size, short } = useSizeClass(root);
@@ -352,7 +353,7 @@ function Report(props) {
     const pivot = usePivotResult({ encoded, view, locale, limits, labels, size, empty, sourceError: data.source.error });
     const { shown } = pivot;
     const fields = useFields({ view, encoded, labels, info: host.info, fieldDefaults: props.fieldDefaults, orderOf: host.orderOf, locale, context: pivot.context });
-    const fold = useZoneFold({ zones: props.zones, short, empty });
+    const fold = useZoneFold({ zones: props.zones, short, size, grow: host.grow, empty });
     const activity = useActivity();
     const steps = useSteps({ history, labels, limits, locale, announce, moveData: imp.moveData, newStep: data.newStep, onChange: activity.countChange, onAdded: fold.keepOpen, dataSteps: data.steps });
     const { commit } = steps;
@@ -392,7 +393,7 @@ function Report(props) {
             className={`pk-root${className ? ` ${className}` : ""}`}
             data-pk-theme={themeName}
             data-pk-size={size}
-            data-pk-layout={fold.folded ? "compact" : undefined}
+            {...fold.marks}
             data-pk-enlarged={big.enlarged ? "" : undefined}
             data-pk-fields={dismissed.railed ? "collapsed" : undefined}
             data-pk-fit={host.grow ? undefined : "contain"}

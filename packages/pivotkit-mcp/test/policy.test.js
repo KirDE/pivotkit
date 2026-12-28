@@ -147,7 +147,7 @@ test("a padded or differently cased field name is the same field for the policy:
 
 test("a cut chart and a limit say no count for a view over a summary field", () => {
     const dir = workspace({ "people.csv": PEOPLE });
-    return mcpSession({ sources: { people: { file: "data/people.csv", policy: { fields: { Dept: "show" } } } }, output: { dir: "out" }, limits: { groups: 20 }, baseDir: dir }, async (client) => {
+    return mcpSession({ sources: { people: { file: "data/people.csv", policy: { fields: { Dept: "show" } } } }, output: { dir: "out" }, limits: { groups: 20 }, baseDir: dir }, async (client, { log }) => {
         const chart = await call(client, "render_view", { source: "people", view: { rows: ["Dept"], values: [{ field: "Salary", agg: "sum" }], display: "chart" }, format: "svg" });
         assert.equal(chart.isError, false);
         const many = await call(client, "render_view", { source: "people", view: { rows: ["Name"] }, format: "csv" });
@@ -156,13 +156,15 @@ test("a cut chart and a limit say no count for a view over a summary field", () 
         const [message, id] = many.text.split(/ \(request id ([A-Za-z0-9_-]{11})\)$/);
         assert.match(id ?? "", /^[A-Za-z0-9_-]{11}$/, many.text);
         assert.doesNotMatch(message, /\d{2}/);
+        const line = log.find((l) => l.event === "call" && l.requestId === id);
+        assert.deepEqual([line?.limit, line?.value, line?.max], ["limits.groups", undefined, undefined]);
     });
 });
 
 test("an xlsx with too many columns says no count for a view over a summary field", () => {
     const rows = Array.from({ length: 16_500 }, (_, i) => `${i},${i < 3 ? "Ada" : "Bob"}`);
     const dir = workspace({ "wide.csv": `Id,Customer\n${rows.join("\n")}\n` });
-    return mcpSession({ sources: { wide: { file: "data/wide.csv" } }, output: { dir: "out" }, baseDir: dir }, async (client) => {
+    return mcpSession({ sources: { wide: { file: "data/wide.csv" } }, output: { dir: "out" }, baseDir: dir }, async (client, { log }) => {
         const guess = async (customer) => {
             const view = { cols: ["Id"], values: [{ agg: "count" }], filters: [{ field: "Customer", type: "in", items: [customer], not: true, blanks: "include" }] };
             const { text } = await call(client, "render_view", { source: "wide", view, format: "xlsx" });
@@ -172,6 +174,7 @@ test("an xlsx with too many columns says no count for a view over a summary fiel
         assert.equal(there, await guess("Eve"));
         assert.match(there, /^LIMIT_EXCEEDED: the report has too many columns for an Excel sheet/);
         assert.doesNotMatch(there, /\d/);
+        assert.deepEqual(log.filter((l) => l.event === "call").map((l) => l.limit), [undefined, undefined]);
     });
 });
 

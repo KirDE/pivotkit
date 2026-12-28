@@ -60,6 +60,9 @@ export function useToasts() {
     /** Stops the timers while the user reads or reaches a note; starts them again afterwards. */
     const pause = useCallback(
         (on, list) => {
+            if (paused.current === on) {
+                return;
+            }
             paused.current = on;
             for (const t of list) {
                 if (on) {
@@ -119,16 +122,28 @@ function Note({ toast: t, dismiss, closeLabel }) {
  */
 export function Toasts({ toasts, said, dismiss, pause, closeLabel }) {
     const hold = () => pause(true, toasts);
-    const release = (e) => {
-        if (!e || !e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget))) {
+    // A note can appear under a still pointer after a click. Only moving over it holds it again.
+    const release = (/** @type {React.SyntheticEvent<HTMLElement>} */ e, other) => {
+        if (!e.currentTarget.matches(other)) {
             pause(false, toasts);
         }
     };
+    const close = (id) => {
+        // The pointer can stay over the button as it goes. Resume before Undo adds its note.
+        pause(false, toasts);
+        dismiss(id);
+    };
     return (
         <>
-            <div className="pk-toasts" onMouseEnter={hold} onMouseLeave={() => release(null)} onFocus={hold} onBlur={release}>
+            <div
+                className="pk-toasts"
+                onMouseMove={hold}
+                onMouseLeave={(e) => release(e, ":focus-within")}
+                onFocus={hold}
+                onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || release(e, ":hover")}
+            >
                 {toasts.map((t) => (
-                    <Note key={t.id} toast={t} dismiss={dismiss} closeLabel={closeLabel} />
+                    <Note key={t.id} toast={t} dismiss={close} closeLabel={closeLabel} />
                 ))}
             </div>
             <span className="pk-sr" role="status" aria-atomic="true" data-testid="toast-status">

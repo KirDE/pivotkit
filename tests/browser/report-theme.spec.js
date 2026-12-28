@@ -57,6 +57,29 @@ for (const [templateName, { template, own, ownDark = {}, theme }] of Object.entr
     }
 }
 
+test("the HTML report follows the host's spacing scale on screen and on paper (#1447)", async ({ page }) => {
+    const { view, rows, options } = CASES.notes;
+    const tokens = { "--pk-space-1": "3px", "--pk-space-2": "5px", "--pk-space-3": "7px", "--pk-space-4": "9px", "--pk-space-6": "13px", "--pk-space-8": "17px", "--pk-space-12": "25px" };
+    const report = await render(view, rows, { format: "html", echarts, tokens, ...options });
+    await page.setContent(report.text);
+    for (const media of ["screen", "print"]) {
+        await page.emulateMedia({ colorScheme: "dark", media });
+        const paper = media === "print";
+        await expect(page.locator(".pk-report")).toHaveCSS("padding-top", paper ? "0px" : "25px");
+        await expect(page.locator(".pk-report h1")).toHaveCSS("margin-bottom", "5px");
+        await expect(page.locator(".pk-report-description")).toHaveCSS("margin-bottom", "13px");
+        await expect(page.locator(".pk-report-chart")).toHaveCSS("padding-top", paper ? "0px" : "9px");
+        await expect(page.locator(".pk-report-chart")).toHaveCSS("margin-bottom", "17px");
+        await expect(page.locator(".pk-table")).toHaveCSS("margin-top", "13px");
+        await expect(page.locator(".pk-table th").first()).toHaveCSS("padding-top", paper ? "3px" : "5px");
+        await expect(page.locator(".pk-table td").first()).toHaveCSS("padding-left", paper ? "7px" : "9px");
+        await expect(page.locator(".pk-report-note").first()).toHaveCSS("margin-top", "9px");
+        await expect(page.locator(".pk-report-details")).toHaveCSS("row-gap", "3px");
+        await expect(page.locator(".pk-report-details")).toHaveCSS("column-gap", "13px");
+        await expect(page.locator(".pk-report-details")).toHaveCSS("margin-top", "17px");
+    }
+});
+
 // a template's own colour for the notes wins over the report's, the note on the chart's card too: the
 // report's rule for that note only keeps the dark screen's muted grey off the light card
 test("a template's own .pk-report-note colour colours the note under a cut chart and under a cut table, on screen and on paper", async ({ page }) => {
