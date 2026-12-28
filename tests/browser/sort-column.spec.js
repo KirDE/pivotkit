@@ -35,6 +35,17 @@ test("a column's header sorts the rows by that column: largest first, smallest f
     expect(await rowNames(page)).toEqual(before);
 });
 
+test("the sort hint and announcement follow a column's new name after a language change", async ({ page }) => {
+    await page.goto("?data=weather&lang=en");
+    const head = page.locator(".pk-table thead");
+    await head.getByRole("button", { name: /^Oct\b/ }).click();
+    await page.getByTestId("pg-lang").selectOption("de");
+    const october = head.getByRole("button", { name: /^Okt\b/ });
+    await expect(october).toHaveAttribute("title", /\bOkt\b/);
+    await october.click();
+    await expect(page.getByTestId("sort-status")).toContainText("Okt");
+});
+
 test("the column field's name sorts the columns Z to A and back; every header shows the up-down mark at rest, the sorted one its arrow", async ({ page }) => {
     await page.goto(`?data=sales&lang=en&empty#pivot-playground=${encodeViewLink(VIEW)}`);
     await expect(page.locator(".pk-table")).toBeVisible();
