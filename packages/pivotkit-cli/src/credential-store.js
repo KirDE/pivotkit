@@ -51,11 +51,12 @@ export const accountOf = (resource) => createHash("sha256").update(resource, "ut
 
 /**
  * Runs a tool with the secret on stdin (`missing`: the tool is not installed). Tests replace `run`,
- * `platform` and the lock's waits.
- * @type {{ platform: NodeJS.Platform, lockWaitMs: number, lockStaleMs: number, lockBeatMs: number, lockPollMs: number, run(command: string, args: string[], input: string): Promise<{ code: number | null, stdout: string, missing?: boolean }> }}
+ * `platform`, lock creation and the lock's waits.
+ * @type {{ platform: NodeJS.Platform, openLock(path: string): Promise<import("node:fs/promises").FileHandle>, lockWaitMs: number, lockStaleMs: number, lockBeatMs: number, lockPollMs: number, run(command: string, args: string[], input: string): Promise<{ code: number | null, stdout: string, missing?: boolean }> }}
  */
 export const storeMeans = {
     platform: process.platform,
+    openLock: (path) => open(path, "wx", 0o600),
     // a holder may wait TOOL_MS for an unlock dialog and a request's time limit; a waiting run waits as long
     lockWaitMs: 150_000,
     lockStaleMs: 180_000,
@@ -247,6 +248,27 @@ export const fileStoreText = () => (storeMeans.platform === "win32" ? "a file in
 /** Whether the lock file at `path` still holds this run's id. */
 const ownsLock = (path, id) => readFile(path, "utf8").then((text) => text === id, () => false);
 
+/** Creates the lock with this run's id. Returns null on success, or the reason to wait. */
+async function createLock(path, id) {
+    let handle;
+    try {
+        handle = await storeMeans.openLock(path);
+    } catch (e) {
+        const code = /** @type {NodeJS.ErrnoException} */ (e).code;
+        // Windows can return EPERM while another run is still deleting the lock (#1532).
+        if (code === "EEXIST" || (code === "EPERM" && storeMeans.platform === "win32")) {
+            return code;
+        }
+        throw e;
+    }
+    try {
+        await handle.writeFile(id);
+    } finally {
+        await handle.close();
+    }
+    return null;
+}
+
 /** A takeover lock older than this is a crashed run's: a takeover takes milliseconds. */
 const guardStaleMs = () => Math.min(GUARD_STALE_MS, storeMeans.lockStaleMs);
 const GUARD_STALE_MS = 10_000;
@@ -395,10 +417,8 @@ export function credentialStore(env) {
         const id = randomBytes(16).toString("hex");
         const start = Date.now();
         for (;;) {
-            try {
-                const handle = await open(path, "wx", 0o600);
-                await handle.writeFile(id);
-                await handle.close();
+            const reason = await createLock(path, id);
+            if (!reason) {
                 // a takeover runs: it may have read the lock before this one as stale and remove
                 // this one, so this run backs off and tries again
                 if (!(await lstat(guardOf(path)).then(() => true, () => false))) {
@@ -408,18 +428,21 @@ export function credentialStore(env) {
                     await unlink(path).catch(() => undefined);
                 }
                 await clearCrashedGuard(path);
-            } catch (e) {
-                if (/** @type {any} */ (e)?.code !== "EEXIST") {
-                    throw e;
-                }
             }
-            const age = await stat(path).then((info) => Date.now() - info.mtimeMs, () => 0);
+            // A pending deletion or a permission error gives us no lock to take over.
+            const denied = reason === "EPERM";
+            const age = denied ? null : await ageOf(path);
+            const stale = age !== null && age > storeMeans.lockStaleMs;
             // a takeover that removed the lock tries again at once; one that did not waits as any run
-            if (age > storeMeans.lockStaleMs && (await takeOver(path))) {
+            if (stale && (await takeOver(path))) {
                 continue;
             }
             if (Date.now() - start > storeMeans.lockWaitMs) {
-                throw new CliError("io", "LOCKED", `another pivotkit token run has held ${path} for ${Math.round(storeMeans.lockWaitMs / 1000)} s; it may wait for a keychain unlock dialog. Try again when it ends`);
+                const seconds = Math.round(storeMeans.lockWaitMs / 1000);
+                if (denied) {
+                    throw new CliError("io", "EPERM", `could not create the sign-in lock after ${seconds} s (EPERM). Check write access to ${locks}`);
+                }
+                throw new CliError("io", "LOCKED", `another pivotkit token run has held ${path} for ${seconds} s; it may wait for a keychain unlock dialog. Try again when it ends`);
             }
             // a ref'd timer: the wait keeps the process alive
             await new Promise((done) => setTimeout(done, storeMeans.lockPollMs));
