@@ -547,34 +547,34 @@ much they check:
 
 ## Bundle size
 
-The table shows what a page loads. It was measured on 2026-12-23 with `npm run size -w pivotkit-element`
-on Node 24.22.1, esbuild 0.28.2 and gzip level 9 per file. CI measures on `SIZE_NODE` in `build.js`. Sizes
-add up per group. They are approximate and change with every dependency update.
+From a checkout of the [repository](https://github.com/eizedev/pivotkit), run
+`npm run size -w pivotkit-element` after `npm ci`. The command builds the element and prints
+the file count, size and gzip size of each group. It compresses each file separately at level 9.
 
-CI fails when a group is over `SIZE_BUDGET_KIB` in `build.js`:
+| Group | When it loads |
+| --- | --- |
+| `initial` | On opening the report in any language, including React, the table and their styles |
+| `lang` | Before the first render of a German report, for the German interface |
+| `tips` | Right after the first render, for the tips above the result |
+| `menus` | Right after the first render, for menu panels, their styles and English texts |
+| `texts` | With the menus of a German report, for their German texts |
+| `server` | Before the first read with `server-url` |
+| `unused` | When a view has unused parts to explain |
+| `drag` | On the first hover, press or focus on a draggable item |
+| `chart` | On the first chart, including ECharts |
+| `export` | On export or copy, starting when the Export menu or the drill-down opens |
+| `report` | For an HTML report, SVG or print, in addition to the chart group |
+| `link` | When copying or opening a shared link |
+| `import` | With `allow-import`, on first use of the Data menu, drop, paste or **Load data…** |
+| `help` | When opening the help, in addition to the menus |
+| `template` | Measured separately for print template styles, which the element never loads |
 
-- The first load's budget is a hard line: a feature that needs room there makes it by moving
-  something out of the first load.
-- The budgets of the groups loaded later leave a little room above what CI measures.
-- Another Node release, or one with the system's zlib (Homebrew's), measures other sizes. The command says so.
+The separate CSV and JSON worker, `dist/import-worker.js`, is outside these measurements.
 
-| Loaded | Files | Size | gzip |
-| --- | ---: | ---: | ---: |
-| First (`index.js` and its static imports: React, ReactDOM, pivotkit-react, pivotkit-core, the styles the first render uses) | 17 | 522 KiB | 174.3 KiB |
-| Before the first render of a German report only (the German texts of the first render) | 1 | 19 KiB | 6.4 KiB |
-| Right after the first render (the tips' table) | 1 | 4 KiB | 1.6 KiB |
-| On the first pointer over, press on or focus of a field, chip or header (drag and drop's library, @dnd-kit) | 1 | 99 KiB | 33 KiB |
-| On the first chart (ECharts with bar, line, pie (also the donut), heatmap, treemap, the components they use, the title, the zoom slider, the reference lines' markLine and the high and low points' markPoint among them, the canvas renderer, pivotkit-core's ECharts option and the layout of the chart's labels) | 4 | 767 KiB | 264.9 KiB |
-| On the first export or copy (pivotkit-core's export, and fflate as a chunk it shares with the link; the Export menu and the drill-down's start loading it when they open) | 4 | 34 KiB | 14.8 KiB |
-| On the first HTML report, chart as SVG or print, and when Print is pointed at or focused (pivotkit-report, ECharts' SVG renderer and pivotkit-core's view description, beyond the chart group) | 3 | 82 KiB | 32.4 KiB |
-| On the first shared link, Copy link or loaded link (pivotkit-core's link with fflate) | 2 | 15 KiB | 7.4 KiB |
-| Right after the first render (the menus' panels with their levels, the Filter level with its summary, quick choices, items and rules, the Export menu, the drill-down's panel and its table, sharing's copy, download and load, the English texts and the style rules only they use) | 5 | 206 KiB | 66.9 KiB |
-| With the menus, for a German report only (the menus' German texts) | 1 | 28 KiB | 9.6 KiB |
-| When a view has unused parts (their plain words: English, and German for a German report) | 2 | 18 KiB | 6.2 KiB |
-| With `allow-import`, on the first use of the Data menu, a drop, a paste or the empty report's Load data… (the import UI with its English and German texts, pivotkit-core's readers) | 6 | 68 KiB | 27 KiB |
-| With `allow-import`, the worker of a CSV or JSON file (`dist/import-worker.js`, one file; measured on a local build, as CI does not print it) | 1 | 32 KiB | 12.7 KiB |
-| With `server-url`, before the first read (the rows' state, the network code, the states with their English and German texts) | 1 | 25 KiB | 8.4 KiB |
-| Total of the first load and the two groups right after the first render | 23 | 732 KiB | 242.8 KiB |
+CI checks each group's gzip size against `SIZE_BUDGET_KIB` in
+[`build.js`](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-element/build.js).
+To reproduce its figures, use the official Node build named by `SIZE_NODE` there. Another Node or
+zlib release can give different sizes.
 
 A page that copies `dist/` by hand deploys all of it, `dist/chunks/` included:
 
