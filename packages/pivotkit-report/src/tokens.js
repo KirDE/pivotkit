@@ -192,7 +192,7 @@ export function tokenStyle(tokens) {
 /**
  * The host's tokens that may go into CSS: --pk-* names (and font-family) with plain values that call
  * no function but SAFE_FUNCTIONS; others are left out.
- * @param {Record<string, string>} tokens
+ * @param {Record<string, string>} [tokens]
  */
 export function cleanTokens(tokens) {
     /** @type {Record<string, string>} */
