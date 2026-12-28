@@ -29,6 +29,45 @@ const MORE = Object.freeze(["next", "before"]);
 /** Whether a quick choice sits under More choices (next, before, rolling periods): More opens with it. */
 export const inMore = (quick) => MORE.includes(quick.id) || (COUNTED.includes(quick.id) && quick.calendar === false);
 
+/** The reference date and its hint. A loaded date before year one is valid but has no input value. */
+function AnchorDate({ ctx, anchor, applied, day, setDay, setAnchorTo }) {
+    const { labels, locale } = ctx;
+    const name = useFormName();
+    const dayHint = useId();
+    const dayIso = dateFromInput(day);
+    return (
+        <>
+            <input
+                type="date"
+                name={name}
+                value={day}
+                onChange={(e) => {
+                    setDay(e.target.value);
+                    const iso = dateFromInput(e.target.value);
+                    if (iso) {
+                        setAnchorTo(iso);
+                    }
+                }}
+                // left without a whole date: the one that applies comes back
+                onBlur={() => {
+                    if (!dayIso) {
+                        setDay(applied);
+                    }
+                }}
+                aria-label={labels.anchorDay}
+                aria-invalid={dayIso || !applied ? undefined : true}
+                aria-describedby={dayIso ? undefined : dayHint}
+                data-testid="quick-anchor-date"
+            />
+            {!dayIso ? (
+                <p className={applied ? "pk-hint pk-quick-missing" : "pk-hint"} id={dayHint} data-testid="quick-anchor-date-hint">
+                    {fill(applied ? labels.anchorDayIncomplete : labels.anchorDayHidden, { date: dayText(anchor, locale) })}
+                </p>
+            ) : null}
+        </>
+    );
+}
+
 /**
  * The quick choices of a date along the time line, each with the days it keeps, the data's share of
  * them and its rows: All; This [unit] (only the units whose current period has data; none: named in a
@@ -50,6 +89,7 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
     const units = fk.units;
     const weekStart = view.formatting?.weekStart;
     const latestDay = isoDay(span.max);
+    const withDate = (label, date) => fill(label, { date: dayText(date, locale) });
     // today, once per opening of the level (the choices and their shares are measured against it)
     const [now] = useState(() => Date.now());
     const todayIso = todayIn(timeZone, now);
@@ -304,7 +344,7 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
                     <div className="pk-quick-fix">
                         <button type="button" className="pk-btn pk-small-btn" onClick={() => setAnchorTo("latest")} data-testid={`quick-${d}-from-latest`}>
                             <Icon name="date" size={14} />
-                            <span className="pk-btn-text">{fill(labels.anchorUseLatest, { date: dayText(latestDay, locale) })}</span>
+                            <span className="pk-btn-text">{withDate(labels.anchorUseLatest, latestDay)}</span>
                         </button>
                     </div>
                 ) : null}
@@ -317,24 +357,22 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
     // year for a grouping by year or quarter) or when it is not today, else among More choices; placed
     // once, so it does not move while it is used
     const today = new Date(todayIso);
-    const periodStart = fk.months ? Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1) : Date.UTC(today.getUTCFullYear(), 0, 1);
+    const periodStart = Date.UTC(today.getUTCFullYear(), fk.months ? today.getUTCMonth() : 0, 1);
     const [anchorOutside] = useState(() => span.max < periodStart || anchor !== "today");
     const anchorKind = ["today", "latest", "first"].includes(anchor) ? anchor : "date";
     // the date field shows a day ("2025-06-30" of a loaded "2025-06-30T18:00:00", "10000-01-01" of
     // "+010000-01-01"; a year before 1 it cannot hold); one being typed stays in the field, the range
     // keeps the last whole date until a whole date is there
-    const [day, setDay] = useState(dateInputValue(anchorKind === "date" ? anchor : latestDay));
-    const dayIso = dateFromInput(day);
-    const dayWhole = dayIso !== null;
+    const applied = dateInputValue(anchorKind === "date" ? anchor : latestDay);
+    const [day, setDay] = useState(applied);
     // a date set elsewhere (Undo) shows in the field
     const [seenAnchor, setSeenAnchor] = useState(anchor);
     if (anchor !== seenAnchor) {
         setSeenAnchor(anchor);
         if (anchorKind === "date") {
-            setDay(dateInputValue(anchor));
+            setDay(applied);
         }
     }
-    const dayHint = `${anchorId}-hint`;
     const setAnchorTo = (a) => {
         setAnchorLocal(a);
         if (quick.filters.length) {
@@ -344,41 +382,13 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
     const anchorRow = (
         <div className="pk-quick-anchor">
             <label htmlFor={anchorId}>{labels.anchorLabel}</label>
-            <select id={anchorId} name={`${formName}-anchor`} value={anchorKind} onChange={(e) => setAnchorTo(e.target.value === "date" ? (dayIso ?? latestDay) : e.target.value)} data-testid="quick-anchor">
-                <option value="today">{fill(labels.anchorToday, { date: dayText(isoDay(today.getTime()), locale) })}</option>
-                <option value="latest">{fill(labels.anchorLatest, { date: dayText(latestDay, locale) })}</option>
-                <option value="first">{fill(labels.anchorFirst, { date: dayText(isoDay(span.min), locale) })}</option>
+            <select id={anchorId} name={`${formName}-anchor`} value={anchorKind} onChange={(e) => setAnchorTo(e.target.value === "date" ? (dateFromInput(day) ?? latestDay) : e.target.value)} data-testid="quick-anchor">
+                <option value="today">{withDate(labels.anchorToday, todayIso)}</option>
+                <option value="latest">{withDate(labels.anchorLatest, latestDay)}</option>
+                <option value="first">{withDate(labels.anchorFirst, isoDay(span.min))}</option>
                 <option value="date">{labels.anchorDate}</option>
             </select>
-            {anchorKind === "date" ? (
-                <input
-                    type="date"
-                    name={`${formName}-day`}
-                    value={day}
-                    onChange={(e) => {
-                        setDay(e.target.value);
-                        const iso = dateFromInput(e.target.value);
-                        if (iso) {
-                            setAnchorTo(iso);
-                        }
-                    }}
-                    // left without a whole date: the one that applies comes back
-                    onBlur={() => {
-                        if (!dayWhole) {
-                            setDay(dateInputValue(anchor));
-                        }
-                    }}
-                    aria-label={labels.anchorDay}
-                    aria-invalid={dayWhole ? undefined : true}
-                    aria-describedby={dayWhole ? undefined : dayHint}
-                    data-testid="quick-anchor-date"
-                />
-            ) : null}
-            {anchorKind === "date" && !dayWhole ? (
-                <p className="pk-hint pk-quick-missing" id={dayHint} data-testid="quick-anchor-date-hint">
-                    {fill(labels.anchorDayIncomplete, { date: dayText(anchor, locale) })}
-                </p>
-            ) : null}
+            {anchorKind === "date" ? <AnchorDate ctx={ctx} anchor={anchor} applied={applied} day={day} setDay={setDay} setAnchorTo={setAnchorTo} /> : null}
         </div>
     );
     return (

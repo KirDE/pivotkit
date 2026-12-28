@@ -17,7 +17,7 @@ import { valueNames } from "./grid.js";
 import { DEFAULT_LABELS } from "./labels.js";
 import { isPivotResult } from "./pivot.js";
 import { resolveLocale, optionsOf } from "./util.js";
-import { SLICE_CHART_TYPES } from "./view.js";
+import { CHART_VALUE_LABELS, SLICE_CHART_TYPES } from "./view.js";
 
 /**
  * @typedef {object} ChartTheme
@@ -179,120 +179,31 @@ export function toEChartsOption(result, options) {
     const colorOf = colorLookup(chart.colors, options.colorMap, theme.colors, shownColorNames(chart, s));
     // a pie's or heatmap's one series is named by the value it draws (the tooltip's title): with a field
     // on Columns the first series is the first column's, but a slice adds every column, a cell names its own
-    const vi = first ? first.valueIndex : 0;
-    const valueTitle = result.view.values[vi] ? valueNames(result.view.values, { ...DEFAULT_LABELS, ...(options.labels || {}) })[vi] : "";
+    const firstValue = first ? first.valueIndex : 0;
+    const valueTitle = result.view.values[firstValue] ? valueNames(result.view.values, { ...DEFAULT_LABELS, ...(options.labels || {}) })[firstValue] : "";
     // the title over the chart, and the legend where the view puts it, with the room they take
     const title = typeof chart.title === "string" && chart.title.trim() ? { title: { text: chart.title.trim(), left: "center", top: 0, textStyle: { ...textStyle, fontSize: theme.titleSize ?? DEFAULT_THEME.titleSize, fontWeight: theme.strongWeight ?? DEFAULT_THEME.strongWeight } } } : {};
     const titleRoom = title.title ? roomOfTitle(theme.titleSize ?? DEFAULT_THEME.titleSize) : 0;
-    const { legend, room } = legendOf(chart.legend, SLICE_CHART_TYPES.includes(chart.type) || s.series.length > 1, titleRoom, textStyle);
+    const slices = SLICE_CHART_TYPES.includes(chart.type);
+    const { legend, room } = legendOf(chart.legend, slices || s.series.length > 1, titleRoom, textStyle);
     // the hidden entries are unselected, also in a legend that is not shown (chart.hidden)
     const selected = legendSelected(chart.hidden);
     const isHidden = hiddenTest(chart.hidden);
     const legendPart = legend ? { legend: selected ? { ...legend, selected } : legend } : selected ? { legend: { show: false, selected } } : {};
-    // what is written next to the marks: "percent" and "both" are a pie's; the other types write the value
-    const labels = chart.valueLabels === "off" || chart.valueLabels === "value" || chart.valueLabels === "percent" || chart.valueLabels === "both" ? chart.valueLabels : "auto";
-
-    if (SLICE_CHART_TYPES.includes(chart.type)) {
-        const data = s.categories
-            .map((name, i) => ({ name, value: s.totals[vi] ? s.totals[vi][i] : null }))
-            .filter((d) => typeof d.value === "number" && d.value > 0)
-            .map((d, i) => {
-                const color = colorOf(d.name, i);
-                return color ? { ...d, itemStyle: { color } } : d;
-            });
-        // the share as the locale writes it: "12.5%" in English, "12,5 %" in German
-        const percent = (p) => shareFormatter(p.percent);
-        const inside = chart.labelPosition === "inside";
-        // outside: the slice's name with what is chosen, on a line to the slice; inside: only the
-        // number on the slice (the legend names the slices), the share when nothing is chosen
-        const part = { value: (p) => fmt(p.value), percent, both: (p) => `${fmt(p.value)} (${percent(p)})` };
-        const pieLabel =
-            labels === "off"
-                ? { show: false }
-                : inside
-                  ? { position: "inside", formatter: part[labels === "auto" ? "percent" : labels] }
-                  : labels === "auto"
-                    ? {}
-                    : { formatter: (p) => `${p.name}: ${part[labels](p)}` };
-        const radius = chart.type === "donut" ? (theme.donutRadius ?? DEFAULT_THEME.donutRadius) : (theme.pieRadius ?? DEFAULT_THEME.pieRadius);
-        return {
-            ...base,
-            ...title,
-            tooltip: { trigger: "item", valueFormatter, shareFormatter },
-            ...legendPart,
-            series: [
-                {
-                    type: "pie",
-                    name: valueTitle,
-                    // the name of the slice that holds the smallest ones where their labels have no
-                    // room (decorateOption); not ECharts' own key
-                    otherName: options.labels?.otherSlices ?? DEFAULT_LABELS.otherSlices,
-                    radius: [...radius],
-                    top: titleRoom + room.top,
-                    ...(room.bottom ? { bottom: room.bottom } : {}),
-                    ...(room.right ? { right: room.right } : {}),
-                    data,
-                    // on the slices: a label only where the slice is wide enough for it
-                    ...(inside ? { minShowLabelAngle: 12, labelLine: { show: false } } : {}),
-                    // inside, ECharts picks a colour that reads on each slice
-                    label: { ...(inside ? {} : { color: theme.textColor }), ...pieLabel }
-                }
-            ]
-        };
+    const itemTooltip = { trigger: "item", valueFormatter, shareFormatter };
+    const mark = markSettings(theme, titleRoom, chart.valueLabels, fmt, valueTitle);
+    const { labels } = mark;
+    if (slices) {
+        const data = categoryTotals(s, firstValue, colorOf);
+        const other = options.labels?.otherSlices ?? DEFAULT_LABELS.otherSlices;
+        return { ...base, ...title, tooltip: itemTooltip, ...legendPart, series: [pieSeries(data, mark, chart, room, shareFormatter, other)] };
     }
-
     if (chart.type === "treemap") {
-        // one tile per category, its area its total (as a pie's slice), in its colour; no legend: each
-        // tile is named on it. A tile hidden in Chart settings › Entries is left out
-        const palette = theme.colors ?? [];
-        const data = s.categories
-            .map((name, i) => ({ name, value: s.totals[vi] ? s.totals[vi][i] : null }))
-            .filter((d) => typeof d.value === "number" && d.value > 0)
-            .map((d, i) => {
-                const color = colorOf(d.name, i) ?? (palette.length ? palette[i % palette.length] : null);
-                return color ? { ...d, itemStyle: { color } } : d;
-            })
-            .filter((d) => !isHidden(d.name));
-        return {
-            ...base,
-            ...title,
-            tooltip: { trigger: "item", valueFormatter, shareFormatter },
-            series: [
-                {
-                    type: "treemap",
-                    name: valueTitle,
-                    data,
-                    // a flat map: no zoom into a tile, no path above it, a click opens nothing in ECharts
-                    roam: false,
-                    nodeClick: false,
-                    breadcrumb: { show: false },
-                    top: titleRoom + 8,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    // the name and the value on the tile; decorateOption writes it at the tile's top left in the tile text's colour
-                    label: { show: labels !== "off", formatter: (p) => `${p.name}\n${fmt(p.value)}`, overflow: "truncate", fontSize: textStyle.fontSize },
-                    upperLabel: { show: false },
-                    itemStyle: { gapWidth: 2 }
-                }
-            ]
-        };
+        const data = categoryTotals(s, firstValue, colorOf, theme.colors ?? []).filter((d) => !isHidden(d.name));
+        return { ...base, ...title, tooltip: itemTooltip, series: [treemapSeries(data, mark, textStyle.fontSize)] };
     }
-
     if (chart.type === "heatmap") {
-        const columns = s.series.filter((x) => x.valueIndex === vi);
-        const data = [];
-        let min = Infinity;
-        let max = -Infinity;
-        columns.forEach((col, x) => {
-            col.data.forEach((v, y) => {
-                if (v !== null) {
-                    data.push([x, y, v]);
-                    min = Math.min(min, v);
-                    max = Math.max(max, v);
-                }
-            });
-        });
+        const { columns, data, min, max } = heatmapCells(s, firstValue);
         return {
             ...base,
             ...title,
@@ -324,7 +235,6 @@ export function toEChartsOption(result, options) {
     const type = chart.type === "line" || chart.type === "area" ? "line" : "bar";
     // a combo: the first value's series as bars on the left axis, every other value's as lines on the
     // right one; with one value there is nothing for a line, and it draws bars
-    const firstValue = first ? first.valueIndex : 0;
     const combo = chart.type === "combo" && s.series.some((x) => x.valueIndex !== firstValue);
     const typeOf = (/** @type {{ valueIndex: number }} */ x) => (combo ? (x.valueIndex === firstValue ? "bar" : "line") : type);
     const groups = groupAxisOf(s, result.view.rows.length, chart, { separator: options.separator ?? " / ", axisLine, theme });
@@ -393,6 +303,124 @@ export function toEChartsOption(result, options) {
             };
         })
     };
+}
+
+/**
+ * A slice and a tile both draw a positive category total. Colour by position before hiding tiles.
+ * @param {ReturnType<typeof toSeries>} s
+ * @param {number} vi  the value the slices or tiles show
+ * @param {ReturnType<typeof colorLookup>} colorOf
+ * @param {string[]} [palette]  the treemap's fallback colours
+ */
+function categoryTotals(s, vi, colorOf, palette = []) {
+    return s.categories
+        .map((name, i) => ({ name, value: s.totals[vi] ? s.totals[vi][i] : null }))
+        .filter((d) => typeof d.value === "number" && d.value > 0)
+        .map((d, i) => {
+            const color = colorOf(d.name, i) ?? (palette.length ? palette[i % palette.length] : null);
+            return color ? { ...d, itemStyle: { color } } : d;
+        });
+}
+
+/**
+ * The labels written next to the marks. A pie alone can show a percentage.
+ * @param {ChartTheme} theme
+ * @param {ReturnType<typeof roomOfTitle>} titleRoom
+ * @param {string} valueLabels
+ * @param {import("./format.js").Formatter} fmt
+ * @param {string} valueTitle
+ */
+function markSettings(theme, titleRoom, valueLabels, fmt, valueTitle) {
+    const labels = /** @type {"auto" | "off" | "value" | "percent" | "both"} */ (CHART_VALUE_LABELS.includes(valueLabels) ? valueLabels : "auto");
+    return { theme, titleRoom, labels, fmt, valueTitle };
+}
+
+/**
+ * @param {ReturnType<typeof categoryTotals>} data
+ * @param {ReturnType<typeof markSettings>} mark
+ * @param {Partial<import("./view.js").ChartSpec>} chart
+ * @param {ReturnType<typeof legendOf>["room"]} room
+ * @param {import("./format.js").Formatter} shareFormatter
+ * @param {string} otherName
+ */
+function pieSeries(data, { theme, titleRoom, labels, fmt, valueTitle }, chart, room, shareFormatter, otherName) {
+    // the share as the locale writes it: "12.5%" in English, "12,5 %" in German
+    const percent = (p) => shareFormatter(p.percent);
+    const inside = chart.labelPosition === "inside";
+    // outside: the slice's name with what is chosen, on a line to the slice; inside: only the
+    // number on the slice (the legend names the slices), the share when nothing is chosen
+    const part = { value: (p) => fmt(p.value), percent, both: (p) => `${fmt(p.value)} (${percent(p)})` };
+    const pieLabel =
+        labels === "off"
+            ? { show: false }
+            : inside
+              ? { position: "inside", formatter: part[labels === "auto" ? "percent" : labels] }
+              : labels === "auto"
+                ? {}
+                : { formatter: (p) => `${p.name}: ${part[labels](p)}` };
+    const radius = chart.type === "donut" ? (theme.donutRadius ?? DEFAULT_THEME.donutRadius) : (theme.pieRadius ?? DEFAULT_THEME.pieRadius);
+    return {
+        type: "pie",
+        name: valueTitle,
+        // the name of the slice that holds the smallest ones where their labels have no
+        // room (decorateOption); not ECharts' own key
+        otherName,
+        radius: [...radius],
+        top: titleRoom + room.top,
+        ...(room.bottom ? { bottom: room.bottom } : {}),
+        ...(room.right ? { right: room.right } : {}),
+        data,
+        // on the slices: a label only where the slice is wide enough for it
+        ...(inside ? { minShowLabelAngle: 12, labelLine: { show: false } } : {}),
+        // inside, ECharts picks a colour that reads on each slice
+        label: { ...(inside ? {} : { color: theme.textColor }), ...pieLabel }
+    };
+}
+
+/**
+ * @param {ReturnType<typeof categoryTotals>} data
+ * @param {ReturnType<typeof markSettings>} mark
+ * @param {number} fontSize
+ */
+function treemapSeries(data, { titleRoom, labels, fmt, valueTitle }, fontSize) {
+    return {
+        type: "treemap",
+        name: valueTitle,
+        data,
+        // a flat map: no zoom into a tile, no path above it, a click opens nothing in ECharts
+        roam: false,
+        nodeClick: false,
+        breadcrumb: { show: false },
+        top: titleRoom + 8,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        // the name and the value on the tile; decorateOption writes it at the tile's top left in the tile text's colour
+        label: { show: labels !== "off", formatter: (p) => `${p.name}\n${fmt(p.value)}`, overflow: "truncate", fontSize },
+        upperLabel: { show: false },
+        itemStyle: { gapWidth: 2 }
+    };
+}
+
+/**
+ * @param {ReturnType<typeof toSeries>} s
+ * @param {number} vi  the value the cells show
+ */
+function heatmapCells(s, vi) {
+    const columns = s.series.filter((x) => x.valueIndex === vi);
+    const data = [];
+    let min = Infinity;
+    let max = -Infinity;
+    columns.forEach((col, x) => {
+        col.data.forEach((v, y) => {
+            if (v !== null) {
+                data.push([x, y, v]);
+                min = Math.min(min, v);
+                max = Math.max(max, v);
+            }
+        });
+    });
+    return { columns, data, min, max };
 }
 
 /**

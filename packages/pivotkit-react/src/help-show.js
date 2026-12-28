@@ -63,7 +63,7 @@ import { CARD } from "./help-topics.js";
 const quoted = (/** @type {string} */ text) => text.replace(/["\\]/g, "\\$&").replace(/[\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 
 /** A control by its test id. */
-export const testId = (/** @type {string} */ id) => `[data-testid="${quoted(id)}"]`;
+const testId = (/** @type {string} */ id) => `[data-testid="${quoted(id)}"]`;
 
 /** A chip's menu button in a zone. */
 const chip = (/** @type {string} */ zone) => `[data-zone="${zone}"] [data-testid^="chip-menu-"]`;
@@ -253,7 +253,7 @@ const PLANS = Object.freeze({
     legend: (state) => settingsPlan(state, "chart", { key: "topic-legend" }),
     "chart-title": (state) => settingsPlan(state, "chart", { key: "topic-title" }),
     "reference-line": (state) => settingsPlan(state, "chart", { key: "topic-lines" }),
-    "chart-image": ({ display }) => ({ steps: [...(display === "table" ? [{ key: "show-chart", say: CARD.chartFirst, prep: /** @type {const} */ (true) }] : []), ...toolbarMenu("export"), { key: "export-png", say: CARD.choose }] }),
+    "chart-image": ({ display }) => ({ steps: [...(display === "table" ? [{ key: "show-chart", say: CARD.chartFirst, prep: /** @type {const} */ (true) }] : []), ...toolbarMenu("export"), { key: "topic-chart", say: CARD.choose }, { key: "export-png", say: CARD.choose }] }),
     // the switch that changes something in this layout, Rows' first; none greyed out: why there is none
     subtotals: (state) => totalPlan(state, state.view.rows.length < 2 && state.view.cols.length >= 2 ? ["colSubtotals"] : ["rowSubtotals", "colSubtotals"], "noSubtotals"),
     "grand-totals": (state) => totalPlan(state, ["grandTotalRow", "grandTotalColumn"], "noAxis"),
@@ -266,7 +266,8 @@ const PLANS = Object.freeze({
     "drill-down": ({ view, display }) => (view.values.length ? { steps: [...(display === "chart" ? [{ key: "show-table", say: CARD.tableFirst, prep: /** @type {const} */ (true) }] : []), { select: `${testId("pivot-table")} td[tabindex="0"]`, say: 0 }] } : { none: "noValue" }),
     // the menu open: the entry by its own words, not the answer's "Open Export and choose …"
     export: () => ({ steps: [...toolbarMenu("export"), { key: "export-xlsx", say: CARD.choose }] }),
-    "export-csv": () => ({ steps: [...toolbarMenu("export"), { key: "export-csv", say: CARD.choose }] }),
+    // the two CSVs have a level of their own; the one CSV of a host without the unchanged one has none
+    "export-csv": ({ features }) => ({ steps: [...toolbarMenu("export"), ...(features.unchangedCsv ? [{ key: "topic-csv", say: CARD.choose }] : []), { key: "export-csv", say: CARD.choose }] }),
     print: () => ({ steps: [...toolbarMenu("export"), { key: "export-print", say: CARD.choose }] }),
     share,
     "load-data": ({ features }) => ({ steps: [...inMoreOr(features.dataInMore, "data", "more-data"), { key: "load-file", say: CARD.choose }] }),
@@ -330,3 +331,31 @@ export function hostElement(root, id) {
 
 /** Whether an element shows: it has a box and is not hidden (the field list's drawer while closed). @param {Element} el */
 export const shows = (el) => el.getClientRects().length > 0 && el.ownerDocument.defaultView?.getComputedStyle(el).visibility !== "hidden";
+
+/** The mark a control draws or the guide adds when it finds the control by its selector. */
+export const MARK = "data-pk-guided";
+
+/**
+ * A step's control in the report (or in its layer, where that is outside it), or the page's element of
+ * an own question; null where it is not there or shows no box.
+ * @param {HTMLElement} root
+ * @param {HTMLElement | null} layer
+ * @param {Pick<ShowStep, "key" | "select" | "nth"> & { target?: string }} step
+ * @param {boolean} current  the step marked now: its key draws the mark (else it is found by its test id)
+ * @returns {HTMLElement | null}
+ */
+export function stepElement(root, layer, step, current) {
+    if (step.target) {
+        return hostElement(root, step.target);
+    }
+    const selector = step.select ?? (current ? `[${MARK}]` : testId(String(step.key)));
+    /** @type {HTMLElement[]} */
+    let found = [];
+    try {
+        found = /** @type {HTMLElement[]} */ ([...root.querySelectorAll(selector), ...(layer && !root.contains(layer) ? layer.querySelectorAll(selector) : [])]);
+    } catch {
+        // a selector the page cannot read (a field's name it cannot hold) finds nothing
+    }
+    const el = found[step.select ? (step.nth ?? 0) : 0] ?? null;
+    return el && shows(el) ? el : null;
+}

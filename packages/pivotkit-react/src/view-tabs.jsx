@@ -31,11 +31,22 @@ const TABS = Object.freeze(/** @type {const} */ (["table", "chart", "both"]));
  */
 export const tabId = (panelId, display) => `${panelId}-${display}`;
 
+/** @typedef {ReturnType<typeof import("./use-pivot-result.js").usePivotResult>} Pivot */
+
 /**
- * @param {any} props  see PivotReport for what each one does. `panelId`: the result's id (the tab
- *   panel); `narrow`: a narrow report, the short form always; `shown`: what the result shows
- *   ("both" only on a wide report);
- *   `both`: whether the tab Both is offered; `big`: use-big-result.js's Enlarge and Full screen
+ * @typedef {ReturnType<typeof import("./result-steps.js").resultSteps>["tabs"] & {
+ *   view: import("pivotkit-core").View, labels: import("./labels.js").UiLabels, locale: string, panelId: string,
+ *   narrow: boolean, shown?: Pivot["shown"], both?: boolean, big: ReturnType<typeof import("./use-big-result.js").useBigResult>,
+ *   plan: Pivot["plan"], encoded: import("pivotkit-core").Encoded, chartSeries: Pivot["series"],
+ *   lineChecks: ReturnType<typeof import("./chart-tooltip.js").chartLines>["checks"] | null,
+ *   chartColors: { chart: React.RefObject<ReturnType<typeof import("./echarts.js").init> | null> }
+ * }} ViewTabsProps
+ */
+
+/**
+ * @param {ViewTabsProps} props  `panelId` identifies the result (the tab panel). A `narrow` report
+ *   always uses the short form. `shown` is what the result shows. Only wide reports offer the
+ *   Both tab (`both`). `big` controls Enlarge and Full screen.
  */
 export function ViewTabs(props) {
     const { view, labels, panelId, narrow, shown = view.display, both = false, onDisplay, plan, big } = props;
@@ -113,7 +124,7 @@ export function ViewTabs(props) {
  * The settings of the table or of the chart: a button with its panel. With both shown, each part has
  * its own (#51), with the test id `table-settings` or `chart-settings`; else `view-settings`. In the
  * short form it shows its icon only, with its whole name as its name and tooltip.
- * @param {any} props  ViewTabs' props, and `kind`: "table" or "chart"; `narrow`: the short form
+ * @param {ViewTabsProps & { kind: "table" | "chart" }} props  `narrow` selects the short form
  */
 function SettingsButton(props) {
     const { kind, view, labels, narrow, plan } = props;
