@@ -300,12 +300,11 @@ export function zoneEntries(view, types, labels) {
     const typeOf = (f) => types.get(String(sourceOf(view, f)).toLowerCase()) ?? "string";
     const seen = new Map();
     // a field's display name (fieldDefaults label); a grouping keeps the name it was given
-    const text = (f) => fieldLabel(f, labels.core);
-    const axis = (zone) => view[zone].map((f, i) => ({ id: `chip:${zone}:${f}`, field: f, text: text(f), type: typeOf(f), index: i }));
+    const fieldChips = (zone, fields = view[zone]) => fields.map((f, i) => ({ id: `chip:${zone}:${f}`, field: f, text: fieldLabel(f, labels.core), type: typeOf(f), index: i }));
     return {
-        filters: filterZoneFields(view).map((f, i) => ({ id: `chip:filters:${f}`, field: f, text: text(f), type: typeOf(f), index: i })),
-        cols: axis("cols"),
-        rows: axis("rows"),
+        filters: fieldChips("filters", filterZoneFields(view)),
+        cols: fieldChips("cols"),
+        rows: fieldChips("rows"),
         values: valueLabels(view.values, labels).map((text, i) => {
             const v = view.values[i];
             // stable across reorders, so a moved chip keeps its element; a repeated value gets a number
@@ -406,13 +405,12 @@ function focusChip(root, name, index, removal) {
     const chips = zone.querySelectorAll(".pk-chip-label");
     if (removal) {
         if (chips.length !== removal.count) return;
-        const active = activeIn(zone);
-        const doc = zone.ownerDocument;
-        if (active && active !== removal.from && active !== doc.body) return;
         // A shadow root also has no active element when focus moved outside the host.
-        if (!active && doc.activeElement !== doc.body && doc.activeElement !== /** @type {ShadowRoot} */ (rootOf(zone))?.host) return;
+        const doc = zone.ownerDocument;
+        const active = activeIn(zone) ?? doc.activeElement;
+        if (!active || (active !== removal.from && active !== doc.body && active !== /** @type {ShadowRoot} */ (rootOf(zone))?.host)) return;
     }
-    const target = /** @type {HTMLElement} */ (chips[index] ?? chips[chips.length - 1] ?? zone);
+    const target = /** @type {HTMLElement} */ (chips[Math.min(index, chips.length - 1)] ?? zone);
     target.focus({ preventScroll: true });
 }
 
