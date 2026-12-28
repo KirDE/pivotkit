@@ -2981,6 +2981,15 @@
     display: none;
 }
 
+/* The result can be taller than its minimum. Let useFitHeight observe changes of the minimum
+   itself, outside the space one can scroll to. */
+.pk-least {
+    position: absolute;
+    bottom: 100%;
+    height: var(--pk-result-least);
+    visibility: hidden;
+}
+
 .pk-result {
     position: relative;
     display: flex;
