@@ -10,12 +10,7 @@ import { exportCounter } from "./export-counter.js";
 import { parseFormat } from "./format.js";
 import { isGrid } from "./grid.js";
 import { numberFormat } from "./intl.js";
-import { DEFAULT_LOCALE, MS_PER_DAY, localeDecimal, pad, optionsOf } from "./util.js";
-
-// the characters that change the direction of text, left out of every exported text (CSV, TSV, XLSX)
-// as the import leaves them out (import-table.js): "invoice\u202Etxt.exe" would read as another name, and one before
-// "=" would hide a formula from the guard
-export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+import { BIDI_CONTROLS, DEFAULT_LOCALE, MS_PER_DAY, localeDecimal, pad, optionsOf } from "./util.js";
 
 const withoutBidi = (text) => text.replace(BIDI_CONTROLS, "");
 

@@ -83,8 +83,8 @@ test("text never becomes a formula in XLSX and control characters are removed", 
     assert.ok(sheet.includes("ab&lt;&amp;&gt;"));
     assert.ok(sheet.includes('t="inlineStr"'));
     // bidi controls are left out, as in the CSV: no name reads as another one in Excel
-    const bidi = unzipSync(toXlsx(toGrid(computePivot(encode([{ k: "invoice\u202Etxt.exe", v: 1 }]), { rows: ["k"], values: [{ field: "v", agg: "sum" }] })), { sheetName: "Q\u20664" }));
-    assert.ok(!/[\u202a-\u202e\u2066-\u2069]/.test(strFromU8(bidi["xl/worksheets/sheet1.xml"]) + strFromU8(bidi["xl/workbook.xml"])));
+    const bidi = unzipSync(toXlsx(toGrid(computePivot(encode([{ k: "invoice\u202E\u206Atxt.exe", v: 1 }]), { rows: ["k"], values: [{ field: "v", agg: "sum" }] })), { sheetName: "Q\u2066\u206F4" }));
+    assert.ok(!/[\u202a-\u202e\u2066-\u206f]/.test(strFromU8(bidi["xl/worksheets/sheet1.xml"]) + strFromU8(bidi["xl/workbook.xml"])));
     assert.ok(strFromU8(bidi["xl/worksheets/sheet1.xml"]).includes("invoicetxt.exe"));
 });
 
@@ -138,9 +138,10 @@ test("CSV formula injection: formulas get a leading quote, numbers and number ra
 });
 
 test("CSV and TSV leave out bidi controls, as the import does: no text reads as another, no formula hides behind one", () => {
-    const d = encode([{ k: "invoice\u202Etxt.exe", v: 1 }, { k: "\u2066=1+1\u2069", v: 2 }, { k: "a\u200Fb\u061Cc\u202Ad\u202Ce", v: 3 }]);
+    const formula = "\u2066\u206A\u206B\u206C=1+1\u206D\u206E\u206F\u2069";
+    const d = encode([{ k: "invoice\u202Etxt.exe", v: 1 }, { k: formula, v: 2 }, { k: "a\u200Fb\u061Cc\u202Ad\u202Ce", v: 3 }]);
     const g = toGrid(computePivot(d, { rows: ["k"], values: [{ field: "v", agg: "sum" }] }), { locale: "en-US" });
-    const bidi = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+    const bidi = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/;
     for (const text of [toCsv(g), toTsv(g), toTsv([["\u202E=2+2", "x\u2067y"]])]) {
         assert.ok(!bidi.test(text), JSON.stringify(text));
     }
@@ -149,6 +150,8 @@ test("CSV and TSV leave out bidi controls, as the import does: no text reads as 
     assert.ok(csv.includes("'=1+1,2"), csv);
     assert.ok(csv.includes("abcde,3"), csv);
     assert.ok(toTsv([["\u202E=2+2"]]).startsWith("'=2+2"));
+    assert.ok(toCsv(g, { formulaGuard: false }).includes(formula));
+    assert.ok(toJson(g).includes(formula));
 });
 
 test("CSV formula guard looks past invisible characters to the first visible one", () => {

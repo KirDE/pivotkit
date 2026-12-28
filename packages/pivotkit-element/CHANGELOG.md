@@ -6,6 +6,10 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Fixed
+
+- Copies, CSV for Excel, XLSX, HTML and SVG leave out the direction characters U+206A to U+206F.
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed

@@ -3,6 +3,7 @@
  * pivotkit-server, pivotkit-xlsx), so each is defined once. Not public API: no docs page names them, and any release may change them.
  */
 
+export { BIDI_CONTROLS } from "./util.js";
 export { CodedError, limitText } from "./errors.js";
 export { whatIsWrong } from "./json-error.js";
 export { suggester } from "./hints.js";

@@ -221,7 +221,7 @@ test("column names: trimmed, control characters out, empty ones numbered, repeat
 
 test("values: control and direction characters out, line breaks and tabs as spaces, long text cut, empty rows dropped", async () => {
     const long = "x".repeat(50);
-    const t = await readFile(text("v.csv", `A,B\n"invoice\u{202E}fdp.exe","two\nlines\tand tab"\n,\n\n${long},=1+1\n`), { limits: { textLength: 20 } });
+    const t = await readFile(text("v.csv", `A,B\n"invoice\u{202E}\u{206A}\u{206F}fdp.exe","two\nlines\tand tab"\n,\n\n${long},=1+1\n`), { limits: { textLength: 20 } });
     assert.deepEqual(t.columns, ["A", "B"]);
     assert.deepEqual(col(t, "A"), ["invoicefdp.exe", "x".repeat(20)]);
     // text that looks like a formula stays as it is: the exports guard it

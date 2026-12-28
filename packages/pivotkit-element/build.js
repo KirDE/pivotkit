@@ -181,6 +181,11 @@ const PART_LINES = Object.entries(BARREL_OFF)
 const barrelOff = {
     name: "barrel-off",
     setup(build) {
+        // The report's texts re-export BIDI_CONTROLS. Following the entire internal barrel
+        // would bring the menus' view-file writer and the import's helpers into the report.
+        build.onResolve({ filter: /^pivotkit-core\/internal$/ }, ({ importer }) =>
+            /pivotkit-report[\\/]src[\\/]texts\.js$/.test(importer) ? { path: join(CORE_SRC, "util.js") } : undefined
+        );
         build.onLoad({ filter: /pivotkit-core[\\/]src[\\/]index\.js$/ }, async (args) => {
             let code = await readFile(args.path, "utf8");
             for (const line of Object.values(BARREL_OFF)) {
