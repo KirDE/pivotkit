@@ -295,7 +295,8 @@ export const SHOTS = [
     },
     { name: "readme-drill", query: `data=weather&empty&${README_QUERY}`, hash: README_WEATHER_2025, size: WIDE, open: async (page) => { await readmeFrame(page); await drillDubai(page); } },
     { name: "readme-chart", query: `data=sales&empty&${README_QUERY}`, hash: README_LINES, size: WIDE, chart: true, open: (page) => readmeFrame(page) },
-    { name: "date-context", query: "data=weather&empty&height=640", hash: DATE_CONTEXT, size: WIDE },
+    // all 14 cities above the footer with the date range
+    { name: "date-context", query: "data=weather&empty", hash: DATE_CONTEXT, size: { width: WIDE.width, height: 1260 } },
     // a value's menu: its first level, one row per topic with what is set
     {
         name: "value-menu",
@@ -325,6 +326,7 @@ export const SHOTS = [
         open: async (page) => {
             await page.getByTestId("chip-menu-Region").click();
             await page.getByTestId("topic-filter").click();
+            await page.mouse.move(0, 0);
         }
     },
     // the Group level of a date: one column, the example on the right, under its two headings
@@ -394,6 +396,7 @@ export const SHOTS = [
             await page.getByTestId("view-settings").click();
             await page.getByTestId("topic-legend").click();
             await page.getByTestId("legend-bottom").click();
+            await page.mouse.move(0, 0);
         }
     },
     { name: "chart-groups", query: "data=countries", hash: GROUPED, size: WIDE, chart: true },
@@ -871,7 +874,16 @@ export const SHOTS = [
             await page.getByTestId("drill-panel").waitFor();
         }
     },
-    { name: "learn-nobel", query: "data=nobel&preset=0", size: WIDE },
+    // a wider window and the field list folded for every decade and the grand total
+    {
+        name: "learn-nobel",
+        query: "data=nobel&preset=0",
+        size: { width: 2048, height: WIDE.height },
+        open: async (page) => {
+            await page.getByTestId("collapse-fields").click();
+            await page.mouse.move(0, 0);
+        }
+    },
     {
         name: "learn-endoflife",
         query: "data=endoflife&preset=4",
