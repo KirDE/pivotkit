@@ -435,6 +435,26 @@ for (const legacy of [false, true]) {
     }
 }
 
+test("Show me under a legacy root takes a click as soon as the first step opens (#1192)", async ({ page }) => {
+    test.skip(process.env.PIVOTKIT_REACT === "19", "React 19 has no ReactDOM.render");
+    await page.goto("pages/host.html");
+    const rows = [{ Region: "East", Revenue: 1 }, { Region: "West", Revenue: 2 }];
+    await mountReport(page, { id: "guided", rows, view: { rows: ["Region"], values: [{ field: "Revenue", agg: "sum" }] }, height: 700, legacy: true, props: { help: "more" } });
+    const report = page.locator("#guided");
+    await toolbar(report, "more");
+    await report.getByTestId("more-help").click();
+    await report.getByTestId("help-filter").click();
+    // Help at More has already loaded the guide. The legacy root commits Show me inside the
+    // click. Click the chip in the same turn, after the listener is bound but before passive effects.
+    await report.getByTestId("help-show").evaluate((show) => {
+        const chip = show.closest(".pk-root").querySelector('[data-testid="chip-menu-Region"]');
+        show.click();
+        chip.click();
+    });
+    await expect(report.getByTestId("topic-filter")).toHaveAttribute("data-pk-guided", "");
+    await expect(report.getByTestId("help-card-count")).toHaveText(HELP_TEXTS.en.stepOf.replace("{n}", "2").replace("{m}", "3"));
+});
+
 test("a short window, the menu over the chip: the origin's ring goes to the menu's head, never over its entries (UX review)", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await open(page, "", "tickets");
