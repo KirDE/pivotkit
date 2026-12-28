@@ -218,12 +218,13 @@ export function createRecords(context) {
         }
         /** @type {import("./compute.js").RecordsWriter | null} */
         let writer = null;
+        // Until the response is ready, this request owns the place and any writer it starts.
+        let streaming = false;
         try {
             const resolved = await context.registry.resolve(input.source, caller, { files: false, surface: "rest" }, input.params);
             // a view by name: the operator's view, decided before the load (views.js)
             const view = isViewName(input.view) ? await namedViewFor(context, input.source, input.view, resolved.policy, problemOf) : checkViewText(input.view, { surface: "rest" });
             if (view instanceof Response) {
-                release();
                 return view;
             }
             // the place is held while the source loads: at most loadMs, not the source's own timeMs
@@ -235,7 +236,6 @@ export function createRecords(context) {
             context.registry.noteRead(resolved.spec, { stats: { rows: head.rows }, asOf: ran.asOf });
             const chosen = choose(head, resolved.policy, input, problemOf);
             if ("refused" in chosen) {
-                await writer.stop();
                 return chosen.refused;
             }
             const { maxRows, setting } = sourceMaxRowsOf(options, input.source);
@@ -244,13 +244,11 @@ export function createRecords(context) {
             const sendsParams = takesParams(options.sources?.[input.source]);
             // the limit goes into the problem too (maxRows, maxCells), so a page can say it in its own words
             if (head.rows > maxRows) {
-                await writer.stop();
                 how.entry.limit = setting;
                 return problemOf(new OperationError("LIMIT_EXCEEDED", `this source has too many rows to open here (${rowsShown ? `${count(head.rows)}, ` : ""}the limit is ${count(maxRows)}); ${sendsParams ? "filter it with a parameter or " : ""}ask the operator`), { extra: { maxRows } });
             }
             const cells = head.rows * chosen.columns.length;
             if (cells > bounds.maxCells) {
-                await writer.stop();
                 how.entry.limit = "rest.records.maxCells";
                 return problemOf(new OperationError("LIMIT_EXCEEDED", `this answer has too many values to open here (${rowsShown ? `${count(cells)} cells, ` : ""}the limit is ${count(bounds.maxCells)}); ask for fewer fields${sendsParams ? ", filter with a parameter" : ""} or ask the operator`), { extra: { maxCells: bounds.maxCells } });
             }
@@ -267,15 +265,18 @@ export function createRecords(context) {
                 // a cut answer went out as 200 already: its line has no status, so it is a warning
                 context.log.records({ ...line, ms: Date.now() - started, ...(outcome.ok ? { status: 200 } : { ok: false, reason: outcome.reason }) });
             });
-            writer = null;
-            return new Response(allowIdle(stream, bounds.idleMs), { status: 200, headers: { ...SAFE_HEADERS, "content-type": "application/json" } });
-        } catch (e) {
-            await writer?.stop();
-            release();
-            throw e;
+            const response = new Response(allowIdle(stream, bounds.idleMs), { status: 200, headers: { ...SAFE_HEADERS, "content-type": "application/json" } });
+            streaming = true;
+            return response;
         } finally {
-            if (writer) {
-                release();
+            if (!streaming) {
+                try {
+                    if (writer) {
+                        await writer.stop();
+                    }
+                } finally {
+                    release();
+                }
             }
         }
     }
