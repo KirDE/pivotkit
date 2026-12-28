@@ -46,8 +46,6 @@
             "packages/pivotkit-react/src/quick-choices.jsx Function 'QuickChoices'": [29],
             "packages/pivotkit-react/src/table.jsx Arrow function": [29],
             "packages/pivotkit-react/src/templates.js Function 'templateEntries'": [27],
-            "packages/pivotkit-report/src/operations.js Async method 'run'": [34],
-            "packages/pivotkit-report/src/operations/check-input.js Function 'checkInput'": [47],
             "packages/pivotkit-report/src/render.js Async function 'render'": [60],
             "packages/pivotkit-report/src/svg.js Function 'cleanSvg'": [35],
             "packages/pivotkit-report/src/template.js Function 'parseTemplate'": [46],
