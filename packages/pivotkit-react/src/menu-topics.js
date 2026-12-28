@@ -1,5 +1,5 @@
 /*
- * The topics of the menus in levels (levels.jsx) as data: one table per menu (a field's, a value's,
+ * The topics of the menus in levels (level-menu.jsx) as data: one table per menu (a field's, a value's,
  * Table settings, Chart settings, More) drives its first level (a row with the topic's state, or the topic's few choices right
  * there), its levels (a list of choices, or a panel with a form) and its search. A choice of a chip
  * menu says what it does as a pure change of the view (`change()`: the next view and the history's
@@ -45,7 +45,7 @@ import { TOTALS, filterState, keepsBlanks, measureChoices, quickChoice, ruleKind
  * below the other (`titled`: under its title), "menu" a row that opens a level with its choices,
  * "panel" a row that opens a level with a form (the menu's component draws it, by the topic's id),
  * "nested" a row that opens another menu in levels: the menu's `panel()` for it must render a
- * LevelMenu, which draws the level's head (levels.jsx).
+ * LevelMenu, which draws the level's head (level-menu.jsx).
  * `state` is what is set, in short, on the row's right; `changed` marks a setting that is not the
  * default; `spoken`: the row's whole name for a screen reader, where ", changed" would not say what
  * the mark means; `rule`: a rule above its row; `info` the id of an explanation next to the level's title. `hidden`: a level a choice
@@ -818,8 +818,10 @@ function entriesTopic(chart, entries, { act, drawnColors, drawn, labels }) {
     const hiddenNames = new Set((chart.hidden ?? []).map(textKey));
     // a fixed colour per name (chart.colors, #54): the view's, else the colour the chart draws
     const colorKey = (/** @type {string} */ name) => textKey(name.toLowerCase());
+    /** @type {string[]} */
+    const ownKeys = own.map((/** @type {{ name: string }} */ c) => colorKey(c.name));
     /** @type {Map<string, number>} the first colour of each name */
-    const colorAt = new Map(own.map((/** @type {{ name: string }} */ c, /** @type {number} */ i) => [colorKey(c.name), i]).reverse());
+    const colorAt = new Map(ownKeys.map((key, i) => /** @type {const} */ ([key, i])).reverse());
     // each entry with what the view says about it, by both its names
     const rows = entries.map(({ name, stored }) => {
         const names = stored === name ? [name] : [stored, name];
@@ -833,9 +835,9 @@ function entriesTopic(chart, entries, { act, drawnColors, drawn, labels }) {
         };
     });
     const hidden = rows.filter((row) => row.isHidden).length;
-    const without = (/** @type {string[]} */ colorKeys) => own.filter((c) => !colorKeys.includes(colorKey(c.name)));
+    const without = (/** @type {string[]} */ colorKeys) => own.filter((/** @type {unknown} */ _, /** @type {number} */ i) => !colorKeys.includes(ownKeys[i]));
     const shownKeys = new Set(rows.flatMap((row) => row.colorKeys));
-    const stale = own.filter((c) => !shownKeys.has(colorKey(c.name)));
+    const stale = own.filter((/** @type {unknown} */ _, /** @type {number} */ i) => !shownKeys.has(ownKeys[i]));
     return {
         id: "series",
         title: labels.shownSeries,
