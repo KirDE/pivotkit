@@ -24,7 +24,7 @@ import { KEEPS_VALUES_WEIGHT, resolveLimits } from "./limits.js";
 import { SHOW_AS } from "./show-as.js";
 import { textKey } from "./text-key.js";
 import { buildTree, groupBy } from "./tree.js";
-import { DEFAULT_LOCALE, isPlainObject, optionsOf, resolveCollation, resolveLocale, shown, unknownOptionLocale } from "./util.js";
+import { DEFAULT_LOCALE, isPlainObject, optionsOf, quoted, resolveCollation, resolveLocale, shown, unknownOptionLocale } from "./util.js";
 import { issueOf, normalize } from "./view.js";
 
 /** @typedef {import("./tree.js").PivotNode} PivotNode */
@@ -344,7 +344,7 @@ export function computePivot(data, viewInput, options) {
     // an option's locale the runtime has no data for: what is used instead, said as a warning (the view's own wins)
     for (const [name, used] of Object.entries(locales)) {
         if (!view.formatting.locale && unknownOptionLocale(options[name])) {
-            issues.push(issueOf(name, `unknown locale ${JSON.stringify(options[name])}; ${used} is used`, "unknownLocale", { value: shown(options[name]) }, "warning"));
+            issues.push(issueOf(name, `unknown locale ${quoted(options[name])}; ${used} is used`, "unknownLocale", { value: shown(options[name]) }, "warning"));
         }
     }
     if (view.formatting.timeZone && view.formatting.timeZone !== data.timeZone) {

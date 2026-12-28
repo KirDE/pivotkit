@@ -31,6 +31,9 @@ export const isPlainObject = (v) => v !== null && typeof v === "object" && !Arra
 /** An own property of a plain object, else undefined: view keys are never looked up on prototypes. */
 export const get = (obj, key) => (isPlainObject(obj) && Object.hasOwn(obj, key) ? obj[key] : undefined);
 
+/** Keep JSON escapes in a short string. For a long one quote the same text as the issue's params. */
+export const quoted = (value) => (typeof value === "string" ? JSON.stringify(value.length > 100 ? shown(value) : value) : shown(value));
+
 /** The number, or null for anything that is not a finite number. */
 export const finite = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
