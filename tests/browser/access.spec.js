@@ -1,4 +1,5 @@
 // Keyboard, focus and screen reader behaviour (WCAG 2.2 AA): every test here fails without its fix.
+import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
 import { TEXTS, chipMenu, chips, drag, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
@@ -62,6 +63,63 @@ test.describe("keyboard and focus", () => {
         await page.getByTestId("chip-menu-Category").click();
         await page.getByTestId("menu-remove").click();
         await expect(page.locator('[data-zone="cols"]')).toBeFocused();
+    });
+
+    test("focus follows a removed chip when the host returns the view later (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.click();
+        await expect(remove).toBeVisible();
+        await page.evaluate(() => window.__echoNext());
+        await expect(page.getByTestId("chip-menu-Country")).toBeFocused();
+        // A second response must leave the focus where the person moved it.
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+        const elsewhere = page.getByTestId("chip-menu-Category");
+        await elsewhere.focus();
+        await page.evaluate(() => window.__echoNext());
+        await expect.poll(() => chips(page, "rows")).toEqual([]);
+        await expect(elsewhere).toBeFocused();
+    });
+
+    test("a late removal in a shadow root leaves focus in an input outside it (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen&shadow");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.focus();
+        await page.keyboard.press("Enter");
+        const outside = page.locator("#outside");
+        await outside.focus();
+        await page.evaluate(() => window.__echoNext());
+        await expect(remove).toHaveCount(0);
+        await expect(outside).toBeFocused();
+
+        // When focus stays on Remove, the empty zone still gets it after the host answers.
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).focus();
+        await page.keyboard.press("Enter");
+        await page.evaluate(() => window.__echoNext());
+        await expect(page.locator('[data-zone="rows"]')).toBeFocused();
+    });
+
+    test("a host that keeps the chip does not move focus to its label (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.focus();
+        await page.keyboard.press("Enter");
+        // The host changes the columns but keeps both rows.
+        await page.evaluate(() => window.__echoNext((view) => ({ ...view, rows: ["Region", "Country"], cols: [] })));
+        await expect.poll(() => chips(page, "cols")).toEqual([]);
+        await expect(remove).toBeFocused();
+    });
+
+    test("focus leaves Remove even if the remaining value reuses the same button (#1552)", async ({ page }) => {
+        const sum = { field: "Revenue", agg: "sum" };
+        const view = { rows: ["Region"], values: [sum, { ...sum, showAs: "percentOfGrandTotal" }] };
+        await page.goto(`?data=sales&empty#pivot-playground=${encodeViewLink(view)}`);
+        const values = page.locator('[data-zone="values"] .pk-chip');
+        await expect(values).toHaveCount(2);
+        await values.first().locator(".pk-chip-x").focus();
+        await page.keyboard.press("Enter");
+        await expect(values).toHaveCount(1);
+        await expect(values.locator(".pk-chip-label")).toBeFocused();
     });
 
     test("on a slow machine, a chip removed right after a render keeps the focus in the zone (#1551)", async ({ page }) => {

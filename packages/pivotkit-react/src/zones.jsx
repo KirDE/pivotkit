@@ -18,6 +18,7 @@ import { LimitsContext, itemsOf } from "./limits-context.js";
 import { MenuPanel } from "./lazy-menus.jsx";
 import { KEPT_ITEMS, columnText, itemRuleText, keptText, layoutCount, layoutSummary, sortGlyph, sortText, valueConditionText, valueLabels } from "./names.js";
 import { useActiveDrag, useChip, useDropTarget } from "./dnd.jsx";
+import { activeIn, rootOf } from "./dom.js";
 import { Icon, TYPE_ICON, ZONE_ICON } from "./icons.jsx";
 import { InfoButton } from "./info.jsx";
 import { useIsoLayoutEffect } from "./iso.js";
@@ -299,12 +300,11 @@ export function zoneEntries(view, types, labels) {
     const typeOf = (f) => types.get(String(sourceOf(view, f)).toLowerCase()) ?? "string";
     const seen = new Map();
     // a field's display name (fieldDefaults label); a grouping keeps the name it was given
-    const text = (f) => fieldLabel(f, labels.core);
-    const axis = (zone) => view[zone].map((f, i) => ({ id: `chip:${zone}:${f}`, field: f, text: text(f), type: typeOf(f), index: i }));
+    const fieldChips = (zone, fields = view[zone]) => fields.map((f, i) => ({ id: `chip:${zone}:${f}`, field: f, text: fieldLabel(f, labels.core), type: typeOf(f), index: i }));
     return {
-        filters: filterZoneFields(view).map((f, i) => ({ id: `chip:filters:${f}`, field: f, text: text(f), type: typeOf(f), index: i })),
-        cols: axis("cols"),
-        rows: axis("rows"),
+        filters: fieldChips("filters", filterZoneFields(view)),
+        cols: fieldChips("cols"),
+        rows: fieldChips("rows"),
         values: valueLabels(view.values, labels).map((text, i) => {
             const v = view.values[i];
             // stable across reorders, so a moved chip keeps its element; a repeated value gets a number
@@ -391,6 +391,30 @@ function SectionHead({ entries, labels, locale, id, open, onFold, onSwap, canSwa
 }
 
 /**
+ * Focus the chip at this place, the last chip or the empty zone. After removal, check that the host
+ * took out a chip and focus did not move elsewhere. Two values with the same field and aggregator
+ * can reuse a button, so the control that started the removal may still have the focus.
+ * @param {HTMLElement | null} root
+ * @param {string} name
+ * @param {number} index
+ * @param {{ count: number, from: Element | null }} [removal]
+ */
+function focusChip(root, name, index, removal) {
+    const zone = root?.querySelector(`[data-zone="${name}"]`);
+    if (!zone) return;
+    const chips = zone.querySelectorAll(".pk-chip-label");
+    if (removal) {
+        if (chips.length !== removal.count) return;
+        // A shadow root also has no active element when focus moved outside the host.
+        const doc = zone.ownerDocument;
+        const active = activeIn(zone) ?? doc.activeElement;
+        if (!active || (active !== removal.from && active !== doc.body && active !== /** @type {ShadowRoot} */ (rootOf(zone))?.host)) return;
+    }
+    const target = /** @type {HTMLElement} */ (chips[Math.min(index, chips.length - 1)] ?? zone);
+    target.focus({ preventScroll: true });
+}
+
+/**
  * @param {{ view: any, types: Map<string, string>, labels: import("./labels.js").UiLabels,
  *   commit: (view: object, note?: any) => boolean, earlier?: () => any[],
  *   encoded: import("pivotkit-core").Encoded, locale: string, onSwap: () => void,
@@ -431,25 +455,19 @@ export function Zones({ view, types, labels, commit, earlier, encoded, locale, o
     // the numbers of a field, for the range form of its menu
     const rangeOf = useCallback((field) => numberRange(encoded, field), [encoded]);
     const root = useRef(/** @type {HTMLDivElement | null} */ (null));
-    const focusAfter = useRef(/** @type {{ zone: string, index: number } | null} */ (null));
+    const focusAfter = useRef(/** @type {{ zone: string, index: number, count: number, from: Element | null } | null} */ (null));
     const onRemove = (zone, index, text) => {
-        focusAfter.current = { zone, index };
-        commit(removeAt(view, zone, index), { step: "removed", field: text, removed: true });
+        focusAfter.current = { zone, index, count: entries[zone].length - 1, from: activeIn(root.current) };
+        if (!commit(removeAt(view, zone, index), { step: "removed", field: text, removed: true })) {
+            focusAfter.current = null;
+        }
     };
-    // after a removal: the chip now at that place, the one before it, or the zone
-    // (a layout effect: a passive one of the previous render may still be pending at the click, and
-    // would focus the chip being removed)
+    // The host may show the old view for several renders. Check only its first change, before paint.
     useIsoLayoutEffect(() => {
         const at = focusAfter.current;
-        if (!at || !root.current) {
-            return;
-        }
         focusAfter.current = null;
-        const zone = root.current.querySelector(`[data-zone="${at.zone}"]`);
-        const chips = zone ? [...zone.querySelectorAll(".pk-chip .pk-chip-label")] : [];
-        const target = /** @type {HTMLElement | null} */ (chips[Math.min(at.index, chips.length - 1)] ?? zone);
-        target?.focus({ preventScroll: true });
-    });
+        if (at) focusChip(root.current, at.zone, at.index, at);
+    }, [view]);
     // a field placed by "+ Add": the zone, where it came from and the chips before, so the new chip is
     // found once the view has it (a step the report refused adds none)
     const added = useRef(/** @type {{ zone: string, from: string | null, ids: Set<string> } | null} */ (null));
@@ -465,8 +483,7 @@ export function Zones({ view, types, labels, commit, earlier, encoded, locale, o
         if (!fresh) {
             return;
         }
-        const chip = root.current?.querySelectorAll(`[data-zone="${at.zone}"] .pk-chip`)[fresh.index];
-        /** @type {HTMLElement | null | undefined} */ (chip?.querySelector(".pk-chip-label"))?.focus({ preventScroll: true });
+        focusChip(root.current, at.zone, fresh.index);
         const text = fill(at.from ? labels.movedFrom : labels.steps.added, { field: fresh.text, zone: labels.zones[at.zone], from: at.from ? labels.zones[at.from] : "" });
         say(text);
     }, [entries, labels, say]);
