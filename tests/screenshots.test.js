@@ -1,6 +1,6 @@
 // The docs' screenshots (docs/assets/screenshots): every picture is shown somewhere, comes as a light
-// and a dark one, and is shown with alt text and the fragment that picks it for its theme
-// (#only-light, #only-dark), so the site shows one of the two (docs/AGENTS.md, "Pages and screenshots").
+// and a dark one, loads lazily on the site and has alt text. The fragment picks the one to show
+// for the theme (#only-light, #only-dark, docs/AGENTS.md, "Pages and screenshots").
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -17,10 +17,10 @@ test("the folder holds screenshots only, no subfolders and no other files", () =
     // a file the other checks skip could be shown nowhere or lack its partner unseen
     assert.deepEqual(entries.filter((e) => !e.isFile() || !IMAGE.test(e.name)).map((e) => e.name), []);
 });
-/** Every Markdown image of the docs and the READMEs that shows a screenshot: [file, alt, fragment, page]. */
+/** Every Markdown image of the docs and the READMEs that shows a screenshot: [file, alt, fragment, attrs, page]. */
 const shown = [...sitePages().map((p) => `docs/${p}`), "README.md", ...readdirSync(new URL("packages/", root)).map((p) => `packages/${p}/README.md`)]
     .filter((page) => existsSync(new URL(page, root)))
-    .flatMap((page) => [...readFileSync(new URL(page, root), "utf8").matchAll(/!\[([^\]]*)\]\(([^)\s]*assets\/screenshots\/([^)#\s]+))(#[\w-]+)?\)/g)].map((m) => ({ file: m[3], alt: m[1], fragment: m[4] ?? "", page })));
+    .flatMap((page) => [...readFileSync(new URL(page, root), "utf8").matchAll(/!\[([^\]]*)\]\(([^)\s]*assets\/screenshots\/([^)#\s]+))(#[\w-]+)?\)(\{[^}\n]*\})?/g)].map((m) => ({ file: m[3], alt: m[1], fragment: m[4] ?? "", attrs: m[5] ?? "", page })));
 
 test("every screenshot is shown on a page", () => {
     const used = new Set(shown.map((s) => s.file));
@@ -44,6 +44,11 @@ test("a shown screenshot exists, has alt text and on the docs site the fragment 
         .filter((s) => !existsSync(new URL(`${DIR}/${s.file}`, root)) || s.alt.trim() === "" || (s.page.startsWith("docs/") && s.fragment !== `#only-${/-(light|dark)\.\w+$/.exec(s.file)?.[1]}`))
         .map((s) => `${s.page}: ${s.file}${s.fragment}`);
     assert.deepEqual(wrong, []);
+});
+
+test("the docs let the browser defer screenshots outside the viewport or in the other theme", () => {
+    const eager = shown.filter((s) => s.page.startsWith("docs/") && !/[{\s]loading=(?:"lazy"|'lazy'|lazy)[}\s]/.test(s.attrs));
+    assert.deepEqual(eager.map((s) => `${s.page}: ${s.file}`), []);
 });
 
 // scripts/screenshot-changes.js plans each picture's shot by its name ("chart-tooltip-dark.png" is the

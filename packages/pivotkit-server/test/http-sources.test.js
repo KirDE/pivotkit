@@ -21,7 +21,7 @@ import { loadRunner } from "../src/sources/run.js";
 import { choose } from "../src/records.js";
 import { draftingOf, resolvePolicy } from "../src/policy.js";
 import { run } from "../src/runner.js";
-import { call, factsOf, restServer, tempDir, json, loopbackHttps, fakeLookup, literal, nobody, token } from "./helpers.js";
+import { call, countPatternCpu, factsOf, restServer, tempDir, json, loopbackHttps, fakeLookup, literal, nobody, token } from "./helpers.js";
 import { until } from "../../../tests/until.js";
 
 /** What the backend answers per path, set by each test; and what it was asked. */
@@ -51,6 +51,7 @@ before(async () => {
 
 after(() => server.close());
 
+beforeEach(countPatternCpu);
 beforeEach(() => {
     routes = new Map();
     asked = [];

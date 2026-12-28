@@ -947,6 +947,8 @@ test("More: the group Tips and help; the button's switch moves the help into Mor
     await page.getByTestId("more").click();
     await page.getByTestId("more-help").click();
     await expect(page.getByTestId("help-list")).toBeVisible();
+    // Escape can leave the pointer over a chip. The reload would interrupt the drag library's download.
+    await page.mouse.move(0, 0);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("more")).toBeFocused();
     // kept with the tips: a reload, and Show dismissed tips again, keep it out
