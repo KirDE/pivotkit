@@ -19,7 +19,7 @@ import { closedReason } from "../registry.js";
 import { bytesText } from "../text.js";
 import { realpath } from "node:fs/promises";
 import { OUTPUT_DEFAULTS, pathOf, publicOriginOf } from "../config.js";
-import { ownFilesIn } from "../context.js";
+import { ownFilesIn } from "../output-dir.js";
 import { personBound } from "../sources/auth.js";
 import { mcpCapOf, restDataOffered } from "../sources/inline.js";
 import { heading, idsText, plain, problem, secretText, warning } from "./format.js";
