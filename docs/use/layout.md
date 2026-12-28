@@ -23,8 +23,8 @@ and on a phone menus open from the bottom. **Enlarge** and **Full screen** give 
 
 None of them is part of the saved view.
 
-![The field list collapsed to a rail with "Fields" and a search button](../assets/screenshots/field-rail-light.png#only-light)
-![The field list collapsed to a rail with "Fields" and a search button](../assets/screenshots/field-rail-dark.png#only-dark)
+![The field list collapsed to a rail with "Fields" and a search button](../assets/screenshots/field-rail-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The field list collapsed to a rail with "Fields" and a search button](../assets/screenshots/field-rail-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "The field rail"
     A click on the rail opens the list again. The search button opens it with the cursor in the
@@ -46,8 +46,8 @@ None of them is part of the saved view.
     **Escape** brings everything back. The button's name says what a click does, so a screen reader
     hears "Enlarge" or "Reduce", not a pressed switch. The drill-down's Enlarge works the same.
 
-    ![Enlarge: the table fills the report, one line above it names the fields](../assets/screenshots/enlarged-light.png#only-light)
-    ![Enlarge: the table fills the report, one line above it names the fields](../assets/screenshots/enlarged-dark.png#only-dark)
+    ![Enlarge: the table fills the report, one line above it names the fields](../assets/screenshots/enlarged-light.png#only-light){ loading="lazy" width="1440" height="900" }
+    ![Enlarge: the table fills the report, one line above it names the fields](../assets/screenshots/enlarged-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "Full screen"
     **Escape** or the button leaves it. The report offers it only where the browser can do it. Safari
@@ -63,8 +63,8 @@ The report adapts to its own width, not the window's.
 | Narrow: below 640 px of the report's own width | The field list is a drawer that **Fields** in the toolbar opens. Menus open as sheets from the bottom of the window. The zones stand in one column. |
 | A narrow zone | On a phone, and where the two columns are narrow, each zone's title and its **i** stand in a row above its chips, so field names stay whole. **+ Add** sits at the right end of that row. |
 
-![The report at phone width: toolbar, the zones folded under their heading, one tip, the tabs with their icon buttons, and the table below](../assets/screenshots/phone-light.png#only-light){ width="320" }
-![The report at phone width: toolbar, the zones folded under their heading, one tip, the tabs with their icon buttons, and the table below](../assets/screenshots/phone-dark.png#only-dark){ width="320" }
+![The report at phone width: toolbar, the zones folded under their heading, one tip, the tabs with their icon buttons, and the table below](../assets/screenshots/phone-light.png#only-light){ loading="lazy" width="320" height="693" }
+![The report at phone width: toolbar, the zones folded under their heading, one tip, the tabs with their icon buttons, and the table below](../assets/screenshots/phone-dark.png#only-dark){ loading="lazy" width="320" height="693" }
 
 - **Fields** in the toolbar opens the field list on a phone. **More** at the end of the toolbar holds
   Help, and the buttons that do not fit.
@@ -124,8 +124,8 @@ The report adapts to its own width, not the window's.
       with "…", never to less than a few letters. A tap on it opens Views, in **More** while Views
       is there. So does a tip that asks for Views.
 
-    ![More on a phone: Tips and help first, then a line and the rows Start over and Views, each with its state on the right](../assets/screenshots/more-menu-light.png#only-light)
-    ![More on a phone: Tips and help first, then a line and the rows Start over and Views, each with its state on the right](../assets/screenshots/more-menu-dark.png#only-dark)
+    ![More on a phone: Tips and help first, then a line and the rows Start over and Views, each with its state on the right](../assets/screenshots/more-menu-light.png#only-light){ loading="lazy" width="390" height="844" }
+    ![More on a phone: Tips and help first, then a line and the rows Start over and Views, each with its state on the right](../assets/screenshots/more-menu-dark.png#only-dark){ loading="lazy" width="390" height="844" }
 
 ### A low report
 
@@ -253,8 +253,8 @@ their first level stays short:
     Below Help, **More** has lines only, no titles. Inside the chart's Display, a dashed line parts its
     own groups, such as Value labels, Legend and Title.
 
-![A value's menu on a phone: a sheet at the bottom, its first level with Number format · ● Currency and Highlight side by side](../assets/screenshots/phone-value-menu-light.png#only-light){ width="320" }
-![A value's menu on a phone: a sheet at the bottom, its first level with Number format · ● Currency and Highlight side by side](../assets/screenshots/phone-value-menu-dark.png#only-dark){ width="320" }
+![A value's menu on a phone: a sheet at the bottom, its first level with Number format · ● Currency and Highlight side by side](../assets/screenshots/phone-value-menu-light.png#only-light){ loading="lazy" width="320" height="693" }
+![A value's menu on a phone: a sheet at the bottom, its first level with Number format · ● Currency and Highlight side by side](../assets/screenshots/phone-value-menu-dark.png#only-dark){ loading="lazy" width="320" height="693" }
 
 ## Tips
 
@@ -280,15 +280,15 @@ never over the table.
 - **More**, **Tips and help** switches all tips or every **i** off, and shows dismissed tips again
   ([Help in More](help.md#help-in-more)).
 
-![Above the table: the notice that the top 3 cover these items only, and a tip with its x](../assets/screenshots/tips-light.png#only-light)
-![Above the table: the notice that the top 3 cover these items only, and a tip with its x](../assets/screenshots/tips-dark.png#only-dark)
+![Above the table: the notice that the top 3 cover these items only, and a tip with its x](../assets/screenshots/tips-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Above the table: the notice that the top 3 cover these items only, and a tip with its x](../assets/screenshots/tips-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## In German
 
 The report speaks English and German. Numbers, dates and currency follow the language as well.
 
-![The report in German: Felder, Zeilen, Spalten, Werte, amounts as 1.041.224,25 €](../assets/screenshots/german-light.png#only-light)
-![The report in German: Felder, Zeilen, Spalten, Werte, amounts as 1.041.224,25 €](../assets/screenshots/german-dark.png#only-dark)
+![The report in German: Felder, Zeilen, Spalten, Werte, amounts as 1.041.224,25 €](../assets/screenshots/german-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The report in German: Felder, Zeilen, Spalten, Werte, amounts as 1.041.224,25 €](../assets/screenshots/german-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 !!! note "For developers"
     The report's height, `grow`, `fieldList`, `zones`, the width classes and the least heights are in the
