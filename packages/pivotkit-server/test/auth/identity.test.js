@@ -43,8 +43,8 @@ async function oauth(extra = {}) {
 test("an OAuth caller's identity is its issuer and subject; the client alone is none", async () => {
     const { core, callerFor } = await oauth();
     try {
-        // A short name such as "ana" can occur by chance. The @ is outside the key's alphabet.
-        const subject = "ana@example.test";
+        // Use the key's own alphabet and a name long enough to avoid a chance match.
+        const subject = "ana-subject-that-never-occurs-by-chance";
         const ana = await callerFor({ sub: subject });
         assert.equal(ana.subject, subject);
         assert.equal(ana.issuer, issuer);
