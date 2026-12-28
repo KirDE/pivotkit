@@ -137,12 +137,16 @@ export function earthquakesUrl({ start, end, minMagnitude } = EARTHQUAKES) {
 /**
  * The region of a USGS place name: the text after the last comma ("92 km S of Lakatoro, Vanuatu" is
  * "Vanuatu"), else all of it ("southern Mid-Atlantic Ridge"). A named event ("2025 Mandalay, Burma
- * (Myanmar) Earthquake") loses its year and "Earthquake".
+ * (Myanmar) Earthquake") loses its year and "Earthquake". Group the few known variants by their full name.
  */
 export function quakeRegion(place) {
     if (!place) return null;
     const i = place.lastIndexOf(",");
-    return (i < 0 ? place : place.slice(i + 1)).replace(/^\s*\d{4}\s+/, "").replace(/\s+Earthquake\s*$/i, "").trim();
+    const region = (i < 0 ? place : place.slice(i + 1)).replace(/^\s*\d{4}\s+/, "").replace(/\s+Earthquake\s*$/i, "").trim();
+    if (region === "CA") return "California";
+    if (region === "Burma") return "Burma (Myanmar)";
+    if (region === "Russia region") return "Russia";
+    return region;
 }
 
 /** One row per earthquake from the response of `earthquakesUrl()`. */

@@ -13,13 +13,14 @@ pivotkit's code is MIT licensed; these data files are not code and keep the lice
 | --- | --- | --- | --- | --- |
 | `weather.json` | 15,344 | [Open-Meteo](https://open-meteo.com/) Historical Weather API ("best match": ECMWF IFS, ERA5, ERA5-Land) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "Weather data by Open-Meteo.com", linked to open-meteo.com, next to the data, and the Copernicus attribution below |
 | `countries.json` | 4,340 | [World Bank](https://data.worldbank.org/), World Development Indicators | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "World Bank, World Development Indicators" |
-| `earthquakes.json` | 8,559 | [U.S. Geological Survey](https://earthquake.usgs.gov/), ANSS Comprehensive Earthquake Catalog (ComCat) | U.S. public domain | "U.S. Geological Survey" (credit asked for, not required) |
+| `earthquakes.json` | 8,558 | [U.S. Geological Survey](https://earthquake.usgs.gov/), ANSS Comprehensive Earthquake Catalog (ComCat) | U.S. public domain | "U.S. Geological Survey" (credit asked for, not required) |
 | `nobel.json` | 1,036 | [Nobel Prize Outreach](https://www.nobelprize.org/about/developer-zone-2/), api.nobelprize.org 2.1 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | "Nobel Prize Outreach, api.nobelprize.org" (citing the source is encouraged) |
 | `endoflife.json` | 9,374 | [endoflife.date](https://endoflife.date/), API v1 (schema 1.2.1) | [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) | "endoflife.date" with the copyright notice "Copyright 2020 endoflife.date contributors" and the MIT licence text (below) |
 | `endoflife-openapi.json` | (4 schemas) | the `ProductVersion`, `ProductRelease`, `ProductSummary` and `UnknownProperties` schemas of [endoflife.date's OpenAPI document](https://endoflife.date/docs/api/v1/openapi.yml), version 1.2.1, converted from YAML to JSON; unchanged (the playground adds an `x-pivotkit-views` example to its copy in memory, `src/shared-views.js`) | [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) | as `endoflife.json` |
 
-Fetched on 2026-11-07 (the `fetched` key of each file). The terms below were read on that day; they
-can change, so read them again before you fetch.
+The earthquake snapshot was fetched on 2026-12-28 and the other four on 2026-11-07 (the `fetched`
+key of each file). The terms below were checked when fetching the data. Read them again before
+you fetch, as they can change.
 
 ## Changes made to the data
 
@@ -33,7 +34,9 @@ CC BY asks to say what was changed. The changes are the mapping functions in `so
   to whole US dollars; trailing spaces of a few region names removed.
 - Earthquakes: magnitude 4.5 and more, 2025-01-01 to 2025-12-31 UTC, event type earthquake; time to
   the second, depth to 0.1 km, coordinates to 0.01 degree; "Region" is the place name after its last
-  comma, without the year and "Earthquake" of named events.
+  comma, without the year and "Earthquake" of named events. "CA" becomes "California", "Burma"
+  becomes "Burma (Myanmar)" and "Russia region" becomes "Russia". The original "Place" stays
+  as USGS gave it.
 - Nobel laureates: one row per prize of a laureate (persons and organizations), to the prizes of 2026;
   "Country" is the birth country of a person or the founding country of an organization, in today's
   borders as the API names it; "Age at award" is the award year minus the birth year; "Share" is the
