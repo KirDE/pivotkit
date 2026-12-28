@@ -13,12 +13,25 @@ import { tempDir as sharedTempDir } from "../../../tests/temp-dir.js";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { callerOf, serve } from "pivotkit-server";
 import { createGuardedFetch } from "../src/sources/fetch.js";
+import { matchMeans } from "../src/sources/params.js";
+import { cpuClock } from "../../../tests/cpu-time.js";
 import { until } from "../../../tests/until.js";
 
 export const BIN = fileURLToPath(new URL("../bin/pivotkit-server.js", import.meta.url));
 
 /** Mode bits and symbolic links are POSIX facts: tests of them are left out on Windows. */
 export const POSIX = process.platform !== "win32";
+
+/**
+ * In tests of links and HTTP sources, a busy runner can spend a pattern's whole budget waiting
+ * for a core (#769). Count the matching thread's CPU time for the shared budgets so the server's
+ * workers starting up do not spend them. Each match still runs in the VM with its real timeout.
+ * sources.test.js checks the budgets and retries themselves.
+ * @param {import("node:test").TestContext} t
+ */
+export function countPatternCpu(t) {
+    t.mock.method(matchMeans, "now", cpuClock(process.threadCpuUsage));
+}
 
 /**
  * The environment of the command as an operator runs it (the container image runs it the same way):
