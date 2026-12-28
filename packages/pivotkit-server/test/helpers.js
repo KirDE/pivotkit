@@ -13,12 +13,25 @@ import { tempDir as sharedTempDir } from "../../../tests/temp-dir.js";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { callerOf, serve } from "pivotkit-server";
 import { createGuardedFetch } from "../src/sources/fetch.js";
+import { matchMeans } from "../src/sources/params.js";
+import { cpuClock } from "../../../tests/cpu-time.js";
 import { until } from "../../../tests/until.js";
 
 export const BIN = fileURLToPath(new URL("../bin/pivotkit-server.js", import.meta.url));
 
 /** Mode bits and symbolic links are POSIX facts: tests of them are left out on Windows. */
 export const POSIX = process.platform !== "win32";
+
+/**
+ * In tests of links and HTTP sources, a busy runner can spend a pattern's whole budget waiting
+ * for a core (#769). Count the matching thread's CPU time for the shared budgets so the server's
+ * workers starting up do not spend them. Each match still runs in the VM with its real timeout.
+ * sources.test.js checks the budgets and retries themselves.
+ * @param {import("node:test").TestContext} t
+ */
+export function countPatternCpu(t) {
+    t.mock.method(matchMeans, "now", cpuClock(process.threadCpuUsage));
+}
 
 /**
  * The environment of the command as an operator runs it (the container image runs it the same way):
@@ -172,11 +185,52 @@ export function loopbackCert(...names) {
     return { key: readFileSync(keyFile), cert: readFileSync(certFile), certFile };
 }
 
-/** The REST service on a free port, its log kept as parsed lines. */
-export async function restServer(options, { env = {}, enable = ["rest"], viewerFiles, docsDir } = {}) {
-    const log = [];
-    const server = await serve({ ...options, http: { port: 0, enable, ...options.http } }, { env, viewerFiles, docsDir, stderr: { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) } });
-    return { ...server, log, api: `${server.url}/api/v1` };
+/** A cleanup error prevents the caller from receiving the chosen server, so close that one too. */
+async function closeRefused(refused, chosen) {
+    try {
+        await Promise.all(refused.map((server) => server.close()));
+    } catch (error) {
+        await chosen?.close();
+        throw error;
+    }
+}
+
+/**
+ * The REST service on a free port, its log kept as parsed lines. Some hosts give out ports fetch
+ * refuses (#1602). Probe a dynamic port before handing the listener to the test. A test that needs
+ * a ready issuer can use its readiness check as the probe, so a failed check leaves no server open.
+ */
+export async function restServer(options, { env = {}, enable = ["rest"], viewerFiles, docsDir, ready = false, listen = serve } = {}) {
+    const http = { port: 0, enable, ...options.http };
+    // Keep refused ports occupied so the OS cannot pick one again. Leave room for several in a
+    // row (fetch refuses 6665 to 6669), but bound the number of listeners the test can hold.
+    const refused = [];
+    let chosen;
+    try {
+        for (let tries = http.port === 0 ? 8 : 1; tries > 0; tries--) {
+            const log = [];
+            const server = await listen({ ...options, http }, { env, viewerFiles, docsDir, stderr: { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) } });
+            try {
+                if (ready) {
+                    await untilReady(server);
+                } else if (http.port === 0) {
+                    // /healthz writes no log line and works before the server is ready.
+                    const url = server.url.replace("://0.0.0.0:", "://127.0.0.1:");
+                    await fetch(`${url}/healthz`, { method: "HEAD" });
+                }
+            } catch (error) {
+                refused.push(server);
+                if (tries === 1 || !(error instanceof TypeError && error.cause?.message === "bad port")) {
+                    throw error;
+                }
+                continue;
+            }
+            chosen = server;
+            return { ...server, log, api: `${server.url}/api/v1` };
+        }
+    } finally {
+        await closeRefused(refused, chosen);
+    }
 }
 
 /**

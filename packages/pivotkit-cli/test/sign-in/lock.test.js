@@ -11,7 +11,7 @@ import { ACCESS, CLIENT, envOf, fakeIssuer } from "./fake-issuer.js";
 
 /** The lock's settings for a test, set back afterwards. */
 async function withLock(settings, work) {
-    const before = { lockWaitMs: storeMeans.lockWaitMs, lockStaleMs: storeMeans.lockStaleMs, lockBeatMs: storeMeans.lockBeatMs, lockPollMs: storeMeans.lockPollMs };
+    const before = { ...storeMeans };
     Object.assign(storeMeans, { lockPollMs: 5, ...settings });
     try {
         return await work();
@@ -82,6 +82,51 @@ test("the lock: a holder keeps the next run waiting until it is out, and a run t
         holding.open();
         await first;
     });
+});
+
+test("the lock on Windows: EPERM while the previous lock is being deleted gives the next run another try (#1532)", async () => {
+    const store = credentialStore(envOf(tempDir()));
+    const create = storeMeans.openLock;
+    let attempts = 0;
+    const openLock = async (path) => {
+        if (++attempts === 1) throw Object.assign(new Error("pending delete"), { code: "EPERM" });
+        return create(path);
+    };
+    await withLock({ platform: "win32", openLock, lockWaitMs: 60_000 }, async () => {
+        const result = await store.locked("https://reports.example/api/v1", async () => "entered");
+        assert.equal(result, "entered");
+        assert.equal(attempts, 2);
+        assert.deepEqual(readdirSync(join(store.dir, "locks")), []);
+    });
+});
+
+test("the lock on Windows: EPERM until the deadline reports the permission problem (#1532)", async (t) => {
+    const store = credentialStore(envOf(tempDir()));
+    t.mock.timers.enable({ apis: ["Date"] });
+    let attempts = 0;
+    const openLock = async () => {
+        assert.ok(++attempts <= 2, "stopped at the lock deadline");
+        t.mock.timers.tick(1000);
+        throw Object.assign(new Error("denied"), { code: "EPERM" });
+    };
+    await withLock({ platform: "win32", openLock, lockWaitMs: 1500 }, async () => {
+        await assert.rejects(store.locked("https://reports.example/api/v1", assert.fail), { kind: "io", code: "EPERM", message: /EPERM.*write access/ });
+        assert.equal(attempts, 2);
+    });
+});
+
+test("only Windows lock creation retries EPERM, never a failed write or another error", async () => {
+    const store = credentialStore(envOf(tempDir()));
+    const denied = Object.assign(new Error("denied"), { code: "EPERM" });
+    const full = Object.assign(new Error("full"), { code: "ENOSPC" });
+    const check = (platform, openLock, error) => withLock({ platform, openLock, lockWaitMs: 10 }, async () => {
+        await assert.rejects(store.locked("https://reports.example/api/v1", assert.fail), (e) => e === error);
+    });
+    await check("linux", () => Promise.reject(denied), denied);
+    await check("win32", () => Promise.reject(full), full);
+    let closed = false;
+    await check("win32", async () => ({ writeFile: () => Promise.reject(denied), close: () => { closed = true; } }), denied);
+    assert.ok(closed);
 });
 
 // A holder may take longer than lockStaleMs (a keychain unlock dialog). The two tests below show

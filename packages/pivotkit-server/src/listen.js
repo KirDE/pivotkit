@@ -354,17 +354,75 @@ function limitsOf(given, trustProxy) {
 }
 
 /**
- * Serves a fetch handler on node:http. Every request runs in its scope (request-id.js requestScopeFor: its id, trace id and addresses, on
- * every log line written for it), and every answer names its id in X-Request-Id.
- * @param {FetchHandler} handler
- * @param {{ host: string, port: number, bodyBytes: number | BodyBytes, graceMs?: number, limits?: Partial<ConnectionLimits>, onRefused?: (entry: RefusedConnections) => void, trustProxy?: boolean, onClientError?: (entry: ClientErrorEntry) => void, onInternalError?: (entry: { status: 500, requestId: string }) => void, onIdle?: (entry: { idleMs: number, message: string }) => void }} options  limits: over CONNECTION_LIMITS, perAddress by default as defaultPerAddress of trustProxy; onRefused: told of refused connections at most once a minute: the first at once, the rest of the minute when it ends (or at close); trustProxy: the scope names the forwarded client (http.trustProxy); onClientError: told of a request the HTTP parser refused; onInternalError: told, inside the request's scope, of a handler that threw (answered 500 with no detail); onIdle: told, inside the request's scope, with the log line, of an answer cut off because its client took nothing of it for limits.idleMs
- * @returns {Promise<{ port: number, server: import("node:http").Server, close(): Promise<void> }>}
+ * @param {import("node:http").IncomingMessage} req
+ * @param {string} path
  */
-export async function serveFetch(handler, { host, port, bodyBytes, graceMs = GRACE_MS, limits: given = {}, onRefused, trustProxy = false, onClientError, onInternalError, onIdle }) {
-    const problem = handler.problem ?? defaultProblem;
-    const limits = limitsOf(given, trustProxy);
-    const gate = connectionGate(limits);
-    const unread = watchUnread(limits);
+function headOf(req, path) {
+    // every value of a repeated header: node:http keeps only the first Authorization (and drops
+    // the others) in req.headers, so two tokens would pass as one; joined, the auth check sees both
+    const headers = new Headers();
+    for (const [k, values] of Object.entries(req.headersDistinct)) {
+        for (const v of values ?? []) {
+            headers.append(k, v);
+        }
+    }
+    // the address as the client asked for it; the Host check decides whether it is allowed. The
+    // path is the request line's alone: a Host header with a path in it ("localhost/x?") is not
+    // put in front of it, so it cannot change the route
+    const host = req.headers.host ?? "localhost";
+    const url = `http://${HOST_SYNTAX.test(host) ? host : "invalid.invalid"}${path}`;
+    // what the headers tell is checked before a byte of the body is read
+    const head = new Request(url, { method: req.method, headers });
+    return { headers, url, head };
+}
+
+/**
+ * Send the precheck's answer while the request body drains.
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ * @param {Response} early
+ * @param {string} requestId
+ * @param {number} cap
+ * @param {(req: import("node:http").IncomingMessage) => void} markMidBody
+ */
+async function answerEarly(req, res, early, requestId, cap, markMidBody) {
+    // the body that follows is drained, not read, so the client gets the answer rather than a
+    // reset connection; one that keeps sending past drainLimit(cap) is cut off
+    let drained = 0;
+    req.on("data", (chunk) => {
+        drained += chunk.length;
+        if (drained > drainLimit(cap)) {
+            req.destroy();
+        }
+    });
+    // a body still coming: what the parser says of its rest while it is drained (the client
+    // stopping halfway) is not another refusal
+    markMidBody(req);
+    res.writeHead(early.status, { ...nodeHeadersOf(early.headers), "x-request-id": requestId });
+    // a small body is in the socket's buffers already: the answer ends at once, so a request
+    // pipelined after it is read as before
+    const declared = Number(req.headers["content-length"]);
+    if (req.complete || declared <= DRAIN_FLOOR) {
+        res.end(Buffer.from(await early.arrayBuffer()));
+        return;
+    }
+    // a large body still on its way: the answer goes out at once, and the response ends
+    // only once the rest is drained (up to drainLimit(cap), at most BODY_DRAIN_MS): ending
+    // it while the client still sends closes the connection under it, a reset before a
+    // client that reads only after sending (.NET, PowerShell) has read the answer
+    res.write(Buffer.from(await early.arrayBuffer()));
+    await untilSent(req, BODY_DRAIN_MS);
+    res.end();
+}
+
+/**
+ * Handle requests and keep track of the ones still running when the server closes.
+ * @param {FetchHandler} handler
+ * @param {Pick<Parameters<typeof serveFetch>[1], "bodyBytes" | "trustProxy" | "onInternalError" | "onIdle">} options
+ * @param {ReturnType<typeof watchUnread>} unread
+ * @param {NonNullable<FetchHandler["problem"]>} problem
+ */
+function requestsFor(handler, { bodyBytes, trustProxy, onInternalError, onIdle }, unread, problem) {
     let running = 0;
     /** @type {Array<() => void>} */
     let idle = [];
@@ -377,7 +435,8 @@ export async function serveFetch(handler, { host, port, bodyBytes, graceMs = GRA
             req.once("end", () => answeredMidBody.delete(req.socket));
         }
     };
-    const server = createServer({ maxHeaderSize: 16_384, requestTimeout: limits.requestMs, headersTimeout: limits.headersMs, connectionsCheckingInterval: limits.checkMs }, async (req, res) => {
+    /** @type {import("node:http").RequestListener} */
+    const listener = async (req, res) => {
         const path = pathOfTarget(req.url);
         const info = { address: String(req.socket.remoteAddress ?? "") };
         if (path === null) {
@@ -406,21 +465,7 @@ export async function serveFetch(handler, { host, port, bodyBytes, graceMs = GRA
          */
         let phase = "request";
         try {
-            // every value of a repeated header: node:http keeps only the first Authorization (and drops
-            // the others) in req.headers, so two tokens would pass as one; joined, the auth check sees both
-            const headers = new Headers();
-            for (const [k, values] of Object.entries(req.headersDistinct)) {
-                for (const v of values ?? []) {
-                    headers.append(k, v);
-                }
-            }
-            // the address as the client asked for it; the Host check decides whether it is allowed. The
-            // path is the request line's alone: a Host header with a path in it ("localhost/x?") is not
-            // put in front of it, so it cannot change the route
-            const host = req.headers.host ?? "localhost";
-            const url = `http://${HOST_SYNTAX.test(host) ? host : "invalid.invalid"}${path}`;
-            // what the headers tell is checked before a byte of the body is read
-            const head = new Request(url, { method: req.method, headers });
+            const { headers, url, head } = headOf(req, path);
             const inScope = requestScopeFor(head, info, { trustProxy });
             scope = inScope;
             phase = "handler";
@@ -428,33 +473,7 @@ export async function serveFetch(handler, { host, port, bodyBytes, graceMs = GRA
             // the body's cap, decided once the precheck has signed the caller in (it is in info)
             const cap = bodyCapOf(bodyBytes, head, info);
             if (early) {
-                // the body that follows is drained, not read, so the client gets the answer rather than a
-                // reset connection; one that keeps sending past drainLimit(cap) is cut off
-                let drained = 0;
-                req.on("data", (chunk) => {
-                    drained += chunk.length;
-                    if (drained > drainLimit(cap)) {
-                        req.destroy();
-                    }
-                });
-                // a body still coming: what the parser says of its rest while it is drained (the client
-                // stopping halfway) is not another refusal
-                markMidBody(req);
-                res.writeHead(early.status, { ...nodeHeadersOf(early.headers), "x-request-id": inScope.id });
-                // a small body is in the socket's buffers already: the answer ends at once, so a request
-                // pipelined after it is read as before
-                const declared = Number(req.headers["content-length"]);
-                if (req.complete || declared <= DRAIN_FLOOR) {
-                    res.end(Buffer.from(await early.arrayBuffer()));
-                    return;
-                }
-                // a large body still on its way: the answer goes out at once, and the response ends
-                // only once the rest is drained (up to drainLimit(cap), at most BODY_DRAIN_MS): ending
-                // it while the client still sends closes the connection under it, a reset before a
-                // client that reads only after sending (.NET, PowerShell) has read the answer
-                res.write(Buffer.from(await early.arrayBuffer()));
-                await untilSent(req, BODY_DRAIN_MS);
-                res.end();
+                await answerEarly(req, res, early, inScope.id, cap, markMidBody);
                 return;
             }
             phase = "body";
@@ -518,7 +537,28 @@ export async function serveFetch(handler, { host, port, bodyBytes, graceMs = GRA
                 waiting.forEach((resolve) => resolve());
             }
         }
-    });
+    };
+    return {
+        listener,
+        answeredMidBody,
+        whenIdle: () => (running > 0 ? new Promise((resolve) => idle.push(() => resolve(undefined))) : null)
+    };
+}
+
+/**
+ * Serves a fetch handler on node:http. Every request runs in its scope (request-id.js requestScopeFor: its id, trace id and addresses, on
+ * every log line written for it), and every answer names its id in X-Request-Id.
+ * @param {FetchHandler} handler
+ * @param {{ host: string, port: number, bodyBytes: number | BodyBytes, graceMs?: number, limits?: Partial<ConnectionLimits>, onRefused?: (entry: RefusedConnections) => void, trustProxy?: boolean, onClientError?: (entry: ClientErrorEntry) => void, onInternalError?: (entry: { status: 500, requestId: string }) => void, onIdle?: (entry: { idleMs: number, message: string }) => void }} options  limits: over CONNECTION_LIMITS, perAddress by default as defaultPerAddress of trustProxy; onRefused: told of refused connections at most once a minute: the first at once, the rest of the minute when it ends (or at close); trustProxy: the scope names the forwarded client (http.trustProxy); onClientError: told of a request the HTTP parser refused; onInternalError: told, inside the request's scope, of a handler that threw (answered 500 with no detail); onIdle: told, inside the request's scope, with the log line, of an answer cut off because its client took nothing of it for limits.idleMs
+ * @returns {Promise<{ port: number, server: import("node:http").Server, close(): Promise<void> }>}
+ */
+export async function serveFetch(handler, { host, port, bodyBytes, graceMs = GRACE_MS, limits: given = {}, onRefused, trustProxy = false, onClientError, onInternalError, onIdle }) {
+    const problem = handler.problem ?? defaultProblem;
+    const limits = limitsOf(given, trustProxy);
+    const gate = connectionGate(limits);
+    const unread = watchUnread(limits);
+    const { listener, answeredMidBody, whenIdle } = requestsFor(handler, { bodyBytes, trustProxy, onInternalError, onIdle }, unread, problem);
+    const server = createServer({ maxHeaderSize: 16_384, requestTimeout: limits.requestMs, headersTimeout: limits.headersMs, connectionsCheckingInterval: limits.checkMs }, listener);
     server.keepAliveTimeout = 5_000;
     // CONNECT (a tunnel, which this server never opens): node:http hands it here and, without a
     // listener, closes the socket with no answer. It is answered 400 with an id and told to
@@ -609,11 +649,12 @@ export async function serveFetch(handler, { host, port, bodyBytes, graceMs = GRA
             const closed = new Promise((resolve) => server.close(() => resolve(undefined)));
             // no new connections; idle ones go now, running requests get graceMs to finish
             server.closeIdleConnections();
-            if (running > 0) {
+            const waiting = whenIdle();
+            if (waiting) {
                 // a ref'd timer, cleared when the requests finish first
                 let timer;
                 try {
-                    await Promise.race([new Promise((resolve) => idle.push(() => resolve(undefined))), new Promise((resolve) => (timer = setTimeout(resolve, graceMs)))]);
+                    await Promise.race([waiting, new Promise((resolve) => (timer = setTimeout(resolve, graceMs)))]);
                 } finally {
                     clearTimeout(timer);
                 }
