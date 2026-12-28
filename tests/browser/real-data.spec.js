@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { readSheet } from "read-excel-file/node";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, chips, expect, expectChartType, openLevel, tableRows, test } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, expect, expectChartType, openLevel, tableRows, test, textOf } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
@@ -517,6 +517,19 @@ test("the report fills the window below the header, with a credit line or contro
         await open(page, `data=${data}`);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${width} px, ${data}`).toBe(0);
     }
+});
+
+test("at 390 px the footer leaves Undo within reach when the layout is open (#1583)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page, "data=sales");
+    const layout = page.getByTestId("layout-summary");
+    if (await layout.getAttribute("aria-expanded") === "false") {
+        await layout.click();
+    }
+    const remove = page.getByRole("button", { name: textOf("removeField", { field: "Country" }) });
+    await remove.click();
+    await page.locator(".pk-toast").getByRole("button", { name: TEXTS.undo }).click();
+    await expect(remove).toBeVisible();
 });
 
 test("at 390 px the page does not scroll sideways with a real data set", async ({ page }) => {

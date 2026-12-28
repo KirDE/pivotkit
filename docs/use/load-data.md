@@ -15,8 +15,8 @@ The data stays on your computer:
 - Your browser reads it, and nothing is uploaded.
 - After a reload, the application's own data is back.
 
-![The Data menu: the data source with its name, rows and columns; Load data…, Paste data… with its keys, and the hint to drop a file or paste cells](../assets/screenshots/data-menu-light.png#only-light)
-![The Data menu: the data source with its name, rows and columns; Load data…, Paste data… with its keys, and the hint to drop a file or paste cells](../assets/screenshots/data-menu-dark.png#only-dark)
+![The Data menu: the data source with its name, rows and columns; Load data…, Paste data… with its keys, and the hint to drop a file or paste cells](../assets/screenshots/data-menu-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Data menu: the data source with its name, rows and columns; Load data…, Paste data… with its keys, and the hint to drop a file or paste cells](../assets/screenshots/data-menu-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Load a file
 
@@ -46,8 +46,8 @@ The Data menu says which formats the report reads, for example
    paste can take a moment while the report loads what reads it. Meanwhile the result shows grey
    rows, a screen reader hears "Loading the report…", and another paste does nothing.
 
-![Data, Paste data…: a hint on what to paste, a field with rows of tickets copied from a spreadsheet, and Show preview](../assets/screenshots/import-paste-light.png#only-light)
-![Data, Paste data…: a hint on what to paste, a field with rows of tickets copied from a spreadsheet, and Show preview](../assets/screenshots/import-paste-dark.png#only-dark)
+![Data, Paste data…: a hint on what to paste, a field with rows of tickets copied from a spreadsheet, and Show preview](../assets/screenshots/import-paste-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Data, Paste data…: a hint on what to paste, a field with rows of tickets copied from a spreadsheet, and Show preview](../assets/screenshots/import-paste-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 - The report reads cells with a tab between them. So a German number such as `1,5` stays one value,
   and so does a date such as `10.11.2026`.
@@ -56,13 +56,13 @@ The Data menu says which formats the report reads, for example
 - A view or a link is no data. The report says to open it under **Views**, **Open view file…**.
 - A paste into a text field of the report, such as the field search, stays in that field.
 
-![A file dragged over the report: a dashed box says to let go and which formats the report reads](../assets/screenshots/import-drop-light.png#only-light)
-![A file dragged over the report: a dashed box says to let go and which formats the report reads](../assets/screenshots/import-drop-dark.png#only-dark)
+![A file dragged over the report: a dashed box says to let go and which formats the report reads](../assets/screenshots/import-drop-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A file dragged over the report: a dashed box says to let go and which formats the report reads](../assets/screenshots/import-drop-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## The preview
 
-![The preview of tickets-2026.csv: 240 rows, 6 columns; the first rows with a type under each column name; four notes; Cancel and Load data](../assets/screenshots/import-preview-light.png#only-light)
-![The preview of tickets-2026.csv: 240 rows, 6 columns; the first rows with a type under each column name; four notes; Cancel and Load data](../assets/screenshots/import-preview-dark.png#only-dark)
+![The preview of tickets-2026.csv: 240 rows, 6 columns; the first rows with a type under each column name; four notes; Cancel and Load data](../assets/screenshots/import-preview-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The preview of tickets-2026.csv: 240 rows, 6 columns; the first rows with a type under each column name; four notes; Cancel and Load data](../assets/screenshots/import-preview-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 | Part | What |
 | --- | --- |
@@ -107,8 +107,8 @@ In both cases:
 
 ## After loading
 
-![The report on the loaded file: Team in Rows, State in Columns, Sum of Hours; a dot on Data and "tickets-2026.csv, only in this browser" under the table](../assets/screenshots/import-loaded-light.png#only-light)
-![The report on the loaded file: Team in Rows, State in Columns, Sum of Hours; a dot on Data and "tickets-2026.csv, only in this browser" under the table](../assets/screenshots/import-loaded-dark.png#only-dark)
+![The report on the loaded file: Team in Rows, State in Columns, Sum of Hours; a dot on Data and "tickets-2026.csv, only in this browser" under the table](../assets/screenshots/import-loaded-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The report on the loaded file: Team in Rows, State in Columns, Sum of Hours; a dot on Data and "tickets-2026.csv, only in this browser" under the table](../assets/screenshots/import-loaded-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 - The field list shows the file's columns. Fields of the report that the file has too stay where they
   were. The others go.
@@ -180,8 +180,8 @@ When the report cannot read a sheet of a workbook, it says why above the sheet l
 sheet, or **Cancel**. A note about a file that could not be loaded closes when you drop or pick the
 next file.
 
-![The empty report: the three steps, and below them "Or load your own data: drop a file onto the report, or" with Load data… and the line about pasting cells](../assets/screenshots/import-empty-light.png#only-light)
-![The empty report: the three steps, and below them "Or load your own data: drop a file onto the report, or" with Load data… and the line about pasting cells](../assets/screenshots/import-empty-dark.png#only-dark)
+![The empty report: the three steps, and below them "Or load your own data: drop a file onto the report, or" with Load data… and the line about pasting cells](../assets/screenshots/import-empty-light.png#only-light){ loading="lazy" width="1440" height="1080" }
+![The empty report: the three steps, and below them "Or load your own data: drop a file onto the report, or" with Load data… and the line about pasting cells](../assets/screenshots/import-empty-dark.png#only-dark){ loading="lazy" width="1440" height="1080" }
 
 ## Keyboard, screen readers, phones
 
@@ -204,8 +204,8 @@ next file.
 - Undo's keys, Ctrl+Z and Ctrl+Y, do nothing while the preview is open.
 - On a phone the preview fills the width of the window. The table scrolls sideways.
 
-![The preview on a phone: the table scrolls sideways, the notes below, Cancel and Load data](../assets/screenshots/import-phone-light.png#only-light)
-![The preview on a phone: the table scrolls sideways, the notes below, Cancel and Load data](../assets/screenshots/import-phone-dark.png#only-dark)
+![The preview on a phone: the table scrolls sideways, the notes below, Cancel and Load data](../assets/screenshots/import-phone-light.png#only-light){ loading="lazy" width="390" height="844" }
+![The preview on a phone: the table scrolls sideways, the notes below, Cancel and Load data](../assets/screenshots/import-phone-dark.png#only-dark){ loading="lazy" width="390" height="844" }
 
 !!! note "For developers"
     Loading data is off by default. `allowImport` (React) or the attribute `allow-import` (the web

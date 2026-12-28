@@ -4,12 +4,11 @@
 // an unreachable issuer (a WARNING), no sources, file secrets by their full path, stdio.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { checkConfig, serve } from "pivotkit-server";
-import { BIN, TOKEN, factsOf, workspace } from "./helpers.js";
+import { TOKEN, factsOf, runBinAsync, workspace } from "./helpers.js";
 
 /** A test issuer nothing listens on: the start loads its metadata in the background and keeps trying. */
 const ISSUER = "http://127.0.0.1:9/issuer";
@@ -151,24 +150,25 @@ test("check-config: an issuer whose metadata cannot be loaded is a WARNING; the 
 test("check-config: an issuer that accepts and never answers is a WARNING after 3 s, and the command ends then", async () => {
     // a listener that takes the connection and says nothing
     const held = [];
-    const silent = createServer((socket) => held.push(socket));
+    let accepted;
+    const silent = createServer((socket) => {
+        accepted ??= performance.now();
+        held.push(socket);
+    });
     await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
     const issuer = `http://127.0.0.1:${/** @type {any} */ (silent.address()).port}/issuer`;
     try {
         const dir = workspace();
         const config = join(dir, "pivotkit.json");
         writeFileSync(config, JSON.stringify({ sources: { sales }, auth: { mode: "oauth", issuer, resource: "http://127.0.0.1:3333/mcp", allowInsecureIssuer: true } }));
-        const started = Date.now();
-        const run = await new Promise((resolve) => {
-            const child = spawn(process.execPath, [BIN, "check-config", "--config", config], { cwd: dir, env: { PATH: process.env.PATH ?? "" } });
-            let stdout = "";
-            child.stdout.on("data", (c) => (stdout += c));
-            child.on("close", (status) => resolve({ status, stdout }));
-        });
-        const took = Date.now() - started;
+        // runBinAsync bounds the whole process. Measure the issuer wait from the first connection:
+        // loading the CLI on a mounted drive can itself take several seconds (#436).
+        const run = await runBinAsync(["check-config", "--config", config], { cwd: dir });
+        const ended = performance.now();
         assert.match(factsOf(run.stdout), /WARNING \(Auth\): auth\.issuer: the metadata of http:\/\/127\.0\.0\.1:\d+\/issuer cannot be loaded from here \(no answer within 3 s\); the server starts and keeps trying; callers get 503 until it loads/);
         assert.equal(run.status, 0, run.stdout);
-        assert.ok(took < 8000, `check-config took ${took} ms`); // wall time: event latency (a child process and the issuer's 3 s)
+        assert.ok(accepted !== undefined, "the command never contacted the issuer");
+        assert.ok(ended - accepted < 8000, `check-config took ${ended - accepted} ms after connecting`); // wall time: the issuer's 3 s and the child closing
     } finally {
         for (const socket of held) socket.destroy();
         silent.close();

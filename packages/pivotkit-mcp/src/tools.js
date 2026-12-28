@@ -9,7 +9,7 @@
 import { fromJsonSchema } from "@modelcontextprotocol/server";
 import { OPERATIONS, OPERATION_ERRORS, OperationError } from "pivotkit-report/operations";
 import { callerFields, present, requestId, withRequestId } from "pivotkit-server";
-import { NO_PARAMS_TOOL_TEXT, checkParamsOffered, inlineLogFields, isRequestId, newRequestId, presentedInput, presentedOutput, saveLogFields, serverTextOf } from "pivotkit-server/internal";
+import { NO_PARAMS_TOOL_TEXT, checkParamsOffered, inlineLogFields, isRequestId, limitOf, newRequestId, presentedInput, presentedOutput, saveLogFields, serverTextOf } from "pivotkit-server/internal";
 
 /** The tool's description: the operation's, plus what the model must know about this server. */
 function descriptionOf(name) {
@@ -136,8 +136,9 @@ export function registerTools(server, context, caller) {
                             context.log.error(error?.cause ?? e, entry);
                         }
                         const code = error?.code ?? "INTERNAL";
+                        const limit = limitOf(error);
                         // the status REST would answer with: the line's level (warn for 4xx, error for 5xx)
-                        context.log.call({ ...entry, ok: false, status: OPERATION_ERRORS[/** @type {keyof typeof OPERATION_ERRORS} */ (code)] ?? 500, code, ms: Date.now() - started });
+                        context.log.call({ ...entry, ok: false, status: OPERATION_ERRORS[/** @type {keyof typeof OPERATION_ERRORS} */ (code)] ?? 500, code, ...(limit ? { limit } : {}), ms: Date.now() - started });
                         return errorResult(error, { requestId: id, source: typeof args?.source === "string" && context.registry.ids().includes(args.source) ? args.source : undefined });
                     }
                 }));

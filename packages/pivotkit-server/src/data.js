@@ -721,7 +721,7 @@ async function readUpload(spec, upload) {
         throw new OperationError("UNSUPPORTED_FORMAT", `${spec.name}: the server reads csv, tsv, txt, json and xlsx files`);
     }
     if (upload.bytes.length > (spec.limits.fileBytes ?? SERVER_LIMITS.fileBytes)) {
-        throw new OperationError("LIMIT_EXCEEDED", `${spec.name}: the file is larger than the server reads (limits.fileBytes)`);
+        throw limitedError("LIMIT_EXCEEDED", `${spec.name}: the file is larger than the server reads (limits.fileBytes)`, { limit: "fileBytes" });
     }
     try {
         return checkedRead(spec.levels, upload.bytes, format, await readTable(upload.bytes, `${spec.name}.${format}`, { format, ...(upload.sheet ? { sheet: upload.sheet } : {}), ...(spec.timeZone ? { timeZone: spec.timeZone } : {}), limits: spec.limits }), spec.name);

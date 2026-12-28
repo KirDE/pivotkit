@@ -2,7 +2,7 @@
 // between words, never inside one ("Categor" over "y", "Populatio" over "n"), in English and German.
 // And a field dragged from the Fields drawer lands in the zone the finger aimed at, while a finger
 // can still scroll the field list on a touch tablet (#1290).
-import { TEXTS, animationsSettled, expect, test, textOf } from "./fixtures.js";
+import { TEXTS, animationsSettled, expect, pinFont, test, textOf } from "./fixtures.js";
 
 test.use({ hasTouch: true, isMobile: true });
 
@@ -37,6 +37,27 @@ for (const { data, width, lang } of CASES) {
         expect(await brokenWords(page)).toEqual([]);
     });
 }
+
+test("a tight value header leaves the name 5.5em under its icon, with the value still in view (#1601)", async ({ page, browserName }) => {
+    test.skip(browserName === "firefox", "Firefox has no mobile emulation");
+    await page.setViewportSize({ width: 360, height: 844 });
+    await page.goto("?data=countries&lang=en");
+    await pinFont(page);
+    const table = page.locator(".pk-table");
+    await expect(table).toHaveAttribute("data-pk-tight", "");
+    // Measure the name's room even in a font where "Population" fits a narrower column.
+    const room = await table.locator("thead th.pk-colHeader .pk-th-field").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return (el.getBoundingClientRect().width - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd)) / parseFloat(style.fontSize);
+    });
+    expect(room).toBeGreaterThanOrEqual(5.5 - 0.05);
+    expect(await brokenWords(page)).toEqual([]);
+    // In a narrower card the row labels can only give up so much room (#1223).
+    for (const width of [360, 285]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect.poll(() => table.evaluate((t) => t.querySelector("tbody td").getBoundingClientRect().right - t.getBoundingClientRect().left - t.closest(".pk-table-wrap").clientWidth)).toBeLessThanOrEqual(0.5);
+    }
+});
 
 test("a field long-pressed in the Fields drawer drops into the zone the finger aims at, and the page scrolls only at its edge (#1290)", async ({ page, browserName }) => {
     // touch events through the DevTools protocol, which only Chromium has here
