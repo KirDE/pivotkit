@@ -54,9 +54,9 @@ data and its start views as the report downloads them, so the HTML report shows 
 [playground](../demo.md) shows.
 
 Your own report: in the report, **Views**, **Download view** gives the view file. **Export**,
-**Source data**, **All rows as CSV, unchanged** gives the data it was made on, where the application
+**All rows**, **All rows as CSV, unchanged** gives the data it was made on, where the application
 turns it on (the playground does). `pivotkit render <name>.pivotkit.json --data <name>-data-unchanged.csv -o
-report.html` makes the report again. The table's own CSVs (**Export**, **Table as CSV …**) are the result,
+report.html` makes the report again. The table's own CSVs (**Export**, **CSV**) are the result,
 not the data, so a view does not apply to them.
 
 ## Commands
@@ -190,7 +190,7 @@ error dataMismatch: pivotkit-weather.csv does not have the fields the view uses
   the data has: Month, Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec, Grand Total
   missing: "City" (string); the data has string fields the view does not use: "Month", "Jan": one of them renamed? --map "City=<its new name>"
   it looks like an exported pivot result ("Grand Total", "Average of Mean °C"), not the rows the report was made from:
-  in the report, take Export → Source data → All rows as CSV, unchanged, and give that file to --data
+  in the report, take Export → All rows → All rows as CSV, unchanged, and give that file to --data
   or give --data the file the report was made from, if you have it
   and 2 more errors from the missing fields (--json lists them)
 error groupingNoSource at derived[0]: unknown source field
@@ -477,8 +477,9 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
       with a warning `notValidated`. The server's errors stop the file, but its warnings are not
       known, so `--strict` writes nothing.
 - **Findings and exit codes** follow the [usual rules](#exit-codes) for the server's findings about
-  the data. One exception is `render --numbers shown`. The server sends no `shownZeros` warning with
-  the file, so rounding a non-zero value to 0 gives exit 1 with `--strict` only on local data.
+  the data. Two warnings about the file come only on local data, where they give exit 1 with `--strict`:
+  `shownZeros` (`--numbers shown` rounds a non-zero value to 0) and `cellsCut` (a text is longer than
+  an Excel cell holds). The server sends neither with the file.
 
 ### Sign in { #sign-in }
 
@@ -611,18 +612,18 @@ steps with curl or PowerShell.
 ## The sheet of a workbook
 
 A view made in the report on a workbook's sheet names that sheet in its view file and link
-(`source.params.sheet`, [view file](view-file.md)). `render`, `validate` and `describe` of such a view
-read that sheet of `--data` when `--sheet` is not given. They say so in an `info` finding `viewSheet`
-(in `--json`, and on stderr with `--verbose`). `--sheet` reads another. A view without a sheet reads
-the first visible sheet. Data that is no workbook does not use the view's sheet, and an `info`
-finding `viewSheet` says so.
+(`source.params.sheet`, [view file](view-file.md)). `render`, `validate` and `describe` read that sheet
+of `--data`, and an `info` finding `viewSheet` says so. `--sheet` reads another. A view without a sheet
+reads the first visible one. Data that is no workbook does not use the view's sheet, which `viewSheet`
+says too.
 
-A sheet the workbook does not have, named by `--sheet` or by the view, is an error (exit 2, `io`,
-`NO_SHEET`) that names the sheets there are:
+In two cases the commands stop with exit 2 instead of reading another sheet:
 
-```text
-pivotkit: quarters.xlsx: the workbook has no sheet "Q4" (the view's source.params.sheet; give --sheet to read another); its sheets: "Q1", "Q2", "Q3"
-```
+- The workbook does not have the sheet that `--sheet` or the view names (`io`, `NO_SHEET`). The
+  message names the sheets there are.
+- A [limit](../concepts/limits.md) drops the sheet from the view (`limit`, `LIMIT_EXCEEDED`):
+  `srcParamLength` below the length of the sheet's name or of the word `sheet`, or `srcParams` below
+  the number of the view's parameters. The message names the limit. Give `--sheet`, or raise the limit.
 
 `describe` of a workbook lists its sheets after its summary line, the one read marked:
 `sheets: "Q1" (read), "Q2", "Q3"`. A hidden one says `(hidden)`, or `(read, hidden)` when it is read.

@@ -107,7 +107,8 @@ export const en = {
         USED_RANGE: "The sheet's used range reaches row {usedRow}; the values end at row {lastRow}, the empty rows below were skipped.",
         ERROR_CELLS: "Cells with an Excel error (such as #N/A) or an impossible date are empty: {count}.",
         CELLS_LEFT_OUT: "Cells that lack content for some versions of Excel only: {count}.",
-        FORMULAS_WITHOUT_VALUE: "Formulas without a saved result are empty: {count}. Open the file in Excel, save it, then import it again."
+        FORMULAS_WITHOUT_VALUE: "Formulas without a saved result are empty: {count}. Open the file in Excel, save it, then import it again.",
+        FORMULAS_ALL_ZERO: { one: "The only formula has 0 saved as its result. The value may be missing. Open the file in Excel, save it, then import it again.", other: "All {count} formulas have 0 saved as their result. The values may be missing. Open the file in Excel, save it, then import it again." }
     },
     dateOrders: { dmy: "day/month/year", mdy: "month/day/year" }
 };
@@ -131,7 +132,7 @@ export const de = {
     pasteField: "Einzufügende Daten",
     pastePreview: "Vorschau zeigen",
     pastedName: "Eingefügte Daten",
-    pasteNotData: "Das ist eine Ansicht oder ein Link, keine Daten: Öffne sie unter {views}.",
+    pasteNotData: "Das ist eine Ansicht oder ein Link, keine Daten. Unter {views} öffnen.",
     paste: { previewTitle: "Eingefügte Daten laden", reading: "Die eingefügten Daten werden gelesen…", noRows: "Die eingefügten Daten enthalten keine Zeilen.", fromFile: "Eingefügt, nur in diesem Browser", backHint: "Rückgängig holt die eingefügten Daten zurück" },
     formats: "Liest {formats}",
     formatNames: { csv: "CSV oder Text", json: "JSON", xlsx: "Excel-Arbeitsmappe" },
@@ -188,7 +189,7 @@ export const de = {
         DECIMAL_MARK: "In „{column}“ ist „{decimal}“ das Dezimalzeichen. „{example}“ ist mehrdeutig.",
         VALUES_NOT_CONVERTED: { one: "{count} Wert in „{column}“ lässt sich nicht als {type} lesen und bleibt leer.", other: "{count} Werte in „{column}“ lassen sich nicht als {type} lesen und bleiben leer." },
         NUMBERS_TOO_LARGE: "Zu große Zahlen in „{column}“ bleiben leer: {count}.",
-        NUMBERS_ROUNDED: "Lange ganze Zahlen in „{column}“ haben vielleicht Stellen verloren: {count}. Schreib Kennungen in der Datei als Text.",
+        NUMBERS_ROUNDED: "Lange ganze Zahlen in „{column}“ haben vielleicht Stellen verloren: {count}. Kennungen in der Datei als Text schreiben.",
         JSON_PROPERTY: "Die Zeilen wurden aus „{property}“ gelesen.",
         JSON_FLATTENED: "Verschachtelte Werte wurden zu Spalten mit Punkt im Namen („{example}“).",
         JSON_KEYS_MERGED: "Ein Schlüssel mit Punkt und ein verschachtelter Schlüssel ergeben beide die Spalte „{column}“; hat eine Zeile beide, gilt der spätere Wert.",
@@ -197,7 +198,8 @@ export const de = {
         USED_RANGE: "Der benutzte Bereich des Blatts reicht bis Zeile {usedRow}; die Werte enden in Zeile {lastRow}, die leeren Zeilen darunter wurden übersprungen.",
         ERROR_CELLS: "Zellen mit einem Excel-Fehler (etwa #NV) oder einem unmöglichen Datum bleiben leer: {count}.",
         CELLS_LEFT_OUT: "Zellen, denen Inhalt nur für manche Excel-Versionen fehlt: {count}.",
-        FORMULAS_WITHOUT_VALUE: "Formeln ohne gespeichertes Ergebnis bleiben leer: {count}. Datei in Excel öffnen und speichern, dann neu importieren."
+        FORMULAS_WITHOUT_VALUE: "Formeln ohne gespeichertes Ergebnis bleiben leer: {count}. Datei in Excel öffnen und speichern, dann neu importieren.",
+        FORMULAS_ALL_ZERO: { one: "Bei der einzigen Formel ist 0 als Ergebnis gespeichert. Vielleicht fehlt der Wert. Datei in Excel öffnen und speichern, dann neu importieren.", other: "Bei allen {count} Formeln ist 0 als Ergebnis gespeichert. Vielleicht fehlen die Werte. Datei in Excel öffnen und speichern, dann neu importieren." }
     },
     dateOrders: { dmy: "Tag/Monat/Jahr", mdy: "Monat/Tag/Jahr" }
 };

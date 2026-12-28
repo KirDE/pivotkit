@@ -2,21 +2,21 @@
     "docs": {
         "pages": {
             "docs/concepts/charts.md": [315],
-            "docs/concepts/limits.md": [428],
+            "docs/concepts/limits.md": [431],
             "docs/getting-started/kubernetes.md": [491],
             "docs/learn.md": [458],
             "docs/model-data.md": [548],
             "docs/privacy.md": [513],
-            "docs/reference/cli.md": [727],
-            "docs/reference/core.md": [677],
+            "docs/reference/cli.md": [728],
+            "docs/reference/core.md": [682],
             "docs/reference/mcp.md": [886],
             "docs/reference/react.md": [852],
-            "docs/reference/rest.md": [951],
+            "docs/reference/rest.md": [952],
             "docs/reference/sources.md": [981],
             "docs/security.md": [923],
             "docs/use/charts.md": [488]
         },
-        "totalLines": 27098
+        "totalLines": 27090
     },
     "functions": {
         "complexity": {
@@ -33,7 +33,7 @@
             "packages/pivotkit-core/src/view-file.js Function 'fromViewFile'": [29],
             "packages/pivotkit-element/src/props.js Function 'fromAttribute'": [36],
             "packages/pivotkit-mcp/src/http.js Async function 'route'": [27],
-            "packages/pivotkit-react/src/PivotReport.jsx Function 'Report'": [31],
+            "packages/pivotkit-react/src/PivotReport.jsx Function 'Report'": [30],
             "packages/pivotkit-react/src/chart-tooltip.js Function 'tooltipContent'": [51],
             "packages/pivotkit-react/src/export-run.js Async function 'runExport'": [49],
             "packages/pivotkit-react/src/fields.jsx Function 'FieldPanel'": [29],
@@ -174,7 +174,6 @@
         "packages/pivotkit-core/src/view.js exports VIEW_KEYS",
         "packages/pivotkit-core/src/xlsx.js exports EXCEL_MAX_COLUMNS",
         "packages/pivotkit-core/src/xlsx.js exports EXCEL_MAX_ROWS",
-        "packages/pivotkit-core/src/xlsx.js exports EXCEL_MAX_TEXT",
         "packages/pivotkit-core/src/xlsx.js exports cellRef",
         "packages/pivotkit-core/src/xlsx.js exports excelSerial",
         "packages/pivotkit-core/src/xlsx.js exports sheetName",

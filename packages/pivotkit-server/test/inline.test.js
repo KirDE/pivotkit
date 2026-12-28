@@ -234,6 +234,20 @@ test("formula injection: a cell that would run as a formula is written safe in c
     }
 });
 
+test("a workbook whose text was cut to Excel's limit says so in the answer's findings (#1563)", async () => {
+    const dir = workspace();
+    const context = await contextOf({ output: { dir: join(dir, "out") } });
+    const data = { columns: ["Order"], rows: Array.from({ length: 400 }, (_, i) => [`${"ORD-".repeat(25)}${i}`]), rowCount: 400 };
+    const view = { values: [{ field: "Order", agg: "listUnique" }] };
+    try {
+        const codes = async (format) => (await present(context, "render_view", { source: "inline:", data, view, format }, LOCAL)).result.findings.map((f) => f.code);
+        assert.deepEqual(await codes("xlsx"), ["cellsCut"]);
+        assert.deepEqual(await codes("csv"), []);
+    } finally {
+        await context.close();
+    }
+});
+
 test("config: data only in the server's policy and its profiles; rest.data.maxBytes up to 64 MiB", () => {
     assert.throws(() => validateOptions({ sources: { s: { file: "a.csv", policy: { data: true } } } }), /sources\.s\.policy\.data: whether a caller may send data is set in policy\.data or a profile/);
     assert.throws(() => validateOptions({ files: { policy: { data: true } } }), /files\.policy\.data/);
@@ -380,6 +394,8 @@ test("REST: a larger body only for a signed-in caller that may send data; a larg
         assert.ok(tooLarge instanceof Error || tooLarge.status === 413, String(tooLarge.status ?? tooLarge));
         // whichever the client saw, the server refused it as too large
         assert.ok(server.log.some((l) => l.event === "refused" && l.status === 413), JSON.stringify(server.log.slice(-3)));
+        // the setting for the caller that may send data and for more than anyone may send; no setting for anyone else
+        assert.deepEqual(server.log.filter((l) => l.event === "refused").map((l) => [l.limit, l.max]), [["body", BODY_BYTES], ["rest.data.maxBytes", 4 * 1_048_576], ["rest.data.maxBytes", 4 * 1_048_576]]);
     } finally {
         await server.close();
     }

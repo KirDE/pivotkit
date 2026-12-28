@@ -156,9 +156,11 @@ A click on the heading opens the zones again.
     - Your click holds until the page is loaded again, also after **Start over** or **New, empty
       report**.
     - A report with no field placed starts with its zones open, so **+ Add** is there to start with.
-      They stay open as you add fields. On a phone, fold them again with the heading once the report is
-      built, so the result has the room. A saved view or a template loaded into an empty report folds
+      They stay open as you add fields. A saved view or a template loaded into an empty report folds
       them as any loaded view does.
+    - On a phone or a small tablet, in a report whose height the application sets, each zone without
+      a field is one line while you build the report from an empty one, so you see the first steps.
+      Once the report is built, fold the zones with the heading, so the result has the room.
 
     The report's box can be lower than its toolbar, its zones, its tips and the least height of the
     result need. In that case:
@@ -174,7 +176,7 @@ A click on the heading opens the zones again.
   shows the explanation. A tap opens it.
     - It is the same **i** everywhere: at totals, Show as, the export formats, the chart's Labels and
       Group labels. So every menu row stays one line.
-    - Next to an item of Table settings the **i** is for the pointer. A screen reader reads the
+    - Next to an item of Table settings or Export the **i** is for the pointer. A screen reader reads the
       explanation with the item.
     - **More**, **Help**, **Show explanations** hides them all.
 
@@ -236,8 +238,8 @@ their first level stays short:
     levels of their own. See [views](views.md#the-views-menu). In **Chart settings**, below the chart
     types, Value labels, Legend, Title, Axis, Tooltip, Entries and Layout are rows that open levels. See
     [charts](charts.md#display-settings). In **More**, **Help**, **Start over**, **Data** and **Views**
-    are rows that open a level. The Export menus and **Start over** in the toolbar are flat lists. No
-    menu folds.
+    are rows that open a level. In **Export**, **CSV**, **Chart** and **All rows** are. The drill-down's
+    Export menu and **Start over** in the toolbar are flat lists. No menu folds.
 
     Every menu draws its groups alike. Each group stands under its title in bold, with a line between one
     group and the next:
