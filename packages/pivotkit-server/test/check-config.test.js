@@ -151,7 +151,11 @@ test("check-config: an issuer whose metadata cannot be loaded is a WARNING; the 
 test("check-config: an issuer that accepts and never answers is a WARNING after 3 s, and the command ends then", async () => {
     // a listener that takes the connection and says nothing
     const held = [];
-    const silent = createServer((socket) => held.push(socket));
+    let accepted;
+    const silent = createServer((socket) => {
+        accepted ??= Date.now();
+        held.push(socket);
+    });
     await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
     const issuer = `http://127.0.0.1:${/** @type {any} */ (silent.address()).port}/issuer`;
     try {
@@ -165,10 +169,13 @@ test("check-config: an issuer that accepts and never answers is a WARNING after 
             child.stdout.on("data", (c) => (stdout += c));
             child.on("close", (status) => resolve({ status, stdout }));
         });
-        const took = Date.now() - started;
+        const ended = Date.now();
         assert.match(factsOf(run.stdout), /WARNING \(Auth\): auth\.issuer: the metadata of http:\/\/127\.0\.0\.1:\d+\/issuer cannot be loaded from here \(no answer within 3 s\); the server starts and keeps trying; callers get 503 until it loads/);
         assert.equal(run.status, 0, run.stdout);
-        assert.ok(took < 8000, `check-config took ${took} ms`); // wall time: event latency (a child process and the issuer's 3 s)
+        // Loading the CLI from a mounted drive can take longer than the issuer's timeout (#436).
+        assert.ok(accepted !== undefined, "the command never contacted the issuer");
+        assert.ok(accepted - started < 8000, `check-config took ${accepted - started} ms to reach the issuer`); // wall time: child startup
+        assert.ok(ended - accepted < 8000, `check-config took ${ended - accepted} ms after connecting`); // wall time: the issuer's 3 s and the child closing
     } finally {
         for (const socket of held) socket.destroy();
         silent.close();
