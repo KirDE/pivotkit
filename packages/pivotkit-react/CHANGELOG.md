@@ -11,6 +11,13 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 
+### Fixed
+
+- A status note stays on screen while a button in it has the keyboard focus, also when the pointer
+  passes over it, or while the pointer moves over it. After **Undo** or **×** the next note goes by
+  itself: a pointer that only rests where it appears does not hold it
+  ([#1340](https://github.com/eizedev/pivotkit/pull/1340), thanks @KirDE).
+
 ## [0.20.0] - 2026-12-28
 
 ### Added
