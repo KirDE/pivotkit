@@ -172,11 +172,52 @@ export function loopbackCert(...names) {
     return { key: readFileSync(keyFile), cert: readFileSync(certFile), certFile };
 }
 
-/** The REST service on a free port, its log kept as parsed lines. */
-export async function restServer(options, { env = {}, enable = ["rest"], viewerFiles, docsDir } = {}) {
-    const log = [];
-    const server = await serve({ ...options, http: { port: 0, enable, ...options.http } }, { env, viewerFiles, docsDir, stderr: { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) } });
-    return { ...server, log, api: `${server.url}/api/v1` };
+/** A cleanup error prevents the caller from receiving the chosen server, so close that one too. */
+async function closeRefused(refused, chosen) {
+    try {
+        await Promise.all(refused.map((server) => server.close()));
+    } catch (error) {
+        await chosen?.close();
+        throw error;
+    }
+}
+
+/**
+ * The REST service on a free port, its log kept as parsed lines. Some hosts give out ports fetch
+ * refuses (#1602). Probe a dynamic port before handing the listener to the test. A test that needs
+ * a ready issuer can use its readiness check as the probe, so a failed check leaves no server open.
+ */
+export async function restServer(options, { env = {}, enable = ["rest"], viewerFiles, docsDir, ready = false, listen = serve } = {}) {
+    const http = { port: 0, enable, ...options.http };
+    // Keep refused ports occupied so the OS cannot pick one again. Leave room for several in a
+    // row (fetch refuses 6665 to 6669), but bound the number of listeners the test can hold.
+    const refused = [];
+    let chosen;
+    try {
+        for (let tries = http.port === 0 ? 8 : 1; tries > 0; tries--) {
+            const log = [];
+            const server = await listen({ ...options, http }, { env, viewerFiles, docsDir, stderr: { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) } });
+            try {
+                if (ready) {
+                    await untilReady(server);
+                } else if (http.port === 0) {
+                    // /healthz writes no log line and works before the server is ready.
+                    const url = server.url.replace("://0.0.0.0:", "://127.0.0.1:");
+                    await fetch(`${url}/healthz`, { method: "HEAD" });
+                }
+            } catch (error) {
+                refused.push(server);
+                if (tries === 1 || !(error instanceof TypeError && error.cause?.message === "bad port")) {
+                    throw error;
+                }
+                continue;
+            }
+            chosen = server;
+            return { ...server, log, api: `${server.url}/api/v1` };
+        }
+    } finally {
+        await closeRefused(refused, chosen);
+    }
 }
 
 /**
