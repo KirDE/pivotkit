@@ -6,6 +6,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- A date filter's quick choices explain when the date they count from is before 1 AD and the
+  field cannot show it. The field no longer reports an input error. New text: `anchorDayHidden`
+  ([#358](https://github.com/eizedev/pivotkit/issues/358)).
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed

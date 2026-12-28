@@ -323,15 +323,15 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
     // the date field shows a day ("2025-06-30" of a loaded "2025-06-30T18:00:00", "10000-01-01" of
     // "+010000-01-01"; a year before 1 it cannot hold); one being typed stays in the field, the range
     // keeps the last whole date until a whole date is there
-    const [day, setDay] = useState(dateInputValue(anchorKind === "date" ? anchor : latestDay));
+    const applied = dateInputValue(anchorKind === "date" ? anchor : latestDay);
+    const [day, setDay] = useState(applied);
     const dayIso = dateFromInput(day);
-    const dayWhole = dayIso !== null;
     // a date set elsewhere (Undo) shows in the field
     const [seenAnchor, setSeenAnchor] = useState(anchor);
     if (anchor !== seenAnchor) {
         setSeenAnchor(anchor);
         if (anchorKind === "date") {
-            setDay(dateInputValue(anchor));
+            setDay(applied);
         }
     }
     const dayHint = `${anchorId}-hint`;
@@ -341,7 +341,7 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
             commit(setAnchor(view, field, a), note);
         }
     };
-    const anchorRow = (
+    const renderAnchor = () => (
         <div className="pk-quick-anchor">
             <label htmlFor={anchorId}>{labels.anchorLabel}</label>
             <select id={anchorId} name={`${formName}-anchor`} value={anchorKind} onChange={(e) => setAnchorTo(e.target.value === "date" ? (dayIso ?? latestDay) : e.target.value)} data-testid="quick-anchor">
@@ -364,19 +364,19 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
                     }}
                     // left without a whole date: the one that applies comes back
                     onBlur={() => {
-                        if (!dayWhole) {
-                            setDay(dateInputValue(anchor));
+                        if (!dayIso) {
+                            setDay(applied);
                         }
                     }}
                     aria-label={labels.anchorDay}
-                    aria-invalid={dayWhole ? undefined : true}
-                    aria-describedby={dayWhole ? undefined : dayHint}
+                    aria-invalid={dayIso || !applied ? undefined : true}
+                    aria-describedby={dayIso ? undefined : dayHint}
                     data-testid="quick-anchor-date"
                 />
             ) : null}
-            {anchorKind === "date" && !dayWhole ? (
-                <p className="pk-hint pk-quick-missing" id={dayHint} data-testid="quick-anchor-date-hint">
-                    {fill(labels.anchorDayIncomplete, { date: dayText(anchor, locale) })}
+            {anchorKind === "date" && !dayIso ? (
+                <p className={applied ? "pk-hint pk-quick-missing" : "pk-hint"} id={dayHint} data-testid="quick-anchor-date-hint">
+                    {fill(applied ? labels.anchorDayIncomplete : labels.anchorDayHidden, { date: dayText(anchor, locale) })}
                 </p>
             ) : null}
         </div>
@@ -391,7 +391,7 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
                     {fill(plural(labels.quickHidden, hidden.length, lang), { choices: hidden.join(", "), latest: dayText(latestDay, locale) })}
                 </p>
             ) : null}
-            {anchorOutside ? anchorRow : null}
+            {anchorOutside ? renderAnchor() : null}
             <button type="button" className="pk-quick-more-toggle" aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)} data-testid="quick-more">
                 <Icon name={moreOpen ? "chevronDown" : "chevronRight"} size={14} />
                 <span>{labels.quickMore}</span>
@@ -418,7 +418,7 @@ export function QuickChoices({ ctx, quick, anchor, setAnchorLocal, span, column,
                         />
                         <span>{labels.quickRolling}</span>
                     </label>
-                    {anchorOutside ? null : anchorRow}
+                    {anchorOutside ? null : renderAnchor()}
                 </div>
             ) : null}
         </>
