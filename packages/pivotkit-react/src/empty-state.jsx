@@ -4,7 +4,7 @@
  */
 
 import React, { useId } from "react";
-import { modKey } from "./dom.js";
+import { useModKeys } from "./dom.js";
 import { Icon } from "./icons.jsx";
 import { fill } from "./labels.js";
 
@@ -14,6 +14,7 @@ import { fill } from "./labels.js";
  */
 export function EmptyState({ labels, templates, onTemplate, onLoad, noData }) {
     const pasteId = useId();
+    const [mod] = useModKeys(labels.ctrlKey);
     return (
         <div className="pk-empty" data-testid="empty-state">
             <div className="pk-empty-art" aria-hidden="true">
@@ -43,7 +44,7 @@ export function EmptyState({ labels, templates, onTemplate, onLoad, noData }) {
                     </button>
                     {/* Ctrl+V on the report, the button focused too (use-import.js: paste); the key as the help writes it */}
                     <p id={pasteId} className="pk-hint" data-testid="empty-paste">
-                        {fill(labels.emptyPaste, { keys: `${modKey(labels.ctrlKey)}V` })}
+                        {fill(labels.emptyPaste, { keys: `${mod}V` })}
                     </p>
                 </div>
             ) : null}

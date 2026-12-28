@@ -10,20 +10,8 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { normalize } from "pivotkit-core";
+import { stableKey } from "./prop-key.js";
 import { unusedNotes, warningLines } from "./unused-keep.js";
-
-/**
- * The host's view as JSON, to compare it by value; "null" for none, and for one that is no JSON (a
- * cycle, a BigInt): normalize() reports nothing of that kind here.
- * @param {unknown} view
- */
-function keyOfHostView(view) {
-    try {
-        return JSON.stringify(view ?? null) ?? "null";
-    } catch {
-        return "null";
-    }
-}
 
 /** The first issues of the result, as lines of the area. */
 const resultIssues = (result, empty) => (result && !empty ? result.issues.slice(0, 20) : []);
@@ -45,7 +33,7 @@ export function useUnusedNotes(props, { imported, encoded, limits, keyOf, view, 
     // the status note of the last load said already that some parts did not fit
     const [said, setSaid] = useState(false);
     const [startView] = useState(() => defaultView);
-    const hostKey = keyOfHostView(viewProp !== undefined ? viewProp : startView);
+    const hostKey = stableKey(viewProp !== undefined ? viewProp : startView);
     const hostNotes = useMemo(() => {
         if (hostKey === "null" || loading || imported || encoded.schema.fields.length === 0) {
             return null;
