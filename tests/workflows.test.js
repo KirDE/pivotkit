@@ -47,6 +47,8 @@ test("the Playwright container image matches @playwright/test in package-lock.js
     }
 });
 
+const REPOSITORY_CHECKS = 'node scripts/test-run.js node --test "tests/*.test.js"';
+
 // a process killed without its exit event, or a child that makes directories outside the run's id,
 // leaves directories that test-run.js does not count: CI compares all pivotkit-* names around the
 // tests (#526)
@@ -54,10 +56,11 @@ test("CI's test job fails when the tests leave any pivotkit-* directory in the t
     const steps = jobOf("ci.yml", "test").steps;
     const save = stepRunning(steps, "node scripts/temp-dirs.js save ");
     const tests = stepRunning(steps, "npm run coverage");
-    const repository = stepRunning(steps, 'node scripts/test-run.js node --test "tests/*.test.js"');
+    const repository = stepRunning(steps, REPOSITORY_CHECKS);
     const check = stepRunning(steps, "node scripts/temp-dirs.js check ");
-    assert.ok(save !== -1 && tests !== -1 && save < tests, "the names are saved before the tests");
-    assert.ok(repository !== -1 && check > repository, "they are compared after the repository checks");
+    assert.ok(save !== -1 && save < repository, "the names are saved before the repository checks");
+    assert.ok(repository < tests, "the repository checks run before coverage");
+    assert.ok(tests < check, "the names are compared after coverage");
 });
 
 // one step per growth guard, so a failing guard names itself in the run's step list
@@ -82,21 +85,30 @@ test("CI's test job and the release build verify the registry signatures right a
 
 // the size steps run on the Node release its size check names (zlibNote): that release's bundled
 // zlib gives the numbers CI checks against the budgets. The job's Node of that line is the newest
-// one, so a setup-node step before the size steps installs the release (#1010)
-test("CI measures the web component's size on the Node release pivotkit-element's build.js names", async () => {
+// one, so setup-node installs that release (#1010), then restores the matrix's Node for the tests (#1565)
+test("CI builds before the quick checks, measures both sizes on SIZE_NODE and tests on the matrix's Node", async () => {
     const { SIZE_NODE } = await import("../packages/pivotkit-element/build.js");
     const [major] = SIZE_NODE.split(".");
-    const job = jobOf("ci.yml", "test");
-    const at = stepRunning(job.steps, "npm run size -w pivotkit-element");
-    assert.ok(at !== -1, "no step runs npm run size -w pivotkit-element");
-    const step = job.steps[at];
-    assert.deepEqual(commandsOf(step), ["npm run size -w pivotkit-element"]);
-    assert.equal(step.if, `matrix.node == '${major}'`);
-    assert.ok(job.strategy.matrix.node.includes(major), `the test job's Node matrix has no ${major}`);
-    const setups = job.steps.slice(0, at).filter((s) => String(s.uses ?? "").startsWith("actions/setup-node@"));
-    const last = setups.at(-1);
-    assert.equal(String(last?.with?.["node-version"]), SIZE_NODE, "the last setup-node step before the size step installs SIZE_NODE");
-    assert.equal(last.if, step.if);
+    const { steps, strategy } = jobOf("ci.yml", "test");
+    const setupBefore = (at) => steps.slice(0, at).findLast((s) => s.uses?.startsWith("actions/setup-node@"));
+    const build = stepRunning(steps, "npm run build -w pivotkit-react");
+    const repository = stepRunning(steps, REPOSITORY_CHECKS);
+    assert.ok(build !== -1, "the playground's text tests import pivotkit-react/labels from dist/");
+    assert.equal(steps[build].if, undefined, "every Node needs the build");
+    assert.ok(strategy.matrix.node.includes(major), `the test job's Node matrix has no ${major}`);
+    const condition = `matrix.node == '${major}'`;
+    for (const command of ["npm run size -w pivotkit-element", "npm run size -w pivotkit-xlsx"]) {
+        const at = stepRunning(steps, command);
+        assert.ok(build < at && at < repository, `${command} runs between the build and the repository checks`);
+        assert.deepEqual(commandsOf(steps[at]), [command]);
+        assert.equal(steps[at].if, condition);
+        assert.equal(setupBefore(at)?.with?.["node-version"], SIZE_NODE, command);
+        assert.equal(setupBefore(at).if, condition);
+    }
+    const restored = setupBefore(repository);
+    assert.equal(restored?.with?.["node-version"], "${{ matrix.node }}");
+    assert.equal(restored.if, condition);
+    assert.equal(setupBefore(stepRunning(steps, "npm run coverage")), restored);
 });
 
 // a value that starts with "-" is read as an option: node -e ends the step with "bad option" (#660),
