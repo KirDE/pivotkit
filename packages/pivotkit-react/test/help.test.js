@@ -8,8 +8,11 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { encode, normalize } from "pivotkit-core";
 import "../src/deferred.js";
-import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, docsHref, helpLinkOf, helpList, helpMatch, helpNames, helpSections, helpText, helpTopicsOf, onSite, ownCardText, textLang } from "../src/help-topics.js";
+import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, helpNames, helpText } from "../src/help-topics.js";
 import { hostElement, offered, offeredSteps, showPlan } from "../src/help-show.js";
+import { helpTopicsOf, ownCardText, textLang } from "../src/help-own.js";
+import { helpList, helpMatch, helpSections } from "../src/help-search.js";
+import { docsHref, helpLinkOf, onSite } from "../src/help-links.js";
 import { dimHoles, dimPath, placeCard } from "../src/help-place.js";
 import { MENU } from "./helpers.js";
 
