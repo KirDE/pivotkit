@@ -16,7 +16,7 @@ import { createPortal } from "react-dom";
 import { encode } from "pivotkit-core";
 import { IMPORT_TYPES, fileName, retype, shownName, sourceIdOf } from "pivotkit-core/import";
 import { ClearInput } from "./clear-input.jsx";
-import { modKey, useFormName, useModal } from "./dom.js";
+import { useFormName, useModal, useModKeys } from "./dom.js";
 import { Icon } from "./icons.jsx";
 import { errorText, importLabels, markTexts, noteText, textsOf } from "./import-labels.js";
 import { formatsOf, readImport, sheetsOf } from "./import-run.js";
@@ -47,13 +47,6 @@ function sizeText(bytes, locale) {
     }
     return `${n.toLocaleString(locale, { maximumFractionDigits: u === 0 ? 0 : 1 })} ${units[u]}`;
 }
-
-/**
- * The paste key as the whole report writes it: ⌘V on a Mac, else the language's Ctrl key (`ctrlKey`,
- * "Strg+" in German) and V.
- * @param {any} labels
- */
-const pasteKeys = (labels) => `${modKey(labels.ctrlKey)}V`;
 
 /**
  * The Data menu's "Paste data…": a field to paste cells or lines into, and "Show preview". The field
@@ -114,7 +107,8 @@ export function DataPanel({ labels, locale, source, plugins, onPick, onPaste, on
     const t = textsOf(importLabels(labels), source.pasted);
     const where = { lang: labels.lang, locale };
     const [pasting, setPasting] = useState(false);
-    const keys = pasteKeys(labels);
+    const [mod] = useModKeys(labels.ctrlKey);
+    const keys = `${mod}V`;
     if (pasting) {
         return <PasteForm labels={labels} t={t} keys={keys} onPaste={(text, html) => { close(); onPaste(text, html); }} />;
     }

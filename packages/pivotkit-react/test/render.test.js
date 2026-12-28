@@ -178,16 +178,16 @@ test("German texts and the tips' table are part of the package's first render: d
     assert.deepEqual(Object.keys(late.DEFERRED.loadLabels), ["de"]);
 });
 
-test("Undo and Redo name their keys for assistive technology as ARIA does, in every language", () => {
-    // the shown key is the language's Ctrl key or ⌘; ARIA's name is Control or Meta
+test("Undo and Redo on the server use the localised Ctrl key and ARIA's Control even with a Mac navigator", () => {
+    // The client switches to ⌘ and Meta after hydration (hosts.spec.js).
     const own = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-    const cases = [["Win32", "en-US", "Ctrl\\+", "Control"], ["Win32", "de-DE", "Strg\\+", "Control"], ["MacIntel", "de-DE", "⌘", "Meta"]];
+    const cases = [["Win32", "en-US", "Ctrl\\+"], ["Win32", "de-DE", "Strg\\+"], ["MacIntel", "de-DE", "Strg\\+"]];
     try {
-        for (const [platform, locale, shown, aria] of cases) {
+        for (const [platform, locale, shown] of cases) {
             Object.defineProperty(globalThis, "navigator", { value: { platform, userAgent: "" }, configurable: true });
             const { html } = render({ data: rows, view: { rows: ["Region"] }, locale });
-            assert.match(html, new RegExp(`title="[^"]*\\(${shown}Z\\)" aria-keyshortcuts="${aria}\\+Z"`), `${platform} ${locale}`);
-            assert.match(html, new RegExp(`aria-keyshortcuts="${aria}\\+Shift\\+Z"`), `${platform} ${locale}`);
+            assert.match(html, new RegExp(`title="[^"]*\\(${shown}Z\\)" aria-keyshortcuts="Control\\+Z"`), `${platform} ${locale}`);
+            assert.match(html, new RegExp(`title="[^"]*\\(${shown}⇧Z\\)" aria-keyshortcuts="Control\\+Shift\\+Z"`), `${platform} ${locale}`);
         }
     } finally {
         if (own) Object.defineProperty(globalThis, "navigator", own);
