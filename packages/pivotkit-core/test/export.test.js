@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { readSheet } from "read-excel-file/node";
-import { DEFAULT_THEME, computePivot, encode, toGrid } from "../src/index.js";
+import { DEFAULT_THEME, computePivot, encode, reportLabels, toGrid } from "../src/index.js";
 import { toCsv, toCsvBytes, toJson, toTsv, toXlsx } from "../src/export.js";
 import { csvSeparator } from "../src/csv.js";
 import { neutralizeFormula } from "../src/csv-line.js";
@@ -83,8 +83,8 @@ test("text never becomes a formula in XLSX and control characters are removed", 
     assert.ok(sheet.includes("ab&lt;&amp;&gt;"));
     assert.ok(sheet.includes('t="inlineStr"'));
     // bidi controls are left out, as in the CSV: no name reads as another one in Excel
-    const bidi = unzipSync(toXlsx(toGrid(computePivot(encode([{ k: "invoice\u202Etxt.exe", v: 1 }]), { rows: ["k"], values: [{ field: "v", agg: "sum" }] })), { sheetName: "Q\u20664" }));
-    assert.ok(!/[\u202a-\u202e\u2066-\u2069]/.test(strFromU8(bidi["xl/worksheets/sheet1.xml"]) + strFromU8(bidi["xl/workbook.xml"])));
+    const bidi = unzipSync(toXlsx(toGrid(computePivot(encode([{ k: "invoice\u202E\u206Atxt.exe", v: 1 }]), { rows: ["k"], values: [{ field: "v", agg: "sum" }] })), { sheetName: "Q\u2066\u206F4" }));
+    assert.ok(!/[\u202a-\u202e\u2066-\u206f]/.test(strFromU8(bidi["xl/worksheets/sheet1.xml"]) + strFromU8(bidi["xl/workbook.xml"])));
     assert.ok(strFromU8(bidi["xl/worksheets/sheet1.xml"]).includes("invoicetxt.exe"));
 });
 
@@ -138,9 +138,10 @@ test("CSV formula injection: formulas get a leading quote, numbers and number ra
 });
 
 test("CSV and TSV leave out bidi controls, as the import does: no text reads as another, no formula hides behind one", () => {
-    const d = encode([{ k: "invoice\u202Etxt.exe", v: 1 }, { k: "\u2066=1+1\u2069", v: 2 }, { k: "a\u200Fb\u061Cc\u202Ad\u202Ce", v: 3 }]);
+    const formula = "\u2066\u206A\u206B\u206C=1+1\u206D\u206E\u206F\u2069";
+    const d = encode([{ k: "invoice\u202Etxt.exe", v: 1 }, { k: formula, v: 2 }, { k: "a\u200Fb\u061Cc\u202Ad\u202Ce", v: 3 }]);
     const g = toGrid(computePivot(d, { rows: ["k"], values: [{ field: "v", agg: "sum" }] }), { locale: "en-US" });
-    const bidi = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+    const bidi = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/;
     for (const text of [toCsv(g), toTsv(g), toTsv([["\u202E=2+2", "x\u2067y"]])]) {
         assert.ok(!bidi.test(text), JSON.stringify(text));
     }
@@ -149,6 +150,8 @@ test("CSV and TSV leave out bidi controls, as the import does: no text reads as 
     assert.ok(csv.includes("'=1+1,2"), csv);
     assert.ok(csv.includes("abcde,3"), csv);
     assert.ok(toTsv([["\u202E=2+2"]]).startsWith("'=2+2"));
+    assert.ok(toCsv(g, { formulaGuard: false }).includes(formula));
+    assert.ok(toJson(g).includes(formula));
 });
 
 test("CSV formula guard looks past invisible characters to the first visible one", () => {
@@ -252,6 +255,63 @@ test("XLSX: text is cut at Excel's 32,767 characters, a number label stays a num
     const years = sheetOf(toXlsx(gridOf([{ d: "2026-01-01", v: 1 }], { derived: [{ name: "Year", field: "d", by: "year" }], rows: ["Year"], values: [{ field: "v", agg: "sum" }] }))).cells;
     assert.equal(years.get("A2").v, 2026);
     assert.equal(years.get("A2").t, undefined);
+});
+
+/** The texts of a workbook of one report, and what onCut was told. */
+function textsOf(rows, view, locale) {
+    const cuts = [];
+    const { sheetXml } = sheetOf(toXlsx(gridOf(rows, view, locale), { onCut: (cut) => cuts.push(cut) }));
+    return { texts: [...sheetXml.matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1]), cuts };
+}
+
+test("XLSX: a list too long for a cell ends with a whole value and how many more there are (#1563)", () => {
+    const orders = Array.from({ length: 5_000 }, (_, i) => ({ order: `ORD-${String(i).padStart(6, "0")}` }));
+    const view = { values: [{ field: "order", agg: "listUnique" }] };
+    for (const [locale, separator, end] of [["en-US", ", ", / more\)$/], ["de-DE", ", ", / weitere\)$/]]) {
+        const grid = toGrid(computePivot(encode(orders), view, { locale }), { labels: reportLabels(locale) });
+        const cuts = [];
+        const { sheetXml } = sheetOf(toXlsx(grid, { onCut: (cut) => cuts.push(cut) }));
+        const list = /** @type {RegExpMatchArray} */ (sheetXml.match(/>(ORD-[^<]*)</))[1];
+        assert.match(list, end);
+        assert.ok(list.length <= 32_767 && list.length > 32_767 - 40, String(list.length));
+        const values = list.split(separator);
+        const mark = /** @type {string} */ (values.pop());
+        assert.deepEqual(values, orders.slice(0, values.length).map((o) => o.order));
+        assert.equal(mark, `… (${(5_000 - values.length).toLocaleString(locale)} ${locale === "de-DE" ? "weitere" : "more"})`);
+        assert.deepEqual(cuts, [{ cells: 1, first: "B2", max: 32_767 }]);
+        // the CSV has every value
+        assert.ok(toCsv(grid).includes("ORD-004999"));
+    }
+});
+
+test("XLSX: the count of a cut list goes by the values, also when they hold the separator or are long (#1563)", () => {
+    const list = { values: [{ field: "k", agg: "listUnique" }], totals: { grandTotalRow: true } };
+    const pairs = Array.from({ length: 4_000 }, (_, i) => ({ k: `${String(i).padStart(5, "0")}, east` }));
+    const { texts } = textsOf(pairs, list);
+    const cut = /** @type {string} */ (texts.find((t) => t.startsWith("00000")));
+    const [, kept, more] = /** @type {RegExpMatchArray} */ (cut.match(/(\d{5}), east, … \(([\d,]+) more\)$/));
+    assert.equal(Number(kept) + 1 + Number(more.replace(",", "")), 4_000);
+    // no whole value fits: the first one is cut, the rest counted
+    const long = textsOf([{ k: `a${"x".repeat(40_000)}` }, { k: "b" }], list).texts.find((t) => t.startsWith("ax"));
+    assert.equal(long?.length, 32_767);
+    assert.match(String(long), /x…, … \(1 more\)$/);
+    // the only value is a text like any other
+    const only = textsOf([{ k: "x".repeat(40_000) }], list).texts.find((t) => t.startsWith("x"));
+    assert.match(String(only), /x…$/);
+});
+
+test("XLSX: a long text ends with an ellipsis and no half character, 32,767 characters stay (#1563)", () => {
+    const of = (k) => {
+        const { texts, cuts } = textsOf([{ k, v: 1 }], { rows: ["k"], values: [{ field: "v", agg: "sum" }], totals: { grandTotalRow: false } });
+        return { text: texts.find((t) => t.startsWith("x")), cuts };
+    };
+    const full = "x".repeat(32_767);
+    assert.deepEqual(of(full), { text: full, cuts: [] });
+    assert.deepEqual(of(`${full}x`), { text: `${full.slice(1)}…`, cuts: [{ cells: 1, first: "A2", max: 32_767 }] });
+    // the pair would start at the last place before the ellipsis: it goes whole
+    assert.equal(of(`${"x".repeat(32_765)}\u{1F600}abc`).text, `${"x".repeat(32_765)}…`);
+    // characters the export leaves out do not count
+    assert.deepEqual(of(`${full}\u202E`), { text: full, cuts: [] });
 });
 
 test("a number item in a heading has the locale's decimal mark and no grouping, in every output (#1481)", async () => {

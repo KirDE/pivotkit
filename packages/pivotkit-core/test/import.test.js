@@ -221,7 +221,7 @@ test("column names: trimmed, control characters out, empty ones numbered, repeat
 
 test("values: control and direction characters out, line breaks and tabs as spaces, long text cut, empty rows dropped", async () => {
     const long = "x".repeat(50);
-    const t = await readFile(text("v.csv", `A,B\n"invoice\u{202E}fdp.exe","two\nlines\tand tab"\n,\n\n${long},=1+1\n`), { limits: { textLength: 20 } });
+    const t = await readFile(text("v.csv", `A,B\n"invoice\u{202E}\u{206A}\u{206F}fdp.exe","two\nlines\tand tab"\n,\n\n${long},=1+1\n`), { limits: { textLength: 20 } });
     assert.deepEqual(t.columns, ["A", "B"]);
     assert.deepEqual(col(t, "A"), ["invoicefdp.exe", "x".repeat(20)]);
     // text that looks like a formula stays as it is: the exports guard it
@@ -521,6 +521,34 @@ test("abort and progress", async () => {
     const late = new AbortController();
     const reading = readFile(text("many.csv", many), { signal: late.signal, onProgress: (p) => p.phase === "parse" && late.abort() });
     await assert.rejects(reading, (e) => e.name === "AbortError");
+});
+
+for (const file of [text("types.csv", "A,B\n2026-01-02,2026-02-03\n"), text("types.json", '[{"A":"2026-01-02","B":"2026-02-03"}]')]) {
+    test(`${file.name}: Cancel gets a turn while finding the column types (#1561)`, async (t) => {
+        const controller = new AbortController();
+        // One row: no pause while parsing. Advance the clock only when a date is checked.
+        const dates = t.mock.method(Date, "UTC");
+        t.mock.method(performance, "now", () => dates.mock.callCount() * 1_000);
+        const onProgress = ({ phase }) => {
+            if (phase === "read") setTimeout(() => controller.abort(), 0);
+        };
+        await assert.rejects(readFile(file, { signal: controller.signal, onProgress }), { name: "AbortError" });
+        assert.equal(dates.mock.callCount(), 1, "stopped before the second column");
+    });
+}
+
+test("the CSV reader types columns and keeps notes just like a synchronous plugin (#1561)", async () => {
+    const table = createTable({ file: "types.csv", limits: LIMITS });
+    table.note("ENCODING", { encoding: "UTF-8" });
+    table.note("SEPARATOR", { separator: "," });
+    table.row(["When", "N", "", "N"]);
+    table.row(["1/2/2026", "1,234", "", "yes"]);
+    table.row(["2/3/2026", "3,456", "", "other"]);
+    const types = { "N (2)": "boolean" };
+    const sync = table.finish(types);
+    assert.deepEqual(sync.types, ["date", "number", "boolean"]);
+    const file = text("types.csv", 'When,N,,N\n1/2/2026,"1,234",,yes\n2/3/2026,"3,456",,other\n');
+    assert.deepEqual(await readFile(file, { types }), sync);
 });
 
 test("plugins: the contract is checked, another API version is refused with both versions named", async () => {

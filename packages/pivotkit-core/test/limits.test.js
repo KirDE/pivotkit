@@ -89,6 +89,24 @@ test("computePivot counts groups and cells against options.limits", () => {
     assert.throws(() => computePivot(data, { rows: ["A"] }, { limits: { groups: 30 } }), isError("LIMIT_EXCEEDED", "groups"));
 });
 
+test("the first group over the limit stops the pivot, counting both axes", () => {
+    const data = square(30);
+    const view = { rows: ["A"], cols: ["W"] };
+    // A row leaf, the column root after all 31 row nodes, then a column leaf.
+    for (const max of [10, 31, 40]) {
+        assert.throws(() => computePivot(data, view, { limits: { groups: max } }), {
+            code: "LIMIT_EXCEEDED",
+            details: { limit: "groups", value: max + 1, max }
+        });
+    }
+});
+
+test("a value filter can reduce more groups than the trees allow", () => {
+    const filters = [{ field: "A", type: "top", count: 1, by: { field: "v", agg: "sum" } }];
+    const result = computePivot(square(30), { rows: ["A"], filters }, { limits: { groups: 3 }, strict: true });
+    assert.deepEqual([...result.rows], [29]);
+});
+
 test("the lower bound of the groups is exact for axes without fields", () => {
     const data = encode([{ a: "x" }, { a: "y" }]);
     // rows: the root and two items; columns: the root alone

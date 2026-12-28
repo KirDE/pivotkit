@@ -10,8 +10,10 @@ import { ROW_COUNT_TEXTS, pluralForm } from "pivotkit-core";
 /**
  * The characters that change the direction of text, as pivotkit-core's import leaves them out: a report
  * writes none of them (HTML, SVG), so no name reads as another one ("invoice\u202Etxt.exe").
+ * Keep a copy here so a host's import map needs no internal subpath of pivotkit-core.
+ * hostile.test.js checks it against the set used by pivotkit-core.
  */
-export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/g;
 
 export const REPORT_TEXTS = Object.freeze({
     en: Object.freeze({

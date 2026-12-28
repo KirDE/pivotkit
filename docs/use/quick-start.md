@@ -20,8 +20,8 @@ report.
 An empty report lists every field of the data on the left. In the middle it shows three first steps,
 and up to three saved views you can start from instead.
 
-![An empty report: the field list on the left, the four empty zones, and "Build your report in three steps" with three saved views to start from](../assets/screenshots/quick-empty-light.png#only-light)
-![An empty report: the field list on the left, the four empty zones, and "Build your report in three steps" with three saved views to start from](../assets/screenshots/quick-empty-dark.png#only-dark)
+![An empty report: the field list on the left, the four empty zones, and "Build your report in three steps" with three saved views to start from](../assets/screenshots/quick-empty-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![An empty report: the field list on the left, the four empty zones, and "Build your report in three steps" with three saved views to start from](../assets/screenshots/quick-empty-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## 2. Put a field into Rows
 
@@ -29,8 +29,8 @@ Drag **Region** from the field list into **Rows**, or click it: a click puts a t
 The table lists the regions, one row each. A tip says what comes next. The grand total row appears
 with the first value, because without a value it has no number.
 
-![Region in Rows: one row per region, and the tip to add a number to Values](../assets/screenshots/quick-rows-light.png#only-light)
-![Region in Rows: one row per region, and the tip to add a number to Values](../assets/screenshots/quick-rows-dark.png#only-dark)
+![Region in Rows: one row per region, and the tip to add a number to Values](../assets/screenshots/quick-rows-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Region in Rows: one row per region, and the tip to add a number to Values](../assets/screenshots/quick-rows-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## 3. Put a number into Values
 
@@ -39,8 +39,8 @@ it. The column reads "Sum of Revenue". To open its menu, click the arrow on the 
 changes the sum to an average or a count, and changes the number format. A tip says that a click on
 a value shows the rows behind it.
 
-![Sum of Revenue per region](../assets/screenshots/quick-values-light.png#only-light)
-![Sum of Revenue per region](../assets/screenshots/quick-values-dark.png#only-dark)
+![Sum of Revenue per region](../assets/screenshots/quick-values-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Sum of Revenue per region](../assets/screenshots/quick-values-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## 4. Split the columns
 
@@ -49,8 +49,8 @@ dots next to the field. **+ Add** next to the title **Columns** does the same: p
 its list. Each region then has a value per category, with totals at the right and at
 the bottom.
 
-![Revenue per region and category, with totals](../assets/screenshots/quick-columns-light.png#only-light)
-![Revenue per region and category, with totals](../assets/screenshots/quick-columns-dark.png#only-dark)
+![Revenue per region and category, with totals](../assets/screenshots/quick-columns-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Revenue per region and category, with totals](../assets/screenshots/quick-columns-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## 5. Filter
 
@@ -58,8 +58,8 @@ Open the menu of the **Region** chip and choose **Filter**. Untick the regions y
 click **Only** next to one. Each change applies at once. The chip then says how many regions it
 keeps, for example "3 of 5".
 
-![The filter of Region: its values with row counts, a search, Select all, Select none, and the folded Rules](../assets/screenshots/quick-filter-light.png#only-light)
-![The filter of Region: its values with row counts, a search, Select all, Select none, and the folded Rules](../assets/screenshots/quick-filter-dark.png#only-dark)
+![The filter of Region: its values with row counts, a search, Select all, Select none, and the folded Rules](../assets/screenshots/quick-filter-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The filter of Region: its values with row counts, a search, Select all, Select none, and the folded Rules](../assets/screenshots/quick-filter-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## 6. Switch to the chart
 
@@ -67,8 +67,8 @@ Click the tab **Chart** on top of the table. The report draws the same data as b
 **Table** brings the table back. On a wide report, **Both** shows them side by side
 ([table and chart side by side](charts.md#both)).
 
-![The same report as bars, one colour per category](../assets/screenshots/quick-chart-light.png#only-light)
-![The same report as bars, one colour per category](../assets/screenshots/quick-chart-dark.png#only-dark)
+![The same report as bars, one colour per category](../assets/screenshots/quick-chart-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The same report as bars, one colour per category](../assets/screenshots/quick-chart-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Then: save, share or export
 

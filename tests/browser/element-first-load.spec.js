@@ -142,6 +142,25 @@ test("the tips show once their table is here; a choice the user makes before kee
     expect(tips.requests).toBe(1);
 });
 
+test("Remove filter works while the tips load, then the many columns tip swaps the axes", async ({ page }) => {
+    const tips = await holdBack(page, /\/chunks\/tips-[^/]+\.js$/);
+    await page.goto("pages/element-fields.html", { waitUntil: "domcontentloaded" });
+    const host = page.locator("#a");
+    await expect(host.locator(".pk-table")).toBeVisible();
+    await host.evaluate((el) => {
+        el.data = Array.from({ length: 24 }, (_, i) => ({ Region: `Region ${i}`, Revenue: i + 1 }));
+        el.defaultView = { cols: ["Region"], values: [{ field: "Revenue", agg: "sum" }], filters: [{ field: "Region", type: "include", items: [] }] };
+    });
+    await expect.poll(() => tips.requests).toBe(1);
+    await host.getByTestId("tip-action-filterEmpty").click();
+    await expect(host.getByTestId("tip-filterEmpty")).toHaveCount(0);
+    const swap = host.getByTestId("tip-action-manyColumns");
+    await expect(swap).toHaveCount(0);
+    tips.release();
+    await swap.click();
+    await expect(host.locator('[data-zone="rows"] [data-chip="Sales region"]')).toBeVisible();
+});
+
 test("a notice that the result is cut shows at once, before the tips' table is here", async ({ page }) => {
     const tips = await holdBack(page, /\/chunks\/tips-[^/]+\.js$/);
     await page.goto("pages/element-fields.html", { waitUntil: "domcontentloaded" });

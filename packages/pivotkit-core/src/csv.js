@@ -10,12 +10,7 @@ import { exportCounter } from "./export-counter.js";
 import { parseFormat } from "./format.js";
 import { isGrid } from "./grid.js";
 import { numberFormat } from "./intl.js";
-import { DEFAULT_LOCALE, MS_PER_DAY, localeDecimal, pad, optionsOf } from "./util.js";
-
-// the characters that change the direction of text, left out of every exported text (CSV, TSV, XLSX)
-// as the import leaves them out (import-table.js): "invoice\u202Etxt.exe" would read as another name, and one before
-// "=" would hide a formula from the guard
-export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+import { BIDI_CONTROLS, DEFAULT_LOCALE, MS_PER_DAY, localeDecimal, pad, optionsOf } from "./util.js";
 
 const withoutBidi = (text) => text.replace(BIDI_CONTROLS, "");
 
@@ -156,7 +151,7 @@ function numberText(v, format, mark, showAs, locale, shown = false) {
  * @param {boolean} repeat
  * @returns {Array<Array<import("./grid.js").GridCell | null>>}
  */
-export function filledCells(grid, repeat) {
+function filledCells(grid, repeat) {
     const coveredBy = new Map();
     for (const m of grid.merges) {
         for (let r = m.row; r < m.row + m.rowSpan; r++) {
@@ -183,7 +178,7 @@ export function filledCells(grid, repeat) {
  * @param {import("./grid.js").GridCell} cell
  * @returns {cell is import("./grid.js").GridCell & { value: number }}
  */
-export const isNumberCell = (cell) => cell.kind === "value" && typeof cell.value === "number" && Number.isFinite(cell.value);
+const isNumberCell = (cell) => cell.kind === "value" && typeof cell.value === "number" && Number.isFinite(cell.value);
 
 /**
  * The grid as CSV text. Values are written as plain numbers with the locale's decimal mark, dates as
@@ -243,7 +238,7 @@ export function csvText(grid, options, bom) {
  * @param {{ limits?: Partial<import("./limits.js").Limits> }} options
  * @returns {string}
  */
-export function tsvText(rows, options) {
+function tsvText(rows, options) {
     const counted = lineCounter(options);
     return rows.map((row) => tsvLine(counted(row.map((text) => withoutBidi(String(text ?? "")))))).join("\r\n") + "\r\n";
 }

@@ -238,7 +238,7 @@ link is shown only for an absolute `https:` URL, and it opens with `rel="noopene
   where readers open every CSV in a spreadsheet or the data holds texts from strangers: a spreadsheet runs them.
 - **Copies** (Copy table, the drill-down's Copy): the `'` at a text's start only. Excel can split pasted
   text where "Text to Columns" last did, and a formula inside a text can start there. They and the CSV for
-  Excel leave bidi controls out (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069).
+  Excel leave bidi controls out (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+206F).
 - **JSON**: every text as it is, since programs read it. One that turns it into CSV applies its own guard.
 - **XLSX**: text is written as inline strings, never as formulas, and without bidi controls.
   pivotkit-core writes the XML itself. Excel's sheet limits are checked before writing.
@@ -724,9 +724,8 @@ operator's, never a caller's:
 - A value is percent-encoded into its own path segment or query value. It cannot change the host,
   add a path segment or add another query parameter. A string without a pattern takes letters,
   digits and `. _ ~ -` only. No value holds `..`.
-- Requests are `https://` only and follow no redirect. The address is checked on the connection's
-  own name lookup. Link-local and cloud metadata addresses are refused always. Loopback and private
-  ones are refused unless the backend is marked `intranet`. `check-config` lists each such backend.
+- Requests follow the [outbound request rules above](#http-sources). `check-config` lists each
+  backend marked `intranet`.
 - Further pages must be on the same host and path. The bytes of all pages, the pages, the rows and
   the time are bounded.
 - A backend's body, and the words of a failed request, never reach a caller or the log. For a source

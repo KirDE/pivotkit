@@ -2,10 +2,10 @@
 // and an SVG that holds anything a chart does not draw is refused (cleanSvg).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { PivotkitError } from "pivotkit-core";
-import { cleanSvg, render } from "pivotkit-report";
+import { BIDI_CONTROLS as exportControls } from "pivotkit-core/internal";
 import { BIDI_CONTROLS } from "../src/texts.js";
+import { cleanSvg, render } from "pivotkit-report";
 import { FIXED, HOSTILE, HOSTILE_ROWS, bodyCells, echarts, startTags, svgTexts } from "./fixtures.js";
 
 const VIEW = { rows: ["Region"], values: [{ field: HOSTILE[1], agg: "sum" }, { field: "Units", agg: "sum" }], display: "chart", chart: { type: "bar" } };
@@ -86,13 +86,16 @@ test("cleanSvg refuses what a chart never draws, and turns style attributes into
     assert.equal(cleanSvg(svg("<text>a&#0;b&#x1F;c&#xD800;d&#65;&#x20AC;&#10;</text>")), svg("<text>abcd&#65;&#x20AC;&#10;</text>"));
 });
 
+test("pivotkit-report's bidi controls are pivotkit-core's export set", () => {
+    assert.equal(String(BIDI_CONTROLS), String(exportControls));
+});
+
 test("bidi controls in cells and the title are left out of every text format, as the import leaves them out", async () => {
-    const rows = [{ Region: "invoice\u202Etxt.exe", Units: 1 }, { Region: "\u2066=1+1\u2069", Units: 2 }];
+    const rows = [{ Region: "invoice\u202Etxt.exe", Units: 1 }, { Region: "\u2066\u206A\u206B\u206C=1+1\u206D\u206E\u206F\u2069", Units: 2 }];
     const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }], display: "chart", chart: { type: "bar" } };
-    const bidi = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
     for (const format of ["html", "svg", "csv"]) {
-        const r = await render(view, rows, { format, echarts, title: "Q\u202E4", chartEmbed: "inline", ...FIXED });
-        assert.ok(!bidi.test(r.text), `${format}: ${JSON.stringify(r.text.match(/.{0,20}[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069].{0,20}/)?.[0])}`);
+        const r = await render(view, rows, { format, echarts, title: "Q\u202E\u206F4", chartEmbed: "inline", ...FIXED });
+        assert.equal(r.text.match(/.{0,20}[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f].{0,20}/)?.[0], undefined, format);
         assert.ok(r.text.includes("invoicetxt.exe"), format);
     }
 });
@@ -107,15 +110,8 @@ test("cleanSvg leaves out half a surrogate pair, U+FFFE and U+FFFF in text, attr
     assert.equal(cleanSvg(svg("<text>a\uD83D\u202E\uDE00b</text>")), svg("<text>ab</text>"));
 });
 
-test("cleanSvg leaves out bidi controls written as numeric references, in text and attribute values", () => {
+test("cleanSvg leaves out bidi controls in text and attribute values, also numeric references in text", () => {
     const svg = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">${inner}</svg>`;
-    const clean = cleanSvg(svg('<text font-family="a\u202Eb\u2066c">x&#x202E;y&#8238;z&#x2067;w\u202Ev</text>'));
+    const clean = cleanSvg(svg('<text font-family="a\u202Eb\u2066\u206Ac">x&#x202E;y&#8238;z&#x2067;w\u202E&#x206A;&#8303;v</text>'));
     assert.equal(clean, svg('<text font-family="abc">xyzwv</text>'));
-});
-
-test("pivotkit-report's bidi controls are pivotkit-core's export set", () => {
-    const core = readFileSync(new URL("../../pivotkit-core/src/csv.js", import.meta.url), "utf8");
-    const set = /const BIDI_CONTROLS = (\/\[[^\]]+\]\/g);/.exec(core)?.[1];
-    assert.ok(set, "BIDI_CONTROLS in pivotkit-core/src/csv.js");
-    assert.equal(String(BIDI_CONTROLS), set);
 });

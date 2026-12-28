@@ -9,7 +9,7 @@ import { withoutOwnExtension } from "pivotkit-core";
  * The characters that turn the direction of text, as pivotkit-core's exports leave them out. A copy,
  * which a test keeps equal: a new subpath of pivotkit-core would break the pages with an import map.
  */
-export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/g;
 /** Characters no file system takes, path separators and control characters. */
 // eslint-disable-next-line no-control-regex
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001F\u007F]+/g;
@@ -44,7 +44,8 @@ export const fileNameWith = (base, extension) => `${withoutOwnExtension(base, ex
 /** The text without trailing dots and white space; a loop, since /[\s.]+$/ backtracks quadratically. */
 function trimEnd(text) {
     let end = text.length;
-    while (end > 0 && (text[end - 1] === "." || /\s/.test(text[end - 1]))) {
+    // A cut between the two units of a character leaves a high surrogate at the end.
+    while (end > 0 && /[\s.\ud800-\udbff]/.test(text[end - 1])) {
         end--;
     }
     return text.slice(0, end);
