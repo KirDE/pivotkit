@@ -111,8 +111,8 @@ Here the suggestion sums revenue. Setting `agg` to `"average"` gives the view th
 Returns `{ layout, picks, notes }`. The suggestion uses types and counts, so it sums a temperature
 just as it sums revenue.
 
-- **Rows** take the first text or Boolean category, skipping identifier names. Where counts are
-  available, a category needs 2 to 50 distinct values and at least one repeat.
+- **Rows** take the first text or Boolean category, skipping identifier names. If known, the distinct
+  count must be 2 to 50. With the row count too, at least one value must repeat.
 - **Columns** take the first date field with a grouping, determined by its span or a supplied
   `by`. Without a category the date goes to rows. Without a suitable date, columns take the next
   category with up to 12 values. `SUGGEST_LIMITS` sets both category limits.
@@ -139,8 +139,8 @@ Every layout key is optional. Field names match case-insensitively and take the 
 - `filters` carries the view's filters. `chart` selects a chart type.
 
 An unknown field, aggregator or unit reaches `normalize()` so it can suggest a correction.
-A grouping on a missing field drops out, leaving the field's own name. Notes include `dateGrouped`,
-`unusedGroup` (on no axis and in no filter) and `unusedMap`. A bad layout shape causes
+With a non-empty field list, a grouping on a missing field drops out, leaving the field's own name.
+Notes include `dateGrouped`, `unusedGroup` (on no axis and in no filter) and `unusedMap`. A bad layout shape causes
 `INVALID_ARGUMENT`. Exceeding `LAYOUT_LIMITS` (64 entries per list, 1,024 characters per name)
 causes `LIMIT_EXCEEDED`.
 
@@ -254,8 +254,8 @@ Returns `{ templates, issues }`. Each template has a `name`, a raw `view` and op
 `description` and `source`. Names and descriptions lose control, direction and zero-width
 characters. The view file limits apply to both.
 
-`TEMPLATE_LIMITS` allows 500 entries and 5,000,000 characters of JSON. Objects count as their
-JSON. The parser reports issues without throwing. Missing names, unusable views, newer formats
+`TEMPLATE_LIMITS.count` allows 500 entries. `TEMPLATE_LIMITS.text` allows 5,000,000 characters of JSON.
+Objects count as their JSON. The parser reports issues without throwing. Missing names, unusable views, newer formats
 or view versions and invalid JSON entries are skipped with an issue at `[i]`.
 
 ### `templatesFromSchema(doc, { schema })`
@@ -264,8 +264,8 @@ Reads `x-pivotkit-views` (`TEMPLATES_EXTENSION`), pivotkit's convention for Open
 Schema. Uses `parseTemplates` on the document root or the selected `schema` in `components.schemas`
 or `definitions`. The schema and the list can be local references (`$ref`). It follows them up to
 `SCHEMA_CAPS.depth` and fetches nothing. A missing extension gives empty `templates` and `issues`.
-Issue paths start with `x-pivotkit-views[i]`. A non-object document or unknown schema name
-causes `INVALID_ARGUMENT`.
+Issue paths for individual entries start with `x-pivotkit-views[i]`. A non-object document or
+unknown schema name causes `INVALID_ARGUMENT`.
 
 ## `CATALOG` { #catalog }
 

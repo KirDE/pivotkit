@@ -5,8 +5,8 @@ description: Draw reference lines, mark extremes and place labels with pivotkit-
 
 # Chart marks and labels
 
-Import these functions from `pivotkit-core/chart`. See [the core reference](core.md#chart-marks)
-for the entry point and [Charts](../concepts/charts.md) for the report's settings.
+Import `DEFAULT_THEME`, `valueAddsUp` and `stacksToPercent` from `pivotkit-core`. The drawing functions
+come from [`pivotkit-core/chart`](core.md#chart-marks). See [Charts](../concepts/charts.md) for the report's settings.
 
 ## Chart options
 

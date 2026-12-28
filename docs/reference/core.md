@@ -506,7 +506,7 @@ to the format's decimals, using the percentage's precision for shares.
 
 Returns drill-down rows as CSV text. Pass encoded data and the positions from `cellRows`.
 `columns` selects and orders fields, defaulting to all. The header uses `labels.fields`.
-A number uses its field's format in `formats` (matched without regard to case) or up to six decimals.
+Field names in `formats` match without regard to case. Ordinary numbers keep up to 15 significant digits.
 Dates include the time where the column has times. Booleans use `labels.true` and `labels.false`.
 The `text` format keeps identifiers intact. The same rules as `toCsv` apply to `locale`, `separator`,
 numeric precision, ISO dates and `formulaGuard`. Rows times columns count towards `limits.cells`.
@@ -519,7 +519,7 @@ Returns the drill-down CSV as a UTF-8 `Uint8Array`. Set `bom: false` to omit the
 
 Returns a workbook (`Uint8Array`) with a bold, frozen header, typed numbers and dates in the panel's
 formats and inline strings. Use `columns`, `locale`, `formats`, `labels` and `limits` as for `rowsToCsv`,
-and `sheetName` as for `toXlsx`.
+and `sheetName` as for `toXlsx`. Without a format, a number displays up to six decimal places.
 
 #### `dataToCsv(data, options?)`
 
@@ -533,7 +533,7 @@ Numbers keep all JavaScript digits (`1e-7`, `0.30000000000000004`). Dates use IS
 offset, down to milliseconds when present. A column without clock times gives days only.
 Booleans are `true` and `false`. A blank is empty, quoted as `""` if alone on its line.
 
-To read the CSV back with [`readFile`](import.md), allow for these differences.
+To read the CSV back with [`readFile`](import.md#types), allow for these differences.
 
 - A row without values drops out. A column of text resembling numbers, booleans or dates can change
   type. Leading zeros such as `007` keep it text. The CLI can use the type in a view file.
@@ -551,7 +551,7 @@ twice the file size in memory. Building the whole text first would take about fi
 
 #### `dataToJson(data, options?)`
 
-Returns a JSON array with one object per line. Field names, `columns`, `limits` and dates follow `dataToCsv`.
+Returns JSON text with one object per line in an array. Names, `columns`, `limits` and dates follow `dataToCsv`.
 Numbers, booleans and text keep their types. There is no formula guard. Blanks are `null` (`encode`
 treats empty text as blank). Reading it back preserves text such as `"123"`.
 
@@ -631,7 +631,7 @@ check and pivotkit-cli’s options all use these hints.
 
 `REPORT_LABELS` holds the words used by pivotkit-react and pivotkit-report. English includes yes and no
 and longer aggregator names such as “Distinct count”. German includes “Gesamtergebnis” and “Summe von
-Units”. `reportLabels` gives German for `"de-DE"` and English otherwise.
+Units”. `reportLabels` gives German for `de` locales such as `"de-AT"` and English otherwise.
 
 `pluralForm` uses `Intl.PluralRules` for the language and count. It returns `forms[category]`, falling
 back to `forms.other`. `PLURAL_CATEGORIES` lists the possible categories for both reports.
