@@ -15,8 +15,8 @@ the table back.
 - With the table shown, the same button reads **Table settings**. It holds the totals, **Expand all**
   and **Collapse all**.
 
-![A line chart of monthly revenue per category](../assets/screenshots/chart-light.png#only-light)
-![A line chart of monthly revenue per category](../assets/screenshots/chart-dark.png#only-dark)
+![A line chart of monthly revenue per category](../assets/screenshots/chart-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A line chart of monthly revenue per category](../assets/screenshots/chart-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Table and chart side by side { #both }
 
@@ -62,8 +62,8 @@ report: the report itself, field list included, is at least 1,024 pixels wide.
 
 **Bars and lines** shows two values of different sizes in one chart, such as revenue and units.
 
-![Revenue per month as bars on the left axis, units as a line on the right axis](../assets/screenshots/chart-combo-light.png#only-light)
-![Revenue per month as bars on the left axis, units as a line on the right axis](../assets/screenshots/chart-combo-dark.png#only-dark)
+![Revenue per month as bars on the left axis, units as a line on the right axis](../assets/screenshots/chart-combo-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Revenue per month as bars on the left axis, units as a line on the right axis](../assets/screenshots/chart-combo-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 - The first field in **Values** draws bars on the left axis.
 - Every other value draws a line on the right axis.
@@ -78,8 +78,8 @@ report: the report itself, field list included, is at least 1,024 pixels wide.
 
 **Treemap** shows many parts of a whole. Each row is a tile, and its size is the row's total.
 
-![A treemap of 20 countries by population, each tile named with its value](../assets/screenshots/chart-treemap-light.png#only-light)
-![A treemap of 20 countries by population, each tile named with its value](../assets/screenshots/chart-treemap-dark.png#only-dark)
+![A treemap of 20 countries by population, each tile named with its value](../assets/screenshots/chart-treemap-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A treemap of 20 countries by population, each tile named with its value](../assets/screenshots/chart-treemap-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 - Each tile shows its name in bold and its value below it, at its top left, in one text colour.
 - A tile too light for that text is drawn darker, just enough for it to read.
@@ -122,8 +122,8 @@ settings stay with the report: in saved views, links and the chart image. They a
 chart type changes. An **i** explains Group labels, Tooltip, Zoom slider, Entries, Stacked to 100 % and the
 labels of a pie. A line under Automatic, Every n-th, All on horizontal bars, Trend and Share in the tooltip says what each does.
 
-![Chart settings: the chart types, then the rows Value labels, Legend, Title, Axis, Tooltip, Reference lines, Entries and Layout](../assets/screenshots/chart-display-light.png#only-light)
-![Chart settings: the chart types, then the rows Value labels, Legend, Title, Axis, Tooltip, Reference lines, Entries and Layout](../assets/screenshots/chart-display-dark.png#only-dark)
+![Chart settings: the chart types, then the rows Value labels, Legend, Title, Axis, Tooltip, Reference lines, Entries and Layout](../assets/screenshots/chart-display-light.png#only-light){ loading="lazy" width="1440" height="1080" }
+![Chart settings: the chart types, then the rows Value labels, Legend, Title, Axis, Tooltip, Reference lines, Entries and Layout](../assets/screenshots/chart-display-dark.png#only-dark){ loading="lazy" width="1440" height="1080" }
 
 | Setting | Path | Choices | Default |
 | --- | --- | --- | --- |
@@ -173,8 +173,8 @@ labels of a pie. A line under Automatic, Every n-th, All on horizontal bars, Tre
     the legend **Off**, the smallest slices share one slice instead. See
     [many slices](#many-slices).
 
-    ![A donut on a phone: a smaller ring, each region's name and revenue on two lines beside it](../assets/screenshots/donut-phone-light.png#only-light){ width="300" }
-    ![A donut on a phone: a smaller ring, each region's name and revenue on two lines beside it](../assets/screenshots/donut-phone-dark.png#only-dark){ width="300" }
+    ![A donut on a phone: a smaller ring, each region's name and revenue on two lines beside it](../assets/screenshots/donut-phone-light.png#only-light){ loading="lazy" width="300" height="649" }
+    ![A donut on a phone: a smaller ring, each region's name and revenue on two lines beside it](../assets/screenshots/donut-phone-dark.png#only-dark){ loading="lazy" width="300" height="649" }
 
     **Inside** writes only the number on the slice, in a colour that reads on it. For Automatic, the
     number is the share. The legend names the slices. A slice narrower than 12 degrees gets no
@@ -183,8 +183,8 @@ labels of a pie. A line under Automatic, Every n-th, All on horizontal bars, Tre
 
     A pie writes its share as your language writes percentages: "35.7%" or "35,7 %".
 
-    ![A donut with the numbers on its slices and the region names in the legend above it](../assets/screenshots/donut-labels-light.png#only-light)
-    ![A donut with the numbers on its slices and the region names in the legend above it](../assets/screenshots/donut-labels-dark.png#only-dark)
+    ![A donut with the numbers on its slices and the region names in the legend above it](../assets/screenshots/donut-labels-light.png#only-light){ loading="lazy" width="1440" height="900" }
+    ![A donut with the numbers on its slices and the region names in the legend above it](../assets/screenshots/donut-labels-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "Legend and title"
     On a chart narrower than 480 px, such as on a phone, a legend set to **Right** goes to the
@@ -227,16 +227,16 @@ labels of a pie. A line under Automatic, Every n-th, All on horizontal bars, Tre
       paths instead.
     - **On** always shows them.
 
-    ![Bars of the three largest countries per region, the regions as group labels under the country names](../assets/screenshots/chart-groups-light.png#only-light)
-    ![Bars of the three largest countries per region, the regions as group labels under the country names](../assets/screenshots/chart-groups-dark.png#only-dark)
+    ![Bars of the three largest countries per region, the regions as group labels under the country names](../assets/screenshots/chart-groups-light.png#only-light){ loading="lazy" width="1440" height="900" }
+    ![Bars of the three largest countries per region, the regions as group labels under the country names](../assets/screenshots/chart-groups-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Many slices without a legend { #many-slices }
 
 With the legend **Off**, the labels are the only names of the slices. When they have no room, the
 smallest slices go into one grey slice, such as "Other (12)".
 
-![A donut of 20 countries on a phone: the eight largest with their names, the rest as one grey slice "Other (12)"](../assets/screenshots/donut-other-light.png#only-light){ width="300" }
-![A donut of 20 countries on a phone: the eight largest with their names, the rest as one grey slice "Other (12)"](../assets/screenshots/donut-other-dark.png#only-dark){ width="300" }
+![A donut of 20 countries on a phone: the eight largest with their names, the rest as one grey slice "Other (12)"](../assets/screenshots/donut-other-light.png#only-light){ loading="lazy" width="300" height="649" }
+![A donut of 20 countries on a phone: the eight largest with their names, the rest as one grey slice "Other (12)"](../assets/screenshots/donut-other-dark.png#only-dark){ loading="lazy" width="300" height="649" }
 
 - The number says how many slices it holds. Its size is their sum.
 - Point at it, or tap it on a phone, to see each slice it holds with its value, the largest first.
@@ -270,8 +270,8 @@ The slider works by keyboard too. Press Tab until it has the focus ring.
 Chart settings › Axis › Zoom slider › Off draws every category instead. Then the axis may name only
 every n-th one. The chart image, the SVG, the HTML report and a print always show every category.
 
-![Bars of 40 countries on a phone: the zoom slider under the axis, each country in its window named](../assets/screenshots/chart-zoom-light.png#only-light){ width="300" }
-![Bars of 40 countries on a phone: the zoom slider under the axis, each country in its window named](../assets/screenshots/chart-zoom-dark.png#only-dark){ width="300" }
+![Bars of 40 countries on a phone: the zoom slider under the axis, each country in its window named](../assets/screenshots/chart-zoom-light.png#only-light){ loading="lazy" width="300" height="649" }
+![Bars of 40 countries on a phone: the zoom slider under the axis, each country in its window named](../assets/screenshots/chart-zoom-dark.png#only-dark){ loading="lazy" width="300" height="649" }
 
 Click a series in the legend to hide it. Click it again to show it. A screen reader hears "Software
 hidden" or "Software shown". The view keeps it, and **Undo** takes it back. Chart settings › Entries has a
@@ -301,11 +301,11 @@ target you set. High and low points mark the highest and the lowest value of eac
    click **Apply**. **Remove the target** or the **×** removes it.
 5. **Back** or Escape returns one level.
 
-![Chart settings open at Chart settings › Reference lines: Average and Trend switched on, the Target row with 500000](../assets/screenshots/chart-lines-level-light.png#only-light)
-![Chart settings open at Chart settings › Reference lines: Average and Trend switched on, the Target row with 500000](../assets/screenshots/chart-lines-level-dark.png#only-dark)
+![Chart settings open at Chart settings › Reference lines: Average and Trend switched on, the Target row with 500000](../assets/screenshots/chart-lines-level-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Chart settings open at Chart settings › Reference lines: Average and Trend switched on, the Target row with 500000](../assets/screenshots/chart-lines-level-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
-![A line of monthly revenue with its average dashed, its trend dotted and a target as a solid line](../assets/screenshots/chart-lines-light.png#only-light)
-![A line of monthly revenue with its average dashed, its trend dotted and a target as a solid line](../assets/screenshots/chart-lines-dark.png#only-dark)
+![A line of monthly revenue with its average dashed, its trend dotted and a target as a solid line](../assets/screenshots/chart-lines-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A line of monthly revenue with its average dashed, its trend dotted and a target as a solid line](../assets/screenshots/chart-lines-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 | Line | Drawn as | Shows |
 | --- | --- | --- |
@@ -328,8 +328,8 @@ target you set. High and low points mark the highest and the lowest value of eac
 
 **High and low points** marks the highest and lowest value of each series: a dot, ▲ or ▼ and the value.
 
-![A line for each year of monthly temperatures, each year's highest and lowest month marked with a dot and a label with ▲ or ▼ and its value](../assets/screenshots/chart-points-light.png#only-light)
-![A line for each year of monthly temperatures, each year's highest and lowest month marked with a dot and a label with ▲ or ▼ and its value](../assets/screenshots/chart-points-dark.png#only-dark)
+![A line for each year of monthly temperatures, each year's highest and lowest month marked with a dot and a label with ▲ or ▼ and its value](../assets/screenshots/chart-points-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A line for each year of monthly temperatures, each year's highest and lowest month marked with a dot and a label with ▲ or ▼ and its value](../assets/screenshots/chart-points-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 - The dot has the series' colour. Its label, in the muted text colour (`--pk-muted`), starts with
   ▲ for the highest value or ▼ for the lowest, then the value as the table writes it.
@@ -419,8 +419,8 @@ Point at a bar, a segment of stacked bars or a point of a line to see a tooltip.
 - The chart has a text alternative for screen readers: type, values, counts, highest and lowest
   value, the reference lines with their values, and each series' high and low points.
 
-![Stacked bars with the tooltip of one segment: its series, its value and the stack's total](../assets/screenshots/chart-tooltip-light.png#only-light)
-![Stacked bars with the tooltip of one segment: its series, its value and the stack's total](../assets/screenshots/chart-tooltip-dark.png#only-dark)
+![Stacked bars with the tooltip of one segment: its series, its value and the stack's total](../assets/screenshots/chart-tooltip-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Stacked bars with the tooltip of one segment: its series, its value and the stack's total](../assets/screenshots/chart-tooltip-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ### Filter from the chart { #filter-from-the-chart }
 
