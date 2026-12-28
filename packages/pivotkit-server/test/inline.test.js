@@ -497,7 +497,7 @@ test("every operation that takes a source works over inline data: a draft, a lay
     }
 });
 
-test("an operator's lower limits.columns holds for a table sent with a request, on MCP and REST, also without rows", async () => {
+test("a table sent with a request respects the import limits, including limits.columns without rows, and the request line names the setting", async () => {
     const narrow = { columns: ["a", "b", "c"], rows: [], rowCount: 0 };
     const context = await contextOf({ limits: { columns: 2 } });
     try {
@@ -507,10 +507,14 @@ test("an operator's lower limits.columns holds for a table sent with a request, 
     } finally {
         await context.close();
     }
-    const server = await restServer(restOptions(workspace(), { limits: { columns: 2 } }), restEnv);
+    const server = await restServer(restOptions(workspace(), { limits: { columns: 2, rows: 4, importCells: 6 } }), restEnv);
     try {
-        const answer = await call(`${server.api}/sources/describe`, { token: TOKEN, body: { source: "inline:", data: narrow } });
-        assert.equal(answer.data.code, "LIMIT_EXCEEDED", JSON.stringify(answer.data));
+        for (const [data, limit] of [[narrow, "limits.columns"], [tableOf(5, 2), "limits.rows"], [tableOf(4, 2), "limits.importCells"]]) {
+            const answer = await call(`${server.api}/sources/describe`, { token: TOKEN, body: { source: "inline:", data } });
+            assert.equal(answer.data.code, "LIMIT_EXCEEDED", JSON.stringify(answer.data));
+            assert.equal(server.log.find((l) => l.event === "request" && l.requestId === answer.data.requestId)?.limit, limit);
+            assert.equal(answer.data.limit, undefined);
+        }
         assert.equal((await call(`${server.api}/sources/describe`, { token: TOKEN, body: { source: "inline:", data: tableOf(3, 2) } })).data.rows, 3);
     } finally {
         await server.close();
@@ -541,6 +545,7 @@ test("REST multipart on the other routes; hostile files: garbage, a sheet that i
         const large = await multipart(`${server.api}/sources/describe`, TOKEN, [["data", [new Blob([`Region\n${"North\n".repeat(5000)}`]), "a.csv"]]]);
         assert.equal(large.status, 413);
         assert.equal(large.data.code, "LIMIT_EXCEEDED");
+        assert.equal(server.log.find((l) => l.event === "request" && l.requestId === large.data.requestId)?.limit, "limits.fileBytes");
         // multipart on a route without a source is not taken
         const guide = await multipart(`${server.api}/sources`, TOKEN, [["data", [new Blob([csv]), "a.csv"]]]);
         assert.equal(guide.status, 405);

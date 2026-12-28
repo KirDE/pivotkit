@@ -24,6 +24,7 @@ import { runResolved } from "./sources/index.js";
 import { INLINE_SOURCE_TEXT, extraInputs, listExtras } from "./sources/input.js";
 import { inlineHow } from "./sources/inline.js";
 import { requestId } from "./request-id.js";
+import { settingError } from "./result-limits.js";
 import { identityBasisOf } from "./auth.js";
 import { NAMED_VIEW_OPERATIONS, checkCarriedView, viewListFor, withNamedView } from "./views.js";
 import { mayReadRecords } from "./records.js";
@@ -152,6 +153,23 @@ export function presentedOutput(name) {
 
 /** The formats whose result can come back inline: text a caller reads as it is. */
 const INLINE_FORMATS = new Set(["csv", "json"]);
+
+/**
+ * The worker can omit the text when the cells alone are over the cap. The bytes count the text
+ * that would be sent (json on one line). Without a summary no size is known, so nothing goes inline.
+ */
+function inlineResult(summary, caps, sent) {
+    if (!summary || !caps) {
+        return { text: null };
+    }
+    if (summary.rows * summary.columns > caps.cells) {
+        return { text: null, limit: "policy.inline.cells" };
+    }
+    if (sent && Buffer.byteLength(sent.text) > caps.bytes) {
+        return { text: null, limit: "policy.inline.bytes" };
+    }
+    return { text: sent?.text ?? null };
+}
 
 /**
  * render_view's `save`: false returns the result inline only, never a file. present() takes it out
@@ -451,19 +469,15 @@ const STEPS = {
             out.message = "No report was made: the view has errors. Fix them (see findings) and render again.";
             return { text: findingsText(false, findings), result: out };
         }
-        // no summary: no size known, so not inline
-        const cells = result.summary ? result.summary.rows * result.summary.columns : Infinity;
         const caps = policy.inline || null;
-        // the cap counts the text that would be sent (json on one line)
         const sent = inlinable && !closed && caps !== null && inline ? inline : null;
-        const fits = caps !== null && cells <= caps.cells && sent !== null && Buffer.byteLength(sent.text) <= caps.bytes;
-        const text = fits && sent ? sent.text : null;
         if (inlineOnly && closed) {
             // nothing of the result is said: not its size, not whether it would fit
             throw new OperationError("NOT_ALLOWED", `a field the view uses is at level values or summary, so its numbers cannot ${how.surface === "rest" ? "come back in the answer" : "be shown in the chat"}: leave out save to get it as a file`);
         }
-        if (inlineOnly && !fits) {
-            throw new OperationError("LIMIT_EXCEEDED", `the result is larger than may come back inline (${caps?.cells} cells, ${caps?.bytes} bytes): filter more, or leave out save to get it as a file`);
+        const { text, limit } = inlineResult(result.summary, caps, sent);
+        if (inlineOnly && text === null) {
+            throw settingError(limit, `the result is larger than may come back inline (${caps?.cells} cells, ${caps?.bytes} bytes): filter more, or leave out save to get it as a file`);
         }
         if (text !== null) {
             out.inline = { format, text };
