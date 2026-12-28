@@ -1,15 +1,16 @@
 `<PivotReport>` with real public data and generated data to try in the browser.
 
 Real data (snapshots in [data/](data/), fetched once by `npm run docs:data`; the page calls none of
-the sources), each with four or five templates phrased as questions:
+the sources), each with four or five templates phrased as questions. The Data menu shows the
+years and counts from the snapshots ([labels.js](data/labels.js)).
 
 | `?data=` | What | Source, licence |
 | --- | --- | --- |
-| `weather` | Daily weather of 14 cities, 2023-2025 | Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); contains modified Copernicus Climate Change Service information 2023 (ERA5) and 2019 (ERA5-Land), and ECMWF IFS data ([SOURCES.md](data/SOURCES.md)) |
-| `countries` | Population, GDP and CO2 per country, 2005-2024 | [World Bank](https://data.worldbank.org/), World Development Indicators, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `earthquakes` | Earthquakes of magnitude 4.5 and more, 2025 | [U.S. Geological Survey](https://earthquake.usgs.gov/), public domain |
-| `nobel` | Nobel Prize laureates, 1901-2026 | [Nobel Prize Outreach](https://www.nobelprize.org/about/developer-zone-2/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `endoflife` | Release cycles of 489 products with their release, support and end-of-life dates | [endoflife.date](https://endoflife.date/), [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) |
+| `weather` | Daily weather by city | Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); contains modified Copernicus Climate Change Service information 2023 (ERA5) and 2019 (ERA5-Land), and ECMWF IFS data ([SOURCES.md](data/SOURCES.md)) |
+| `countries` | Population, GDP and CO2 by country and year | [World Bank](https://data.worldbank.org/), World Development Indicators, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `earthquakes` | Earthquakes by magnitude, place and time | [U.S. Geological Survey](https://earthquake.usgs.gov/), public domain |
+| `nobel` | Nobel Prize laureates by category and year | [Nobel Prize Outreach](https://www.nobelprize.org/about/developer-zone-2/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `endoflife` | Software releases, support and end-of-life dates | [endoflife.date](https://endoflife.date/), [MIT](https://github.com/endoflife-date/endoflife.date/blob/master/LICENSE) |
 
 [data/SOURCES.md](data/SOURCES.md) has the requests, what was changed and the terms of each source;
 [data/sources.js](data/sources.js) the requests and the mapping from response to rows, which the

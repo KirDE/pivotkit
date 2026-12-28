@@ -184,4 +184,5 @@ export function readViewLink(hash, key, options = {}) {
     return { view: file.view, src: id ? { id, ...(Object.keys(params).length ? { params } : {}) } : null, name: file.name, failed: null, issues };
 }
 
-export { linkFragment, linkParam, withLinkFragment } from "./link-fragment.js";
+export { linkFragment, linkParam } from "./link-fragment.js";
+export { withLinkFragment } from "./link-fragment-write.js";
