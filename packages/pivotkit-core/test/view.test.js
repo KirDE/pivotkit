@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computePivot, emptyView, encode, fieldItems, migrate, normalize, toGrid, validate, VIEW_ISSUE_CODES, VIEW_VERSION } from "../src/index.js";
 import { SALES, random } from "./fixtures.js";
-import { ISSUE_CASES, issuesOf } from "./issue-cases.js";
+import { ISSUE_CASES, issuesOf } from "../../../tests/issue-cases.js";
 import { VIEW_ISSUES, runMigrations } from "../src/view.js";
 
 const data = encode(SALES);

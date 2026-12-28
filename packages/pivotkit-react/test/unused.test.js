@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encode, fieldLabel, normalize, VIEW_ISSUE_CODES } from "pivotkit-core";
-import { ISSUE_CASES, issuesOf } from "../../pivotkit-core/test/issue-cases.js";
-import { SALES } from "../../pivotkit-core/test/fixtures.js";
+import { ISSUE_CASES, issuesOf } from "../../../tests/issue-cases.js";
+import { SALES } from "../../../tests/pivot-fixtures.js";
 import { fill, LABELS, resolveLabels } from "../src/labels.js";
 // the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
 import "../src/deferred.js";
