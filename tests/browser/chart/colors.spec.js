@@ -101,6 +101,8 @@ test.describe("chart extras (#54)", () => {
         const field = report.getByTestId("series-0-color-field");
         await expect(field).toHaveValue("#e3000f");
         await field.fill("#00aa00");
+        // WebKit on Windows commits a filled colour on blur. ColorPick listens for change.
+        await field.blur();
         await expect.poll(() => lastChart(page).then((c) => c?.colors)).toEqual([{ name: "Hardware", color: "#00aa00" }]);
         await settled(chartEl);
         expect((await inChart(chartEl, drawnColors)).Hardware).toBe("#00aa00");
@@ -156,6 +158,7 @@ test.describe("chart extras (#54)", () => {
         await expect.poll(() => page.evaluate(() => window.__fieldClicks)).toBe(1);
         // a colour picked: the view has it, the focus is back on the swatch, named with the new colour
         await field.fill("#aa5500");
+        await field.blur();
         await expect.poll(() => lastChart(page).then((c) => c?.colors)).toEqual([{ name: "Sum of Revenue", color: "#aa5500" }]);
         await expect(level.getByRole("menuitem", { name: "Colour of Sum of Revenue, #aa5500" })).toBeFocused();
     });

@@ -13,10 +13,10 @@
             "docs/reference/react.md": [852],
             "docs/reference/rest.md": [951],
             "docs/reference/sources.md": [981],
-            "docs/security.md": [924],
+            "docs/security.md": [923],
             "docs/use/charts.md": [488]
         },
-        "totalLines": 26603
+        "totalLines": 27107
     },
     "functions": {
         "complexity": {
@@ -71,7 +71,6 @@
             "packages/pivotkit-server/src/data.js Function 'loadedTable'": [26],
             "packages/pivotkit-server/src/delivery.js Async function 'deliver'": [27],
             "packages/pivotkit-server/src/flags.js Async function 'optionsFrom'": [38],
-            "packages/pivotkit-server/src/listen.js Async arrow function": [30],
             "packages/pivotkit-server/src/log.js Arrow function": [27],
             "packages/pivotkit-server/src/openapi-source.js Function 'sourceFromOpenApi'": [37],
             "packages/pivotkit-server/src/options/downloads.js Function 'validateKeys'": [34],
@@ -83,7 +82,7 @@
             "packages/pivotkit-server/src/options/upload.js Function 'compile'": [34],
             "packages/pivotkit-server/src/packed.js Function 'packColumn'": [26],
             "packages/pivotkit-server/src/policy.js Function 'resolvePolicy'": [37],
-            "packages/pivotkit-server/src/present.js Async method 'render_view'": [61],
+            "packages/pivotkit-server/src/present.js Async method 'render_view'": [55],
             "packages/pivotkit-server/src/rest/multipart.js Async function 'readMultipart'": [27],
             "packages/pivotkit-server/src/rest/openapi.js Function 'openApiDocument'": [43],
             "packages/pivotkit-server/src/runner.js Async function 'run'": [37],
@@ -124,7 +123,6 @@
             "packages/pivotkit-react/src/zones.jsx Function 'Zones'": [139],
             "packages/pivotkit-report/src/template.js Function 'parseTemplate'": [180],
             "packages/pivotkit-server/src/compute.js Function 'createComputer'": [335],
-            "packages/pivotkit-server/src/listen.js Async function 'serveFetch'": [201],
             "packages/pivotkit-server/src/registry.js Async function 'createRegistry'": [151],
             "packages/pivotkit-server/src/signed-tokens.js Function 'signedStore'": [154],
             "packages/pivotkit-server/src/sources/fetch.js Async function 'guarded'": [179],
@@ -233,7 +231,6 @@
         "packages/pivotkit-server/src/check/format.js exports WIDTH",
         "packages/pivotkit-server/src/check/format.js exports fileText",
         "packages/pivotkit-server/src/check/issuer.js exports ISSUER_MS",
-        "packages/pivotkit-server/src/context.js exports writable",
         "packages/pivotkit-server/src/data.js exports CACHE_BYTES",
         "packages/pivotkit-server/src/data.js exports checkedRead",
         "packages/pivotkit-server/src/data.js exports quotedBreakLine",

@@ -16,8 +16,8 @@ Two settings decide how a report reads:
       set.
 - **`labels`**: single texts merged over the language's labels.
 
-![The report in German](../assets/screenshots/german-light.png#only-light)
-![The report in German](../assets/screenshots/german-dark.png#only-dark)
+![The report in German](../assets/screenshots/german-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The report in German](../assets/screenshots/german-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Built-in languages
 
