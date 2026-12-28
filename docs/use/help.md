@@ -53,6 +53,8 @@ fields, filtering and sorting, the table, charts, values, export and more.
 ??? info "More about the help"
     - When no question matches the search, **Clear the search to see all questions** empties it.
       The search finds the start of a word, and "ae", "oe", "ue" and "ss" for "ä", "ö", "ü" and "ß".
+      It keeps questions in groups. Try "share" to find how to share a view before the question
+      about percentages. Whole words in a question come before matches in the keywords.
     - **Read more in the docs** opens the page about the question. **Documentation**, at the end of
       the first page of the help, opens these docs. An application may link to its own docs instead, or leave the links out. Saving, sharing and your own files show where the
       application offers them.

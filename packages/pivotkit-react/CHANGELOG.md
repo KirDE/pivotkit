@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- The help search now puts a group with whole words in a question ahead of keyword matches.
+  Searching for “share” brings up sharing a view first and “data bars” finds colouring cells first.
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed
