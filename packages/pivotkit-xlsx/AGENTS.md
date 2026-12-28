@@ -49,7 +49,7 @@ Run `size` and `bench` after a change of the reader.
   long text as a key of a `Map` or an object: names have at most 1,000 characters for that reason.
 - **Keep no piece of the part.** A short text cut from it keeps the whole piece in memory. Pass a text
   that stays through `ownText`.
-- **Give the event loop its turns.** Call `between` in every loop that grows with the file (`turns.js`).
+- **Give the event loop its turns.** Call `between` in every loop that grows with the file (`createTurns` in `pivotkit-core/internal`).
   It also ends an aborted read.
 - **No worker.** A plugin runs on the page, and a strict CSP blocks `blob:` workers. So use fflate's
   synchronous `Inflate`.

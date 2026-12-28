@@ -1,6 +1,6 @@
 /*
  * check-config's section for the output directory (output.*): where reports go, whether the
- * directory is there or will be made, what the start refuses (createContext in context.js: the same
+ * directory is there or will be made, what the start refuses (outputOf in output-dir.js: the same
  * checks, so a PROBLEM here that stops the start is one there), the server's print template
  * (output.template), how full it may get, the drafts' share of it, and how long reports and drafts stay.
  *
@@ -17,7 +17,7 @@
 import { lstat, realpath } from "node:fs/promises";
 import { isInside } from "pivotkit-node/files";
 import { OUTPUT_DEFAULTS, maxAgeDaysOf, pathOf } from "../config.js";
-import { OUTPUT_INSIDE_ALLOWED, SHARED_OUTPUT_TEXT, cannotCreate, entryOf, notWritable, notWritableText, outputRefusal, ownFilesIn, plannedPath, unknownOutputText } from "../context.js";
+import { OUTPUT_INSIDE_ALLOWED, SHARED_OUTPUT_TEXT, cannotCreate, entryOf, notWritable, notWritableText, outputRefusal, ownFilesIn, plannedPath, unknownOutputText } from "../output-dir.js";
 import { draftBytesCap, draftCap, expiredIn, reportsIn, waitingDrafts } from "../output.js";
 import { bytesText, countText } from "../text.js";
 import { heading, plain, problem, warning } from "./format.js";
@@ -31,7 +31,7 @@ async function serverTemplate(options) {
 }
 
 /**
- * What the server deletes in the output directory, as its start decides it (context.js deletionOf),
+ * What the server deletes in the output directory, as its start decides it (output-dir.js deletionOf),
  * and what the next start's sweep deletes.
  * @param {import("../config.js").ServerOptions} options
  * @param {string} dir

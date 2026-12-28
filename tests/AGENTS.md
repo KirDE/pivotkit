@@ -67,6 +67,8 @@ npm run bench:browser                                     # benchmark, 100k to 1
 - A test fails on any console error or warning (`tests/browser/fixtures.js`).
   A page the fixture does not give, or a test that expects one warning, uses `watchConsole(page, { ignore })` from there.
   A touch screen is `test.use({ hasTouch: true })`, so the fixture's page is the touch page.
+- Set `PIVOTKIT_SHOTS=1` to save the chart labels, date grouping and filter rules as PNGs for review
+  in each test's output directory (`reviewShot` in `fixtures.js`). The checks run with or without the pictures.
 - A new test takes the report's English texts by key: `TEXTS` and `textOf` in `fixtures.js`.
   A change of wording then breaks no test. Nearly all specs still spell the words out (only a few take them by key) and fail on a wording change.
 - The chart specs are in `chart/`. A topic the unit tests of pivotkit-core or pivotkit-react also test has the same filename.

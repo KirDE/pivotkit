@@ -1,8 +1,8 @@
 // A donut's outside labels (#151): whole at the first draw and after the value labels change to the
 // value, its share or both, in both themes, at a desktop's and a phone's width; gone once they are off.
-import { test, expect } from "../fixtures.js";
+import { test, expect, reviewShot } from "../fixtures.js";
 
-for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`outside donut labels at first draw and after value changes: ${theme}, ${width}px`, async ({ page }, testInfo) => {
+for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`outside donut labels at first draw and after value changes: ${theme}, ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("pages/host.html");
     await page.evaluate(async (theme) => {
@@ -44,7 +44,7 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`ou
         await expect.poll(async () => (await texts()).join(" ")).toContain(munich);
         if (width > 390) await expect.poll(async () => (await texts()).length).toBe(5);
     }
-    await chart.screenshot({ path: testInfo.outputPath(`donut-${theme}-${width}.png`) });
+    await reviewShot(chart, `donut-${theme}-${width}.png`);
     await page.evaluate(() => window.__donutLabels("off"));
     await expect.poll(async () => (await texts()).length).toBe(3);
 });

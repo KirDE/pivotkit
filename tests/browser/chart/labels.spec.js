@@ -2,7 +2,7 @@
 // that needs the room: long category names (#228), a donut's outside labels (#229), long values at the
 // end of horizontal bars (#230) and a heatmap with many rows (#231). Each test reads what ECharts drew:
 // the text's boxes inside the chart, whole (no "…"), not on top of each other.
-import { expect, test, untilStable } from "../fixtures.js";
+import { expect, reviewShot, test, untilStable } from "../fixtures.js";
 import { ZOOM_SLIDER } from "../../../packages/pivotkit-core/src/chart-zoom.js";
 
 /** Countries with long names and their population (2024, rounded), as the countries example has them. */
@@ -181,13 +181,13 @@ const HEIGHT = { 390: 532, 1440: 702 };
 for (const theme of ["light", "dark"]) {
     for (const width of [390, 1440]) {
         test.describe(`chart labels, ${theme}, ${width} px`, () => {
-            test("#228 slanted category names leave the plot most of the height, the top value tick stays", async ({ page }, testInfo) => {
+            test("#228 slanted category names leave the plot most of the height, the top value tick stays", async ({ page }) => {
                 const view = { rows: ["Region", "Country"], values: [{ field: "Population", agg: "sum", format: "compact" }], display: "chart" };
                 // the whole paths ("auto" group labels have no room on a phone), and group labels under the names
                 for (const [name, chart] of [["groups", { type: "bar", groupLabels: "on" }], ["paths", { type: "bar" }]]) {
                     const locator = await mount(page, { width, theme, data: COUNTRIES, view: { ...view, chart }, height: HEIGHT[width] });
                     const d = await drawn(locator);
-                    await locator.screenshot({ path: testInfo.outputPath(`228-${name}-${theme}-${width}.png`) });
+                    await reviewShot(locator, `228-${name}-${theme}-${width}.png`);
                     // a category name and a group's name may end in "…" (the tooltip has them whole)
                     expectReadable(d, name, () => false);
                     // the zoom slider (21 countries: more than 20 categories) and its gap are neither plot
@@ -209,12 +209,12 @@ for (const theme of ["light", "dark"]) {
                 }
             });
 
-            test("#229 a donut's outside labels are whole and inside the chart, wherever the legend is", async ({ page }, testInfo) => {
+            test("#229 a donut's outside labels are whole and inside the chart, wherever the legend is", async ({ page }) => {
                 const view = { rows: ["Region"], values: [{ field: "Revenue", agg: "sum" }], display: "chart" };
                 for (const legend of ["auto", "bottom", "right"]) {
                     const locator = await mount(page, { width, theme, data: SALES, view: { ...view, chart: { type: "donut", valueLabels: "value", legend } }, height: HEIGHT[width] });
                     const d = await drawn(locator);
-                    await locator.screenshot({ path: testInfo.outputPath(`229-${legend}-${theme}-${width}.png`) });
+                    await reviewShot(locator, `229-${legend}-${theme}-${width}.png`);
                     expectReadable(d, `legend ${legend}`);
                     // five regions, each with its whole label: the region's name and its revenue
                     const labels = d.items.map((i) => i.lines.join(" "));
@@ -222,11 +222,11 @@ for (const theme of ["light", "dark"]) {
                 }
             });
 
-            test("#229 #544 a donut without a legend keeps a whole label on every slice it draws; many small ones share one slice 'Other'", async ({ page }, testInfo) => {
+            test("#229 #544 a donut without a legend keeps a whole label on every slice it draws; many small ones share one slice 'Other'", async ({ page }) => {
                 const view = { rows: ["Region"], values: [{ field: "Revenue", agg: "sum" }], display: "chart", chart: { type: "donut", valueLabels: "value", legend: "off" } };
                 const locator = await mount(page, { width, theme, data: SALES, view, height: HEIGHT[width] });
                 const d = await drawn(locator);
-                await locator.screenshot({ path: testInfo.outputPath(`229-off-${theme}-${width}.png`) });
+                await reviewShot(locator, `229-off-${theme}-${width}.png`);
                 expectReadable(d, "legend off");
                 expect(d.items.map((i) => i.lines.join(" "))).toEqual(["Central: 3,790,750.5", "East: 2,838,900.0", "North: 1,531,742.0", "South: 2,010,480.0", "West: 2,318,960.0"]);
                 // many slices without a legend (#544): the smallest go into one slice "Other (n)", so every
@@ -234,7 +234,9 @@ for (const theme of ["light", "dark"]) {
                 const many = { rows: ["Country"], values: [{ field: "Population", agg: "sum" }], sort: [{ field: "Country", by: "value", order: "desc" }], display: "chart", chart: { type: "donut", valueLabels: "percent", legend: "off" } };
                 const chartEl = await mount(page, { width, theme, data: COUNTRIES, view: many, height: HEIGHT[width] });
                 const all = await drawn(chartEl);
-                await chartEl.screenshot({ path: testInfo.outputPath(`544-many-off-${theme}-${width}.png`) });
+                // Pointing at "Other" needs the chart in view even without a screenshot.
+                await chartEl.scrollIntoViewIfNeeded();
+                await reviewShot(chartEl, `544-many-off-${theme}-${width}.png`);
                 expect(all.items.every((i) => i.lines.length), "every slice shown has its label").toBe(true);
                 expectReadable(all, "many, legend off");
                 const other = all.items.at(-1);
@@ -265,11 +267,11 @@ for (const theme of ["light", "dark"]) {
                 expect(await tip()).toContain(at[2]);
             });
 
-            test("#229 a donut of many small slices: labels that have no room are left out, the others are whole", async ({ page }, testInfo) => {
+            test("#229 a donut of many small slices: labels that have no room are left out, the others are whole", async ({ page }) => {
                 const view = { rows: ["Country"], values: [{ field: "Population", agg: "sum" }], sort: [{ field: "Country", by: "value", order: "desc" }], display: "chart", chart: { type: "donut", valueLabels: "percent" } };
                 const locator = await mount(page, { width, theme, data: COUNTRIES, view, height: HEIGHT[width] });
                 const d = await drawn(locator);
-                await locator.screenshot({ path: testInfo.outputPath(`229-many-${theme}-${width}.png`) });
+                await reviewShot(locator, `229-many-${theme}-${width}.png`);
                 expectReadable(d, "many slices");
                 const shown = d.items.filter((i) => i.lines.length);
                 // the largest slices keep their labels; a label is whole or not there
@@ -278,7 +280,7 @@ for (const theme of ["light", "dark"]) {
                 if (width === 1440) expect(shown.length, "a desktop's chart names most slices").toBeGreaterThanOrEqual(12);
             });
 
-            test("#230 the value at the end of the longest horizontal bar is whole", async ({ page }, testInfo) => {
+            test("#230 the value at the end of the longest horizontal bar is whole", async ({ page }) => {
                 for (const [name, value, expected] of [
                     ["units", { field: "Units", agg: "sum" }, "34,880"],
                     ["revenue", { field: "Revenue", agg: "sum", format: "currency:EUR" }, "€3,661,280.50"]
@@ -286,7 +288,7 @@ for (const theme of ["light", "dark"]) {
                     const view = { rows: ["Product"], values: [value], display: "chart", chart: { type: "bar", horizontal: true, valueLabels: "value" } };
                     const locator = await mount(page, { width, theme, data: SALES, view, height: HEIGHT[width] });
                     const d = await drawn(locator);
-                    await locator.screenshot({ path: testInfo.outputPath(`230-${name}-${theme}-${width}.png`) });
+                    await reviewShot(locator, `230-${name}-${theme}-${width}.png`);
                     expectReadable(d, name);
                     expect(d.items.map((i) => i.lines.join(" ")), name).toContain(expected);
                     expect(d.items.every((i) => i.lines.length === 1), `${name}: every bar has its value`).toBe(true);
@@ -301,12 +303,12 @@ for (const theme of ["light", "dark"]) {
                 }
             });
 
-            test("CJK names on the category axis: slanted where they need it, never on top of each other", async ({ page }, testInfo) => {
+            test("CJK names on the category axis: slanted where they need it, never on top of each other", async ({ page }) => {
                 const data = ["東京都千代田区丸の内", "大阪府大阪市北区梅田", "愛知県名古屋市中村区", "福岡県福岡市博多区"].map((Place, i) => ({ Place, Visitors: 1200 + i * 350 }));
                 const view = { rows: ["Place"], values: [{ field: "Visitors", agg: "sum" }], display: "chart", chart: { type: "bar" } };
                 const locator = await mount(page, { width, theme, data, view, height: HEIGHT[width] });
                 const d = await drawn(locator);
-                await locator.screenshot({ path: testInfo.outputPath(`cjk-${theme}-${width}.png`) });
+                await reviewShot(locator, `cjk-${theme}-${width}.png`);
                 expectReadable(d, "CJK", (t) => !/\.\.\.$/.test(t.text) && !t.rotated);
                 const names = d.texts.filter((t) => /[\u4e00-\u9fff]/u.test(t.text));
                 expect(names.length).toBe(4);
@@ -315,14 +317,14 @@ for (const theme of ["light", "dark"]) {
                 straight.forEach((a, i) => straight.slice(i + 1).forEach((b) => expect(Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x), `"${a.text}" / "${b.text}"`).toBeLessThanOrEqual(1)));
             });
 
-            test("#231 a heatmap names every row where a line fits it, else every n-th, never overlapping", async ({ page }, testInfo) => {
+            test("#231 a heatmap names every row where a line fits it, else every n-th, never overlapping", async ({ page }) => {
                 const view = { rows: ["City"], cols: ["Month"], values: [{ field: "Temperature", agg: "average", format: "number:0" }], display: "chart", chart: { type: "heatmap" } };
                 const data = WEATHER.map((r) => ({ ...r, Month: `${String(MONTHS.indexOf(r.Month) + 1).padStart(2, "0")} ${r.Month}` }));
                 // the zones folded at these heights: 12 or 13 px more than before for their heading and the tabs
                 for (const [name, height] of [["fits", width === 390 ? 652 : 573], ["low", width === 390 ? 452 : 453]]) {
                     const locator = await mount(page, { width, theme, data, view, height });
                     const d = await drawn(locator);
-                    await locator.screenshot({ path: testInfo.outputPath(`231-${name}-${theme}-${width}.png`) });
+                    await reviewShot(locator, `231-${name}-${theme}-${width}.png`);
                     expectReadable(d, name);
                     const rows = d.texts.filter((t) => CITIES.includes(t.text));
                     const rowHeight = d.plot.height / CITIES.length;

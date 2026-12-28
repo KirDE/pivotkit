@@ -6,7 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PivotkitError, encode } from "pivotkit-core";
-import { OPERATIONS } from "pivotkit-report/operations";
+import { OPERATIONS, OperationError } from "pivotkit-report/operations";
+import { limitOf } from "pivotkit-server/internal";
 import { resolvePolicy, withoutResultSize } from "pivotkit-server/policy";
 import { asOperationError } from "../src/data.js";
 import { call, restServer, workspace } from "./helpers.js";
@@ -73,6 +74,8 @@ test("a load over a limit says no number where a parameter of the caller can cho
     const detailOf = async (source, customer) => {
         const { status, data } = await call(`${server.api}/views/validate`, { body: { source, view: { version: 2, rows: ["Id"] }, ...(customer ? { params: { customer } } : {}) } });
         assert.deepEqual([status, data.code], [413, "LIMIT_EXCEEDED"], JSON.stringify(data));
+        assert.equal(server.log.find((l) => l.event === "request" && l.requestId === data.requestId)?.limit, "limits.rows", source);
+        assert.equal(data.limit, undefined);
         return data.detail;
     };
     try {
@@ -103,6 +106,7 @@ test("a file over a limit names no size where the policy keeps the row count bac
             const { detail } = (await call(`${server.api}/sources/noRows`)).data;
             assert.match(detail, new RegExp(`limits\\.${name}`));
             assert.doesNotMatch(detail, /\d/);
+            assert.deepEqual(server.log.filter((l) => l.event === "request").map((l) => l.limit), [`limits.${name}`, `limits.${name}`]);
         } finally {
             await server.close();
         }
@@ -132,10 +136,17 @@ test("withoutResultSize: too many rows for a sheet, a limit without a name and a
         const error = passed(limit);
         assert.equal(error.code, "LIMIT_EXCEEDED");
         assert.doesNotMatch(error.message, /\d/, String(limit));
+        assert.equal(limitOf(error), limit === "groups" ? "limits.groups" : undefined);
     }
     assert.match(passed("groups").message, /\(limits\.groups\): filter more/);
     const other = asOperationError(new PivotkitError("INVALID_TEMPLATE", "line 7"));
     assert.equal(withoutResultSize(other, resolvePolicy({}, {})), other);
+});
+
+test("the request and call log name only known settings, even where the error keeps its numbers", () => {
+    const error = asOperationError(new PivotkitError("LIMIT_EXCEEDED", "over a limit", { limit: "someNewLimit" }));
+    assert.equal(limitOf(error), undefined);
+    assert.equal(limitOf(Object.assign(new OperationError("LIMIT_EXCEEDED", "over a limit"), { limit: "not a setting" })), undefined);
 });
 
 test("every limit core and report throw is classified: about the result, or not", () => {

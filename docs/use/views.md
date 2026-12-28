@@ -41,8 +41,8 @@ While it is greyed out, it says why:
     Neither changes a saved view. On a narrow report, Start over is a row in **More**. It opens the
     same two entries there.
 
-![Start over in the toolbar, open: Reset greyed out at the start view, New, empty report with what it does](../assets/screenshots/start-over-light.png#only-light)
-![Start over in the toolbar, open: Reset greyed out at the start view, New, empty report with what it does](../assets/screenshots/start-over-dark.png#only-dark)
+![Start over in the toolbar, open: Reset greyed out at the start view, New, empty report with what it does](../assets/screenshots/start-over-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![Start over in the toolbar, open: Reset greyed out at the start view, New, empty report with what it does](../assets/screenshots/start-over-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## The view you are working on
 
@@ -53,8 +53,8 @@ A dot after the name means the report has changes you have not saved yet. The do
 save, or when Undo brings the report back to the view as it was saved. While Views is in **More**,
 as on a phone, **More** shows the same dot.
 
-![The toolbar with the name of the loaded view and the dot for unsaved changes](../assets/screenshots/view-name-light.png#only-light)
-![The toolbar with the name of the loaded view and the dot for unsaved changes](../assets/screenshots/view-name-dark.png#only-dark)
+![The toolbar with the name of the loaded view and the dot for unsaved changes](../assets/screenshots/view-name-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The toolbar with the name of the loaded view and the dot for unsaved changes](../assets/screenshots/view-name-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 A click on the name opens **Views**, where **Save** is the first entry.
 
@@ -90,8 +90,8 @@ Each saved view loads with one click.
     - The keys are those of the other menus: the arrow keys move through the list, Enter loads a view or
       opens a level, Tab closes the menu. See [keyboard](keyboard.md#keys).
 
-![The Views menu: This view, Shared views, My views with a saved view and the note where it is kept, Share this view with its entries](../assets/screenshots/views-menu-light.png#only-light)
-![The Views menu: This view, Shared views, My views with a saved view and the note where it is kept, Share this view with its entries](../assets/screenshots/views-menu-dark.png#only-dark)
+![The Views menu: This view, Shared views, My views with a saved view and the note where it is kept, Share this view with its entries](../assets/screenshots/views-menu-light.png#only-light){ loading="lazy" width="1440" height="1080" }
+![The Views menu: This view, Shared views, My views with a saved view and the note where it is kept, Share this view with its entries](../assets/screenshots/views-menu-dark.png#only-dark){ loading="lazy" width="1440" height="1080" }
 
 | Group | What |
 | --- | --- |
@@ -102,8 +102,8 @@ Each saved view loads with one click.
 
 A group without entries is not shown. My views shows while you can save.
 
-![This view in the Views menu: Save for the loaded view and Save as…](../assets/screenshots/views-this-view-light.png#only-light)
-![This view in the Views menu: Save for the loaded view and Save as…](../assets/screenshots/views-this-view-dark.png#only-dark)
+![This view in the Views menu: Save for the loaded view and Save as…](../assets/screenshots/views-this-view-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![This view in the Views menu: Save for the loaded view and Save as…](../assets/screenshots/views-this-view-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ### Save your changes
 
@@ -228,8 +228,8 @@ Names from the file are shown as text only. The question takes the focus when it
 | **Cancel** | Back to the form. |
 | **Switch to “Weather” and load** | Where the application can show that data: shows the other data with the view on it. That starts the report on that data anew, with a new history: Undo begins there. The question says so under its button. |
 
-![A view file made for other data: asked before it is loaded, with Load anyway, Cancel and Switch](../assets/screenshots/load-check-light.png#only-light)
-![A view file made for other data: asked before it is loaded, with Load anyway, Cancel and Switch](../assets/screenshots/load-check-dark.png#only-dark)
+![A view file made for other data: asked before it is loaded, with Load anyway, Cancel and Switch](../assets/screenshots/load-check-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A view file made for other data: asked before it is loaded, with Load anyway, Cancel and Switch](../assets/screenshots/load-check-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "A link made for other data"
     A link does the same. A link in the page's address that was made for other data, or that uses

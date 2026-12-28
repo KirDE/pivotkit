@@ -281,8 +281,18 @@ export function checkedRead(levels, bytes, format, read, label) {
             throw new OperationError("INVALID_FILE", `${label}: ${quotedBreakText(line)}. The file needs every quote closed; the operator can fix the quotes or provide the data as xlsx or JSON`);
         }
     }
-    return withoutLongRows(levels, read, label);
+    return withoutLongRows(levels, withoutValueNotes(levels, read), label);
 }
+
+/**
+ * A read table without the note that tells values of every column (FORMULAS_ALL_ZERO: all are 0),
+ * where the levels hold a field below "show".
+ * @template {{ notes: import("pivotkit-report/operations").Finding[] }} T
+ * @param {{ default: string, fields: Record<string, string> }} levels
+ * @param {T} read
+ * @returns {T}
+ */
+const withoutValueNotes = (levels, read) => (allShown(levels) ? read : { ...read, notes: read.notes.filter((n) => n.code !== "FORMULAS_ALL_ZERO") });
 
 /** The words for a quoted value that spans lines, in a refusal. */
 const quotedBreakText = (line) => `a quoted value that starts in line ${line} spans several lines; an unclosed quote can pull the rows after it, hidden values too, into one cell, so a source that hides a field is not read from this file`;
@@ -721,7 +731,7 @@ async function readUpload(spec, upload) {
         throw new OperationError("UNSUPPORTED_FORMAT", `${spec.name}: the server reads csv, tsv, txt, json and xlsx files`);
     }
     if (upload.bytes.length > (spec.limits.fileBytes ?? SERVER_LIMITS.fileBytes)) {
-        throw new OperationError("LIMIT_EXCEEDED", `${spec.name}: the file is larger than the server reads (limits.fileBytes)`);
+        throw limitedError("LIMIT_EXCEEDED", `${spec.name}: the file is larger than the server reads (limits.fileBytes)`, { limit: "fileBytes" });
     }
     try {
         return checkedRead(spec.levels, upload.bytes, format, await readTable(upload.bytes, `${spec.name}.${format}`, { format, ...(upload.sheet ? { sheet: upload.sheet } : {}), ...(spec.timeZone ? { timeZone: spec.timeZone } : {}), limits: spec.limits }), spec.name);
