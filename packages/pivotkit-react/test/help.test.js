@@ -8,8 +8,11 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { encode, normalize } from "pivotkit-core";
 import "../src/deferred.js";
-import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, docsHref, helpLinkOf, helpList, helpMatch, helpNames, helpSections, helpText, helpTopicsOf, onSite, ownCardText, textLang } from "../src/help-topics.js";
+import { CARD, HELP_GROUPS, HELP_LIST, HELP_TEXTS, HELP_TOPICS, OWN_LIMITS, helpNames, helpText } from "../src/help-topics.js";
 import { hostElement, offered, offeredSteps, showPlan } from "../src/help-show.js";
+import { helpTopicsOf, ownCardText, textLang } from "../src/help-own.js";
+import { helpList, helpMatch, helpSections } from "../src/help-search.js";
+import { docsHref, helpLinkOf, onSite } from "../src/help-links.js";
 import { dimHoles, dimPath, placeCard } from "../src/help-place.js";
 import { MENU } from "./helpers.js";
 
@@ -439,6 +442,14 @@ test("helpTopics: an own group named like a built-in one joins it, in either lan
     // one section, the built-in one, with the own question first
     const sections = helpSections(helpTopicsOf({ builtIn: ["add-field"], own: [own({ group: "Fields" })] }));
     assert.deepEqual(sections.map((s) => [s.key, ids(s.topics)]), [["fields", ["vpn", "add-field"]]]);
+});
+
+test("helpTopics: custom headings group by the exact English text (#1175)", () => {
+    const topics = helpTopicsOf({
+        builtIn: false,
+        own: [own({ group: { en: "Mine", de: "Meine" } }), own({ id: "lower", group: "mine" }), own({ id: "printer", group: "Mine" })]
+    });
+    assert.deepEqual(helpSections(topics).map((section) => ids(section.topics)), [["vpn", "printer"], ["lower"]]);
 });
 
 test("no built-in question's id is one of the help's own parts: their test ids help-<part> stay apart", () => {

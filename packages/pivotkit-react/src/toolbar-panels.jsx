@@ -23,7 +23,7 @@ import { HelpContext, guided } from "./help.js";
 import { paramsText } from "./share.js";
 import { shareActions } from "./share-actions.js";
 import { Shortcuts } from "./shortcuts.jsx";
-import { LevelMenu } from "./levels.jsx";
+import { LevelMenu } from "./level-menu.jsx";
 import { afterDelete, chartTopics, entryIds, moreTopics, tableTopics } from "./menu-topics.js";
 import { canSaveAs, isLoadedEntry, saveAsTarget, saveTarget } from "./view-save.js";
 import { hexColor } from "./export-run.js";
@@ -162,7 +162,7 @@ function TargetField({ target, labels, locale, format, onTarget }) {
 
 /**
  * Chart settings: the types (a pick closes it), then how the chart is drawn, in levels as the other
- * menus (levels.jsx, menu-topics.js chartTopics): a row per topic with what is set, each opening its
+ * menus (level-menu.jsx, menu-topics.js chartTopics): a row per topic with what is set, each opening its
  * level (Value labels, Legend, Title, Axis, Tooltip, Reference lines with its Target, Entries, Layout
  * with the groups of Rows folded or not). Each choice applies at once and the menu stays open, so the
  * chart behind it shows the change; folding the groups closes it.

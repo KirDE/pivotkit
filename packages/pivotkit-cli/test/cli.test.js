@@ -467,6 +467,41 @@ test("render: a chart view as xlsx warns that the workbook holds the table; --st
     assert.doesNotMatch(table.stderr, /chartNotInXlsx/);
 });
 
+test("render --numbers shown warns about the values it writes as 0 that are not 0 (#662)", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "t.csv"), "Region,Sales\nNorth,0.001\nEast,0.002\nSouth,2.5\n");
+    const layout = ["render", "t.csv", "--rows", "Region", "--values", "sum:Sales"];
+    for (const format of ["csv", "json"]) {
+        const shown = await run([...layout, "-f", format, "--numbers", "shown"], { cwd: dir });
+        assert.equal(shown.code, 0, shown.stderr);
+        assert.match(shown.stderr, /shownZeros: 2 non-zero values round to 0/);
+        const full = await run([...layout, "-f", format, "--numbers", "full"], { cwd: dir });
+        assert.equal(full.code, 0, full.stderr);
+        assert.doesNotMatch(full.stderr, /shownZeros/);
+    }
+    const strict = await run([...layout, "--strict", "--numbers", "shown", "-o", "strict.csv", "--json"], { cwd: dir });
+    assert.equal(strict.code, 1, strict.stdout);
+    assert.equal(JSON.parse(strict.stdout).findings.find((f) => f.code === "shownZeros")?.severity, "warning");
+    assert.ok(!existsSync(join(dir, "strict.csv")));
+    writeFileSync(join(dir, "one.csv"), "Region,Sales\nNorth,0.001\nSouth,2.5\n");
+    const one = await run(["render", "one.csv", "--rows", "Region", "--values", "sum:Sales", "-f", "csv", "--numbers", "shown"], { cwd: dir });
+    assert.equal(one.code, 0, one.stderr);
+    assert.match(one.stderr, /shownZeros: 1 non-zero value rounds to 0/);
+});
+
+test("render --numbers shown applies exportText to the CSV even when the count uses a longer JSON text", async () => {
+    const input = "Region,Sales\nNorth,0.001\nSouth,2\n";
+    const csv = ["render", "--data", "-", "--data-format", "csv", "--rows", "Region", "--values", "sum:Sales", "-f", "csv", "--numbers", "shown"];
+    const fits = await run([...csv, "--limit", "exportText=45"], { input });
+    assert.equal(fits.code, 0, fits.stderr);
+    assert.match(fits.stdout, /North,0\r?\n/);
+    assert.match(fits.stderr, /shownZeros/);
+    const over = await run([...csv, "--limit", "exportText=10"], { input });
+    assert.equal(over.code, 2);
+    assert.match(over.stderr, /limits\.exportText/);
+    assert.equal(over.stdout, "");
+});
+
 test("render --numbers shown|full and --flat-header: csv and json as a server writes them (#553)", async () => {
     const dir = tempDir();
     writeFileSync(join(dir, "t.csv"), "Region,Channel,Sales\nNorth,Web,0.1\nNorth,Web,0.2\nNorth,Shop,1.23456\nSouth,Web,2.5\n");

@@ -605,6 +605,8 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
         }
     };
 
+    const columnNames = useMemo(() => columnNamesOf(grid), [grid]);
+
     /** The text of a sortable header: a button with the mark of its order (null: not sortable). */
     const sortButton = (cell, target) => {
         // a header keeps its width: its mark follows the last word but takes no room, hanging into
@@ -638,8 +640,6 @@ export function PivotTable({ grid, view, labels, onToggle: toggleGroup, onCell, 
             )
         };
     };
-
-    const columnNames = columnNamesOf(grid);
 
     // the first column of a subtotal column's values: an edge before it sets it apart from its group
     const subStart = (col) => {
