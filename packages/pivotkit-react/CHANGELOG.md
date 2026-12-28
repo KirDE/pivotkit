@@ -6,11 +6,6 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
-### Fixed
-
-- On a Mac, a server-rendered report now shows Command for Undo, Redo and Paste after hydration.
-  The shortcuts for screen readers update too.
-
 ## [0.19.1] - 2026-12-27
 
 ### Changed
