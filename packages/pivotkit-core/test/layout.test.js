@@ -23,6 +23,22 @@ test("subtotals after their children and a grand total row", () => {
     assert.equal(bodyRow(g, "Grand Total")[2].total, 2);
 });
 
+test("a large grid keeps every merged row label", () => {
+    const groups = 130_000;
+    const rows = Array.from({ length: groups * 2 }, (_, i) => ({
+        a: String(Math.floor(i / 2)).padStart(6, "0"), b: i % 2 === 0 ? "x" : "y"
+    }));
+    const g = toGrid(computePivot(encode(rows), {
+        rows: ["a", "b"], values: [{ agg: "count" }],
+        totals: { grandTotalRow: false, rowSubtotals: false }
+    }));
+    assert.equal(g.rows.length, g.headerRows + groups * 2);
+    assert.equal(g.merges.length, groups);
+    assert.deepEqual(g.merges[0], { row: g.headerRows, col: 0, rowSpan: 2, colSpan: 1 });
+    assert.deepEqual(g.merges.at(-1), { row: g.headerRows + (groups - 1) * 2, col: 0, rowSpan: 2, colSpan: 1 });
+    assert.equal(g.rows.at(-1)[2].value, 1);
+});
+
 test("totals can be switched off", () => {
     const g = toGrid(computePivot(data, { ...base, cols: ["Product"], rows: ["Region"], totals: { grandTotalRow: false, grandTotalColumn: false, rowSubtotals: false, colSubtotals: false } }));
     assert.equal(bodyRow(g, "Grand Total"), undefined);

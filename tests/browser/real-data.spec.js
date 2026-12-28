@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { readSheet } from "read-excel-file/node";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, chips, expect, expectChartType, openLevel, tableRows, test } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, expect, expectChartType, openLevel, tableRows, test, textOf } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
@@ -329,6 +329,7 @@ test.describe("software end of life", () => {
         // a category without LTS cycles: an empty cell, not a zero
         expect(sheet.find((r) => r[0] === "Device")[2]).toBeNull();
         await page.getByTestId("export").click();
+        await page.getByTestId("topic-csv").click();
         const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()]);
         const text = (await readFile(await csv.path(), "utf8")).replace(/^\uFEFF/, "");
         expect(text.split(/\r?\n/).find((l) => l.startsWith("Device,"))).toMatch(/^Device,[\d.]+,,[\d.]+$/);
@@ -485,6 +486,7 @@ test("export of real data: the XLSX holds the numbers, the German CSV the same n
     const line = sheet.find((r) => r[0] === "Cairo");
     expect(line[1]).toBeCloseTo(cairo, 9);
     await page.getByTestId("export").click();
+    await page.getByTestId("topic-csv").click();
     const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()]);
     const text = (await readFile(await csv.path(), "utf8")).replace(/^\uFEFF/, "");
     const cells = text.split(/\r?\n/).find((l) => l.startsWith("Cairo;")).split(";");
@@ -517,6 +519,19 @@ test("the report fills the window below the header, with a credit line or contro
         await open(page, `data=${data}`);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${width} px, ${data}`).toBe(0);
     }
+});
+
+test("at 390 px the footer leaves Undo within reach when the layout is open (#1583)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page, "data=sales");
+    const layout = page.getByTestId("layout-summary");
+    if (await layout.getAttribute("aria-expanded") === "false") {
+        await layout.click();
+    }
+    const remove = page.getByRole("button", { name: textOf("removeField", { field: "Country" }) });
+    await remove.click();
+    await page.locator(".pk-toast").getByRole("button", { name: TEXTS.undo }).click();
+    await expect(remove).toBeVisible();
 });
 
 test("at 390 px the page does not scroll sideways with a real data set", async ({ page }) => {
@@ -693,6 +708,7 @@ test.describe("what the real data showed (#21 to #26)", () => {
         // 2020 against 2019 (2019, the first year, has nothing before it)
         const shown = (await row(page, "High income"))[2];
         await page.getByTestId("export").click();
+        await page.getByTestId("topic-csv").click();
         const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()]);
         const text = (await readFile(await csv.path(), "utf8")).replace(/^\uFEFF/, "");
         const cell = text.split(/\r?\n/).find((l) => l.startsWith("High income;")).split(";")[2];
