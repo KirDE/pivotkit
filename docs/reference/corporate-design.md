@@ -29,18 +29,18 @@ files are on this site: [corporate.template.html](../assets/examples/corporate.t
 
 Corporate, on a light and on a dark screen alike:
 
-![The Corporate template: a header with a logo, "Your company", the title and "Internal", over the table of revenue by region and category](../assets/screenshots/template-corporate-light.png#only-light)
-![The Corporate template: a header with a logo, "Your company", the title and "Internal", over the table of revenue by region and category](../assets/screenshots/template-corporate-dark.png#only-dark)
+![The Corporate template: a header with a logo, "Your company", the title and "Internal", over the table of revenue by region and category](../assets/screenshots/template-corporate-light.png#only-light){ loading="lazy" width="1000" height="850" }
+![The Corporate template: a header with a logo, "Your company", the title and "Internal", over the table of revenue by region and category](../assets/screenshots/template-corporate-dark.png#only-dark){ loading="lazy" width="1000" height="850" }
 
 Its chart takes the template's colours, the company colour first:
 
-![The Corporate template's chart: the monthly revenue lines in the template's navy, orange and green](../assets/screenshots/template-corporate-chart-light.png#only-light)
-![The Corporate template's chart: the monthly revenue lines in the template's navy, orange and green](../assets/screenshots/template-corporate-chart-dark.png#only-dark)
+![The Corporate template's chart: the monthly revenue lines in the template's navy, orange and green](../assets/screenshots/template-corporate-chart-light.png#only-light){ loading="lazy" width="1000" height="850" }
+![The Corporate template's chart: the monthly revenue lines in the template's navy, orange and green](../assets/screenshots/template-corporate-chart-dark.png#only-dark){ loading="lazy" width="1000" height="850" }
 
 Minimal follows the theme of the site you read this in, its chart too:
 
-![The Minimal template: the title, the chart on its card and the table, light](../assets/screenshots/template-minimal-light.png#only-light)
-![The Minimal template: the title, the chart on its card and the table, dark](../assets/screenshots/template-minimal-dark.png#only-dark)
+![The Minimal template: the title, the chart on its card and the table, light](../assets/screenshots/template-minimal-light.png#only-light){ loading="lazy" width="1000" height="850" }
+![The Minimal template: the title, the chart on its card and the table, dark](../assets/screenshots/template-minimal-dark.png#only-dark){ loading="lazy" width="1000" height="850" }
 
 ## Make it yours
 

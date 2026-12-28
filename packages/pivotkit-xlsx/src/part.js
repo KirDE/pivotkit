@@ -18,7 +18,7 @@ const SHOWN_CELLS = 5;
  * @property {Uint8Array} bytes
  * @property {string} file
  * @property {ReturnType<typeof createParts>["find"]} find  a part by its path
- * @property {() => Promise<void>} between  called between two pieces (turns.js): rejects once the read is aborted
+ * @property {() => Promise<void>} between  called between two pieces: rejects once the read is aborted
  *
  * @typedef {object} Place  where in a sheet a grammar stands
  * @property {string | number} key

@@ -292,6 +292,20 @@ test("abort and progress", async () => {
     await assert.rejects(read(fileOf(tickets(3_000)), { signal: late.signal, onProgress: (p) => p.phase === "unpack" && late.abort() }), (e) => e.name === "AbortError");
 });
 
+test("Cancel gets a turn between two columns of dates as they are converted (#1561)", async (t) => {
+    const controller = new AbortController();
+    const row = [{ date: new Date("2026-01-02") }, { date: new Date("2026-02-03") }];
+    const file = fileOf(makeXlsx({ sheets: [{ name: "S", rows: [["A", "B"], row] }] }));
+    // The clock advances only during conversion, after the types have been found.
+    const dates = t.mock.method(Date.prototype, "toISOString");
+    t.mock.method(performance, "now", () => dates.mock.callCount() * 1_000);
+    const onProgress = ({ phase, done, total }) => {
+        if (phase === "parse" && done === total) setTimeout(() => controller.abort(), 0);
+    };
+    await assert.rejects(read(file, { signal: controller.signal, onProgress }), { name: "AbortError" });
+    assert.equal(dates.mock.callCount(), 1, "stopped before the second column");
+});
+
 test("a click on Cancel arrives during a read: a timer aborts it, and others run meanwhile", async () => {
     const file = fileOf(tickets(40_000));
     const controller = new AbortController();

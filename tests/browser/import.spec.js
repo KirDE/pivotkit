@@ -10,7 +10,7 @@
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
 import { chips, drag, expect, tableRows, test, toolbar, twoFrames, watchConsole } from "./fixtures.js";
-import { makeXlsx } from "../../packages/pivotkit-xlsx/test/make-xlsx.js";
+import { XLSXWRITER_CALC, makeXlsx } from "../../packages/pivotkit-xlsx/test/make-xlsx.js";
 import { dataMenu, dropFiles, fieldNames, fileOf, nextFileChooser, pasteKey, pickThroughMenu } from "./import-helpers.js";
 import { de as importDe, en as importEn } from "../../packages/pivotkit-react/src/import-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
@@ -185,6 +185,33 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await expect(deDialog.locator("li[data-code='DECIMAL_MARK']")).toHaveText(fill(importDe.notes.DECIMAL_MARK, { column: "Sales", decimal: ".", example: "1,234" }));
 });
 
+test("the 60th column has its decimal mark in the header, the 61st in its note (#952)", async ({ page }) => {
+    const names = Array.from({ length: 59 }, (_, i) => `Field ${i + 1}`);
+    const text = `${names.join(",")},Units,Sales\n${names.map(() => "x").join(",")},"1,111","1,500"\n`;
+    for (const [lang, t, found, picked] of [["en", importEn, ".", ","], ["de", importDe, ",", "."]]) {
+        await page.goto(`?data=sales&import&lang=${lang}`);
+        await pickThroughMenu(page, page, fileOf("wide.csv", CSV, text));
+        const dialog = page.getByTestId("import-dialog");
+        const table = dialog.getByTestId("import-preview");
+        await expect(table.getByRole("columnheader")).toHaveCount(60);
+        const inHead = table.getByTestId("import-mark-59");
+        await expect(inHead).toHaveValue(found);
+        const notes = dialog.getByTestId("import-notes");
+        const mark = notes.getByRole("combobox", { name: `${fill(t.markQuestion, { example: "1,500" })} ${fill(t.markOf, { column: "Sales" })}` });
+        await expect(mark).toHaveValue(found);
+        await expect(notes.getByRole("combobox")).toHaveCount(1);
+        await inHead.press("Tab");
+        await expect(mark).toBeFocused();
+        await mark.selectOption(picked);
+        await expect(notes).toContainText(fill(t.notes.DECIMAL_MARK, { column: "Sales", decimal: picked, example: "1,500" }));
+        await expect(inHead).toHaveValue(found);
+        await dialog.getByTestId("import-apply").click();
+        await page.getByTestId("field-search").fill("Sales");
+        await drag(page, page.locator('.pk-field[data-field="Sales"]'), page.locator('[data-zone="values"]'));
+        await expect.poll(async () => (await tableRows(page)).at(-1)?.at(-1)).toBe(lang === "en" ? "1.5" : "1.500");
+    }
+});
+
 test("on a phone the decimal mark choice and its question show their whole text, in English and German", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [lang, name] of [["", "Load sales.csv"], ["&lang=de", "sales.csv laden"]]) {
@@ -297,6 +324,16 @@ test("a workbook with formulas saved without their results: the preview counts t
     const dialog = page.getByRole("dialog", { name: "Load export.xlsx" });
     expect((await preview(dialog)).rows).toEqual([["A1", "1", ""], ["A2", "2", ""]]);
     await expect(dialog.getByTestId("import-notes").locator("li[data-code='FORMULAS_WITHOUT_VALUE']")).toHaveText("Formulas without a saved result are empty: 2. Open the file in Excel, save it, then import it again.");
+    await expect(dialog.getByTestId("import-apply")).toBeEnabled();
+});
+
+test("a workbook of XlsxWriter, whose formulas are all saved as 0: the preview says so in German", async ({ page }) => {
+    await page.goto("?data=sales&lang=de&import");
+    await expect(page.getByTestId("pivot-table")).toBeVisible();
+    const bytes = makeXlsx({ calcPr: XLSXWRITER_CALC, sheets: [{ name: "Sheet1", rows: [["Item", "Units", "Total"], ["A1", 1, { formula: "B2*2", value: 0 }], ["A2", 2, { formula: "B3*2", value: 0 }]] }] });
+    await dropFiles(page, page.getByTestId("pivot-table"), [fileOf("export.xlsx", XLSX, bytes)]);
+    const dialog = page.getByRole("dialog", { name: "export.xlsx laden" });
+    await expect(dialog.getByTestId("import-notes").locator("li[data-code='FORMULAS_ALL_ZERO']")).toHaveText("Bei allen 2 Formeln ist 0 als Ergebnis gespeichert. Vielleicht fehlen die Werte. Datei in Excel öffnen und speichern, dann neu importieren.");
     await expect(dialog.getByTestId("import-apply")).toBeEnabled();
 });
 
@@ -1093,6 +1130,7 @@ test("the playground with a loaded file: its name under Data, no start view or s
     await page.keyboard.press("Escape");
     // the exports are named after the loaded file, without its extension
     await toolbar(page, "export");
+    await page.getByTestId("topic-data").click();
     const [data] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-data-csv").click()]);
     expect(data.suggestedFilename()).toBe("quarter-data.csv");
     // and so is the view file (#1389)
@@ -1106,6 +1144,7 @@ test("the playground with a loaded file: its name under Data, no start view or s
     await expect(page.getByTestId("pg-preset")).toBeVisible();
     await expect(page.getByTestId("pg-size")).toBeVisible();
     await toolbar(page, "export");
+    await page.getByTestId("topic-data").click();
     const [again] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-data-csv").click()]);
     expect(again.suggestedFilename()).toBe("pivotkit-tickets-data.csv");
 });

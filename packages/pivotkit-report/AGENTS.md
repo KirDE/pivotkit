@@ -45,9 +45,10 @@ npx playwright test tests/browser/report-               # after a stylesheet or 
 
 ## Operations
 
-`src/operations.js` (`pivotkit-report/operations`) is the one table of operations: `OPERATIONS`.
-Its pieces are in `src/operations/`: errors, findings, schemas, layouts, the view guide and
-`checkInput`. `operations.js` re-exports their public names.
+`src/operations.js` (`pivotkit-report/operations`) holds the public types and the one table of operations, `OPERATIONS`.
+Each entry has a module in `src/operations/` (`render-view.js` for `render_view`, for example).
+`definition.js` wraps each `run` with `checkInput`. The same directory
+holds the errors, findings, schemas, layouts and view guide. `operations.js` re-exports their public names.
 
 - Operations have no file system and no network. A front end passes them in `env`.
 - A front end puts a returned `file` where it belongs.
