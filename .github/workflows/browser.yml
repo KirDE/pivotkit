@@ -34,9 +34,11 @@ concurrency:
 # The playground (examples/playground), the host pages and the web component's pages
 # (tests/browser/pages), on React 18 (the workspace's, as
 # PowerShell Universal provides it) and on React 19 (tests/react19, its own lock file). One job per
-# engine, shard and React version, so a failure names its engine. Shards keep each job's tests near
-# 8 minutes, half of its timeout: one Chromium or three WebKit shards ran up to 14.3 minutes (#627),
-# and the help's walk through every question (help.spec.js) took three shards past 15 (#919).
+# engine, shard and React version, so a failure names its engine. Shards aim for about 8 minutes of
+# tests. A shard once took 14.3 minutes (#627), and the walk through every question in help.spec.js
+# took three shards past 15 (#919).
+# The test step has its own 15 minutes. The job allows another 15 for starting the container,
+# building and uploading reports. A slow container start once left only 27 seconds for tests (#1457).
 # Playwright gives each shard the same number of tests, but the slow ones sit together (most of all
 # help.spec.js's walk, in every engine), so each engine's shards take
 # other shares of the test list: PWTEST_SHARD_WEIGHTS in the test step, in thousandths (#672). The
@@ -53,7 +55,7 @@ jobs:
     # Chromium, on every call
     name: browser (${{ matrix.target.browser }} ${{ matrix.target.shard }}/${{ matrix.target.of }}, React ${{ matrix.react }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -86,6 +88,7 @@ jobs:
         # tests/react19 via tsconfig paths, never from the React 18 workspace install.
         run: npm run types && npm run types --prefix tests/react19
       - name: Browser tests
+        timeout-minutes: 15
         # tests/browser against the build, in the job's engine and shard only; a run that leaves a
         # temporary directory behind fails (scripts/test-run.js)
         env:
@@ -116,7 +119,7 @@ jobs:
     if: inputs.full
     name: browser (${{ matrix.target.browser }} ${{ matrix.target.shard }}/${{ matrix.target.of }}, React ${{ matrix.react }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

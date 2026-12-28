@@ -231,9 +231,11 @@ test("the browser jobs cover every engine and every shard on React 18 and 19", a
         assert.equal(weights.length, targets.filter((t) => t.browser === browser).length, `${browser}: one weight per shard`);
         assert.ok(weights.every((w) => w > 0), `${browser}: no shard without tests`);
     }
+    // Both jobs share these steps. A slow container start must leave the tests their own limit.
+    assert.equal(step["timeout-minutes"], 15, "each Playwright shard has its own 15 minutes");
     for (const job of [chromium, others]) {
         const minutes = job["timeout-minutes"];
-        assert.ok(minutes > 0 && minutes <= 15, `browser job timeout ${minutes} minutes`);
+        assert.equal(minutes, 30, "the job allows another 15 minutes for the container, build and uploads");
     }
 });
 
