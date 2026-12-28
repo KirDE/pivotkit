@@ -64,6 +64,33 @@ test.describe("keyboard and focus", () => {
         await expect(page.locator('[data-zone="cols"]')).toBeFocused();
     });
 
+    test("focus follows a removed chip when the host returns the view later (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.click();
+        await expect(remove).toBeVisible();
+        await page.evaluate(() => window.__echoNext());
+        await expect(page.getByTestId("chip-menu-Country")).toBeFocused();
+        // A second response must leave the focus where the person moved it.
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+        const elsewhere = page.getByTestId("chip-menu-Category");
+        await elsewhere.focus();
+        await page.evaluate(() => window.__echoNext());
+        await expect.poll(() => chips(page, "rows")).toEqual([]);
+        await expect(elsewhere).toBeFocused();
+    });
+
+    test("a host that keeps the chip does not move focus to its label (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.focus();
+        await page.keyboard.press("Enter");
+        // The host changes the columns but keeps both rows.
+        await page.evaluate(() => window.__echoNext((view) => ({ ...view, rows: ["Region", "Country"], cols: [] })));
+        await expect.poll(() => chips(page, "cols")).toEqual([]);
+        await expect(remove).toBeFocused();
+    });
+
     test("on a slow machine, a chip removed right after a render keeps the focus in the zone (#1551)", async ({ page }) => {
         const status = '.pk-zone-section [role="status"]';
         await yieldAfter(page, status);

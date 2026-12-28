@@ -29,7 +29,7 @@
 //   whose view goes through its server. A view not passed back yet is dropped when the report is
 //   mounted again, as a remounted component starts with its own state.
 // - ?manualecho keeps each view of onViewChange until the test calls window.__echoNext(), which passes
-//   the oldest back: the test decides when the host answers.
+//   the oldest back. An optional function lets the host change its answer.
 // - ?exportcolumns=A,B sets exportData to { columns: ["A", "B"] }, ?exportcolumnstext=A to
 //   { columns: "A" }, ?exportdata to true. Without them exportData is off, as by default.
 // - ?drillexport sets drillDownExport.
@@ -71,7 +71,7 @@ function Host() {
     const echoes = useRef(new Set());
     const manual = useRef([]);
     useEffect(() => {
-        window.__echoNext = () => setView(manual.current.shift());
+        window.__echoNext = (answer = (next) => next) => setView(answer(manual.current.shift()));
         return () => { delete window.__echoNext; };
     }, []);
     const remount = () => {
