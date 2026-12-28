@@ -76,6 +76,7 @@ test("save: false over a field that is not fully shown: NOT_ALLOWED, no number o
         assert.deepEqual(files(), []);
         const line = log.find((l) => l.event === "call" && l.tool === "render_view");
         assert.deepEqual([line?.saved, line?.code], [false, "NOT_ALLOWED"]);
+        assert.equal(line.limit, undefined);
     }));
 
 test("save: false over a source with fields that are not shown, for a view of shown fields only: inline as without save, no file", () =>
@@ -88,18 +89,20 @@ test("save: false over a source with fields that are not shown, for a view of sh
     }));
 
 test("save: false with a result over the inline caps: LIMIT_EXCEEDED with the caps, no file", () =>
-    withServer({ ...POLICY, inline: { cells: 4, bytes: 32_768 } }, async (client, { files }) => {
+    withServer({ ...POLICY, inline: { cells: 4, bytes: 32_768 } }, async (client, { files, log }) => {
         const rendered = await call(client, "render_view", { source: "open", view: COUNT_BY_REGION, format: "json", save: false });
         assert.equal(rendered.isError, true);
         assert.match(rendered.text, /^LIMIT_EXCEEDED: the result is larger than may come back inline \(4 cells, 32768 bytes\)/);
+        assert.equal(log.find((l) => l.event === "call")?.limit, "policy.inline.cells");
         assert.deepEqual(files(), []);
     }));
 
 test("save: false with a result over the inline bytes cap: LIMIT_EXCEEDED, no file", () =>
-    withServer({ ...POLICY, inline: { cells: 500, bytes: 10 } }, async (client, { files }) => {
+    withServer({ ...POLICY, inline: { cells: 500, bytes: 10 } }, async (client, { files, log }) => {
         const rendered = await call(client, "render_view", { source: "open", view: COUNT_BY_REGION, format: "csv", save: false });
         assert.equal(rendered.isError, true);
         assert.match(rendered.text, /^LIMIT_EXCEEDED: the result is larger than may come back inline \(500 cells, 10 bytes\)/);
+        assert.equal(log.find((l) => l.event === "call")?.limit, "policy.inline.bytes");
         assert.deepEqual(files(), []);
     }));
 

@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { unpack } from "../examples/playground/data/sources.js";
+import { earthquakeRows, quakeRegion, unpack } from "../examples/playground/data/sources.js";
 import { assertStates } from "./docs-facts.js";
 
 const root = new URL("../", import.meta.url);
@@ -27,12 +27,12 @@ const says = (...parts) => assertStates(page, "docs/learn.md", ...parts);
 test("the data set table: rows per data set", () => {
     says("15,344 days");
     says("4,340 country-years");
-    says("8,559 quakes");
+    says("8,558 quakes");
     says("1,036 prizes");
     says("9,374 release cycles");
     assert.equal(load("weather").length, 15344);
     assert.equal(load("countries").length, 4340);
-    assert.equal(load("earthquakes").length, 8559);
+    assert.equal(load("earthquakes").length, 8558);
     assert.equal(load("nobel").length, 1036);
     assert.equal(load("endoflife").length, 9374);
     says("Software end of life", `${new Set(load("endoflife").map((x) => x.Product)).size} products`);
@@ -90,6 +90,32 @@ test("countries", () => {
     assert.equal(growth[0][0], "Lower middle income");
     const lmi = (y) => total(year(y).filter((x) => x["Income group"] === "Lower middle income"), "Population");
     says("lower middle income", "the most", bn(lmi(2005)), `${bn(lmi(2024))} billion`);
+});
+
+test("the same earthquake region has one name, without changing unrelated regions", () => {
+    for (const [place, region] of [
+        ["4 km NW of Cobb, CA", "California"],
+        ["California", "California"],
+        ["Burma", "Burma (Myanmar)"],
+        ["2025 Mandalay, Burma (Myanmar) Earthquake", "Burma (Myanmar)"],
+        ["172 km E of Kuril’sk, Russia", "Russia"],
+        ["South Sandwich Islands region", "South Sandwich Islands region"],
+        [null, null]
+    ]) assert.equal(quakeRegion(place), region, place);
+
+    const regionsOf = (places) => {
+        const features = places.map((place) => ({ properties: { place, time: 0 }, geometry: { coordinates: [0, 0, 0] } }));
+        return earthquakeRows({ features }).map((row) => row.Region);
+    };
+    const places = ["Japan region", "Japan", "Fiji", "Fiji region", "India region", "India", "Komandorskiye Ostrova, Russia region", "Russia", "South Sandwich Islands region", null];
+    assert.deepEqual(regionsOf(places), ["Japan", "Japan", "Fiji", "Fiji", "India", "India", "Russia", "Russia", "South Sandwich Islands region", null]);
+    assert.deepEqual(regionsOf(["Japan region", "Russia region"]), ["Japan region", "Russia region"]);
+
+    const rows = load("earthquakes");
+    assert.deepEqual(rows.map((row) => row.Region), regionsOf(rows.map((row) => row.Place)));
+    const regions = new Set(rows.map((row) => row.Region));
+    for (const name of regions) assert.ok(!regions.has(`${name} region`), name);
+    assert.ok(regions.has("South Sandwich Islands region"));
 });
 
 test("earthquakes", () => {

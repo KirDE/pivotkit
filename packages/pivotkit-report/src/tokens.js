@@ -81,13 +81,20 @@ export const WEIGHT_TOKENS = Object.freeze({
 });
 
 /**
- * The shapes the report draws, the same in both themes: the corners of the chart's card, as
- * pivotkit-react's tooltip, and the room between a data bar and its cell's edges, as pivotkit-react's
- * table (test/tokens.test.js compares them).
+ * The report's shapes and spacing, the same in both themes: the corners of the chart's card, the
+ * inset of a data bar and the steps of the spacing scale the report uses. The Export menu reads these
+ * names from the host. test/tokens.test.js compares the defaults with pivotkit-react's.
  */
 export const SHAPE_TOKENS = Object.freeze({
     "--pk-radius-card": "8px",
-    "--pk-bar-inset": "3px"
+    "--pk-bar-inset": "3px",
+    "--pk-space-1": "2px",
+    "--pk-space-2": "4px",
+    "--pk-space-3": "6px",
+    "--pk-space-4": "8px",
+    "--pk-space-6": "12px",
+    "--pk-space-8": "16px",
+    "--pk-space-12": "24px"
 });
 
 /**
@@ -134,7 +141,7 @@ function safeValue(value) {
     return SAFE_VALUE.test(plain) && [...plain.matchAll(/([\w-]*)\(/g)].every((m) => SAFE_FUNCTIONS.has(m[1].toLowerCase()));
 }
 
-/** The values every report starts from: the light theme, the weights, corners and sizes, the font. */
+/** The defaults for the report's colours, font, shapes, spacing and sizes. */
 export const BASE_TOKENS = Object.freeze({ ...LIGHT_TOKENS, ...WEIGHT_TOKENS, ...SHAPE_TOKENS, ...SIZE_TOKENS, "font-family": REPORT_FONT });
 
 /** The characters of a token's value at most (a host's and a template's). */
@@ -185,7 +192,7 @@ export function tokenStyle(tokens) {
 /**
  * The host's tokens that may go into CSS: --pk-* names (and font-family) with plain values that call
  * no function but SAFE_FUNCTIONS; others are left out.
- * @param {Record<string, string>} tokens
+ * @param {Record<string, string>} [tokens]
  */
 export function cleanTokens(tokens) {
     /** @type {Record<string, string>} */

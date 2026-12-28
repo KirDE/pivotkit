@@ -724,9 +724,8 @@ operator's, never a caller's:
 - A value is percent-encoded into its own path segment or query value. It cannot change the host,
   add a path segment or add another query parameter. A string without a pattern takes letters,
   digits and `. _ ~ -` only. No value holds `..`.
-- Requests are `https://` only and follow no redirect. The address is checked on the connection's
-  own name lookup. Link-local and cloud metadata addresses are refused always. Loopback and private
-  ones are refused unless the backend is marked `intranet`. `check-config` lists each such backend.
+- Requests follow the [outbound request rules above](#http-sources). `check-config` lists each
+  backend marked `intranet`.
 - Further pages must be on the same host and path. The bytes of all pages, the pages, the rows and
   the time are bounded.
 - A backend's body, and the words of a failed request, never reach a caller or the log. For a source
