@@ -39,7 +39,7 @@
             "packages/pivotkit-react/src/export-run.js Async function 'runExport'": [49],
             "packages/pivotkit-react/src/fields.jsx Function 'FieldPanel'": [29],
             "packages/pivotkit-react/src/filter-level.jsx Function 'FilterLevel'": [56],
-            "packages/pivotkit-react/src/import-ui.jsx Function 'ImportDialog'": [33],
+            "packages/pivotkit-react/src/import-ui.jsx Function 'ImportDialog'": [32],
             "packages/pivotkit-react/src/menu-topics.js Function 'chartTopics'": [57],
             "packages/pivotkit-react/src/popover.jsx Arrow function": [27],
             "packages/pivotkit-react/src/popover.jsx Function 'MenuButton'": [27],
