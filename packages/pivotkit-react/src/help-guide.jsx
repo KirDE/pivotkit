@@ -22,7 +22,8 @@ import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { hasTopLayer, LayerContext, useTopLayer } from "./popover.jsx";
 import { fromOrigin, viewportOf } from "./place.js";
-import { hostElement, shows, testId } from "./help-show.js";
+import { MARK, shows, stepElement } from "./help-show.js";
+import { useReader } from "./use-guide-reader.js";
 import { dimHoles, dimPath, overlap, placeCard } from "./help-place.js";
 import { HELP_TEXTS } from "./help-topics.js";
 import { useIsoLayoutEffect } from "./iso.js";
@@ -31,8 +32,7 @@ import { fill } from "./labels.js";
 /** How long "Show me" waits for a step's control (a menu loads on demand), in ms. */
 const WAIT_MS = 4000;
 
-/** The attributes the guide writes: the mark of a control found by its selector, and the origin's. */
-const MARK = "data-pk-guided";
+/** The mark of the control a menu opened from. */
 const ORIGIN = "data-pk-guide-origin";
 
 /** How long a step's control is kept in the window while what opened for it settles, in ms. */
@@ -40,31 +40,6 @@ const SETTLE_MS = 1000;
 
 /** The room the dimming leaves around what it keeps clear, in px. */
 const HOLE_PAD = 6;
-
-/**
- * A step's control in the report (or in its layer, where that is outside it), or the page's element of
- * an own question; null where it is not there or shows no box.
- * @param {HTMLElement} root
- * @param {HTMLElement | null} layer
- * @param {import("./use-help.js").GuideStep} step
- * @param {boolean} current  the step marked now: its key draws the mark (else it is found by its test id)
- * @returns {HTMLElement | null}
- */
-function stepElement(root, layer, step, current) {
-    if (step.target) {
-        return hostElement(root, step.target);
-    }
-    const selector = step.select ?? (current ? `[${MARK}]` : testId(String(step.key)));
-    /** @type {HTMLElement[]} */
-    let found = [];
-    try {
-        found = /** @type {HTMLElement[]} */ ([...root.querySelectorAll(selector), ...(layer && !root.contains(layer) ? layer.querySelectorAll(selector) : [])]);
-    } catch {
-        // a selector the page cannot read (a field's name it cannot hold) finds nothing
-    }
-    const el = found[step.select ? (step.nth ?? 0) : 0] ?? null;
-    return el && shows(el) ? el : null;
-}
 
 /**
  * Whether what a step that opens something opens shows already: its control is not there (the field
@@ -247,60 +222,6 @@ function originBox(marked, origin, zones) {
     const words = head.ownerDocument.createRange();
     words.selectNodeContents(head);
     return { box: words.getBoundingClientRect(), from: origin.from && Object.hasOwn(zones, origin.from) ? zones[origin.from] : null };
-}
-
-/**
- * What the reader does at a step: a click on its control (or Enter on a control that is no button)
- * takes the step, at the last step ends the guide (not where the reader picks several, `keep`); a click
- * elsewhere, outside the card, and Escape end it. A single step ends at the next press or key. The
- * control is looked up at the press, from the step's first render on: a reader who acts at once (Enter
- * on the entry the menu just focused) is not missed. While the step's control is not there yet (its
- * menu opens again), a click elsewhere does not end it.
- * @param {HTMLElement | null} root
- * @param {HTMLElement | null} layer
- * @param {import("./use-help.js").Guide} guide
- * @param {React.RefObject<HTMLElement | null>} card
- * @param {{ current: { end: () => void, next: () => void } }} act
- */
-function useReader(root, layer, guide, card, act) {
-    useIsoLayoutEffect(() => {
-        const doc = root?.ownerDocument;
-        if (!root || !doc) {
-            return undefined;
-        }
-        const step = guide.steps[guide.at];
-        // an own question's ring on the page: its card alone, which the reader's next press or key ends
-        const single = Boolean(step.target);
-        const last = guide.at === guide.steps.length - 1;
-        const control = () => stepElement(root, layer, step, true);
-        const onKey = (/** @type {KeyboardEvent} */ e) => {
-            const el = control();
-            if (e.key === "Escape" || (single && (e.key === "Enter" || e.key === " "))) {
-                act.current.end();
-            } else if ((e.key === "Enter" || e.key === " ") && el && e.composedPath().includes(el) && !el.matches("button, input, select, textarea, a") && !(step.keep && last) && !step.gone) {
-                // a control that acts on its keys, not on a click (a number of the table)
-                act.current.next();
-            }
-        };
-        const onDown = () => act.current.end();
-        const onClick = (/** @type {MouseEvent} */ e) => {
-            const el = control();
-            if ((card.current && e.composedPath().includes(card.current)) || !el) {
-                return;
-            }
-            if (!e.composedPath().includes(el)) {
-                act.current.end();
-            } else if (!(step.keep && last) && !step.gone) {
-                act.current.next();
-            }
-        };
-        doc.addEventListener("keydown", onKey, true);
-        doc.addEventListener(single ? "pointerdown" : "click", single ? onDown : onClick, true);
-        return () => {
-            doc.removeEventListener("keydown", onKey, true);
-            doc.removeEventListener(single ? "pointerdown" : "click", single ? onDown : onClick, true);
-        };
-    }, [root, layer, guide, card, act]);
 }
 
 /**
