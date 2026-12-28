@@ -59,15 +59,15 @@ function startOf(presets) {
     return Math.max(0, Math.min(presets.length - 1, n));
 }
 
-/** The page's address with other query parameters (null removes one) and, optionally, without the view. */
-function address(query, { keepView = true } = {}) {
+/** Replace the page's query parameters (null removes one) and drop the previous report's view. */
+function replaceAddress(query, { keepView = false } = {}) {
     const url = new URL(location.href);
     for (const [k, v] of Object.entries(query)) {
         if (v === null) url.searchParams.delete(k);
         else url.searchParams.set(k, String(v));
     }
     if (!keepView) url.hash = withoutView(url.hash);
-    return url.toString();
+    history.replaceState(history.state, "", url.toString());
 }
 
 /** A fragment without the view's entry; every other entry stays as it is. */
@@ -191,8 +191,32 @@ function App() {
     // the address says which data and template the report starts from, in words (the view stays)
     const startName = preset >= 0 ? slug(presets[preset].name) : "empty";
     useEffect(() => {
-        history.replaceState(history.state, "", address({ data: dataset, start: startName, preset: null, empty: null }));
+        replaceAddress({ data: dataset, start: startName, preset: null, empty: null }, { keepView: true });
     }, [dataset, startName]);
+
+    // Change the address before the new report mounts and reads the view in the fragment.
+    const navigate = ({ data, rows, preset: index, view }) => {
+        if (rows !== undefined) {
+            replaceAddress({ rows });
+            setSize(rows);
+        } else if (index !== undefined) {
+            replaceAddress({ start: index < 0 ? "empty" : slug(presets[index].name), preset: null, empty: null });
+            setPreset(index);
+            setSwitched(null);
+        } else if (Object.hasOwn(DATASETS, data)) {
+            // A view loaded from another data set takes the place of the first preset.
+            replaceAddress({ data, start: view ? "empty" : null, preset: null, rows: null, empty: null });
+            setDataset(data);
+            setPreset(view ? -1 : 0);
+            setPublished(stored(`pivotkit-published-${data}`, []));
+            if (view) setSwitched((old) => ({ dataset: data, view, n: (old?.n ?? 0) + 1 }));
+            else {
+                setSwitched(null);
+                setFile(null);
+            }
+        }
+    };
+
     // Copy link: this page with the data set and the start (and the generated rows), the view is added
     // by the report; the language, theme and height stay the viewer's own
     // (the rest of the fragment, a hash route say, stays in the link as the report keeps it)
@@ -266,7 +290,7 @@ function App() {
                 <div className="pg-controls">
                     <label>
                         {t.data}
-                        <select value={file !== null ? "" : dataset} onChange={(e) => { history.replaceState(history.state, "", address({ data: e.target.value, start: null, preset: null, rows: null, empty: null }, { keepView: false })); setDataset(e.target.value); setPreset(0); setSwitched(null); setPublished(stored(`pivotkit-published-${e.target.value}`, [])); setFile(null); }} data-testid="pg-dataset">
+                        <select value={file !== null ? "" : dataset} onChange={(e) => navigate({ data: e.target.value })} data-testid="pg-dataset">
                             {file !== null ? <option value="" disabled>{file}</option> : null}
                             <optgroup label={t.real}>
                                 {Object.keys(REAL).map((k) => <option key={k} value={k} lang="en">{DATASETS[k].label}</option>)}
@@ -279,14 +303,14 @@ function App() {
                     {DATASETS[dataset].make && file === null ? (
                         <label>
                             {t.rows}
-                            <select value={size} onChange={(e) => { history.replaceState(history.state, "", address({ rows: e.target.value }, { keepView: false })); setSize(Number(e.target.value)); }} data-testid="pg-size">
+                            <select value={size} onChange={(e) => navigate({ rows: Number(e.target.value) })} data-testid="pg-size">
                                 {SIZES.map((s) => <option key={s} value={s}>{s.toLocaleString(locale)}</option>)}
                             </select>
                         </label>
                     ) : null}
                     {file !== null ? null : <label className="pg-wide">
                         {t.start}
-                        <select value={preset} onChange={(e) => { const p = Number(e.target.value); history.replaceState(history.state, "", address({ start: p < 0 ? "empty" : slug(presets[p].name), preset: null, empty: null }, { keepView: false })); setPreset(p); setSwitched(null); }} data-testid="pg-preset">
+                        <select value={preset} onChange={(e) => navigate({ preset: Number(e.target.value) })} data-testid="pg-preset">
                             <option value={-1}>{t.empty}</option>
                             {presets.map((p, i) => <option key={p.name} value={i} lang="en">{p.name}</option>)}
                         </select>
@@ -311,14 +335,7 @@ function App() {
                 key={`${dataset}:${size}:${preset}:${switched?.n ?? 0}`}
                 source={{ id: dataset, name: DATASETS[dataset].label }}
                 sources={SOURCES}
-                onSourceSwitch={({ source: to, view }) => {
-                    if (!Object.hasOwn(DATASETS, to.id)) return;
-                    history.replaceState(history.state, "", address({ data: to.id, start: "empty", preset: null, rows: null, empty: null }, { keepView: false }));
-                    setSwitched((old) => ({ dataset: to.id, view, n: (old?.n ?? 0) + 1 }));
-                    setDataset(to.id);
-                    setPreset(-1);
-                    setPublished(stored(`pivotkit-published-${to.id}`, []));
-                }}
+                onSourceSwitch={({ source: to, view }) => navigate({ data: to.id, view })}
                 start={start}
                 data={rows ?? []}
                 loading={!rows}
