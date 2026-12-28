@@ -17,7 +17,7 @@ const UNKNOWN_ITEMS_DISTINCT = 1000;
  * env.exposesItems says no for, nor filters over the limit, which the view does not keep.
  * @param {any} view  a bare view as given (paths count its filters as written)
  * @param {any} data
- * @param {import("./definition.js").OperationEnv} env
+ * @param {import("../operations.js").OperationEnv} env
  * @returns {{ found: import("./findings.js").Finding[], left: number }}  at most ISSUE_CAP.perCode of them, and how many were left out
  */
 function unknownItems(view, data, env) {
@@ -62,7 +62,7 @@ function unknownItems(view, data, env) {
  * @param {import("pivotkit-core").Issue[]} issues  validate()'s or a render's
  * @param {any} view  a bare view as given, null for none
  * @param {any} data
- * @param {import("./definition.js").OperationEnv} env
+ * @param {import("../operations.js").OperationEnv} env
  * @returns {import("./findings.js").Finding[]}
  */
 export function viewFindings(issues, view, data, env) {

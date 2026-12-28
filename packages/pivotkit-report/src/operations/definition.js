@@ -1,72 +1,9 @@
-// What an operation takes and returns, and the input check every operation runs first.
+// Check the input of every operation before running it.
 import { checkInput } from "./check-input.js";
 
 /**
- * What an operation gets from its front end. Each operation lists the members it uses in `needs`;
- * a front end that lacks one cannot offer the operation.
- * @typedef {object} OperationEnv
- * @property {(source: string) => Promise<SourceData>} [data]  the data of a source (encoded, or only its fields)
- * @property {() => Promise<SourceInfo[]>} [sources]  the sources this caller may use
- * @property {(source: string) => Promise<{ url: string, key?: string | null } | null>} [link]  where a link to the source's report goes
- * @property {(source: string) => Promise<string | undefined>} [template]  the print template of a source (the operator's, never the caller's)
- * @property {{ init: Function }} [echarts]  the ECharts module, for svg and a report with its chart
- * @property {Partial<import("pivotkit-core").Limits>} [limits]
- * @property {string} [locale]
- * @property {string} [timeZone]
- * @property {Date | number | string} [now]
- * @property {Record<string, unknown>} [renderOptions]  a front end's own render options (the CLI's template, bom, size)
- * @property {boolean} [unknownItems]  add itemUnknown findings: an item of an "in" filter on a text field (up to UNKNOWN_ITEMS_DISTINCT distinct values) that is none of the field's values, with the closest one as the suggestion; a front end with an exposure policy passes them on only for fields whose values it lists completely
- * @property {(field: string, code: "itemCase" | "itemUnknown" | "sortNoItems") => boolean} [exposesItems]  whether the caller may learn about the items of a field (its name as the data spells it) by a finding of this code: needed by a front end with an exposure policy. Asked after `data` is read, before an item is looked up, so neither the findings, their count nor the time tells whether an item exists. Only true is a yes. Default: every field
- * @property {(description: { rows: number | null, fields: any[] }) => { rows: number | null, fields: any[] }} [drafting]  what a draft (suggest_view, a layout) may read of the data's description: a front end with an exposure policy takes out the counts and spans it does not show
- */
-
-/**
- * @typedef {object} SourceData
- * @property {import("pivotkit-core").Encoded | Array<{ name: string, type: string }>} data  encoded data, or only the fields (a view file's source.fields)
- * @property {string} name  how a report names the data, as the front end gives it (a source's title, a file's name)
- * @property {boolean} [nameIsFile]  name is a file's name ("quarter.csv"): a report's file named after the data drops its extension ("quarter"); a source's own name ("orders.v2") keeps its dots
- * @property {import("./findings.js").Finding[]} [notes]  what reading it noticed
- * @property {boolean} [schedulable]  a schedule may run over it (false for a file a person handed in)
- * @property {string} [asOf]  when the data is from: ISO 8601 in UTC to the second ("2026-11-15T08:00:00Z"), made by the front end, never a source's own text
- * @property {{ since: string }} [stale]  the data is the last good one, kept since then, because a fresh load failed
- */
-
-/**
- * @typedef {object} SourceInfo
- * @property {string} id
- * @property {string} title
- * @property {string} [description]
- * @property {"source" | "file"} kind
- * @property {boolean} link  create_link works for it
- * @property {string[]} [linkParams]  the params a link to it may carry, in the page's query string
- * @property {boolean} schedulable
- * @property {Array<{ name: string, type: string, required: boolean, title?: string, description?: string, example?: string | number | boolean, enum?: Array<string | number>, pattern?: string, format?: string, minLength?: number, maxLength?: number, minimum?: number, maximum?: number }>} [params]  the values the source takes (params)
- */
-
-/**
- * @typedef {object} OperationOutcome
- * @property {Record<string, any>} result  what the output schema describes
- * @property {{ bytes: Uint8Array, mediaType: string, extension: string, name: string }} [file]  a file the front end writes, sends or shows
- * @property {{ text: string, zeros: number }} [inline]  render_view with input.inline: the result as text for a reader (inlineOf)
- */
-
-/**
- * @typedef {object} Operation
- * @property {string} name
- * @property {string} title
- * @property {string} description  one paragraph: an MCP tool's description, an OpenAPI operation's, a CLI command's help line
- * @property {string | null} cli  the CLI command it is, or null
- * @property {{ method: "GET" | "POST", path: string }} http
- * @property {Array<keyof OperationEnv>} needs
- * @property {{ readOnly: boolean, idempotent: boolean, writesFile: boolean }} annotations
- * @property {Record<string, unknown>} input  JSON Schema of the input (draft 2020-12)
- * @property {Record<string, unknown>} output  JSON Schema of `result`
- * @property {(input: any, env: OperationEnv) => Promise<OperationOutcome>} run
- */
-
-/**
  * Check each input before it reaches the operation, also for a front end without a validator.
- * @param {Operation} op
+ * @param {import("../operations.js").Operation} op
  */
 export function defineOperation(op) {
     const run = op.run;

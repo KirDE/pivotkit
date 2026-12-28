@@ -60,7 +60,7 @@ function localeOf(locale) {
 
 /**
  * The data's name for a report's file: a file's without its extension, a source's own as it is.
- * @param {import("./definition.js").SourceData} source
+ * @param {import("../operations.js").SourceData} source
  */
 const dataFileName = (source) => {
     const name = String(source.name ?? "");
@@ -70,8 +70,8 @@ const dataFileName = (source) => {
 /**
  * The front end can override the render options. Only this package supplies the view already read.
  * @param {Record<string, any>} input
- * @param {import("./definition.js").OperationEnv} env
- * @param {import("./definition.js").SourceData} source
+ * @param {import("../operations.js").OperationEnv} env
+ * @param {import("../operations.js").SourceData} source
  * @param {{ format: import("../render.js").RenderOptions["format"], template?: string, read: import("pivotkit-core").ViewFileRead }} options
  */
 function renderOptions(input, env, source, { format, template, read }) {
