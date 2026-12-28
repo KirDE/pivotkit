@@ -186,7 +186,9 @@ fits:
 - whether it is the same source: `"same"`, `"other"`, or `"unknown"` when the file or the caller names
   no id
 - `missing`: the fields the view needs that the data does not have
-- `changed`: the fields the file lists with another type than the data's
+- `changed` lists the fields whose type differs. The check matches the saved names ignoring case
+  before cleaning them for display. A line break and a space can look alike but name different
+  fields. A name over 256 characters is never matched by its prefix.
 
 When the view does not fit, pivotkit-react asks before it changes anything. It offers **Load
 anyway** and **Cancel**. It also offers **Switch to “…” and load** when the host lists that source in
