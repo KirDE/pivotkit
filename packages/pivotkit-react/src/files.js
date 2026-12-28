@@ -9,7 +9,7 @@ import { withoutOwnExtension } from "pivotkit-core";
  * The characters that turn the direction of text, as pivotkit-core's exports leave them out. A copy,
  * which a test keeps equal: a new subpath of pivotkit-core would break the pages with an import map.
  */
-export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/g;
 /** Characters no file system takes, path separators and control characters. */
 // eslint-disable-next-line no-control-regex
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001F\u007F]+/g;

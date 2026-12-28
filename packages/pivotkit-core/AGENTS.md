@@ -118,7 +118,7 @@ A loaded file is user input. Every reader follows these rules:
 - CSV text a spreadsheet would run as a formula gets a leading `'`. The rule is in `src/csv.js`.
 - The clipboard copies use the same guard.
 - XLSX writes text as inline strings, never as formulas.
-- CSV, TSV, XLSX, HTML and SVG leave out bidi controls (`BIDI_CONTROLS` in `src/csv.js`).
+- Guarded CSV, TSV, XLSX, HTML and SVG leave out bidi controls (`BIDI_CONTROLS` in `src/util.js`).
 
 ## Performance
 

@@ -55,7 +55,7 @@ export function shown(value) {
     }
     // the value goes into an issue a UI shows: no controls, invisible or direction characters; the
     // invisible ones go first, so a run of controls around them is one space
-    const clean = text.slice(0, 400).replace(HIDDEN_ALL, "").replace(SPACED, " ");
+    const clean = text.slice(0, 400).replace(HIDDEN, "").replace(SPACED, " ");
     return clean.length > 100 ? `${cut(clean, 99)}…` : clean;
 }
 
@@ -244,12 +244,13 @@ export function resolveCollation(viewLocale, { locale, collationLocale }) {
 // templates, issue texts). CONTROLS: C0 controls except tab, line feed and carriage return, DEL and
 // C1 controls. HIDDEN: invisible format characters (soft hyphen, U+180E, zero width space, word
 // joiner, byte order mark, tag characters; the joiners U+200C and U+200D stay, scripts and emoji need
-// them), lone surrogates, and the characters that change the direction of text (U+061C, U+200E,
-// U+200F, U+202A-U+202E, U+2066-U+206F): a name like "invoice" + U+202E + "txt.exe" shows reversed.
+// them), lone surrogates and BIDI_CONTROLS. Exports leave out the direction characters too:
+// a name like "invoice" + U+202E + "txt.exe" shows reversed.
 // eslint-disable-next-line no-control-regex
 export const CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
-export const HIDDEN = /[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\u{E0000}-\u{E007F}]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/u;
-const HIDDEN_ALL = new RegExp(HIDDEN.source, "gu");
+export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/g;
+const OTHER_HIDDEN = /[\u00ad\u180e\u200b\u2060-\u2064\ufeff\u{E0000}-\u{E007F}]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/u;
+export const HIDDEN = new RegExp(`${BIDI_CONTROLS.source}|${OTHER_HIDDEN.source}`, "gu");
 // controls, tabs and line breaks: one space for a run of them
 const SPACED = new RegExp(`(?:${CONTROLS.source}|[\\t\\r\\n\\u2028\\u2029])+`, "gu");
 
@@ -269,7 +270,7 @@ export function plainText(value, max, { id = false } = {}) {
         return undefined;
     }
     // As in shown(), remove invisible characters first so the controls around one make one space.
-    const spaced = value.slice(0, max * 4).replace(HIDDEN_ALL, "").replace(SPACED, " ");
+    const spaced = value.slice(0, max * 4).replace(HIDDEN, "").replace(SPACED, " ");
     const text = (id ? spaced : spaced.replace(/\s+/g, " ")).trim();
     if (!text) {
         return undefined;

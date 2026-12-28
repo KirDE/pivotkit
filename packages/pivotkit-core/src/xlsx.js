@@ -17,7 +17,6 @@
  */
 
 import { strToU8, zipSync } from "fflate";
-import { BIDI_CONTROLS } from "./csv.js";
 import { DEFAULT_THEME } from "./defaults.js";
 import { exportCounter } from "./export-counter.js";
 import { checkLimit, expect } from "./errors.js";
@@ -25,7 +24,7 @@ import { excelNumberFormat } from "./excel-format.js";
 import { isGrid } from "./grid.js";
 import { EXCEL_MAX_TEXT } from "./limits.js";
 import { DEFAULT_LABELS, fill } from "./labels.js";
-import { MS_PER_DAY, hexDigits, optionsOf } from "./util.js";
+import { BIDI_CONTROLS, MS_PER_DAY, hexDigits, optionsOf } from "./util.js";
 
 // Excel's serial day 0 is 1899-12-30; 25569 is 1970-01-01
 const EXCEL_EPOCH_OFFSET = 25569;

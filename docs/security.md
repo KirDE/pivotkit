@@ -238,7 +238,7 @@ link is shown only for an absolute `https:` URL, and it opens with `rel="noopene
   where readers open every CSV in a spreadsheet or the data holds texts from strangers: a spreadsheet runs them.
 - **Copies** (Copy table, the drill-down's Copy): the `'` at a text's start only. Excel can split pasted
   text where "Text to Columns" last did, and a formula inside a text can start there. They and the CSV for
-  Excel leave bidi controls out (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069).
+  Excel leave bidi controls out (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+206F).
 - **JSON**: every text as it is, since programs read it. One that turns it into CSV applies its own guard.
 - **XLSX**: text is written as inline strings, never as formulas, and without bidi controls.
   pivotkit-core writes the XML itself. Excel's sheet limits are checked before writing.

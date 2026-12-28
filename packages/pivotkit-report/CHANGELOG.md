@@ -6,6 +6,10 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ## [Unreleased]
 
+### Fixed
+
+- HTML and SVG leave out the direction characters U+206A to U+206F, as pivotkit-core's exports do.
+
 ## [0.13.0] - 2026-12-28
 
 ### Added
