@@ -3,15 +3,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import * as esbuild from "esbuild";
-import { CHUNK_GROUPS, SIZE_BUDGET_KIB, SIZE_NODE, bundledPackages, loadGroups, options, shadowStyleRuns, zlibNote } from "../build.js";
+import { CHUNK_GROUPS, SIZE_BUDGET_KIB, SIZE_NODE, bundledPackages, loadGroups, options, outputText, shadowStyleRuns, zlibNote } from "../build.js";
 import { hostStyles } from "../src/host-css.js";
 import { options as reactOptions } from "../../pivotkit-react/build.js";
 
 const pkgDir = new URL("../", import.meta.url);
 const reactCss = await readFile(new URL("../../pivotkit-react/dist/styles.css", import.meta.url), "utf8");
 const built = await esbuild.build({ ...options, write: false, logLevel: "silent" });
+const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
+const text = (files) => files.map((f) => outputText(built.outputFiles, f)).join("");
 const inputsOf = (files) => files.flatMap((f) => Object.keys(built.metafile.outputs[f].inputs));
+
+test("a metafile path finds a Windows output and a missing output fails the build", () => {
+    const files = [{ path: "C:\\pkg\\dist\\chunks\\menus.js", text: "menus" }];
+    assert.equal(outputText(files, "dist/chunks/menus.js"), "menus");
+    assert.throws(() => outputText(files, "dist/menus.js"), /dist\/menus\.js/);
+});
 
 const uncommented = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -74,7 +83,6 @@ test("the transform fails loudly when pivotkit-react's token rules change", () =
 test("the chart chunks hold the chart types pivotkit-react's echarts.js imports, no other", async () => {
     const parts = await readFile(new URL("../../pivotkit-react/src/echarts.js", import.meta.url), "utf8");
     const imported = [...parts.matchAll(/\b([A-Z]\w*)Chart\b/g)].map((m) => m[1].toLowerCase());
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
     // a chart type is in the bundle when its install.js is (echarts/core itself brings helpers of others)
     const drawn = new Set(inputsOf(groups.chart).flatMap((i) => /echarts[\\/]lib[\\/]chart[\\/](\w+)[\\/]install\.js$/.exec(i)?.[1] ?? []));
     assert.deepEqual([...drawn].sort(), [...new Set(imported)].sort());
@@ -99,7 +107,6 @@ test("a chunk loaded on demand that belongs to no load group fails the build ins
 });
 
 test("a page loads React, the report and the core first; ECharts, the export, the menus and drag and drop later", () => {
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
     const initial = inputsOf(groups.initial);
     for (const name of ["react-dom/cjs/react-dom.production.min.js", "react/cjs/react.production.min.js", "pivotkit-react/dist/index.js", "pivotkit-core/src/pivot.js", "src/element.js"]) {
         assert.ok(initial.some((i) => i.includes(name)), `${name} is not in the first load`);
@@ -127,8 +134,6 @@ test("a page loads React, the report and the core first; ECharts, the export, th
 });
 
 test("the menus' German texts load only for a German report: neither in the first load nor in the menus", () => {
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
-    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
     // "Anwenden" (Apply) is a menu text only German has; "Apply" its English one
     assert.ok(text(groups.texts).includes("Anwenden"), "the German texts' chunk lacks them");
     assert.ok(!text(groups.menus).includes("Anwenden"), "the German menu texts are in the menus");
@@ -141,8 +146,6 @@ test("the menus' German texts load only for a German report: neither in the firs
 });
 
 test("the plain words of a view's unused parts load only when a view has such parts", () => {
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
-    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
     // a text of each language (English and German), in the chunk and nowhere else
     for (const words of ["the default colours are used", "die Standardfarben werden verwendet"]) {
         assert.ok(text(groups.unused).includes(words), `the unused parts' chunk lacks "${words}"`);
@@ -182,8 +185,6 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
     }
     // texts only those show (menu-labels.js): Options' reasons and notes, the filter's rules, sharing's notes
     // (the words of a rule on names, "does not contain", are the chip's too, so they load first)
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
-    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
     for (const words of ["Nothing is collapsed.", "{count} groups expanded", "Needs a field in Rows.", "Keep the {noun} for which all of these are true:", "Link copied", "View copied as JSON"]) {
         assert.ok(text(groups.menus).includes(words), `"${words}" is not in the menus`);
         assert.ok(!text(groups.initial).includes(words), `"${words}" is in the first load`);
@@ -214,22 +215,22 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
     assert.ok(text(groups.initial).includes('"aria-sort"'));
 });
 
+// The element's options with one module in place of the entries.
+const bundle = (contents) => esbuild.build({ ...options, entryPoints: undefined, splitting: false, outdir: undefined, stdin: { contents, resolveDir: options.absWorkingDir }, write: false, logLevel: "silent" });
+
 test("a bundled import of toEChartsOption from pivotkit-core's index.js fails the build: the chart takes it from pivotkit-core/chart", async () => {
-    // the element's options with one module in place of the entries
-    const bundle = (contents) => esbuild.build({ ...options, entryPoints: undefined, splitting: false, outdir: undefined, stdin: { contents, resolveDir: new URL(".", pkgDir).pathname }, write: false, logLevel: "silent" });
     await assert.rejects(bundle('import { toEChartsOption } from "pivotkit-core"; console.log(toEChartsOption);'), /toEChartsOption/);
     const ok = await bundle('import { toEChartsOption } from "pivotkit-core/chart"; console.log(toEChartsOption);');
     assert.equal(ok.errors.length, 0);
 });
 
 test("only pivotkit-report gets describeView from pivotkit-core's index.js: a bundled import elsewhere fails the build", async () => {
-    const bundle = (contents, resolveDir) => esbuild.build({ ...options, entryPoints: undefined, splitting: false, outdir: undefined, stdin: { contents, resolveDir }, write: false, metafile: true, logLevel: "silent" });
-    await assert.rejects(bundle('import { describeView } from "pivotkit-core"; console.log(describeView);', new URL(".", pkgDir).pathname), /describeView/);
+    await assert.rejects(bundle('import { describeView } from "pivotkit-core"; console.log(describeView);'), /describeView/);
     // a namespace import too: esbuild only warns there, and the name would be undefined at run time
-    await assert.rejects(bundle('import * as core from "pivotkit-core"; console.log(core.describeView);', new URL(".", pkgDir).pathname), /describeView/);
-    await assert.rejects(bundle('import { DESCRIBE_LABELS } from "pivotkit-core"; console.log(DESCRIBE_LABELS);', new URL(".", pkgDir).pathname), /DESCRIBE_LABELS/);
+    await assert.rejects(bundle('import * as core from "pivotkit-core"; console.log(core.describeView);'), /describeView/);
+    await assert.rejects(bundle('import { DESCRIBE_LABELS } from "pivotkit-core"; console.log(DESCRIBE_LABELS);'), /DESCRIBE_LABELS/);
     // pivotkit-report's own import, with the rest of the index, and one copy of each module
-    const report = await bundle('import { render } from "pivotkit-report"; console.log(render);', new URL(".", pkgDir).pathname);
+    const report = await bundle('import { render } from "pivotkit-report"; console.log(render);');
     const inputs = Object.keys(report.metafile.inputs);
     assert.equal(inputs.filter((i) => /pivotkit-core[\\/]src[\\/]describe\.js$/.test(i)).length, 1);
     assert.equal(inputs.filter((i) => /pivotkit-core[\\/]src[\\/]index\.js$/.test(i)).length, 1);
@@ -246,7 +247,6 @@ test("the size check says when its gzip sizes can differ from CI's", () => {
 });
 
 test("the HTML report, the SVG and printing load on first use: pivotkit-report is no part of the first load or the menus", () => {
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
     for (const name of ["pivotkit-report/src/render.js", "pivotkit-report/src/template.js", "pivotkit-report/src/svg.js", "pivotkit-react/dist/chunks/report-run"]) {
         assert.ok(inputsOf(groups.report).some((i) => i.includes(name)), `${name} is not in the report group`);
         for (const other of ["initial", "menus"]) {
@@ -261,8 +261,6 @@ test("the HTML report, the SVG and printing load on first use: pivotkit-report i
 });
 
 test("loading data (allow-import) loads on first use: the import UI, its texts and the readers are no part of the first load or the menus", () => {
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
-    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
     for (const name of ["pivotkit-react/dist/import-ui.js", "pivotkit-core/src/import.js", "pivotkit-core/src/import-table.js", "pivotkit-core/src/import-csv.js", "pivotkit-core/src/import-json.js"]) {
         assert.ok(inputsOf(groups.import).some((i) => i.includes(name)), `${name} is not in the import group`);
         for (const other of ["initial", "menus"]) {
@@ -278,8 +276,6 @@ test("loading data (allow-import) loads on first use: the import UI, its texts a
 });
 
 test("a report with server-url loads the server's code on first use: the rows' state, the request and the network code are no part of the first load", () => {
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
-    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
     // use-server-rows.js, server-request.js and server-rows.js, by words only they hold
     for (const words of ["reading the server's rows failed", "server.getToken must be a function", "/api/v1/sources/records"]) {
         assert.ok(text(groups.server).includes(words), `"${words}" is not in the server group`);
@@ -294,13 +290,13 @@ test("a report with server-url loads the server's code on first use: the rows' s
 test("the import worker is one file next to dist/, without imports, where the element's code looks for it", async () => {
     const { workerOptions } = await import("../build.js");
     const worker = await esbuild.build({ ...workerOptions, write: false, metafile: true, logLevel: "silent" });
-    assert.deepEqual(worker.outputFiles.map((f) => f.path.slice(f.path.indexOf("/dist/") + 1)), ["dist/import-worker.js"]);
+    assert.deepEqual(worker.outputFiles.map((f) => f.path), [join(options.absWorkingDir, "dist/import-worker.js")]);
     assert.deepEqual(Object.values(worker.metafile.outputs)[0].imports, [], "the worker imports a module");
     assert.ok(Object.keys(worker.metafile.inputs).some((i) => i.includes("pivotkit-core/src/import-csv.js")));
     // the element's code asks for "../import-worker.js" from its module: that module is in dist/chunks/
     const holder = built.outputFiles.filter((f) => f.text.includes('"../import-worker.js"'));
     assert.equal(holder.length, 1);
-    assert.match(holder[0].path, /\/dist\/chunks\/[^/]+\.js$/);
+    assert.match(holder[0].path, /[\\/]dist[\\/]chunks[\\/][^\\/]+\.js$/);
 });
 
 test("the bundled React is 18.3.1, the one of the package's devDependencies", async () => {
@@ -349,8 +345,6 @@ test("every file dist/index.js imports for its effects is listed in sideEffects"
 });
 
 test("the German first-load texts and the tips' table are no part of the first load: each is a group of its own", () => {
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
-    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
     // "Pivot-Bericht" is the report's name in German, "Pivot report" in English
     assert.ok(text(groups.lang).includes("Pivot-Bericht"), "the German texts' chunk lacks them");
     for (const other of ["initial", "menus", "texts", "tips"]) {
@@ -368,8 +362,6 @@ test("the German first-load texts and the tips' table are no part of the first l
 
 test("the rules only a group matches load with it, in their place: first load and the groups together are the whole stylesheet", async () => {
     const { joinStyles } = await import("../src/css-split.js");
-    const groups = Object.fromEntries(loadGroups(built.metafile).map((g) => [g.group, g.files]));
-    const text = (files) => files.map((f) => built.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "").join("");
     const runs = await shadowStyleRuns();
     const firstOnly = joinStyles(runs.first, runs.slots, {});
     // a rule of the Filter level (.pk-summary-card) waits for the menus, the toolbar's buttons (.pk-btn) do not

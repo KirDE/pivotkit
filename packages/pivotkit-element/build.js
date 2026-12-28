@@ -59,6 +59,15 @@ function reactCode() {
 /** @type {ReturnType<typeof reactCode> | undefined} */
 let reactParts;
 
+/** esbuild uses slashes in the metafile and native paths in outputFiles. */
+export function outputText(files, name) {
+    const file = files.find((f) => f.path.replaceAll("\\", "/").endsWith(`/${name}`));
+    if (!file) {
+        throw new Error(`pivotkit-element build: no output for ${name}`);
+    }
+    return file.text;
+}
+
 /** reactCode's build, once per process. */
 async function reactBuild() {
     const react = await esbuild.build({ ...reactOptions, write: false, metafile: true, logLevel: "silent" });
@@ -82,7 +91,7 @@ async function reactBuild() {
         return seen;
     };
     const before = closure([/dist[\\/]index\.js$/, /dist[\\/]deferred-late\.js$/]);
-    const text = (f) => react.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "";
+    const text = (f) => outputText(react.outputFiles, f);
     /** @type {Record<string, { code: string, after?: string }>} */
     const groups = {};
     const inGroups = new Set();
