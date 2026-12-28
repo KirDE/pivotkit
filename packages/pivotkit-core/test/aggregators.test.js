@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computePivot, encode, findNode } from "../src/index.js";
+import { CATALOG, computePivot, encode, findNode } from "../src/index.js";
 import { SALES } from "./fixtures.js";
 
 const data = encode(SALES);
@@ -51,6 +51,19 @@ test("first and last follow the natural order of the values (PivotTable.js)", ()
     assert.equal(grand({ field: "Rep", agg: "last" }).total, "Eve");
     assert.equal(grand({ field: "Units", agg: "first" }).total, 1);
     assert.equal(grand({ field: "Units", agg: "last" }).total, 7);
+});
+
+test("only first, last and listUnique need the sort order of a measure's field", () => {
+    const d = encode([{ t: "Item 10", v: 2 }, { t: "Item 2", v: 1 }]);
+    const ordered = ["first", "last", "listUnique"];
+    const others = CATALOG.aggregators.filter((agg) => !ordered.includes(agg));
+    // With no axes or derived fields the cache holds only the sort orders the measures use.
+    const values = others.map((agg) => ({ field: "v", agg }));
+    computePivot(d, { values: [...values, { field: "t", agg: "count" }, { field: "t", agg: "countUnique" }] }, { strict: true });
+    assert.equal(d.cache.size, 0);
+    const r = computePivot(d, { values: ordered.map((agg) => ({ field: "t", agg })) });
+    assert.deepEqual(ordered.map((_, i) => r.value(r.rowRoot, r.colRoot, i)), ["Item 2", "Item 10", "Item 2, Item 10"]);
+    assert.equal(d.cache.size, 1, "all three share the field's sort order");
 });
 
 test("cells with rows but no numbers: sum 0, the others blank", () => {

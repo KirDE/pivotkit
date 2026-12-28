@@ -59,6 +59,15 @@ function reactCode() {
 /** @type {ReturnType<typeof reactCode> | undefined} */
 let reactParts;
 
+/** esbuild uses slashes in the metafile and native paths in outputFiles. */
+export function outputText(files, name) {
+    const file = files.find((f) => f.path.replaceAll("\\", "/").endsWith(`/${name}`));
+    if (!file) {
+        throw new Error(`pivotkit-element build: no output for ${name}`);
+    }
+    return file.text;
+}
+
 /** reactCode's build, once per process. */
 async function reactBuild() {
     const react = await esbuild.build({ ...reactOptions, write: false, metafile: true, logLevel: "silent" });
@@ -82,7 +91,7 @@ async function reactBuild() {
         return seen;
     };
     const before = closure([/dist[\\/]index\.js$/, /dist[\\/]deferred-late\.js$/]);
-    const text = (f) => react.outputFiles.find((o) => o.path.endsWith(f))?.text ?? "";
+    const text = (f) => outputText(react.outputFiles, f);
     /** @type {Record<string, { code: string, after?: string }>} */
     const groups = {};
     const inGroups = new Set();
@@ -151,8 +160,14 @@ const shadowStyles = {
  * `export *` outside PART_CORE.
  * - chart.js (toEChartsOption): the chart loads the option from pivotkit-core/chart instead
  *   (pivotkit-react's echarts.js, pivotkit-report's svg.js), so the option's code goes to the chart group.
+ * - link-fragment-write.js (withLinkFragment): Copy link takes it from pivotkit-core/link with the
+ *   encoder. Only reading a fragment (link-fragment.js) belongs in the first load.
+ * - file-name.js (withoutOwnExtension): the menus and the HTML report name files for export.
  * - describe.js (describeView and the rest) and describe-labels.js (its English and German words):
  *   only pivotkit-report uses them.
+ * - report-labels.js (REPORT_LABELS, reportLabels): the German texts, which only a German report and the
+ *   HTML report need; the first load has the English ones (labels.js).
+ * - suggest.js (viewFromLayout and the rest): the page does not use it, and it reads the German texts.
  * - chart-theme.js (chartThemeFrom), chart-line-rules.js (referenceLineRules), defaults.js (COLOR_SCALES,
  *   DEFAULT_THEME) and view-file-write.js (toViewFile and the rest): only a drawn chart, the menus, an
  *   export and the HTML report read them.
@@ -164,8 +179,12 @@ const shadowStyles = {
  * would not: none exists, keep it so.
  */
 const BARREL_OFF = Object.freeze({
+    names: 'export { withoutOwnExtension } from "./file-name.js";\n',
     chart: 'export { toEChartsOption } from "./chart.js";\n',
+    link: 'export { withLinkFragment } from "./link-fragment-write.js";\n',
     report: 'export { describeSource, describeView, DESCRIBE_LIMITS } from "./describe.js";\nexport { DESCRIBE_LABELS, describeLabels } from "./describe-labels.js";\n',
+    texts: 'export { REPORT_LABELS, reportLabels } from "./report-labels.js";\n',
+    suggest: 'export { suggestLayout, viewFromLayout, SUGGEST_LIMITS, LAYOUT_LIMITS } from "./suggest.js";\n',
     late: 'export { chartThemeFrom } from "./chart-theme.js";\n',
     lines: 'export { referenceLineRules } from "./chart-line-rules.js";\n',
     defaults: 'export { COLOR_SCALES, DEFAULT_THEME } from "./defaults.js";\n',
@@ -176,7 +195,7 @@ const CORE_SRC = join(here, "..", "pivotkit-core", "src");
 const PART_CORE = "pivotkit-element:part-core/";
 /** The lines of BARREL_OFF a part loaded on demand can get back, by key, each with its names to find in a file's code. */
 const PART_LINES = Object.entries(BARREL_OFF)
-    .filter(([key]) => key !== "chart")
+    .filter(([key]) => key !== "chart" && key !== "link")
     .map(([key, lines]) => ({ key, names: new RegExp(`\\b(?:${[...lines.matchAll(/\{([^}]*)\}/g)].flatMap((m) => m[1].split(",").map((n) => n.trim())).join("|")})\\b`) }));
 const barrelOff = {
     name: "barrel-off",
@@ -300,7 +319,7 @@ async function licenses(metafile) {
  *   can make the first load larger.
  * `--size` fails above it.
  */
-export const SIZE_BUDGET_KIB = { initial: 174.4, chart: 265.0, export: 14.9, link: 7.5, menus: 67.1, texts: 9.6, unused: 6.5, import: 27.1, report: 32.4, template: 3.2, lang: 6.4, tips: 1.8, server: 8.5, help: 20.6, drag: 33.1 };
+export const SIZE_BUDGET_KIB = { initial: 174.4, chart: 265.0, export: 15.1, link: 7.5, menus: 67.8, texts: 9.8, unused: 6.5, import: 27.3, report: 33.5, template: 3.2, lang: 7.2, tips: 1.8, server: 8.5, help: 20.7, drag: 33.1 };
 
 /**
  * The load group of each chunk a page loads on demand, by its file name (esbuild's `[name]-[hash]`),
