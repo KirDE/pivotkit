@@ -245,9 +245,9 @@ has, or use a variable font.
 
 ### Spacing { #spacing }
 
-The padding, gaps, margins and offsets of the report are steps of one scale. A step's number is its
-default in px, halved: `--pk-space-4` is 8 px. A length between two steps is a multiple of one, such
-as 3 px, `calc(var(--pk-space-1) * 1.5)`.
+The report's CSS uses one scale for padding, gaps, margins and offsets. A step's number is half its
+default in px. For example, `--pk-space-4` is 8 px. A length between two steps is a multiple of one,
+such as `calc(var(--pk-space-1) * 1.5)` for 3 px.
 
 | Token | Default |
 | --- | --- |
@@ -292,7 +292,7 @@ with the text of the part that uses it.
 | `--pk-min-h` | The report's least height until it is measured | `320px` |
 | `--pk-result-least`<br>`--pk-result-least-narrow` | The result's least height; on a narrow report. The report grows to keep it, or folds its zones. In px | `240px`<br>`280px` |
 | `--pk-panel-w-medium`<br>`--pk-drawer-w` | The field list's width in the medium layout, at most; on a narrow report, where it opens as a drawer (at most 88 % of the report) | `284px`<br>`320px` |
-| `--pk-menu-min-w`<br>`--pk-menu-max-w` | A menu's least width; the greatest width of a menu without a width of its own (below). Every menu stays `--pk-space-8` narrower than the window | `220px`<br>`380px` |
+| `--pk-menu-min-w`<br>`--pk-menu-max-w` | A menu's minimum and maximum widths. Some menus have their own widths (below) | `220px`<br>`380px` |
 | `--pk-chip-menu-w`<br>`--pk-filter-menu-w`<br>`--pk-chart-menu-w` | The menu of a field's chip; the filter; Chart settings | `420px`<br>`340px`<br>`340px` |
 | `--pk-picker-w`<br>`--pk-info-w` | A date picker; the explanation of a setting (its "i") | `280px`<br>`320px` |
 | `--pk-help-w`<br>`--pk-guide-card-w` | The help "How do I…?"; the card of "Show me" | `380px`<br>`320px` |
@@ -300,13 +300,22 @@ with the text of the part that uses it.
 | `--pk-split-w`<br>`--pk-split-w-touch` | The divider between the table and the chart side by side; on a touch screen. Its line stays 1 px wide in its middle | `9px`<br>`24px` |
 | `--pk-server-mark`<br>`--pk-server-mark-sm`<br>`--pk-spinner` | A live report's states: the mark beside a message; in a banner; the loading spinner | `56px`<br>`32px`<br>`18px` |
 
+CSS also limits the width of popovers and the "Show me" card to `calc(100vw - var(--pk-space-8))`,
+16 px less than the window width by default. Bottom sheets span the window.
+
 These sizes are fixed:
 
 - 1 px lines (borders, rules, the grid) and the 1 px box of a text only screen readers read.
 - Lengths in `em`, `%` or the window's units. They follow the text or the box, not the theme.
 - The widths at which the layout changes (640 px and 400 px of the report's main area): a container query cannot read a token.
+- When placing a popover or the "Show me" card, the report allows 8 px at each edge of the window,
+  even if you change `--pk-space-8`. A popover normally opens 6 px from its anchor. When its content
+  changes and the anchor stays put, it keeps its side if there is room for 240 px or its full height,
+  whichever is less.
+- The "Show me" card leaves 12 px for its arrow beside a control, group or menu. The arrow's centre
+  stays at least 16 px from a corner. The guide leaves 6 px clear around the parts it keeps undimmed.
 - The empty report's drawing, and the line and grip of the divider between the table and the chart.
-- The HTML report's own spacing, and the size of the chart it draws.
+- The HTML report's 12 mm page margin in print and the size of the chart it draws.
 - The chart's layout on its canvas: the legend's column of 160 px on the right, and the width of
   480 px below which the legend moves under the chart; the room of a legend above or below (at least
   24 or 32 px) and below the title (16 px); the width of a heatmap's slanted column names (120 px)
