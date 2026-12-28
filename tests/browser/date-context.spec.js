@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { test, expect, openZones, weatherLongName as cyclic } from "./fixtures.js";
+import { test, expect, openZones, reviewShot, weatherLongName as cyclic } from "./fixtures.js";
 
 for (const lang of ["en", "de"]) {
     test(`weather date context and Group level (${lang}) #109`, async ({ page }) => {
@@ -115,7 +115,7 @@ for (const theme of ["light", "dark"]) {
             await page.locator('[data-zone="cols"] [data-testid^="chip-menu-"]').click();
             await page.getByTestId("topic-group").click();
             await expect(page.locator(".pk-chip-menu")).toContainText("3 years together");
-            await page.screenshot({path:info.outputPath(`group-${theme}-${width}.png`),fullPage:true});
+            await reviewShot(page, `group-${theme}-${width}.png`, { fullPage: true });
         });
     }
 }
