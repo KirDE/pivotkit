@@ -489,6 +489,8 @@ test("503 BUSY with Retry-After for a second request of the same person", async 
         const again = await rows(server, await person({ sub: "ana" }), { source: "sales" });
         assert.equal(again.status, 503, again.text);
         assert.ok(Number(again.headers.get("retry-after")) >= 1);
+        const refused = server.log.find((l) => l.event === "refused" && l.reason === "busy");
+        assert.deepEqual([refused.limit, refused.max], ["rest.records.concurrency", 4]);
         assert.equal((await rows(server, await person({ sub: "ben" }), { source: "sales" })).status, 200, "another person has a slot");
         slow.open();
         assert.equal((await first).status, 200);
@@ -957,6 +959,8 @@ test("two people with different rights never get each other's rows", async () =>
     try {
         const ana = await person({ sub: "ana", profile: "staff" });
         const ben = await person({ sub: "ben", profile: "narrow" });
+        // The random request id can contain either person's name (#1545).
+        const textWithoutId = (body) => JSON.stringify({ ...body, requestId: undefined });
         for (let round = 0; round < 3; round++) {
             const [a, b] = await Promise.all([rows(server, ana, { source: "own" }), rows(server, ben, { source: "own" })]);
             assert.equal(a.status, 200, a.text);
@@ -965,8 +969,8 @@ test("two people with different rights never get each other's rows", async () =>
             assert.deepEqual(b.data.columns, ["Region"]);
             assert.deepEqual(a.data.data[0], ["ana-region-0", "ana-region-1", "ana-region-2"]);
             assert.deepEqual(b.data.data[0], ["ben-region-0", "ben-region-1", "ben-region-2"]);
-            assert.doesNotMatch(a.text, /ben|secret/);
-            assert.doesNotMatch(b.text, /ana|secret/);
+            assert.doesNotMatch(textWithoutId(a.data), /ben|secret/);
+            assert.doesNotMatch(textWithoutId(b.data), /ana|secret/);
         }
     } finally {
         await server.close();

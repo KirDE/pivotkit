@@ -31,7 +31,7 @@ export const chartHeight = (page) => ((page.viewportSize()?.width ?? 1280) < 640
  * Mounts a PivotReport at the top of the host page (pages/host.html), in a section of its own with
  * the id `id`; mount again with the same id to replace it. The report before is gone first, so
  * nothing reads its chart. The page keeps what the report reports: its views in window.__views, with
- * `cellClicks` its onCellClick calls in window.__cellClicks ({ row, col, count }), with `exports` its
+ * `cellClicks` its onCellClick calls in window.__cellClicks ({ row, col, count, value }), with `exports` its
  * onExport calls in window.__exports ({ kind, fileName, type }). window.__rerender(changes) renders
  * the same report again in place with some props changed (`theme`). `legacy` mounts it with React 18's
  * legacy `ReactDOM.render`, as PowerShell Universal does (React 19 has none), on the first mount of `id`.
@@ -66,7 +66,7 @@ export async function mountReport(page, { id, rows, view, theme = "light", heigh
                 height,
                 defaultView: view,
                 onViewChange: (v) => window.__views.push(v),
-                ...(cellClicks ? { onCellClick: ({ row, col, count }) => window.__cellClicks.push({ row, col, count }) } : {}),
+                ...(cellClicks ? { onCellClick: ({ row, col, count, value }) => window.__cellClicks.push({ row, col, count, value }) } : {}),
                 ...(exports ? { onExport: (f) => void window.__exports.push({ kind: f.kind, fileName: f.fileName, type: f.blob.type }) } : {}),
                 ...props
             };

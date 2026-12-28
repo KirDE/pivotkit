@@ -234,6 +234,20 @@ test("formula injection: a cell that would run as a formula is written safe in c
     }
 });
 
+test("a workbook whose text was cut to Excel's limit says so in the answer's findings (#1563)", async () => {
+    const dir = workspace();
+    const context = await contextOf({ output: { dir: join(dir, "out") } });
+    const data = { columns: ["Order"], rows: Array.from({ length: 400 }, (_, i) => [`${"ORD-".repeat(25)}${i}`]), rowCount: 400 };
+    const view = { values: [{ field: "Order", agg: "listUnique" }] };
+    try {
+        const codes = async (format) => (await present(context, "render_view", { source: "inline:", data, view, format }, LOCAL)).result.findings.map((f) => f.code);
+        assert.deepEqual(await codes("xlsx"), ["cellsCut"]);
+        assert.deepEqual(await codes("csv"), []);
+    } finally {
+        await context.close();
+    }
+});
+
 test("config: data only in the server's policy and its profiles; rest.data.maxBytes up to 64 MiB", () => {
     assert.throws(() => validateOptions({ sources: { s: { file: "a.csv", policy: { data: true } } } }), /sources\.s\.policy\.data: whether a caller may send data is set in policy\.data or a profile/);
     assert.throws(() => validateOptions({ files: { policy: { data: true } } }), /files\.policy\.data/);
@@ -380,6 +394,8 @@ test("REST: a larger body only for a signed-in caller that may send data; a larg
         assert.ok(tooLarge instanceof Error || tooLarge.status === 413, String(tooLarge.status ?? tooLarge));
         // whichever the client saw, the server refused it as too large
         assert.ok(server.log.some((l) => l.event === "refused" && l.status === 413), JSON.stringify(server.log.slice(-3)));
+        // the setting for the caller that may send data and for more than anyone may send; no setting for anyone else
+        assert.deepEqual(server.log.filter((l) => l.event === "refused").map((l) => [l.limit, l.max]), [["body", BODY_BYTES], ["rest.data.maxBytes", 4 * 1_048_576], ["rest.data.maxBytes", 4 * 1_048_576]]);
     } finally {
         await server.close();
     }
@@ -497,7 +513,7 @@ test("every operation that takes a source works over inline data: a draft, a lay
     }
 });
 
-test("an operator's lower limits.columns holds for a table sent with a request, on MCP and REST, also without rows", async () => {
+test("a table sent with a request respects the import limits, including limits.columns without rows, and the request line names the setting", async () => {
     const narrow = { columns: ["a", "b", "c"], rows: [], rowCount: 0 };
     const context = await contextOf({ limits: { columns: 2 } });
     try {
@@ -507,10 +523,14 @@ test("an operator's lower limits.columns holds for a table sent with a request, 
     } finally {
         await context.close();
     }
-    const server = await restServer(restOptions(workspace(), { limits: { columns: 2 } }), restEnv);
+    const server = await restServer(restOptions(workspace(), { limits: { columns: 2, rows: 4, importCells: 6 } }), restEnv);
     try {
-        const answer = await call(`${server.api}/sources/describe`, { token: TOKEN, body: { source: "inline:", data: narrow } });
-        assert.equal(answer.data.code, "LIMIT_EXCEEDED", JSON.stringify(answer.data));
+        for (const [data, limit] of [[narrow, "limits.columns"], [tableOf(5, 2), "limits.rows"], [tableOf(4, 2), "limits.importCells"]]) {
+            const answer = await call(`${server.api}/sources/describe`, { token: TOKEN, body: { source: "inline:", data } });
+            assert.equal(answer.data.code, "LIMIT_EXCEEDED", JSON.stringify(answer.data));
+            assert.equal(server.log.find((l) => l.event === "request" && l.requestId === answer.data.requestId)?.limit, limit);
+            assert.equal(answer.data.limit, undefined);
+        }
         assert.equal((await call(`${server.api}/sources/describe`, { token: TOKEN, body: { source: "inline:", data: tableOf(3, 2) } })).data.rows, 3);
     } finally {
         await server.close();
@@ -541,6 +561,7 @@ test("REST multipart on the other routes; hostile files: garbage, a sheet that i
         const large = await multipart(`${server.api}/sources/describe`, TOKEN, [["data", [new Blob([`Region\n${"North\n".repeat(5000)}`]), "a.csv"]]]);
         assert.equal(large.status, 413);
         assert.equal(large.data.code, "LIMIT_EXCEEDED");
+        assert.equal(server.log.find((l) => l.event === "request" && l.requestId === large.data.requestId)?.limit, "limits.fileBytes");
         // multipart on a route without a source is not taken
         const guide = await multipart(`${server.api}/sources`, TOKEN, [["data", [new Blob([csv]), "a.csv"]]]);
         assert.equal(guide.status, 405);
