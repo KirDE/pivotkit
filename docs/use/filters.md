@@ -20,8 +20,8 @@ Open a field's menu and choose **Filter**. Where the field sits decides what the
 A field keeps its filter when you move it between Rows, Columns and Filters. Moved to Values, or
 taken out of the report, it leaves its filter behind.
 
-![The menu of Released in Filters: the Filter row says last 12 months with its months, then Group, Move to and Remove field](../assets/screenshots/filter-zone-light.png#only-light)
-![The menu of Released in Filters: the Filter row says last 12 months with its months, then Group, Move to and Remove field](../assets/screenshots/filter-zone-dark.png#only-dark)
+![The menu of Released in Filters: the Filter row says last 12 months with its months, then Group, Move to and Remove field](../assets/screenshots/filter-zone-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The menu of Released in Filters: the Filter row says last 12 months with its months, then Group, Move to and Remove field](../assets/screenshots/filter-zone-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "Add to Filters, and dates in Filters"
     The field list's **Add to Filters** opens the filter first: **Apply** places the field with it,
@@ -31,14 +31,14 @@ taken out of the report, it leaves its filter behind.
     changes the unit, for example to **Year**, to filter whole years. The new grouping starts with every
     item; Undo brings the earlier filter back.
 
-    ![The filter of Product opened from Add to Filters in the field list: its values with row counts, a search, Select all and Select none, a condition on the names, Cancel and Apply](../assets/screenshots/add-to-filters-light.png#only-light)
-    ![The filter of Product opened from Add to Filters in the field list: its values with row counts, a search, Select all and Select none, a condition on the names, Cancel and Apply](../assets/screenshots/add-to-filters-dark.png#only-dark)
+    ![The filter of Product opened from Add to Filters in the field list: its values with row counts, a search, Select all and Select none, a condition on the names, Cancel and Apply](../assets/screenshots/add-to-filters-light.png#only-light){ loading="lazy" width="1440" height="900" }
+    ![The filter of Product opened from Add to Filters in the field list: its values with row counts, a search, Select all and Select none, a condition on the names, Cancel and Apply](../assets/screenshots/add-to-filters-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 The Filter level of the menu has three parts. They work together: an item stays when it is ticked
 and meets every rule.
 
-![The Filter level of the Region field: the summary card, the values with row counts under Pick items, a search, select all or none, and the folded Rules](../assets/screenshots/filter-light.png#only-light)
-![The Filter level of the Region field: the summary card, the values with row counts under Pick items, a search, select all or none, and the folded Rules](../assets/screenshots/filter-dark.png#only-dark)
+![The Filter level of the Region field: the summary card, the values with row counts under Pick items, a search, select all or none, and the folded Rules](../assets/screenshots/filter-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Filter level of the Region field: the summary card, the values with row counts under Pick items, a search, select all or none, and the folded Rules](../assets/screenshots/filter-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 At the top, a summary says what the table shows of the field and why not the rest, such as
 "3 of 12 months shown, 9 left out by your picks". Its small line counts the rows, as the line under the result does
@@ -48,8 +48,8 @@ short: at most 3 items and at most 20 characters, such as "Year: 2025" or "Regio
 Else it counts them: "Country: 4 of 15". One that keeps every item says so: "Year: all". A screen
 reader hears that it filters too: "Year: 2025, filtered".
 
-![A filtered field's menu: the Filter row says 1 of 5 with its dot](../assets/screenshots/filter-state-light.png#only-light)
-![A filtered field's menu: the Filter row says 1 of 5 with its dot](../assets/screenshots/filter-state-dark.png#only-dark)
+![A filtered field's menu: the Filter row says 1 of 5 with its dot](../assets/screenshots/filter-state-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![A filtered field's menu: the Filter row says 1 of 5 with its dot](../assets/screenshots/filter-state-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Tick the values to keep { #filter-by-values }
 
@@ -93,11 +93,11 @@ counts from today's date instead of whole months: Aug 12 to Nov 12.
     Each choice shows the dates it keeps and its rows ("2022–2026 · 2,190 rows"), and names the dates
     without data: "last 2 years (2025; 2026 has no data)".
 
-![More choices of EOL date by month on the end-of-life data, open with Next 2 years set: Next and Before the last with their counts and units, Rolling, and Counted back from](../assets/screenshots/filter-more-light.png#only-light)
-![More choices of EOL date by month on the end-of-life data, open with Next 2 years set: Next and Before the last with their counts and units, Rolling, and Counted back from](../assets/screenshots/filter-more-dark.png#only-dark)
+![More choices of EOL date by month on the end-of-life data, open with Next 2 years set: Next and Before the last with their counts and units, Rolling, and Counted back from](../assets/screenshots/filter-more-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![More choices of EOL date by month on the end-of-life data, open with Next 2 years set: Next and Before the last with their counts and units, Rolling, and Counted back from](../assets/screenshots/filter-more-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
-![The Filter level of Date by month on the weather data: the summary, the quick choices with the data's share of each and their rows, This year not offered, and Counted back from today or the latest record](../assets/screenshots/filter-dates-light.png#only-light)
-![The Filter level of Date by month on the weather data: the summary, the quick choices with the data's share of each and their rows, This year not offered, and Counted back from today or the latest record](../assets/screenshots/filter-dates-dark.png#only-dark)
+![The Filter level of Date by month on the weather data: the summary, the quick choices with the data's share of each and their rows, This year not offered, and Counted back from today or the latest record](../assets/screenshots/filter-dates-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Filter level of Date by month on the weather data: the summary, the quick choices with the data's share of each and their rows, This year not offered, and Counted back from today or the latest record](../assets/screenshots/filter-dates-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ### Years combined { #years-combined }
 
@@ -106,8 +106,8 @@ range. **Years combined** shows one switch per year instead. Switch 2023 off, an
 2024 and 2025. It shows for two to twelve years in the data; the last year that is on stays on. A rule
 of your own on the grouping ("is from Jun") stays when you switch a year.
 
-![The Filter level of Date by month of year on the weather data: Years combined with 2024 and 2025 ticked and 2023 not, the summary saying 2024–2025 combined, Pick items folded with all 12 picked, and the rule the quick choice made](../assets/screenshots/filter-cyclic-light.png#only-light)
-![The Filter level of Date by month of year on the weather data: Years combined with 2024 and 2025 ticked and 2023 not, the summary saying 2024–2025 combined, Pick items folded with all 12 picked, and the rule the quick choice made](../assets/screenshots/filter-cyclic-dark.png#only-dark)
+![The Filter level of Date by month of year on the weather data: Years combined with 2024 and 2025 ticked and 2023 not, the summary saying 2024–2025 combined, Pick items folded with all 12 picked, and the rule the quick choice made](../assets/screenshots/filter-cyclic-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Filter level of Date by month of year on the weather data: Years combined with 2024 and 2025 ticked and 2023 not, the summary saying 2024–2025 combined, Pick items folded with all 12 picked, and the rule the quick choice made](../assets/screenshots/filter-cyclic-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ## Add rules { #value-filter }
 
@@ -129,11 +129,11 @@ Your browser cannot play this video. The caption below says what it shows.
 | **Filter by total** | "Region items whose Sum of Revenue is greater than 2,000,000" | every field |
 | **Filter by name** | "The name does not begin with Service" | text, and numbers as the table writes them |
 
-![The Filter level of Region scrolled to its rules: Sum of Revenue is greater than 2,000,000](../assets/screenshots/value-filter-light.png#only-light)
-![The Filter level of Region scrolled to its rules: Sum of Revenue is greater than 2,000,000](../assets/screenshots/value-filter-dark.png#only-dark)
+![The Filter level of Region scrolled to its rules: Sum of Revenue is greater than 2,000,000](../assets/screenshots/value-filter-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Filter level of Region scrolled to its rules: Sum of Revenue is greater than 2,000,000](../assets/screenshots/value-filter-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
-![The Filter level of Date by month of year with a rule on the total: Average of Mean °C is greater than 25, its explanation open, its line saying it keeps 0 of 12 months with the lowest and the highest total, and the red summary](../assets/screenshots/filter-rules-light.png#only-light)
-![The Filter level of Date by month of year with a rule on the total: Average of Mean °C is greater than 25, its explanation open, its line saying it keeps 0 of 12 months with the lowest and the highest total, and the red summary](../assets/screenshots/filter-rules-dark.png#only-dark)
+![The Filter level of Date by month of year with a rule on the total: Average of Mean °C is greater than 25, its explanation open, its line saying it keeps 0 of 12 months with the lowest and the highest total, and the red summary](../assets/screenshots/filter-rules-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Filter level of Date by month of year with a rule on the total: Average of Mean °C is greater than 25, its explanation open, its line saying it keeps 0 of 12 months with the lowest and the highest total, and the red summary](../assets/screenshots/filter-rules-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 ??? info "Good to know"
     - **A date compares its day.** "is before Mar 1, 2022" keeps every row of 28 February, whatever its
@@ -162,8 +162,8 @@ meet it, and "(blank)" meets none, so such rules leave it out. Tick **Also keep 
 value** under the rules to keep it. A rule on the total compares the blank item's total like any
 other.
 
-![The rules of Country on the Nobel data: the name does not begin with united, and Also keep items without a value ticked with its 7 rows](../assets/screenshots/filter-blanks-light.png#only-light)
-![The rules of Country on the Nobel data: the name does not begin with united, and Also keep items without a value ticked with its 7 rows](../assets/screenshots/filter-blanks-dark.png#only-dark)
+![The rules of Country on the Nobel data: the name does not begin with united, and Also keep items without a value ticked with its 7 rows](../assets/screenshots/filter-blanks-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The rules of Country on the Nobel data: the name does not begin with united, and Also keep items without a value ticked with its 7 rows](../assets/screenshots/filter-blanks-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 To show only the items without a value, choose **Select none** under Pick items and tick "(blank)".
 
@@ -187,8 +187,8 @@ Top N on Rows or Columns also sorts the items it keeps by that value, largest fi
 
 The sort is an ordinary sort of the field: change it in [Sorting](#sorting).
 
-![The Top items level of Country: Off, Top 3 (checked, the template's), Top 5, Top 10 and Top N…, by Sum of Population, Also show items with the same value as the last one, and the items shown](../assets/screenshots/top-items-light.png#only-light)
-![The Top items level of Country: Off, Top 3 (checked, the template's), Top 5, Top 10 and Top N…, by Sum of Population, Also show items with the same value as the last one, and the items shown](../assets/screenshots/top-items-dark.png#only-dark)
+![The Top items level of Country: Off, Top 3 (checked, the template's), Top 5, Top 10 and Top N…, by Sum of Population, Also show items with the same value as the last one, and the items shown](../assets/screenshots/top-items-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Top items level of Country: Off, Top 3 (checked, the template's), Top 5, Top 10 and Top N…, by Sum of Population, Also show items with the same value as the last one, and the items shown](../assets/screenshots/top-items-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 With a field above it on Rows, a top N keeps N items per group, and the group totals count only
 those items.

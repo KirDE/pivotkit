@@ -46,20 +46,20 @@ An Excel file with the weather of 14 cities is dropped onto the report and loade
 <div class="grid" markdown>
 
 <figure markdown>
-![The pivot report: average temperature of 14 cities by month as a colour scale](assets/screenshots/report-light.png#only-light)
-![The pivot report in the dark theme: average temperature of 14 cities by month as a colour scale](assets/screenshots/report-dark.png#only-dark)
+![The pivot report: average temperature of 14 cities by month as a colour scale](assets/screenshots/report-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The pivot report in the dark theme: average temperature of 14 cities by month as a colour scale](assets/screenshots/report-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 <figcaption>The report: fields in Rows, Columns and Values, a colour scale.</figcaption>
 </figure>
 
 <figure markdown>
-![The preview of a loaded CSV file: its first rows with a type under each column name, notes on what was read, Cancel and Load data](assets/screenshots/import-preview-light.png#only-light)
-![The preview of a loaded CSV file in the dark theme: its first rows with a type under each column name, notes on what was read, Cancel and Load data](assets/screenshots/import-preview-dark.png#only-dark)
+![The preview of a loaded CSV file: its first rows with a type under each column name, notes on what was read, Cancel and Load data](assets/screenshots/import-preview-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The preview of a loaded CSV file in the dark theme: its first rows with a type under each column name, notes on what was read, Cancel and Load data](assets/screenshots/import-preview-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 <figcaption>Your own file: a preview with a type per column before it replaces the data.</figcaption>
 </figure>
 
 <figure markdown>
-![The same report as a workbook in Microsoft Excel: cities down, months across, a blue to red colour scale, Grand Total in bold, numbers as numbers](assets/screenshots/xlsx-result-light.png#only-light)
-![The same report as a workbook in Microsoft Excel: cities down, months across, a blue to red colour scale, Grand Total in bold, numbers as numbers](assets/screenshots/xlsx-result-dark.png#only-dark)
+![The same report as a workbook in Microsoft Excel: cities down, months across, a blue to red colour scale, Grand Total in bold, numbers as numbers](assets/screenshots/xlsx-result-light.png#only-light){ loading="lazy" width="1296" height="480" }
+![The same report as a workbook in Microsoft Excel: cities down, months across, a blue to red colour scale, Grand Total in bold, numbers as numbers](assets/screenshots/xlsx-result-dark.png#only-dark){ loading="lazy" width="1296" height="480" }
 <figcaption>The same report as a workbook in Excel, colour scale included.</figcaption>
 </figure>
 
