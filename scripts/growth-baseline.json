@@ -235,7 +235,6 @@
         "packages/pivotkit-server/src/check/format.js exports WIDTH",
         "packages/pivotkit-server/src/check/format.js exports fileText",
         "packages/pivotkit-server/src/check/issuer.js exports ISSUER_MS",
-        "packages/pivotkit-server/src/context.js exports writable",
         "packages/pivotkit-server/src/data.js exports CACHE_BYTES",
         "packages/pivotkit-server/src/data.js exports checkedRead",
         "packages/pivotkit-server/src/data.js exports quotedBreakLine",
