@@ -393,19 +393,20 @@ function SectionHead({ entries, labels, locale, id, open, onFold, onSwap, canSwa
 
 /**
  * Focus the chip at this place, the last chip or the empty zone. After removal, check that the host
- * took out a chip and focus did not move elsewhere. WebKit focuses the zone on a mouse click.
+ * took out a chip and focus did not move elsewhere. Two values with the same field and aggregator
+ * can reuse a button, so the control that started the removal may still have the focus.
  * @param {HTMLElement | null} root
  * @param {string} name
  * @param {number} index
- * @param {number} [remaining]
+ * @param {{ count: number, from: Element | null }} [removal]
  */
-function focusChip(root, name, index, remaining) {
+function focusChip(root, name, index, removal) {
     const zone = root?.querySelector(`[data-zone="${name}"]`);
     const chips = zone?.querySelectorAll(".pk-chip-label");
     if (!chips) return;
-    if (remaining !== undefined) {
+    if (removal) {
         const active = activeIn(zone);
-        if (chips.length !== remaining || (active && active !== zone && active !== active.ownerDocument.body)) return;
+        if (chips.length !== removal.count || (active && active !== removal.from && active !== active.ownerDocument.body)) return;
     }
     const target = /** @type {HTMLElement} */ (chips[index] ?? chips[chips.length - 1] ?? zone);
     target.focus({ preventScroll: true });
@@ -452,9 +453,9 @@ export function Zones({ view, types, labels, commit, earlier, encoded, locale, o
     // the numbers of a field, for the range form of its menu
     const rangeOf = useCallback((field) => numberRange(encoded, field), [encoded]);
     const root = useRef(/** @type {HTMLDivElement | null} */ (null));
-    const focusAfter = useRef(/** @type {{ zone: string, index: number, count: number } | null} */ (null));
+    const focusAfter = useRef(/** @type {{ zone: string, index: number, count: number, from: Element | null } | null} */ (null));
     const onRemove = (zone, index, text) => {
-        focusAfter.current = { zone, index, count: entries[zone].length - 1 };
+        focusAfter.current = { zone, index, count: entries[zone].length - 1, from: activeIn(root.current) };
         if (!commit(removeAt(view, zone, index), { step: "removed", field: text, removed: true })) {
             focusAfter.current = null;
         }
@@ -463,7 +464,7 @@ export function Zones({ view, types, labels, commit, earlier, encoded, locale, o
     useIsoLayoutEffect(() => {
         const at = focusAfter.current;
         focusAfter.current = null;
-        if (at) focusChip(root.current, at.zone, at.index, at.count);
+        if (at) focusChip(root.current, at.zone, at.index, at);
     }, [view]);
     // a field placed by "+ Add": the zone, where it came from and the chips before, so the new chip is
     // found once the view has it (a step the report refused adds none)

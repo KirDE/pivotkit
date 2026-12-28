@@ -1,4 +1,5 @@
 // Keyboard, focus and screen reader behaviour (WCAG 2.2 AA): every test here fails without its fix.
+import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
 import { TEXTS, chipMenu, chips, drag, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
@@ -89,6 +90,18 @@ test.describe("keyboard and focus", () => {
         await page.evaluate(() => window.__echoNext((view) => ({ ...view, rows: ["Region", "Country"], cols: [] })));
         await expect.poll(() => chips(page, "cols")).toEqual([]);
         await expect(remove).toBeFocused();
+    });
+
+    test("focus leaves Remove even if the remaining value reuses the same button (#1552)", async ({ page }) => {
+        const sum = { field: "Revenue", agg: "sum" };
+        const view = { rows: ["Region"], values: [sum, { ...sum, showAs: "percentOfGrandTotal" }] };
+        await page.goto(`?data=sales&empty#pivot-playground=${encodeViewLink(view)}`);
+        const values = page.locator('[data-zone="values"] .pk-chip');
+        await expect(values).toHaveCount(2);
+        await values.first().locator(".pk-chip-x").focus();
+        await page.keyboard.press("Enter");
+        await expect(values).toHaveCount(1);
+        await expect(values.locator(".pk-chip-label")).toBeFocused();
     });
 
     test("on a slow machine, a chip removed right after a render keeps the focus in the zone (#1551)", async ({ page }) => {
