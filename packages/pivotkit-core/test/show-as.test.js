@@ -69,6 +69,33 @@ test("rank: ties share a rank, blanks are not ranked", () => {
     assert.deepEqual(["a", "b", "c"].map((k) => r.display(findNode(r, "rows", [k]), r.colRoot, 0)), [1, 1, 3]);
 });
 
+test("the grid ranks regions within each product and the subtotal columns against each other (#1579)", () => {
+    const units = { field: "Units", agg: "sum" };
+    const grid = toGrid(computePivot(data, {
+        cols: ["Product", "Region"],
+        values: [units, { ...units, showAs: "percentOfParentColumn" }, { ...units, showAs: { type: "rankDescending", axis: "cols" } }],
+        totals: { colSubtotals: true }
+    }));
+    // A program printing this grid reads the numbers in column order. Each group has three values.
+    const row = grid.rows[grid.headerRows];
+    const groups = [];
+    for (let i = grid.rowHeaderColumns; i < row.length; i += 3) {
+        const [sum, share, rank] = row.slice(i, i + 3);
+        groups.push([sum.colPath, sum.value, share.value, rank.value]);
+    }
+    assert.deepEqual(groups, [
+        [["A", "North"], 8, 8 / 25, 1],
+        [["A", "South"], 7, 7 / 25, 2],
+        [["A", "West"], 4, 4 / 25, 4],
+        [["A", null], 6, 6 / 25, 3],
+        [["A"], 25, 25 / 28, 1],
+        [["B", "North"], 2, 2 / 3, 1],
+        [["B", "South"], 1, 1 / 3, 2],
+        [["B"], 3, 3 / 28, 2],
+        [[], 28, 1, null]
+    ]);
+});
+
 test("the grid formats percent show-as as percent and keeps the raw aggregate apart", () => {
     const { r } = pivot("percentOfGrandTotal");
     const grid = toGrid(r, { locale: "en-US" });
