@@ -345,6 +345,25 @@ const PHONES = ["en", "de"].flatMap((lang) => [390, 393, 412, 430].map((width) =
 
 test.describe("a touch screen, where every button takes 44 px", () => {
     test.use({ hasTouch: true });
+    test("a German report in a padded host keeps one line and every touch target (#1084)", async ({ page }) => {
+        await openRow(page, "de", 390);
+        await page.locator(".pg").evaluate((host) => {
+            host.style.paddingInline = "24px";
+        });
+        for (const width of [390, 375, 360]) {
+            await page.setViewportSize({ width, height: 844 });
+            await twoFrames(page);
+            await expectOneLine(page);
+            expect(await tabIcons(page)).toBe(0);
+            const targets = await page.getByTestId("view-tabs-row").locator("button").evaluateAll((buttons) => buttons.map((button) => {
+                const { width, height } = button.getBoundingClientRect();
+                return Math.min(width, height);
+            }));
+            expect(targets).toHaveLength(5);
+            expect(Math.min(...targets)).toBeGreaterThanOrEqual(44);
+        }
+    });
+
     // the phones of #760 and smaller ones; in German at 360 and 375 px the tabs drop their icons, so
     // the buttons keep their place beside them (#943). Wherever there is room, the icons stay
     const SMALLER = [["en", 360, 2], ["de", 360, 0], ["de", 375, 0]];

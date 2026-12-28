@@ -5035,9 +5035,16 @@
 /* ---- touch screens: the small controls get a hit area a finger finds (44 px) ---- */
 
 @media (pointer: coarse) {
-    .pk-root :is(.pk-chip-x, .pk-info, .pk-field-menu, .pk-handle, .pk-tip-x, .pk-toast-x, .pk-issues-x, .pk-th-sort, .pk-zone-add) {
+    .pk-root :is(.pk-chip-x, .pk-info, .pk-field-menu, .pk-handle, .pk-tip-x, .pk-toast-x, .pk-issues-x, .pk-th-sort, .pk-zone-add, .pk-btn, .pk-icon-btn, .pk-tab, .pk-action, .pk-link) {
         min-width: var(--pk-target-touch);
         min-height: var(--pk-target-touch);
+    }
+
+    /* A phone in a padded host: the tabs take their icon gap as side padding too. */
+    @container pk-main (width < 320px) {
+        .pk-root[data-pk-size="narrow"] .pk-tab {
+            padding-inline: 0.35em;
+        }
     }
 
     /* a header's sort button: a finger's width for its text, plus its padding (.pk-th-sort, 1.1em),
@@ -5046,16 +5053,9 @@
         min-width: calc(var(--pk-target-touch) + 1.1em);
     }
 
-    /* every button and row a finger taps: the buttons, the tabs, the zones' heading, a chip, a
-       choice of segments, a search row, a menu's rows (in levels or not), the quiet text buttons, a
-       section's fold, a value's row in a filter and the help's All questions. A finger's size,
-       whatever text they hold (#72) */
-    .pk-root :is(.pk-btn, .pk-icon-btn, .pk-tab, .pk-section-fold, .pk-chip-label, .pk-segmented > button, .pk-search, .pk-option, .pk-level-back, .pk-action, .pk-link, .pk-fsection-toggle, .pk-value > label, .pk-help-all) {
+    /* A finger's height for rows, fields and the remaining buttons, whatever text they hold (#72). */
+    .pk-root :is(.pk-section-fold, .pk-chip-label, .pk-segmented > button, .pk-search, .pk-option, .pk-level-back, .pk-fsection-toggle, .pk-value > label, .pk-help-all) {
         min-height: var(--pk-target-touch);
-    }
-
-    .pk-root :is(.pk-btn, .pk-icon-btn, .pk-action, .pk-link) {
-        min-width: var(--pk-target-touch);
     }
 
     /* the fields of a form in a menu (a rule's comparison and value, a date, a count); a search
