@@ -3360,6 +3360,12 @@
     align-items: center;
 }
 
+/* Under its icon the value's name still loses 0.4em on each side to the fill (#1601).
+   Give it that room back up to the usual 30% cap, so a narrow card keeps the value in view (#1223). */
+.pk-table[data-pk-tight] thead tr:last-child th.pk-colHeader .pk-th-field {
+    --pk-th-extra: clamp(0px, 30cqi - 5.5em, 0.8em);
+}
+
 /* a filled name that sorts: its fill reaches on past its mark as far as the zone's icon stands from
    the fill's start (0.4em; the mark takes 0.9em after the text), drawn as the shadow above, so it
    takes no room: no column widens and the caps of fitLabels hold (#70). On a name as wide as its
