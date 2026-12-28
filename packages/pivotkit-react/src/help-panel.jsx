@@ -21,8 +21,11 @@ import { useMoreBelow } from "./levels.jsx";
 import { refLabel } from "./names.js";
 import { sourceOf } from "./view-ops.js";
 import { Shortcuts } from "./shortcuts.jsx";
-import { HELP_TEXTS, docsHref, helpLinkOf, onSite, helpList, helpMatch, helpNames, helpSections, helpText, helpTopicsOf, ownCardText, textLang } from "./help-topics.js";
+import { HELP_TEXTS, helpNames, helpText } from "./help-topics.js";
 import { hostElement, offered, offeredSteps, showPlan, shows } from "./help-show.js";
+import { helpTopicsOf, ownCardText, textLang } from "./help-own.js";
+import { helpList, helpMatch, helpSections } from "./help-search.js";
+import { docsHref, helpLinkOf, onSite } from "./help-links.js";
 
 /** The levels of the keyboard shortcuts and of All questions, beside the questions' (levelOf). */
 const SHORTCUTS = "shortcuts";
@@ -246,7 +249,7 @@ function Answer({ topic, labels, t, lang, report, close }) {
     const state = report.state();
     const plan = showPlan(topic.id, state);
     // a field's menu in the field list names the field, not its grouping ("Date", not "Date by month")
-    const names = { ...helpNames(labels, plan.field ? sourceOf(state.view, plan.field) : "…", plan.measure ? refLabel(state.view, plan.measure, labels) : "…", report.mod), ...(state.features.unchangedCsv ? {} : { csv: labels.exportCsv }) };
+    const names = helpNames(labels, plan.field ? sourceOf(state.view, plan.field) : "…", plan.measure ? refLabel(state.view, plan.measure, labels) : "…", report.mod);
     const href = docsHref(topic, report.docsUrl, __PIVOTKIT_DOCS__);
     // why there is nothing to show, or what Show me leaves out (a link the report does not offer)
     const said = plan.none ?? plan.note;

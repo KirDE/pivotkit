@@ -6,11 +6,11 @@
  * rules: margins, the details as large as the table, the header row on every page, rows not split, the
  * chart kept whole, landscape for a wide table and a smaller font (--pk-print-small) for a very wide
  * one. Of the chart drawn in both themes' colours, it shows the one of the page's theme, whatever
- * a template's own rules set on the chart (!important). Every font
- * size is a token (SIZE_TOKENS), so a host's sizes reach it.
+ * a template's own rules set on the chart (!important). The host can set the font sizes (SIZE_TOKENS)
+ * and the spacing on screen and on paper (SHAPE_TOKENS).
  */
 
-import { DARK_TOKENS, LIGHT_TOKENS, REPORT_FONT, SHAPE_TOKENS, SIZE_TOKENS, WEIGHT_TOKENS, declarations } from "./tokens.js";
+import { BASE_TOKENS, DARK_TOKENS, cleanTokens, declarations } from "./tokens.js";
 
 /**
  * How much of a colour scale's colour a cell takes over the surface, in % (as pivotkit-react's table):
@@ -33,42 +33,36 @@ const SCALE_MID = "var(--pk-scale-mid,color-mix(in srgb,var(--pk-scale-low),var(
 const darkScreen = (rules) => `@media screen and (prefers-color-scheme:dark){${rules(':root:not([data-pk-theme="light"])')}}
 @media screen{${rules(':root[data-pk-theme="dark"]')}}`;
 
-/**
- * The tokens of a dark screen: the dark theme's, and no middle colour of a colour scale (`initial`,
- * so the cells take the halfway point between the dark low and high colours) and no colour of the
- * chart's axis (it takes the dark --pk-border): a host's or a template's are light ones. A host's dark
- * colours (`darkTokens`) come over these.
- */
-const DARK_SCREEN = Object.freeze({ ...DARK_TOKENS, "--pk-chart-axis": "initial", "--pk-scale-mid": "initial" });
-
 /** Columns from which a printed table is turned to landscape, and from which its font gets smaller. */
 export const PRINT_WIDE = Object.freeze({ landscape: 8, small: 16 });
 
 /**
- * @param {{ columns: number, tokens?: Record<string, string>, darkTokens?: Record<string, string>, extra?: string }} options
- *   columns: the table's; tokens: the host's (cleaned), over the light ones; darkTokens: the host's
- *   (cleaned), over the dark ones (DARK_SCREEN); extra: the cells' colour rules
+ * @param {number} columns  the table's column count
+ * @param {import("./render.js").RenderOptions} options  the host's tokens over the report's defaults
+ * @param {string} extra  the cells' colour rules
  */
-export function reportCss({ columns, tokens = {}, darkTokens = {}, extra = "" }) {
-    const font = tokens["font-family"] ?? REPORT_FONT;
-    const light = declarations({ ...LIGHT_TOKENS, ...WEIGHT_TOKENS, ...SHAPE_TOKENS, ...SIZE_TOKENS, ...tokens });
+export function reportCss(columns, options, extra) {
+    const light = { ...BASE_TOKENS, ...cleanTokens(options.tokens) };
+    // Keep a light axis and middle colour off a dark screen. Unless the host sets dark ones, use
+    // the dark border for the axis and the point halfway between the dark ends for the scale.
+    const dark = declarations({ ...DARK_TOKENS, "--pk-chart-axis": "initial", "--pk-scale-mid": "initial", ...cleanTokens(options.darkTokens) });
     const printSize = columns > PRINT_WIDE.small ? "--pk-print-small" : "--pk-print-size";
     const page = columns > PRINT_WIDE.landscape ? "size:landscape;" : "";
-    return `:root{${light};color-scheme:light dark}
+    return `:root{${declarations(light)};color-scheme:light dark}
 :root[data-pk-theme="light"]{color-scheme:light}
-${darkScreen((root) => `${root}{${declarations({ ...DARK_SCREEN, ...darkTokens })};color-scheme:dark}`)}
+${darkScreen((root) => `${root}{${dark};color-scheme:dark}`)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--pk-surface);color:var(--pk-text);font:var(--pk-font-size)/1.45 ${font}}
-.pk-report{padding:24px}
-.pk-report h1{font-size:var(--pk-report-title-size);font-weight:var(--pk-weight-bold);line-height:1.3;margin:0 0 4px}
-.pk-report-description{margin:0 0 12px;color:var(--pk-muted)}
+body{margin:0;background:var(--pk-surface);color:var(--pk-text);font:var(--pk-font-size)/1.45 ${light["font-family"]}}
+.pk-report{padding:var(--pk-space-12)}
+.pk-report h1{font-size:var(--pk-report-title-size);font-weight:var(--pk-weight-bold);line-height:1.3;margin:0 0 var(--pk-space-2)}
+.pk-report-description{margin:0 0 var(--pk-space-6);color:var(--pk-muted)}
 .pk-report-description:empty{display:none}
-.pk-report-chart{margin:12px 0 16px;padding:8px;background:var(--pk-surface);border:1px solid var(--pk-border);border-radius:var(--pk-radius-card);break-inside:avoid;width:max-content;max-width:100%}
+.pk-report-chart{margin:var(--pk-space-6) 0 var(--pk-space-8);padding:var(--pk-space-4);background:var(--pk-surface);border:1px solid var(--pk-border);border-radius:var(--pk-radius-card);break-inside:avoid;width:max-content;max-width:100%}
 .pk-report-chart img,.pk-report-chart svg{display:block;max-width:100%;height:auto}
 .pk-report-chart>.pk-chart-dark{display:none!important}
 ${darkScreen((root) => `${root} .pk-chart-light{display:none!important}${root} .pk-chart-dark{display:block!important}`)}
-.pk-table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin:12px 0 0}
-.pk-table th,.pk-table td{border:1px solid var(--pk-border);padding:4px 8px;vertical-align:top}
+.pk-table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin:var(--pk-space-6) 0 0}
+.pk-table th,.pk-table td{border:1px solid var(--pk-border);padding:var(--pk-space-2) var(--pk-space-4);vertical-align:top}
 .pk-th{background:var(--pk-surface-2);text-align:left;font-weight:var(--pk-weight-strong)}
 .pk-th.pk-row{font-weight:var(--pk-weight-normal);background:var(--pk-surface)}
 .pk-num{text-align:right;white-space:nowrap}
@@ -80,8 +74,8 @@ ${darkScreen((root) => `${root} .pk-chart-light{display:none!important}${root} .
 .pk-scale-hi{--pk-cell-dark:color-mix(in srgb,var(--pk-scale-high) var(--pk-p),${SCALE_MID})}
 ${darkScreen((root) => `${root} .pk-td.pk-has-scale{background:color-mix(in srgb,var(--pk-cell-dark,var(--pk-cell-bg)) ${SCALE_MIX.dark}%,var(--pk-surface))}`)}
 .pk-td.pk-has-bar{background-image:linear-gradient(90deg,color-mix(in srgb,var(--pk-bar-color,var(--pk-chart-1)) ${BAR_MIX}%,transparent) var(--pk-bar),transparent var(--pk-bar));background-repeat:no-repeat;background-size:calc(100% - 2 * var(--pk-bar-inset)) 64%;background-position:var(--pk-bar-inset) center}
-.pk-report-note{color:var(--pk-muted);margin:8px 0}
-.pk-report-details{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:16px 0 0;color:var(--pk-muted);font-size:var(--pk-small)}
+.pk-report-note{color:var(--pk-muted);margin:var(--pk-space-4) 0}
+.pk-report-details{display:grid;grid-template-columns:max-content 1fr;gap:var(--pk-space-1) var(--pk-space-6);margin:var(--pk-space-8) 0 0;color:var(--pk-muted);font-size:var(--pk-small)}
 .pk-report-details dt{font-weight:var(--pk-weight-strong)}
 .pk-report-details dd{margin:0}
 @page{margin:12mm;${page}}
@@ -92,7 +86,7 @@ body{font-size:var(--pk-print-size);-webkit-print-color-adjust:exact;print-color
 .pk-report-details{font-size:var(${printSize})}
 thead{display:table-header-group}
 tr{break-inside:avoid}
-.pk-table th,.pk-table td{padding:2px 6px}
+.pk-table th,.pk-table td{padding:var(--pk-space-1) var(--pk-space-3)}
 ${columns > PRINT_WIDE.small ? ".pk-table{font-size:var(--pk-print-small)}" : ""}
 }
 ${extra}`;

@@ -1,11 +1,11 @@
 /*
  * Turns for the event loop during a read: without them a page would neither paint nor hear a click on
- * Cancel until the whole workbook is read.
+ * Cancel until the whole file is read.
  *
  * Not part of the public API.
  */
 
-import { pause } from "pivotkit-core/internal";
+import { pause } from "./util.js";
 
 /**
  * How long a read runs before the event loop gets a turn, in ms: short enough that a page answers a

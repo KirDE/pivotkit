@@ -51,6 +51,16 @@ export const test = base.extend({
 
 export { expect };
 
+/**
+ * An optional picture for review. The assertions around it run in either case.
+ * @param {import("@playwright/test").Page | import("@playwright/test").Locator} target
+ */
+export async function reviewShot(target, name, options = {}) {
+    if (process.env.PIVOTKIT_SHOTS === "1") {
+        await target.screenshot({ ...options, path: test.info().outputPath(name) });
+    }
+}
+
 /** The day the playground's data snapshots were fetched (tests/snapshot-day.js). */
 export { SNAPSHOT_DAY } from "../snapshot-day.js";
 

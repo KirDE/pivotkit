@@ -3,8 +3,8 @@
 // migration pipeline with a step missing for "noMigration" (no view of this version can reach it yet)
 // and validate() for the warnings that only strict reading gives. view.test.js checks the codes;
 // pivotkit-react's tests use the same cases for the texts that say them in plain words.
-import { computePivot, normalize, validate } from "../src/index.js";
-import { runMigrations } from "../src/view.js";
+import { computePivot, normalize, validate } from "pivotkit-core";
+import { runMigrations } from "../packages/pivotkit-core/src/view.js";
 
 export const ISSUE_CASES = Object.freeze({
     notView: 42,
@@ -81,12 +81,12 @@ export const ISSUE_CASES = Object.freeze({
 });
 
 /** The codes only validate() reports (a strict check). */
-export const STRICT_CODES = Object.freeze(["blanksUnspecified", "filterEmpty", "sortNoItems"]);
+const STRICT_CODES = Object.freeze(["blanksUnspecified", "filterEmpty", "sortNoItems"]);
 
 /**
  * The issues of the case of `code` against `data`.
  * @param {string} code
- * @param {import("../src/index.js").Encoded} data
+ * @param {import("pivotkit-core").Encoded} data
  */
 export function issuesOf(code, data) {
     const view = ISSUE_CASES[code];

@@ -28,8 +28,9 @@
 // - ?asyncecho passes the view back a moment after onViewChange (50 ms, or ?asyncecho=<ms>), as a host
 //   whose view goes through its server. A view not passed back yet is dropped when the report is
 //   mounted again, as a remounted component starts with its own state.
+// - ?shadow mounts this host in a shadow root with a text field outside it.
 // - ?manualecho keeps each view of onViewChange until the test calls window.__echoNext(), which passes
-//   the oldest back: the test decides when the host answers.
+//   the oldest back. An optional function lets the host change its answer.
 // - ?exportcolumns=A,B sets exportData to { columns: ["A", "B"] }, ?exportcolumnstext=A to
 //   { columns: "A" }, ?exportdata to true. Without them exportData is off, as by default.
 // - ?drillexport sets drillDownExport.
@@ -71,7 +72,7 @@ function Host() {
     const echoes = useRef(new Set());
     const manual = useRef([]);
     useEffect(() => {
-        window.__echoNext = () => setView(manual.current.shift());
+        window.__echoNext = (answer = (next) => next) => setView(answer(manual.current.shift()));
         return () => { delete window.__echoNext; };
     }, []);
     const remount = () => {
@@ -194,7 +195,15 @@ window.__chartOption = async () => {
     const chart = getInstanceByDom(document.querySelector('[data-testid="pivot-chart"]'));
     return chart ? JSON.parse(JSON.stringify(chart.getOption(), (k, v) => (typeof v === "function" ? "[function]" : v))) : null;
 };
-createRoot(document.getElementById("app")).render(
+const app = document.getElementById("app");
+const container = query.has("shadow") ? app.attachShadow({ mode: "open" }) : app;
+if (container !== app) {
+    container.append(document.querySelector('link[rel="stylesheet"]').cloneNode());
+    const outside = document.createElement("input");
+    outside.id = "outside";
+    app.before(outside);
+}
+createRoot(container).render(
     query.has("strict") ? (
         <React.StrictMode>
             <Host />

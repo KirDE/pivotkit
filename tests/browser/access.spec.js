@@ -1,4 +1,5 @@
 // Keyboard, focus and screen reader behaviour (WCAG 2.2 AA): every test here fails without its fix.
+import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
 import { TEXTS, chipMenu, chips, drag, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
@@ -62,6 +63,63 @@ test.describe("keyboard and focus", () => {
         await page.getByTestId("chip-menu-Category").click();
         await page.getByTestId("menu-remove").click();
         await expect(page.locator('[data-zone="cols"]')).toBeFocused();
+    });
+
+    test("focus follows a removed chip when the host returns the view later (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.click();
+        await expect(remove).toBeVisible();
+        await page.evaluate(() => window.__echoNext());
+        await expect(page.getByTestId("chip-menu-Country")).toBeFocused();
+        // A second response must leave the focus where the person moved it.
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+        const elsewhere = page.getByTestId("chip-menu-Category");
+        await elsewhere.focus();
+        await page.evaluate(() => window.__echoNext());
+        await expect.poll(() => chips(page, "rows")).toEqual([]);
+        await expect(elsewhere).toBeFocused();
+    });
+
+    test("a late removal in a shadow root leaves focus in an input outside it (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen&shadow");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.focus();
+        await page.keyboard.press("Enter");
+        const outside = page.locator("#outside");
+        await outside.focus();
+        await page.evaluate(() => window.__echoNext());
+        await expect(remove).toHaveCount(0);
+        await expect(outside).toBeFocused();
+
+        // When focus stays on Remove, the empty zone still gets it after the host answers.
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).focus();
+        await page.keyboard.press("Enter");
+        await page.evaluate(() => window.__echoNext());
+        await expect(page.locator('[data-zone="rows"]')).toBeFocused();
+    });
+
+    test("a host that keeps the chip does not move focus to its label (#1552)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen");
+        const remove = page.getByRole("button", { name: textOf("removeField", { field: "Region" }) });
+        await remove.focus();
+        await page.keyboard.press("Enter");
+        // The host changes the columns but keeps both rows.
+        await page.evaluate(() => window.__echoNext((view) => ({ ...view, rows: ["Region", "Country"], cols: [] })));
+        await expect.poll(() => chips(page, "cols")).toEqual([]);
+        await expect(remove).toBeFocused();
+    });
+
+    test("focus leaves Remove even if the remaining value reuses the same button (#1552)", async ({ page }) => {
+        const sum = { field: "Revenue", agg: "sum" };
+        const view = { rows: ["Region"], values: [sum, { ...sum, showAs: "percentOfGrandTotal" }] };
+        await page.goto(`?data=sales&empty#pivot-playground=${encodeViewLink(view)}`);
+        const values = page.locator('[data-zone="values"] .pk-chip');
+        await expect(values).toHaveCount(2);
+        await values.first().locator(".pk-chip-x").focus();
+        await page.keyboard.press("Enter");
+        await expect(values).toHaveCount(1);
+        await expect(values.locator(".pk-chip-label")).toBeFocused();
     });
 
     test("on a slow machine, a chip removed right after a render keeps the focus in the zone (#1551)", async ({ page }) => {
@@ -239,7 +297,7 @@ test.describe("keyboard and focus", () => {
         await expect(panel).toBeHidden();
     });
 
-    test("a menu closes with Tab, a popover when the focus leaves it, both with Escape from outside", async ({ page, browserName }) => {
+    test("a menu closes with Tab, a popover when the focus leaves it, both with Escape from outside", async ({ page }) => {
         await page.goto("?data=sales");
         // a field's menu in the field list is a menu: Tab leaves it
         await page.getByTestId("field-menu-Region").click();
@@ -247,15 +305,11 @@ test.describe("keyboard and focus", () => {
         await page.keyboard.press("Tab");
         await expect(page.locator(".pk-popover")).toHaveCount(0);
         await expect(page.getByTestId("field-menu-Region")).toBeFocused();
-        // Export is a dialog (Tab reaches the "i" of each format): Escape closes it
+        // Export: Escape closes an explanation first, then the menu
         await page.getByTestId("export").click();
         await expect(page.getByTestId("export-xlsx")).toBeFocused();
-        if (browserName === "webkit") {
-            // Safari's Tab skips buttons unless the user turns that on: the "i" is focused directly
-            await page.getByTestId("setting-info-exportXlsx").focus();
-        } else {
-            await page.keyboard.press("Tab");
-        }
+        // Tab leaves the menu, as every menu in levels: the "i" is focused directly
+        await page.getByTestId("setting-info-exportXlsx").focus();
         await expect(page.getByTestId("setting-info-exportXlsx")).toBeFocused();
         // the first Escape closes the explanation the focus opened, the next the dialog
         await page.keyboard.press("Escape");
@@ -331,11 +385,11 @@ test.describe("names, roles and sizes", () => {
         await expect(resetOn).toHaveAccessibleName(TEXTS.reset);
         await expect(resetOn).toHaveAccessibleDescription(TEXTS.resetHint);
         await page.keyboard.press("Escape");
-        // Export, an option outside a menu: PNG needs the chart
+        // Export, a row that opens a level: the images need the chart
         await toolbar(page, "export");
-        const png = page.getByTestId("export-png");
-        await expect(png).toHaveAccessibleName(TEXTS.exportPng);
-        await expect(png).toHaveAccessibleDescription(TEXTS.exportPngNeedsChart);
+        const chart = page.getByTestId("topic-chart");
+        await expect(chart).toHaveAccessibleName(TEXTS.exportChart);
+        await expect(chart).toHaveAccessibleDescription(TEXTS.exportPngNeedsChart);
         await page.keyboard.press("Escape");
         // Chart type: what Automatic draws now; a type the one value is not enough for, and why
         await toolbar(page, "chart-settings");
@@ -484,6 +538,48 @@ test.describe("notes", () => {
         await expect.poll(() => gone.evaluate((e) => e.isConnected)).toBe(false);
         await expect(page.locator(".pk-root")).toBeFocused();
     });
+
+    test("a note with the focus stays when the pointer passes over it; it goes once the focus left it too", async ({ page }) => {
+        await page.clock.install();
+        await page.goto("?data=sales");
+        await page.locator('[data-testid="pivot-table"]').waitFor();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+        const note = page.locator(".pk-toast").filter({ hasText: textOf("toastRemoved", { field: "Country" }) });
+        const undo = note.getByRole("button", { name: TEXTS.undo });
+        await undo.focus();
+        await note.hover();
+        await page.mouse.move(0, 0);
+        await page.clock.fastForward(SHOWN_MS + 800);
+        await expect(note).toBeVisible();
+        await expect(undo).toBeFocused();
+        // the other way round: the pointer still on it holds it when the focus leaves
+        await note.hover();
+        await page.locator(".pk-root").focus();
+        await page.clock.fastForward(SHOWN_MS + 800);
+        await expect(note).toBeVisible();
+        await page.mouse.move(0, 0);
+        await page.clock.fastForward(SHOWN_MS);
+        await expect(note).toHaveCount(0);
+        await expect(page.locator(".pk-root")).toBeFocused();
+    });
+
+    for (const button of ["undo", "close"]) {
+        test(`after clicking a note's ${button} button the next note goes without moving the mouse`, async ({ page }) => {
+            await page.clock.install();
+            await page.goto("?data=sales");
+            await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+            const note = page.locator(".pk-toast");
+            await note.getByRole("button", { name: TEXTS[button] }).click();
+            await expect(page.locator(".pk-root")).toBeFocused();
+            if (button === "close") {
+                await expect(note).toHaveCount(0);
+                await page.keyboard.press("ControlOrMeta+z");
+            }
+            await expect(note).toContainText(textOf("toastUndone", { step: textOf("toastRemoved", { field: "Country" }) }));
+            await page.clock.fastForward(SHOWN_MS + 800);
+            await expect(note).toHaveCount(0);
+        });
+    }
 
     test("a removal is announced once, without its Undo; after Undo only the new note is (#1292)", async ({ page }) => {
         await page.goto("?data=sales");

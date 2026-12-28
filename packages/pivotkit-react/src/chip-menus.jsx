@@ -1,5 +1,5 @@
 /*
- * The menus of the chips, in levels (levels.jsx): the first level says in one row per topic what is
+ * The menus of the chips, in levels (level-menu.jsx): the first level says in one row per topic what is
  * set, and a topic opens its own level in place. A field on Rows or Columns: sort (A to Z and Z to A
  * side by side, by a value), Filter (filter-level.jsx: quick choices of a date, the values with their
  * counts, the rules), the grouping of a date or a number, Top items, Move to. A field in Filters: the
@@ -14,11 +14,12 @@ import { computePivot, fieldLabel } from "pivotkit-core";
 import { LimitsContext, belowLimits } from "./limits-context.js";
 import { ClearInput } from "./clear-input.jsx";
 import { useFormName } from "./dom.js";
+import { LevelMenu } from "./level-menu.jsx";
+import { MenuItem, useAppliedText, useLater } from "./levels.jsx";
 import { FilterLevel } from "./filter-level.jsx";
 import { HelpContext } from "./help.js";
 import { InfoButton, LearnMore } from "./info.jsx";
 import { fill, plural } from "./labels.js";
-import { LevelMenu, MenuItem, useAppliedText, useLater } from "./levels.jsx";
 import { MeasurePick, NumberField, Radio, choiceIndex, fieldKeys, measuresOf, readNumber } from "./menu-fields.jsx";
 import { numberText } from "./numbers.js";
 import { groupingName, sourceFieldName, valueLabel, valueLabels } from "./names.js";
