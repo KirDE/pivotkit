@@ -25,7 +25,7 @@ import { mcpCapOf, restDataOffered } from "../sources/inline.js";
 import { heading, idsText, plain, problem, secretText, warning } from "./format.js";
 
 /**
- * Why a source counts as closed (registry.js closedReason), in words: the level that closes it, of a
+ * Why a source counts as closed (delivery-policy.js closedReason), in words: the level that closes it, of a
  * field by its written name or of the default, and the profile where that is not the policy of a
  * caller without one. Open needs, for every caller alike, the default "hide" with every named field
  * "show" or "hide", or every field "show".
@@ -177,7 +177,7 @@ async function links(options, registry, runtime) {
     const byField = ownClosed.filter((id) => !personal.has(id) || whyClosed(options, id) !== NO_FIELD_REASON);
     const inline = !storeTakesClosed && inlineOffered(options, runtime);
     if (byField.length) {
-        // why each is closed (registry.js closedReason), and for each kind of reason the way to plain links
+        // why each is closed (delivery-policy.js closedReason), and for each kind of reason the way to plain links
         items.push(plain(`closed for plain links: ${idsText(byField.map((id) => `${id} (${whyClosed(options, id)})`))}`));
         const reasons = byField.map((id) => closedReason(options, options.sources?.[id]?.policy)).filter((r) => r !== null);
         const ways = [
