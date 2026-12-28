@@ -368,6 +368,7 @@ test("the German first-load texts and the tips' table are no part of the first l
     assert.ok(inputsOf(groups.tips).some((i) => /pivotkit-react[\\/]dist[\\/]chunks[\\/]tips-/.test(i)), "the tips' table is not a group of its own");
     assert.ok(!text(groups.initial).includes("pieSlices: 7"), "the tips' table is in the first load");
     assert.ok(text(groups.tips).includes("pieSlices: 7") || text(groups.tips).includes("pieSlices:7"), "the tips' group lacks the table");
+    assert.ok(groups.tips.some((file) => built.metafile.outputs[file].exports.includes("tipStep")), "the tips' group lacks their view changes");
     // pivotkit-react's deferred.js (German at once) is not bundled, deferred-late.js is
     assert.ok(inputsOf(groups.initial).some((i) => i.endsWith("pivotkit-react/dist/deferred-late.js")));
     assert.ok(!Object.keys(built.metafile.inputs).some((i) => i.endsWith("pivotkit-react/dist/deferred.js")), "pivotkit-react's deferred.js is bundled");
