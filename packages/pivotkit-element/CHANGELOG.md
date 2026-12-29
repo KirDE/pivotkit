@@ -6,6 +6,11 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Fixed
+
+- After a drop, focus follows a chip to its new zone. Dropping it on the field list moves focus
+  as its **×** does ([#1402](https://github.com/eizedev/pivotkit/issues/1402)).
+
 ## [0.20.0] - 2026-12-28
 
 ### Added
