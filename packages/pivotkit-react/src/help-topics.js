@@ -497,6 +497,16 @@ export const HELP_TOPICS = Object.freeze([
     }
 ]);
 
+// Collect the names in the built-in steps once. A step can use a label by its own key.
+// The cards' {name} is filled later from the marked control.
+/** @type {Set<string>} */
+const STEP_NAMES = new Set();
+for (const { steps } of HELP_TOPICS) {
+    for (const { en, de } of steps) {
+        for (const [, key] of `${en} ${de}`.matchAll(/\{(\w+)\}/g)) STEP_NAMES.add(key);
+    }
+}
+
 /**
  * The names a step may use, from the report's labels with the menus' texts: what each control shows.
  * @param {any} labels
@@ -507,7 +517,8 @@ export const HELP_TOPICS = Object.freeze([
 export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
     const zone = (z) => fill(labels.addTo, { zone: labels.zones[z] });
     const words = labels.core?.referenceLines ?? {};
-    return {
+    /** @type {Record<string, string>} */
+    const names = {
         rows: labels.zones.rows,
         columns: labels.zones.cols,
         values: labels.zones.values,
@@ -519,76 +530,36 @@ export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
         addToRows: zone("rows"),
         addToFilters: zone("filters"),
         filter: labels.filterTopic,
-        rulesTitle: labels.rulesTitle,
-        addRuleTotal: labels.addRuleTotal,
-        undo: labels.undo,
-        redo: labels.redo,
         undoKeys: `${mod}Z`,
         pasteKeys: `${mod}V`,
         quickChoices: labels.quickTitle,
         topItems: labels.topN,
         top10: fill(labels.topBadge, { count: 10 }),
-        sortByValue: labels.sortByValue,
         sortLargest: fill(labels.sortValueDesc, { value }),
         sortSmallest: fill(labels.sortValueAsc, { value }),
-        showAs: labels.showAs,
         grandTotal: labels.showAsNames?.percentOfGrandTotal,
         group: labels.groupTopic,
-        bins: labels.bins,
-        binSize: labels.binSize,
-        aggregation: labels.aggregation,
         sum: labels.core?.aggregators?.sum,
-        format: labels.format,
         currency: labels.formats?.currency,
-        conditional: labels.conditional,
-        colorScale: labels.colorScale,
-        dataBar: labels.dataBar,
-        rename: labels.rename,
-        table: labels.table,
-        tableSettings: labels.tableSettings,
-        rowSubtotals: labels.rowSubtotals,
-        colSubtotals: labels.colSubtotals,
-        grandTotalRow: labels.grandTotalRow,
-        grandTotalColumn: labels.grandTotalColumn,
-        expandAll: labels.expandAll,
-        collapseAll: labels.collapseAll,
-        swap: labels.swap,
-        chart: labels.chart,
-        both: labels.both,
-        chartSettings: labels.chartSettings,
-        chartType: labels.chartType,
         lines: labels.chartTypes?.line,
-        valueLabels: labels.valueLabels,
         valueLabelValue: labels.valueLabelNames?.value,
-        legend: labels.legend,
         legendOff: labels.legendNames?.off,
-        chartTitle: labels.chartTitle,
-        chartAxis: labels.chartAxis,
-        referenceLines: labels.referenceLines,
         average: words.average,
         trend: words.trend,
-        drillTitle: labels.drillTitle,
-        exportLabel: labels.exportLabel,
         xlsx: labels.exportXlsx,
         // alone where the host leaves the unchanged CSV out (help-panel.jsx)
         csv: labels.exportCsv,
         csvForExcel: labels.exportCsvForExcel,
         csvUnchanged: labels.exportCsvUnchanged,
         html: labels.exportHtml,
-        exportChart: labels.exportChart,
         png: labels.exportPng,
         svg: labels.exportSvg,
-        print: labels.exportPrint,
-        views: labels.views,
-        saveView: labels.saveView,
-        copyLink: labels.copyLink,
-        data: labels.data,
-        loadData: labels.loadData,
-        startOver: labels.startOver,
-        reset: labels.reset,
-        newEmpty: labels.newEmpty,
-        fullScreen: labels.fullScreen
+        print: labels.exportPrint
     };
+    for (const key of STEP_NAMES) {
+        if (!Object.hasOwn(names, key) && Object.hasOwn(labels, key)) names[key] = labels[key];
+    }
+    return names;
 }
 
 /**

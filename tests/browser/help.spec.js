@@ -867,6 +867,63 @@ test("on a phone: Show me finds the entry behind the rows of Start over, Data an
     await through("start-over", "more-start-over", "reset");
 });
 
+for (const lang of ["en", "de"]) {
+    test(`an empty report links to adding a field and back to the question and search, ${lang} (#1174)`, async ({ page }) => {
+        if (lang === "de") await page.setViewportSize(PHONE);
+        await open(page, `&start=empty&lang=${lang}`);
+        await openHelp(page);
+        const question = (id) => HELP_TOPICS.find((topic) => topic.id === id).question[lang];
+        const add = page.getByTestId("help-add-first");
+        const title = page.getByTestId("help-title");
+        const back = page.getByTestId("help-back");
+        await page.getByTestId("help-all").click();
+        for (const id of ["filter", "top-n", "drill-down"]) {
+            const row = page.getByTestId(`help-${id}`);
+            await row.click();
+            await expect(page.getByTestId("help-none")).toBeVisible();
+            await expect(page.getByTestId("help-show")).toHaveCount(0);
+            await expect(add).toHaveAccessibleName(question("add-field"));
+            await add.click();
+            await expect(title).toHaveText(question("add-field"));
+            await expect(title).toBeFocused();
+            expect(await back.getAttribute("aria-label")).toContain(question(id));
+            await page.keyboard.press("Escape");
+            await expect(title).toHaveText(question(id));
+            await expect(add).toBeFocused();
+            await back.click();
+            await expect(row).toBeFocused();
+        }
+        await back.click();
+        const search = page.getByTestId("help-search");
+        await search.fill(question("percent"));
+        await page.getByTestId("help-percent").click();
+        await add.press("Enter");
+        await expect(title).toHaveText(question("add-field"));
+        await back.click();
+        await expect(add).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(search).toHaveValue(question("percent"));
+        await expect(page.getByTestId("help-percent")).toBeFocused();
+        await page.keyboard.press("Enter");
+        await add.click();
+        await page.getByTestId("help-show").click();
+        await expect(page.getByTestId("help-card")).toBeVisible();
+        await expect(page.getByTestId("empty-state")).toBeVisible();
+    });
+}
+
+test("no link to adding a field without the question or without fields (#1174)", async ({ page }) => {
+    await page.goto("pages/host.html");
+    const host = page.locator("#missing");
+    for (const [rows, builtIn] of [[[{ Amount: 1 }], ["filter"]], [[], true]]) {
+        await mountReport(page, { id: "missing", rows, view: {}, height: 600, props: { helpTopics: { builtIn } } });
+        await host.getByTestId("help").click();
+        await host.getByTestId("help-filter").click();
+        await expect(host.getByTestId("help-none")).toBeVisible();
+        await expect(host.getByTestId("help-add-first")).toHaveCount(0);
+    }
+});
+
 test("where there is nothing to show, one sentence says so instead of Show me", async ({ page }) => {
     await open(page, "&start=empty");
     await page.getByTestId("help").click();
