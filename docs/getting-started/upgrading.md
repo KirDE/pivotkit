@@ -125,6 +125,7 @@ claude plugin update pivotkit-mcp@pivotkit
 
 | Change | Applies to you when | Action |
 | --- | --- | --- |
+| `pivotkit render --url --strict` exits 1 when the [server reports a cut Excel cell](../reference/rest.md#downloads) (`cellsCut`) | a script downloads workbooks with very long texts or lists | render CSV for the whole text, or omit `--strict` to write the workbook with a warning |
 | The descriptions of `render_view`, `create_link` and `draft_schedule` list the conflicts each tool can report | you use an MCP client | reconnect it to refresh the tool descriptions |
 
 ### From 0.19 to 0.20 { #from-0-19 }

@@ -44,9 +44,9 @@ The routes are RPC-style (`POST /views/validate`), one per operation of the
 
 | Route | Operation | What it does |
 | --- | --- | --- |
-| `GET /sources` | `list_sources` | The sources the caller may use: id, title, whether a link or a schedule works, the parameters a source takes, its [named views](sources.md#views), and where known its row count and data date ([below](#source-list)) |
+| `GET /sources` | `list_sources` | The sources the caller may use: id, title, whether a link or a schedule works, the parameters a source takes, its [named views](named-views.md#views), and where known its row count and data date ([below](#source-list)) |
 | `GET /sources/{id}`, `POST /sources/describe` | `describe_source` | A source's fields with their type, level and counts, the aggregators and filters each works with, example views, its named views. The POST takes `{ "source": "<id>" }` |
-| `GET /sources/{id}/views/{name}` | none (REST only) | A [named view](sources.md#views) itself, for a page's start layout ([below](#named-views)) |
+| `GET /sources/{id}/views/{name}` | none (REST only) | A [named view](named-views.md#views) itself, for a page's start layout ([below](#named-views)) |
 | `POST /views/suggest` | `suggest_view` | A draft view from the source's fields, with the fields it picked (`picks`). A `layout` replaces the parts it gives |
 | `GET /views/guide` | `get_view_guide` | How to write a view: its keys, the vocabulary, example views |
 | `POST /views/validate` | `validate_view` | Errors and warnings of a view against a source, each with its place and, for a misspelt name, the name meant (`suggestion`) |
@@ -74,7 +74,7 @@ layout flags write it ([layout](report.md#operations)). `validate` and `render` 
 `view` it made. `suggest` takes a layout too, and its parts replace those of the draft.
 
 `render`, `render/file`, `link` and `schedules/draft` also take the name of a
-[named view](sources.md#views) as `view`, such as `"view": "by-region"`. `GET /sources` lists the
+[named view](named-views.md#views) as `view`, such as `"view": "by-region"`. `GET /sources` lists the
 names. `GET /sources/{id}/views/{name}` gives the view itself ([below](#named-views)).
 
 `source` is the id of a source the operator configured, or `inline:` for
@@ -244,7 +244,7 @@ handles these [errors](#errors):
 - 400 `INVALID_INPUT`: no view of that name, a view that uses a field hidden from the caller (it
   answers alike), or a name with other characters than letters, digits, `-` and `_`, or over 80.
 - 403 `NOT_ALLOWED`: the view holds values of a field the caller sees at `summary`, or at
-  `values` only by the [automatic rule](mcp.md#auto-values) ([what a caller learns](sources.md#views)).
+  `values` only by the [automatic rule](mcp.md#auto-values) ([what a caller learns](named-views.md#views)).
 - 403 `INSUFFICIENT_SCOPE`: the token lacks a scope `auth.toolScopes` gives `describe_source`.
 - 404 `SOURCE_NOT_FOUND`: no such source, or one the caller lacks the scopes for.
 - As on other routes: 401 `INVALID_TOKEN` without a sign-in, 403 `FILES_NOT_ALLOWED` for a
@@ -496,29 +496,27 @@ curl -s -o report.xlsx -H "Authorization: Bearer $ETL_TOKEN" \
 
 ## Downloads { #downloads }
 
-`POST /views/render/file` takes the input of `/views/render` and answers with the file itself, as an
-attachment.
+`POST /views/render/file` takes the input of `/views/render`. It logs each download and saves no file.
 
-- Only a caller whose policy has `results: true` may use it. That can be a profile's, a source's or
-  the server's policy. Over [data the caller sends](#data), `data: true` is enough.
-- This holds whatever fields the view uses. An answer that depended on the view's fields would
-  itself tell what they hold.
-- Without that permission, the answer is 403 `NOT_ALLOWED`.
-- The route writes nothing to the output directory, and every download is a log event of its own.
-
-Its headers, besides [those of every answer](#headers):
+- **403** `NOT_ALLOWED` unless the profile, source or server allows `results: true`. For
+  [data the caller sends](#data), `data: true` suffices. Permission is independent of the view's
+  fields because a refusal based on a field could reveal what it holds.
+- **422** `VIEW_HAS_ERRORS` gives the view's `findings`. For all findings, use `POST /views/render`.
+- **200** gives the file as an attachment, with these headers besides the [usual ones](#headers).
 
 | Header | Value |
 | --- | --- |
 | `Content-Type` | the format's: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `text/csv;charset=utf-8`, `application/json`, `text/html;charset=utf-8`, `image/svg+xml` |
 | `Content-Disposition` | `attachment; filename="..."; filename*=UTF-8''...` (the name without path or control characters, at most 80 characters) |
 | `Content-Security-Policy` | a sandboxing [policy](../security.md#server-pages): an HTML or SVG report runs nothing when a browser opens it |
+| `Pivotkit-Warnings` | a JSON array of warnings about the file, omitted when there are none to report |
 
-A view with errors answers 422 `VIEW_HAS_ERRORS` with its `findings`. Warnings, such as `cellsCut` for a
-text cut to Excel's limit, come only with `POST /views/render`.
+For XLSX, look for a warning with `code` equal to `cellsCut`. Its `count` is the number of cells cut to
+Excel's limit of 32,767 characters. Its `message` names the first. Only a view with every field at
+`show` gets this warning. Older servers omit the header even for a cut cell.
 
-[Getting started](../getting-started/rest.md#policy) downloads a report this way with curl,
-PowerShell and the [command line](cli.md#with-a-server), which checks the view first.
+[Getting started](../getting-started/rest.md#policy) shows curl, PowerShell and the
+[command line](cli.md#with-a-server), which checks the view first.
 
 ## Rows of a source { #records }
 
