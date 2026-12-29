@@ -146,18 +146,18 @@ function sizeOf(size) {
 /** The words of the filters and the summary: the locale's language, as the report's other words, with the host's over them; their numbers follow the locale. */
 const describeWords = (options, locale) => describeLabels(locale, options.describeLabels);
 
-/** "Nov 13, 2026, 10:00 AM" of `now` in the locale and time zone. */
+/** The report time, using the clock if now is not set. */
 function generatedText(now, locale, timeZone) {
     const date = now === undefined ? new Date() : new Date(/** @type {any} */ (now));
     if (Number.isNaN(date.getTime())) {
         throw badOption("now", "now must be a date, a time in ms or an ISO text");
     }
-    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
+    return reportTime(date, locale, timeZone);
 }
 
-/** "Nov 15, 2026, 8:00 AM UTC" of a dataAsOf in the locale and time zone, with the zone named: the data's age is read without the report's "generated" time. */
-function dataAsOfText(asOf, locale, timeZone) {
-    return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short" }).format(new Date(asOf));
+/** The generated time and the age of the data both name the zone, for example "Nov 15, 2026, 8:00 AM UTC". */
+function reportTime(date, locale, timeZone) {
+    return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short" }).format(date);
 }
 
 /**
@@ -417,7 +417,7 @@ export async function render(view, data, options = {}) {
             description: options.description ?? read.description ?? "",
             source: options.source ?? "",
             generated: generatedText(options.now, grid.locale, timeZone),
-            dataAsOf: options.dataAsOf ? dataAsOfText(options.dataAsOf, grid.locale, timeZone) : "",
+            dataAsOf: options.dataAsOf ? reportTime(new Date(options.dataAsOf), grid.locale, timeZone) : "",
             rows: rowsText,
             filters: described.filters.length ? described.filters.map((f) => f.text).join(filterWords.filterList) : texts.noFilters,
             summary: described.text,

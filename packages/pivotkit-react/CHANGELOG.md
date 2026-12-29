@@ -8,12 +8,33 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Changed
 
+- When a number can use either decimal mark, the import note says where to change it if the
+  choice is under the column name (`dataImport.markInHeader`)
+  ([#1693](https://github.com/eizedev/pivotkit/issues/1693)).
 - Type the first few letters of an entry to reach it in **Start over**, field menus and chart point
   menus. Matching follows the report's language. Repeat the first letter to cycle through matches ([#843](https://github.com/eizedev/pivotkit/issues/843)).
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 
 ### Fixed
+
+- Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
+  ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
+- Running `npm pack` again after a source change leaves out the old JavaScript chunks from the
+  previous build ([#1821](https://github.com/eizedev/pivotkit/issues/1821)).
+- A cycle or BigInt in `limits` or `importLimits` no longer blanks the report. The report ignores
+  the override it cannot read. A console warning names the prop once, also for `labels` and
+  `fieldDefaults` ([#848](https://github.com/eizedev/pivotkit/issues/848)).
+- In a medium report the field list leaves enough room for “Responsibilities” beside its zone
+  mark at 16 px in Arial ([#1724](https://github.com/eizedev/pivotkit/issues/1724)).
+- A description shown on hover or focus in the field list, a zone or a chip stays above the
+  page's fixed bars in browsers with the Popover API
+  ([#223](https://github.com/eizedev/pivotkit/issues/223)).
+- When the report gets narrower or wider, the Table and Chart tabs check the room for their
+  icons again as the padding changes ([#1687](https://github.com/eizedev/pivotkit/issues/1687)).
+- Leaving the page while drag and drop loads no longer warns that the file failed to load.
+  A failed load on the current page still gives a warning
+  ([#1760](https://github.com/eizedev/pivotkit/issues/1760)).
 
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
@@ -27,6 +48,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   field cannot show it. The field no longer reports an input error. New text: `anchorDayHidden`
   ([#358](https://github.com/eizedev/pivotkit/issues/358),
   [#1592](https://github.com/eizedev/pivotkit/pull/1592), thanks @KirDE).
+- When a chip menu finishes loading after it opens, the first option gets the focus. The field
+  description no longer opens over the choices ([#1776](https://github.com/eizedev/pivotkit/issues/1776)).
 
 ## [0.20.0] - 2026-12-28
 
