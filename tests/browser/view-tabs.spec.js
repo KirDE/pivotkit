@@ -238,10 +238,11 @@ const rowFaults = (page) =>
         return faults;
     });
 
-/** Opens the sales report in `lang` at `width`, `height` px high if given, and waits until the row beside the tabs has settled. */
-const openRow = async (page, lang, width, height) => {
+/** Pin the font where the exact width decides which form of a tab or button to expect (#810). */
+const openRow = async (page, lang, width, { height, pin } = {}) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`?data=sales&lang=${lang}${height ? `&height=${height}` : ""}`);
+    if (pin) await pinFont(page);
     await page.locator('[data-testid="pivot-table"]').waitFor();
     // the toolbar and the row lay out over a few frames
     await twoFrames(page);
@@ -261,10 +262,9 @@ for (const [lang, width, touch, height] of SMALL) {
     test.describe(touch ? "a touch screen" : "a mouse", () => {
         test.use({ hasTouch: touch });
         test(`a report too small for one line (${lang}, ${width} px): every tab and button whole, in the row and apart; the tab shown on the rule; the tabs keep their icons; Tab goes tabs, then the buttons (#706, #943)`, async ({ page, browserName }) => {
-            await openRow(page, lang, touch ? 390 : width, height);
+            await openRow(page, lang, touch ? 390 : width, { height, pin: true });
             if (touch) {
                 // Narrower system fonts can fit on one line even at 320 px. Measure the wider font before shrinking.
-                await pinFont(page);
                 await page.setViewportSize({ width, height: 844 });
                 await twoFrames(page);
             }
@@ -293,7 +293,7 @@ for (const [lang, width, touch, height] of SMALL) {
 // short form: the row stays one line, the table keeps its height (#706)
 for (const [lang, width, size] of [["de", 1000, "medium"], ["de", 1100, "wide"]]) {
     test(`a ${size} report without room for the whole names (${lang}, ${width} px): the buttons in their short form beside the tabs, their names kept (#706)`, async ({ page }) => {
-        await openRow(page, lang, width);
+        await openRow(page, lang, width, { pin: true });
         await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", size);
         expect(await rowFaults(page)).toEqual([]);
         const settings = page.getByTestId("view-settings");
@@ -320,7 +320,7 @@ for (const [lang, width, size] of [["de", 1000, "medium"], ["de", 1100, "wide"]]
 }
 
 test("the tab Both on a wide report with the field list: both settings buttons whole, in the row and apart (#706)", async ({ page }) => {
-    await openRow(page, "de", 1100);
+    await openRow(page, "de", 1100, { pin: true });
     await page.getByTestId("show-both").click();
     await expect(page.getByTestId("chart-settings")).toBeVisible();
     await twoFrames(page);
@@ -383,7 +383,7 @@ test.describe("a touch screen, where every button takes 44 px", () => {
     const SMALLER = [["en", 360, 2], ["de", 360, 0], ["de", 375, 0]];
     for (const [lang, width, icons] of [...SMALLER, ...PHONES.map(([lang, width]) => [lang, width, 2])]) {
         test(`a phone (${lang}, ${width} px): the tabs and the buttons share one line, the buttons at the right, at its foot; ${icons ? "the tabs keep their icons" : "the tabs without their icons, their names kept"} (#760, #943)`, async ({ page }) => {
-            await openRow(page, lang, width);
+            await openRow(page, lang, width, { pin: true });
             await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", "narrow");
             await expectOneLine(page);
             expect(await tabIcons(page)).toBe(icons);
