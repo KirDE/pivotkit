@@ -110,7 +110,7 @@ Only fields at `show` for the caller leave.
 | a field at `values` or `summary` | 403 `NOT_ALLOWED`. `detail` names the fields, `notShown` lists them for programs |
 | a hidden field | 400 `INVALID_INPUT`, as for a field that does not exist. Neither is named |
 | a view with errors, or one that uses a hidden field | 400 `INVALID_INPUT`. Check the view with `POST /views/validate` |
-| a [named view](sources.md#views) by its name | the fields it uses |
+| a [named view](named-views.md#views) by its name | the fields it uses |
 | a named view that uses a field at `values` or `summary` | 403 `NOT_ALLOWED`. `detail` and `notShown` name those fields only |
 | a named view that uses a hidden field | 400 `INVALID_INPUT`, as for a name that does not exist |
 
@@ -465,7 +465,7 @@ By default the route serves one request at a time, server-wide: `rest.records.co
 An answer holds every row of the source. Three places hold it.
 
 - **The browser.** The components encode the rows and compute every view there. The
-  [browser benchmark](../concepts/limits.md#measured-in-the-browser) measured about 10 MB for the
+  [browser benchmark](../concepts/performance.md) measured about 10 MB for the
   data and 13 MB for the report at 100,000 rows of 9 columns. A rows answer of 50,000 rows takes
   about half of that, as an estimate: it was not measured with the rows route.
 - **The host application's server.** It receives the whole answer, then passes it to the page as

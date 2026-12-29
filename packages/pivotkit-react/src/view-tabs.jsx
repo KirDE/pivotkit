@@ -19,7 +19,7 @@ import { MenuPanel } from "./lazy-menus.jsx";
 import { MenuButton } from "./popover.jsx";
 import { HelpContext, guided } from "./help.js";
 import { tabStep } from "./rove.js";
-import { tabIcons, useTabsFit } from "./use-tabs-fit.js";
+import { useTabsFit } from "./use-tabs-fit.js";
 
 /** The tabs, in order, by the view each shows; a tab's test id is `show-<view>`. */
 const TABS = Object.freeze(/** @type {const} */ (["table", "chart", "both"]));
@@ -66,12 +66,12 @@ export function ViewTabs(props) {
     };
     // the short form: always on a narrow report, else when the whole names have no room
     const texts = [labels.table, labels.chart, labels.both, labels.tableSettings, labels.chartSettings, labels.enlarge, labels.reduce, labels.fullScreen];
-    const contents = [shown, both, big.enlarged, big.fullOk, ...texts].join("\n");
-    const fit = useTabsFit(row, !narrow, contents);
+    const contents = [narrow, shown, both, big.enlarged, big.fullOk, ...texts].join("\n");
+    const fit = useTabsFit(row, narrow, contents);
     const short = narrow || fit;
     // a narrow row without room for the tabs' icons drops them where that saves the line; each tab
     // keeps its name, its text (#943)
-    const bare = useTabsFit(row, narrow, contents, tabIcons);
+    const bare = narrow && fit;
     // a name as a tooltip and for a screen reader where only the icon shows
     const iconOnly = (/** @type {string} */ name) => (short ? { "aria-label": name, title: name } : {});
     // with both shown, Enlarge says what it enlarges (#51)

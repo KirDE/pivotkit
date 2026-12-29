@@ -235,7 +235,14 @@ test("findings carry no control or direction characters and are capped; every er
     }
 });
 
-test("every run checks its input against its schema first: a front end without a validator gets INVALID_INPUT with the place, never a TypeError", async () => {
+test("every operation rejects a non-object before it runs, even one that needs no input fields (#1690)", async () => {
+    for (const [name, op] of Object.entries(OPERATIONS)) {
+        await assert.rejects(op.run(null, env), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && e.message === "input must be object", name);
+        assert.ok(Object.isFrozen(op), name);
+    }
+});
+
+test("a front end without a validator gets INVALID_INPUT naming the field that failed its schema", async () => {
     const draft = { source: "sales", view: VIEW_GUIDE.examples[0].view, name: "x", formats: ["xlsx"], every: { unit: "day", at: "07:00" }, recipients: ["Team"] };
     const cases = [
         ["draft_schedule", { ...draft, recipients: undefined }, /input needs recipients/],
@@ -246,13 +253,11 @@ test("every run checks its input against its schema first: a front end without a
         ["render_view", { source: "sales", view: {}, path: "/etc/passwd" }, /input has no key "path"/],
         ["validate_view", { view: {} }, /input needs source/],
         ["validate_view", { source: "", view: {} }, /input.source must have at least 1 characters/],
-        ["describe_source", { source: "sales", items: 1.5 }, /input.items must be integer/],
-        ["validate_view", null, /input must be object/]
+        ["describe_source", { source: "sales", items: 1.5 }, /input.items must be integer/]
     ];
     for (const [name, input, message] of cases) {
         await assert.rejects(OPERATIONS[name].run(/** @type {any} */ (input), env), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && message.test(e.message), `${name} ${message}`);
     }
-    assert.ok(Object.isFrozen(OPERATIONS.render_view));
     assert.doesNotThrow(() => checkInput(OPERATIONS.render_view.input, { source: "s", view: "{}", format: "csv" }));
 });
 
@@ -468,6 +473,44 @@ test("render_view with inline: the text beside the file keeps to env.limits too"
         assert.throws(() => inlineOf(grid, format, { inline: {} }, { exportText: 50 }), (e) => e.code === "LIMIT_EXCEEDED", format);
         assert.ok(inlineOf(grid, format, { inline: {} }, { exportText: 5_000 }).inline.text, format);
     }
+});
+
+test("counting zeros in a CSV needs room for the CSV alone (#1691)", () => {
+    const rows = [{ Region: "North", Sales: 0.001 }, { Region: "South", Sales: 2 }];
+    const grid = toGrid(computePivot(encode(rows), { rows: ["Region"], values: [{ field: "Sales", agg: "sum" }] }));
+    const csv = inlineOf(grid, "csv", { inline: {} }, { exportText: 45 });
+    assert.equal(csv.inline.zeros, 1);
+    assert.match(csv.inline.text, /North,0\r?\n/);
+    assert.throws(() => inlineOf(grid, "csv", { inline: {} }, { exportText: 10 }), (e) => e.code === "LIMIT_EXCEEDED");
+    assert.throws(() => inlineOf(grid, "json", { inline: {} }, { exportText: 45 }), (e) => e.code === "LIMIT_EXCEEDED");
+});
+
+test("the file's count follows its render options even when the inline text has a different precision (#1691)", async () => {
+    const data = encode([{ Region: "North", Sales: 0.0000005 }, { Region: "South", Sales: 2 }]);
+    const view = { version: 2, rows: ["Region"], values: [{ field: "Sales", agg: "sum", format: "number:6" }] };
+    const run = (numbers, file) => OPERATIONS.render_view.run(
+        { source: "sales", view, format: "csv", numbers, inline: { numbers } },
+        { data: async () => ({ data, name: "sales.csv" }), renderOptions: { numbers: file }, countShownZeros: true }
+    );
+    const full = await run("shown", "full");
+    assert.equal(full.shownZeros, undefined);
+    assert.equal(full.inline.zeros, 1);
+    const shown = await run("full", "shown");
+    assert.match(new TextDecoder().decode(shown.file.bytes), /North,0\r?\n/);
+    assert.equal(shown.shownZeros, 1);
+    assert.equal(shown.inline.zeros, 0);
+});
+
+test("inline zeros follow each column's precision, including totals and repeated measures (#1691)", () => {
+    const rows = [{ Region: "North", Sales: -0.001 }, { Region: "South", Sales: 0 }];
+    const values = ["percent:1", "percent100:1", "currency:JPY", "currency:KWD", "number:2", "compact"].map((format) => ({ field: "Sales", agg: "sum", format }));
+    const grid = toGrid(computePivot(encode(rows), { rows: ["Region"], values }));
+    const shown = inlineOf(grid, "json", { inline: {} }).inline;
+    const amounts = [-0.001, 0, 0, -0.001, 0, -0.001];
+    assert.deepEqual(JSON.parse(shown.text).rows.map((r) => r.values), [amounts, [0, 0, 0, 0, 0, 0], amounts]);
+    assert.equal(shown.zeros, 6);
+    assert.equal(inlineOf(grid, "csv", { inline: {} }).inline.zeros, 6);
+    assert.equal(inlineOf(grid, "json", { inline: { numbers: "full" } }).inline.zeros, 0);
 });
 
 test("render_view with inline: the file as asked (full by default) and beside it the text for a reader, with the values shown as 0", async () => {

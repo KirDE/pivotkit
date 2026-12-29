@@ -2,10 +2,8 @@
 
 The playground's five real data sets are snapshots of public data, fetched once with
 `npm run docs:data` (`scripts/docs-data.js`) and committed here. The playground and the browser tests
-read only these files; nothing calls the APIs at run time. The requests and the mapping from each
-response to rows are in [sources.js](sources.js), the one place the script, the documentation
-("Learn with real data" on <https://pivotkit.eize.dev/learn/>) and anyone querying the sources live
-take them from.
+read only these files and never call the APIs. The script and the [live query examples](https://pivotkit.eize.dev/embed/query-examples/)
+use [sources.js](sources.js) for the requests and the mapping from each response to rows.
 
 pivotkit's code is MIT licensed; these data files are not code and keep the licence of their source.
 

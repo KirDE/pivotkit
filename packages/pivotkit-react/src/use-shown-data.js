@@ -16,13 +16,14 @@ import { schemaKeyOf } from "./use-view-history.js";
 /** The host's data as encode() takes it: rows, or columnar ({ columns, types, data }, one array per column). */
 const dataOf = (d) => (Array.isArray(d) || Array.isArray(d?.columns) ? d : []);
 
-/**
- * No data steps (data-history.js), and a new step of the view dropping those undone: here as well as
- * there, since data-history.js loads with the import UI and a module the first load shares with it
- * would be a file of its own in the first load. test/data-steps.test.js keeps the two the same.
- */
+/** The report starts without data steps. The operations on files load with the import UI (data-history.js). */
 export const NO_DATA_STEPS = Object.freeze({ past: [], future: [] });
-export const withoutFuture = (s) => (s.future.length ? { ...s, future: [] } : s);
+
+/**
+ * A new view step drops the data steps undone before it.
+ * @param {import("./data-history.js").DataSteps} steps
+ */
+export const withoutFuture = (steps) => (steps.future.length ? { ...steps, future: [] } : steps);
 
 /** @type {readonly string[]} */
 const NO_SHEETS = Object.freeze([]);

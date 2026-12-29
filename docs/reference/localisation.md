@@ -158,12 +158,14 @@ The texts of [loading data](../use/load-data.md) are `labels.dataImport`. They c
 - the decimal mark choice of a column whose numbers fit both marks, such as `1,234`:
     - `markQuestion` is the question above the choice, with the note's value as written in `{example}`.
     - `markOf` names the column, in `{column}`. A screen reader reads it right after the question.
+    - `markInHeader` points to the choice under the column name. The `DECIMAL_MARK` note adds it
+      only when the choice is there. For later columns the note holds the choice itself.
     - `markOption.thousands` and `markOption.decimal` are the two options: the separator read as a
       thousands separator or as the decimal mark. Both get the characters of the value as written:
       `{whole}` and `{fraction}` on each side of the separator, and `{value}`, both joined without it.
     - The decimal text must not show the separator. "“1,234” means 1,234" answers nothing. Spell the
       mark out instead, as in `"{whole} point {fraction}"`.
-    - Without one of these texts, the preview shows no choice.
+    - The choice needs `markQuestion`, `markOf` and both `markOption` texts.
 
 They load with the import UI, English and German in one file. A host's own language takes English
 there unless its `labels` give `dataImport`.

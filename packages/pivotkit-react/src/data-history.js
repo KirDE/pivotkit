@@ -5,8 +5,8 @@
  * with its view and its own steps, and Redo goes forward again: one line of steps, whichever kind.
  *
  * The report's Undo takes a view step while the data shown has one, else a data step (undoData); Redo
- * the same way round. A new step of either kind drops what was undone (withoutFuture). Each data set
- * kept is memory, so at most DATA_STEPS steps are kept back and forth together, the oldest going first.
+ * the same way round. A new step of either kind drops what was undone (withoutFuture in use-shown-data.js
+ * for a view step). At most DATA_STEPS data sets are kept back and forth together, the oldest going first.
  * The view history of the host's data stays when its step goes (`host`; it holds no data), so "Back to
  * original data" finds the host's view after any number of loads.
  * Pure: the data and the histories are values the report hands in. Loaded with the import UI (the
@@ -25,9 +25,6 @@ export const DATA_STEPS = 3;
  * @typedef {{ past: DataStep[], future: DataStep[], host?: import("./view-history.js").HistoryState }} DataSteps  host: the
  *   history of the host's data whose step was dropped
  */
-
-/** No data steps. */
-export const NO_DATA_STEPS = Object.freeze({ past: Object.freeze([]), future: Object.freeze([]) });
 
 /**
  * A new data step: the data shown before it, with its history, goes into the past; what was undone
@@ -72,13 +69,6 @@ export function redoData(steps, now) {
     }
     return { steps: { ...steps, past: [...steps.past, { data: now.data, history: now.history, note: step.note }], future: steps.future.slice(0, -1) }, step };
 }
-
-/**
- * The steps without what was undone: a new step of the view drops the data steps undone before it.
- * @param {DataSteps} steps
- * @returns {DataSteps}
- */
-export const withoutFuture = (steps) => (steps.future.length ? { ...steps, future: [] } : steps);
 
 /**
  * The history the host's data had when it was left last (for "Back to original data": its view comes
