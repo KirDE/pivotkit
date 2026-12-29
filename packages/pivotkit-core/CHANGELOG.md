@@ -6,6 +6,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Added
+
+- `decorateOption` can take a text model in `metrics` to fit labels on reference lines and high and
+  low points ([#955](https://github.com/eizedev/pivotkit/issues/955)).
+
 ### Changed
 
 - `encode` uses less temporary storage when it checks an array of rows for column names that
