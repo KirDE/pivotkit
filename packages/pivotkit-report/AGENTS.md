@@ -57,6 +57,7 @@ holds the errors, findings, schemas, layouts and view guide. `operations.js` re-
 A new operation needs:
 
 1. An entry in `OPERATIONS`, with words, input and output JSON Schema, `http` route and `run`.
+   If the server can answer 409, list the codes and reasons in `conflicts`, including saving the result.
 2. Tests in `test/operations.test.js`.
 3. Its words and example in pivotkit-server's `src/rest/routes.js`.
 4. `node scripts/openapi.js` to write `docs/openapi.json` again.

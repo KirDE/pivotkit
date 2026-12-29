@@ -224,6 +224,8 @@ These front ends are the [command line](cli.md), the [MCP server](mcp.md) and th
 - its `name`, `title` and `description`
 - its input and output as JSON Schema (draft 2020-12, no `$schema` key)
 - its HTTP route under the REST service's `/api/v1` (`http`)
+- where the server can answer HTTP 409, the codes and reasons (`conflicts`) for the JSON route and
+  the MCP tool, including problems saving the result. The direct file route saves nothing.
 - the CLI command it is (`cli`)
 - what it needs from its front end (`needs`)
 - annotations

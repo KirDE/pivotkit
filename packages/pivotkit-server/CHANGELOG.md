@@ -6,6 +6,11 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ## [Unreleased]
 
+### Changed
+
+- Each OpenAPI 409 response names the conflicts of its own operation
+  ([#1423](https://github.com/eizedev/pivotkit/issues/1423)).
+
 ### Fixed
 
 - Download names replace the direction characters U+206A to U+206F with underscores. Log lines leave them out
