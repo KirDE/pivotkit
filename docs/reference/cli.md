@@ -413,8 +413,8 @@ Where the refresh token goes (`--store`):
   the refresh token the other one just replaced.
     - The run that holds the lock renews its time every 5 seconds.
     - A lock not renewed for 3 minutes is a crashed run's. The next run takes it over.
-    - A waiting run waits up to 150 seconds, long enough for a keychain unlock dialog. Then it says
-      another run holds the lock.
+    - After 150 seconds it reports another run holding the lock, possibly waiting for a keychain
+      unlock. On Windows a final `EPERM` prompts a check of write access to the locks directory instead.
 
 [Sign in from the command line](sign-in.md#sign-in-cli) has what the operator sets up, and the same
 steps with curl or PowerShell.

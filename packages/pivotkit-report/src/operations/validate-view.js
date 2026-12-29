@@ -1,11 +1,11 @@
 import { normalize, validate } from "pivotkit-core";
-import { defineOperation } from "./definition.js";
 import { checkViewOrLayout, viewOrLayout } from "./layout.js";
 import { FINDINGS, LAYOUT, SOURCE, USES, VIEW, object } from "./schemas.js";
 import { viewFindings } from "./view-findings.js";
 import { checkOptions, fileNotes, readView, sourceData, unreadable, usesOf, viewOnly } from "./view-input.js";
 
-export const VALIDATE_VIEW = defineOperation({
+/** @type {import("../operations.js").Operation} */
+export const VALIDATE_VIEW = {
     name: "validate_view",
     title: "Validate a view",
     description: 'Checks a view (or a layout: a view by field names) against a source: errors and warnings with where they are and, for a misspelt name, the name meant ("suggestion"). Fix every error before render_view.',
@@ -28,4 +28,4 @@ export const VALIDATE_VIEW = defineOperation({
         const valid = !findings.some((f) => f.severity === "error");
         return { result: { valid, findings, uses: usesOf(read.view, source.data, env), ...(given.fromLayout ? { view: normalize(read.view, source.data, viewOnly(env)).view } : {}) } };
     }
-});
+};

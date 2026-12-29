@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { computePivot, encode, normalize, toGrid } from "pivotkit-core";
 import "../src/deferred.js";
 import { sortText } from "../src/names.js";
-import { headerSortState, headerSortTarget, nextHeaderSort, setSort } from "../src/view-ops.js";
+import { headerSortState, headerSortTarget, nextHeaderSort } from "../src/header-sort.js";
+import { setSort } from "../src/view-ops.js";
 import { axisTopics } from "../src/menu-topics.js";
 import { MENU } from "./helpers.js";
 

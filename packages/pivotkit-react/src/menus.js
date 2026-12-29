@@ -8,7 +8,9 @@
 
 export { AxisMenu, FilterMenu, ValueMenu } from "./chip-menus.jsx";
 export { AddMenu } from "./add-menu.jsx";
-export { ChartSettingsPanel, ExportPanel, LoadCheck, MorePanel, TableSettingsPanel, ViewsPanel } from "./toolbar-panels.jsx";
+export { ChartSettingsPanel, MorePanel, TableSettingsPanel } from "./toolbar-panels.jsx";
+export { LoadCheck, ViewsPanel } from "./views-panel.jsx";
+export { ExportPanel } from "./export-panel.jsx";
 export { FilterPopover } from "./filter.jsx";
 export { DrillPanel } from "./drill-panel.jsx";
 export { PointMenu } from "./point-menu.jsx";

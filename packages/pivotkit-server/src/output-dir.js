@@ -1,6 +1,6 @@
 /*
  * The output directory at start and in check-config: where it can be created, whether the server
- * can write there and which files it may delete. output.js writes and prunes the reports.
+ * can write there and which files it may delete. output.js writes reports. output-retention.js prunes them.
  */
 
 import { access, constants, lstat, mkdir, realpath, stat } from "node:fs/promises";
@@ -46,7 +46,7 @@ async function makeOutputDir(wanted, output, log) {
  */
 async function deletionOf(options, registry, dir, log) {
     const { shared, unknown } = await ownFilesIn(options, registry, dir);
-    // an age limit deletes only files with the output mark (reportsIn in output.js); where the
+    // an age limit deletes only files with the output mark (reportsIn in output-retention.js); where the
     // operator's own files lie, it is refused all the same, so no sweep runs beside them
     for (const key of /** @type {const} */ (["maxAgeDays", "draftMaxAgeDays"])) {
         if (options.output[key] && shared) {

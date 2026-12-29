@@ -1,0 +1,109 @@
+/* ---- loading data (allowImport, import-ui.jsx) ---- */
+
+/* over the report while a file is dragged over it; the report's drop handlers take the events */
+.pk-layer > .pk-drop {
+    position: fixed;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--pk-radius);
+    background: var(--pk-scrim);
+    box-shadow: inset 0 0 0 calc(var(--pk-ring-width) * 1.5) var(--pk-accent);
+    pointer-events: none;
+}
+
+.pk-drop > div,
+.pk-drop-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pk-space-3);
+    padding: var(--pk-space-8) var(--pk-space-12);
+    border: var(--pk-stroke-thick) dashed var(--pk-accent);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface-raised);
+}
+
+/* the preview: a dialog in the middle of the window (its head, table and notes as the drill-down's) */
+.pk-layer > .pk-import {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--pk-import-w), calc(100vw - var(--pk-space-12)));
+    height: fit-content;
+    max-height: calc(100dvh - var(--pk-space-12));
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface-raised);
+    color: var(--pk-text);
+    box-shadow: var(--pk-shadow-lg);
+}
+
+.pk-import-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-6);
+    min-height: 0;
+    padding: var(--pk-space-6) var(--pk-space-8);
+    overflow: auto;
+}
+
+.pk-import-body > * {
+    flex: none;
+}
+
+.pk-import progress {
+    width: 100%;
+    accent-color: var(--pk-accent);
+}
+
+/* the column heads start at the top: a head with a decimal mark choice is taller than the others;
+   positioned, the box of its screen reader text (.pk-sr) */
+.pk-import th {
+    position: relative;
+    vertical-align: top;
+}
+
+.pk-import th select {
+    display: block;
+    width: 100%;
+    min-width: 7.5em;
+    margin-top: var(--pk-space-2);
+}
+
+/* the decimal mark choice shows its whole option ("1234 (thousands)"): its column widens for it */
+.pk-import th .pk-import-mark {
+    min-width: max-content;
+}
+
+.pk-import > .pk-popover-foot {
+    padding: var(--pk-space-6) var(--pk-space-8);
+    border-top: 1px solid var(--pk-border);
+}
+
+/* the file's name under the result, its icon in line */
+.pk-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+}
+
+.pk-data-menu p {
+    padding: 0 var(--pk-space-4);
+    overflow-wrap: anywhere;
+}
+
+/* on phones a chip's name may carry the years a grouping combines: a pixel more room for it,
+   the pointer targets and badges keep their size */
+.pk-root[data-pk-size="narrow"] .pk-chip {
+    gap: calc(var(--pk-space-1) * 1.5);
+}
+
+/* under "Also show items with the same value as the last one": in line with its words */
+.pk-level-form > .pk-top-shown {
+    padding-left: calc(1.7em + 0.6em);
+}

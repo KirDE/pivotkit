@@ -80,8 +80,8 @@ test("the colours' CSS: the pages' accent per preferred scheme, the report's tok
     assert.match(report, /^pivot-report:not\(\[data-pk-theme="dark"\]\)\{--pk-accent:#0b6e4f;--pk-accent-text:#ffffff;--pk-focus:#0b6e4f;--pk-accent-soft:#[0-9a-f]{6};--pk-drop:#[0-9a-f]{6};--pk-note:#[0-9a-f]{6}\}pivot-report\[data-pk-theme="dark"\]\{--pk-accent:#5fd6ac;/);
     assert.doesNotMatch(reportColorsCss(colorsOf({ branding: { colors: { light: GREEN.light } } })), /dark"\]\{/);
     // the mixed tokens are hex (the chart reads --pk-accent-soft as a colour), and the report's own blue
-    // mixed this way gives its own defaults within a few steps (pivotkit-react's styles.css)
-    const styles = readFileSync(new URL("../../pivotkit-react/src/styles.css", import.meta.url), "utf8");
+    // mixed this way gives its own defaults within a few steps (pivotkit-react's styles/tokens.css)
+    const styles = readFileSync(new URL("../../pivotkit-react/src/styles/tokens.css", import.meta.url), "utf8");
     const blue = reportColorsCss({ light: { accent: "#2b5fd9", accentText: "#ffffff" } });
     for (const token of ["--pk-accent-soft", "--pk-drop", "--pk-note"]) {
         const made = new RegExp(`${token}:(#[0-9a-f]{6})`).exec(blue)?.[1];
@@ -94,7 +94,7 @@ test("the colours' CSS: the pages' accent per preferred scheme, the report's tok
 
 test("the backgrounds the contrast is measured on are the pages' and the report's", async () => {
     const viewer = readFileSync(new URL("../viewer/viewer.css", import.meta.url), "utf8");
-    const styles = readFileSync(new URL("../../pivotkit-react/src/styles.css", import.meta.url), "utf8");
+    const styles = readFileSync(new URL("../../pivotkit-react/src/styles/tokens.css", import.meta.url), "utf8");
     const [viewerLight, viewerDark] = [...viewer.matchAll(/^ +--bg: (#[0-9a-f]{6});$/gm)].map((m) => m[1]);
     const [reportLight, reportDark] = [...styles.matchAll(/^ {4}--pk-surface: (#[0-9a-f]{6});$/gm)].map((m) => m[1]);
     assert.deepEqual([...BACKGROUNDS.light].sort(), [...new Set([viewerLight, reportLight])].sort());

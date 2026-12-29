@@ -42,6 +42,8 @@ fields, filtering and sorting, the table, charts, values, export and more.
       group by month, the answer names that field. **Show me** first walks you through adding it to
       **Rows**.
       A question about dates or numbers is not listed where the data has none.
+    - To move a field to another zone or remove it, **Show me** opens its menu and points to
+      the command. Choose **Done** to leave the field in place.
     - **How do I save or share a view?** waits while you name the view, and goes on to **Copy link**
       once you saved it. Where the application offers no link, the answer says so.
     - With the keyboard, the marked control has the focus: **Enter** takes the step. **Escape**
@@ -53,8 +55,9 @@ fields, filtering and sorting, the table, charts, values, export and more.
 ??? info "More about the help"
     - When no question matches the search, **Clear the search to see all questions** empties it.
       The search finds the start of a word, and "ae", "oe", "ue" and "ss" for "ä", "ö", "ü" and "ß".
-      It keeps questions in groups. Try "share" to find how to share a view before the question
-      about percentages. Whole words in a question come before matches in the keywords.
+      A group with the whole word in a question comes first. Search for "share" and you will see
+      **Export and more** before **Values**. The question about saving a view contains "share".
+      The one about percentages has it only in its keywords.
     - **Read more in the docs** opens the page about the question. **Documentation**, at the end of
       the first page of the help, opens these docs. An application may link to its own docs instead, or leave the links out. Saving, sharing and your own files show where the
       application offers them.

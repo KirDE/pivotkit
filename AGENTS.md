@@ -166,7 +166,7 @@ Docs site: build and preview commands are in [CONTRIBUTING.md](CONTRIBUTING.md#d
 - Describe a change people see on the one page that owns its topic. Rewrite that page's
   section instead of adding a paragraph beside the old one.
 - Check the overview pages (README top, `docs/index.md`, `docs/features.md`, `docs/compare.md`,
-  package READMEs, getting-started). Correct what the change made false; link instead of copying.
+  `docs/compare-tasks.md`, package READMEs, getting-started). Correct what the change made false; link instead of copying.
 - The commands and examples on those pages still run as written.
 
 Audiences, pages, screenshots and READMEs: [docs/AGENTS.md](docs/AGENTS.md).
