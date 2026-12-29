@@ -56,6 +56,18 @@ test("a slice of a pie, or a chart without columns: no series entries; the last 
     assert.equal(filtersOf(onlyEast, "Region", ["in"]).length, 1);
 });
 
+test("a point offers filters only for fields whose full list fits the item limit", () => {
+    // Three regions, two categories. East is listed, West is beyond the cut.
+    const options = { limits: { items: 2 } };
+    for (const region of ["East", "West"]) {
+        const actions = pointActions(view, { ...point, rowPath: [region] }, data, en, "en-US", options);
+        assert.deepEqual(actions.map((a) => a.id), ["rows", "only-col", "without-col"]);
+        const picked = actions.find((a) => a.id === "only-col").change().view;
+        assert.deepEqual(selectedItems(picked, "Category", ["Hardware", "Software"]), ["Hardware"]);
+        assert.deepEqual(filtersOf(picked, "Region", ["in"]), []);
+    }
+});
+
 test("no rows to show (drillDown off, no onCellClick): no Show the rows, the filters stay (#705)", () => {
     assert.deepEqual(pointActions(view, point, data, en, "en-US", { showRows: false }).map((a) => a.id), ["only-row", "without-row", "only-col", "without-col"]);
     // on by default: a caller without the option keeps the entry

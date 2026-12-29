@@ -13,6 +13,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- The chart menu leaves out **Only** and **Without** for a field with more items than the host allows.
+  A click with no menu entries no longer stops tooltips from showing
+  ([#1834](https://github.com/eizedev/pivotkit/issues/1834),
+  [#1835](https://github.com/eizedev/pivotkit/issues/1835)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
