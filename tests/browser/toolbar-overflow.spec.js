@@ -60,6 +60,8 @@ async function toolbarState(page, MOVABLE = BUTTONS) {
     // More is always there, Help its first entry
     expect(state.more).toBeGreaterThan(0);
     await page.getByTestId("more").click();
+    // The popover can show "Loading…" before it has any rows for evaluateAll.
+    await expect(page.getByTestId("more-help")).toBeVisible();
     const inMore = await page.locator(".pk-popover [data-testid^='more-']").evaluateAll((els) => els.map((e) => e.dataset.testid));
     await page.keyboard.press("Escape");
     expect(inMore[0]).toBe("more-help");
@@ -67,7 +69,7 @@ async function toolbarState(page, MOVABLE = BUTTONS) {
 }
 
 for (const [lang, query, MOVABLE] of [["en", "&import=off", BUTTONS], ["de", "&import=off", BUTTONS], ["en", "", WITH_DATA], ["de", "", WITH_DATA]]) {
-    test(`${lang}${query ? ", with Data" : ""}: a button moves into More only when the room left cannot hold it`, async ({ page }) => {
+    test(`${lang}${MOVABLE === WITH_DATA ? ", with Data" : ""}: a button moves into More only when the room left cannot hold it`, async ({ page }) => {
         test.slow();
         const sizes = await buttonSizes(page, lang, query);
         const seen = {};
