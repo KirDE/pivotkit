@@ -33,10 +33,10 @@ export const keyOf = itemKey;
  * With `tail`, the items a rule leaves out (`isOut`) are taken out of the list and handed to `render`
  * with the row function, for a folded group at the end of the list (the Filter level; `searching`
  * says whether a search is on, which shows them); the group's markup is the caller's.
- * @param {{ items: Array<{ value: unknown, label: string, count: number, kept?: boolean }>, selected: Set<string>, onChange: (next: Set<string>) => void,
+ * @param {{ truncated: boolean, items: Array<{ value: unknown, label: string, count: number, kept?: boolean }>, selected: Set<string>, onChange: (next: Set<string>) => void,
  *   labels: any, locale: string, autoFocus?: boolean, note?: string, tail?: { isOut: (item: any) => boolean, render: (out: any[], row: (item: any) => React.ReactNode, searching: boolean) => React.ReactNode }, children?: React.ReactNode }} props
  */
-export function ValueList({ items, selected, onChange, labels, locale, autoFocus = false, note, tail, children }) {
+export function ValueList({ items, truncated, selected, onChange, labels, locale, autoFocus = false, note, tail, children }) {
     const [query, setQuery] = useState("");
     // one name for the list's checkboxes, as a form's list of choices has
     const name = useFormName();
@@ -74,9 +74,11 @@ export function ValueList({ items, selected, onChange, labels, locale, autoFocus
                     <span className="pk-value-label">{i.label}</span>
                     <span className="pk-count">{i.count.toLocaleString(locale)}</span>
                 </label>
-                <button type="button" className="pk-link pk-only" onClick={() => onChange(new Set([k]))} aria-label={`${labels.onlyThis}: ${i.label}`}>
-                    {labels.onlyThis}
-                </button>
+                {!truncated ? (
+                    <button type="button" className="pk-link pk-only" onClick={() => onChange(new Set([k]))} aria-label={`${labels.onlyThis}: ${i.label}`}>
+                        {labels.onlyThis}
+                    </button>
+                ) : null}
             </li>
         );
     };
@@ -160,10 +162,10 @@ export function FilterBody({ view: current, base, field, encoded, locale, labels
             <div className="pk-popover-head">
                 {titled ? <h3>{fill(labels.filterTitle, { field: name })}</h3> : null}
                 <span className="pk-muted" data-testid="filter-selected">
-                    {fill(keepsAll ? labels.selectedAll : labels.selected, { count: selected.size.toLocaleString(locale) })}
+                    {info.truncated ? labels.partialList : fill(keepsAll ? labels.selectedAll : labels.selected, { count: selected.size.toLocaleString(locale) })}
                 </span>
             </div>
-            <ValueList items={info.items} selected={selected} onChange={setSelected} labels={labels} locale={locale} autoFocus>
+            <ValueList items={info.items} truncated={info.truncated} selected={selected} onChange={setSelected} labels={labels} locale={locale} autoFocus>
             {kind ? (
             <fieldset className="pk-condition">
                 <legend>{kind === "number" ? labels.conditionNumber : labels.condition}</legend>

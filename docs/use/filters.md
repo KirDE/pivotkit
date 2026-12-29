@@ -58,6 +58,10 @@ alone (it shows when you point at a value or reach it with the keyboard, and alw
 screen). Each change applies at once. Each value shows its row count. Search finds a value in a long list. The list shows at most
 300 values at a time.
 
+If the field has more values than the [item limit](../concepts/limits.md), the menu says the list is
+incomplete. The pick count refers to that list. You can untick a value to leave it out. **Only**
+needs the full list and is absent in this case.
+
 The report remembers the values you left out, not the ones you kept, as Excel does. So a value that
 is new in later data shows up. **Pick all again** ticks every value again.
 

@@ -26,7 +26,7 @@ import { fill } from "./labels.js";
 import { MenuButton } from "./popover.jsx";
 import { useFits } from "./use-fits.js";
 import { useSaid } from "./use-said.js";
-import { ZONES, dateSpan, filterZoneFields, filtersOf, isEmptyPick, numberRange, ownOrderOf, removeAt, selectedItems, shownSort, sourceOf } from "./view-ops.js";
+import { ZONES, dateSpan, filterZoneFields, filtersOf, isFiltered, numberRange, ownOrderOf, removeAt, selectedItems, shownSort, sourceOf } from "./view-ops.js";
 
 /**
  * What is set on a field: its item filter as "shown of total" with the labels of the items kept when
@@ -43,14 +43,13 @@ import { ZONES, dateSpan, filterZoneFields, filtersOf, isEmptyPick, numberRange,
  * @param {unknown[]} [hostOrder]  the host's order of the field (fieldDefaults.order), for ownOrderOf
  */
 function fieldState(view, field, encoded, locale, labels, sourceType, limits, hostOrder) {
-    const items = filtersOf(view, field, ["in"]).filter((f) => !isEmptyPick(f));
-    const compared = filtersOf(view, field, ["compare"]);
+    const picked = isFiltered(view, field, ["in"]);
     // the items' labels: for "3 of 12", and a grouping's key in words ("from Mar 2025")
-    const info = items.length || compared.length ? itemsOf(encoded, field, { view, locale, limits }) : null;
+    const info = picked || filtersOf(view, field, ["compare"]).length ? itemsOf(encoded, field, { view, locale, limits }) : null;
     const labelOf = (v) => info?.items.find((i) => i.value === v)?.label;
     /** @type {{ shown: number, total: number, kept: string | null } | null} */
     let summary = null;
-    if (items.length && info) {
+    if (picked && info && !info.truncated) {
         const all = info.items.map((i) => i.value);
         const kept = selectedItems(view, field, all);
         summary = { shown: kept.length, total: all.length, kept: kept.length <= KEPT_ITEMS ? kept.map((v) => labelOf(v) ?? String(v)).join(listSeparator(view, encoded, [field], locale)) : null };
@@ -66,7 +65,7 @@ function fieldState(view, field, encoded, locale, labels, sourceType, limits, ho
     // a sort by one column says which, as the table names it (#70)
     const sortColumn = sort?.column ? columnText(view, sort.column, encoded, labels, locale, limits) : undefined;
     // `picked`: the field has a pick, counted in `summary` unless its items are over the limits
-    return { summary, picked: items.length > 0, rules, top, condition, sort, sortColumn };
+    return { summary, picked, rules, top, condition, sort, sortColumn };
 }
 
 /**

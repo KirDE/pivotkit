@@ -32,7 +32,7 @@ import { DateField, MeasurePick, NumberField, choiceIndex, fieldKeys, measuresOf
 import { dayText, isoDay, plainRange, refLabel, relativeText, yearText } from "./names.js";
 import { numberText, parseNumber } from "./numbers.js";
 import { LayerContext, Popover } from "./popover.jsx";
-import { dateSpan, filtersOf, hiddenNot, opOf, ruleOp, sameRef, selectedItems, sourceOf } from "./view-ops.js";
+import { dateSpan, filtersOf, hiddenNot, isFiltered, opOf, ruleOp, sameRef, selectedItems, sourceOf } from "./view-ops.js";
 import {
     RULE_OPS,
     ITEM_RULE_TYPES,
@@ -245,13 +245,15 @@ function Summary({ ctx, state }) {
     }
     return (
         <div className="pk-filter-summary">
-            <div className={`pk-summary-card${shown === 0 ? " pk-summary-empty" : ""}`} role="status" data-testid="filter-summary">
+            <div className={`pk-summary-card${!state.truncated && shown === 0 ? " pk-summary-empty" : ""}`} role="status" data-testid="filter-summary">
                 <p className="pk-summary-head" data-testid="filter-summary-head">
-                    {head}
+                    {state.truncated ? labels.partialList : head}
                 </p>
-                <p className="pk-summary-why" data-testid="filter-summary-why">
-                    {why.length ? why.join(" · ") : state.rules ? labels.summaryKept : quickWords ? fill(labels.summaryQuickOnly, { quick: quickWords }) : labels.summaryOk}
-                </p>
+                {!state.truncated ? (
+                    <p className="pk-summary-why" data-testid="filter-summary-why">
+                        {why.length ? why.join(" · ") : state.rules ? labels.summaryKept : quickWords ? fill(labels.summaryQuickOnly, { quick: quickWords }) : labels.summaryOk}
+                    </p>
+                ) : null}
                 <p className="pk-summary-meta" data-testid="filter-summary-meta">
                     {meta.join(" · ")}
                 </p>
@@ -984,8 +986,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     const [openRules, setOpenRules] = useState(/** @type {boolean | null} */ (hint === "conditions" ? true : null));
     const box = useRef(/** @type {HTMLDivElement | null} */ (null));
     // the rules of the field besides the quick choice, with what each one keeps
-    const rulesAll = filtersOf(view, field, RULE_TYPES);
-    const rules = rulesAll.filter((f) => !quick.filters.includes(f));
+    const rules = filtersOf(view, field, RULE_TYPES).filter((f) => !quick.filters.includes(f));
     const itemRules = rules.filter((f) => f.type !== "value");
     const totalRules = rules.filter((f) => f.type === "value");
     const anyRule = rules.length > 0 || quick.filters.length > 0;
@@ -1090,6 +1091,8 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     const kept = info.items.filter((i) => i.kept && selected.has(keyOf(i.value)));
     const shown = totalRules.length ? kept.filter((i) => totals.shown.has(keyOf(i.value))).length : kept.length;
     const unpicked = all.length - picked.length;
+    // A pick may exclude values beyond the end of the list.
+    const canClear = isFiltered(view, field, ["in"]);
     const byQuick = info.items.filter((i) => selected.has(keyOf(i.value)) && outByQuick.has(keyOf(i.value))).length;
     const byRules = info.items.filter((i) => selected.has(keyOf(i.value)) && !i.kept).length - byQuick;
     const byTotals = kept.length - shown;
@@ -1200,7 +1203,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
             setOpenPicks(false);
         }
     };
-    const summary = { shown, total: all.length, noun, unpicked, byQuick, byRules, byTotals, itemRules: itemRules.length, totalRules: totalRules.length, rows: totals.rows, rowsAll: encoded.length, span, yearsText, empty, quickWords, rules: rules.length, canReset: unpicked > 0 || anyRule };
+    const summary = { shown, truncated: info.truncated, total: all.length, noun, unpicked, byQuick, byRules, byTotals, itemRules: itemRules.length, totalRules: totalRules.length, rows: totals.rows, rowsAll: encoded.length, span, yearsText, empty, quickWords, rules: rules.length, canReset: canClear || anyRule };
     const outOf = (i) => i.kept === false;
     const quickSection = fk.quick && span && column && counts ? { id: "quick", title: labels.quickTitle, body: <QuickChoices ctx={ctx} quick={quick} anchor={anchor} setAnchorLocal={setAnchorLocal} span={span} column={column} counts={counts} moreOpen={moreOpen} setMoreOpen={setMoreOpen} /> } : fk.cyclic && years.length > 1 && years.length <= 12 ? { id: "years", title: labels.yearsCombined, body: <YearsCombined ctx={ctx} years={years} on={yearsOn} /> } : null;
     return (
@@ -1217,10 +1220,10 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
                 state={unpicked ? fill(labels.picksState, { picked: number(picked.length), total: number(all.length) }) : fill(labels.picksAll, { total: number(all.length) })}
                 open={picksOpen}
                 onToggle={togglePicks}
-                action={<SectionAction text={labels.clear} label={labels.clearPicks} disabled={!unpicked} onClick={() => act(setItemFilter(view, field, all, all), "section-picks")} testId="filter-clear-picks" />}
+                action={<SectionAction text={labels.clear} label={labels.clearPicks} disabled={!canClear} onClick={() => act(setItemFilter(view, field, all, all), "section-picks")} testId="filter-clear-picks" />}
             >
                 <ValueList
-                    items={info.items}
+                    items={info.items} truncated={info.truncated}
                     selected={selected}
                     onChange={(next) => commit(setItemFilter(view, field, all.filter((v) => next.has(keyOf(v))), all), note)}
                     labels={labels}
