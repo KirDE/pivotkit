@@ -1,0 +1,263 @@
+/* empty state */
+
+/* a report with a server (server-ui.jsx, #621): a message in place of the report while it shows no
+   rows (a .pk-empty in a frame), a banner above it while it shows rows already, a line over the
+   skeleton when loading takes a while. In --pk-* tokens only. */
+.pk-server-full {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    padding: var(--pk-space-16) var(--pk-space-10);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface);
+}
+
+.pk-server-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--pk-server-mark);
+    height: var(--pk-server-mark);
+    border-radius: 50%;
+    background: var(--pk-surface-3);
+    color: var(--pk-muted);
+}
+
+.pk-server-accent {
+    background: var(--pk-accent-soft);
+    color: var(--pk-accent);
+}
+
+.pk-server-warn {
+    background: color-mix(in srgb, var(--pk-warn) 14%, var(--pk-surface));
+    color: var(--pk-warn);
+}
+
+.pk-server-words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-4);
+}
+
+/* in the message, .pk-empty h2 sizes it */
+.pk-server-title {
+    margin: 0;
+    font-size: 1em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-server-text {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.pk-server-support {
+    margin: 0;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+.pk-server-banner {
+    display: flex;
+    gap: var(--pk-space-6);
+    margin: var(--pk-space-6) var(--pk-space-6) 0;
+    padding: var(--pk-space-6) var(--pk-space-7);
+    border: 1px solid var(--pk-border-strong);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface-2);
+}
+
+.pk-server-banner-accent {
+    border-color: color-mix(in srgb, var(--pk-accent) 35%, var(--pk-border));
+    background: var(--pk-note);
+}
+
+.pk-server-banner-warn {
+    border-color: color-mix(in srgb, var(--pk-warn) 45%, var(--pk-border));
+    background: color-mix(in srgb, var(--pk-warn) 8%, var(--pk-surface));
+}
+
+.pk-server-banner .pk-server-mark {
+    width: var(--pk-server-mark-sm);
+    height: var(--pk-server-mark-sm);
+    background: transparent;
+}
+
+.pk-server-banner .pk-server-words {
+    flex: 1;
+    gap: var(--pk-space-2);
+}
+
+.pk-server-banner .pk-empty-actions {
+    justify-content: flex-start;
+}
+
+.pk-server-slow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    gap: var(--pk-space-6);
+    width: min(30em, calc(100% - var(--pk-space-16)));
+    box-sizing: border-box;
+    padding: var(--pk-space-7) var(--pk-space-8);
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface-raised);
+    box-shadow: var(--pk-shadow);
+    line-height: 1.5;
+    animation: pk-fade-in var(--pk-duration) var(--pk-ease);
+}
+
+.pk-server-slow strong {
+    display: block;
+}
+
+/* "Loading again…" in the place of Try again, as high as the button; it takes the focus */
+.pk-server-retrying {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    height: 2.35em;
+    margin: 0;
+    padding: 0 0.8em;
+    border-radius: var(--pk-radius-sm);
+    color: var(--pk-muted);
+}
+
+.pk-server-retrying .pk-server-spinner {
+    margin-top: 0;
+}
+
+.pk-server-spinner {
+    flex: none;
+    width: var(--pk-spinner);
+    height: var(--pk-spinner);
+    margin-top: var(--pk-space-1);
+    box-sizing: border-box;
+    border: var(--pk-stroke-thick) solid var(--pk-border-strong);
+    border-top-color: var(--pk-accent);
+    border-radius: 50%;
+    animation: pk-spin calc(var(--pk-duration) * 6) linear infinite;
+}
+
+/* a phone: the message starts at the top, the banner stacks */
+@media (max-width: 560px) {
+    .pk-server-full {
+        align-items: flex-start;
+    }
+
+    .pk-server-banner {
+        flex-direction: column;
+        gap: var(--pk-space-3);
+    }
+
+    .pk-server-banner .pk-server-mark {
+        display: none;
+    }
+}
+
+.pk-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pk-space-7);
+    margin: auto;
+    padding: var(--pk-space-12);
+    /* its texts wrap in a narrow result instead of widening it past its edge */
+    min-width: 0;
+    max-width: 36em;
+    text-align: center;
+    animation: pk-rise calc(var(--pk-duration) * 1.6) var(--pk-ease);
+}
+
+.pk-empty h2 {
+    font-size: 1.25em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-empty-art {
+    position: relative;
+    width: 132px;
+    height: 64px;
+}
+
+.pk-empty-chip {
+    position: absolute;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--pk-accent-soft);
+    border: 1.5px solid color-mix(in srgb, var(--pk-accent) 45%, transparent);
+    /* the chips float three times, then rest; each one a little later */
+    animation: pk-float calc(var(--pk-duration) * 18) ease-in-out 3;
+}
+
+.pk-c1 {
+    top: 2px;
+    left: 4px;
+    width: 70px;
+}
+
+.pk-c2 {
+    top: 24px;
+    left: 40px;
+    width: 88px;
+    background: color-mix(in srgb, var(--pk-type-number) 16%, var(--pk-surface));
+    border-color: color-mix(in srgb, var(--pk-type-number) 45%, transparent);
+    animation-delay: 0.4s;
+}
+
+.pk-c3 {
+    top: 46px;
+    left: 14px;
+    width: 56px;
+    background: color-mix(in srgb, var(--pk-type-date) 16%, var(--pk-surface));
+    border-color: color-mix(in srgb, var(--pk-type-date) 45%, transparent);
+    animation-delay: 0.8s;
+}
+
+.pk-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-5);
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+.pk-steps li {
+    display: flex;
+    gap: 0.75em;
+    align-items: flex-start;
+}
+
+.pk-step-n {
+    display: inline-grid;
+    place-items: center;
+    width: 1.7em;
+    height: 1.7em;
+    flex: none;
+    border-radius: 50%;
+    background: var(--pk-accent);
+    color: var(--pk-accent-text);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-bold);
+}
+
+.pk-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--pk-space-4);
+}
+
+/* a saved view's name can be longer than a narrow result is wide: its button wraps */
+.pk-empty-actions .pk-btn {
+    height: auto;
+    min-height: 2.35em;
+    max-width: 100%;
+    padding-block: 0.2em;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}

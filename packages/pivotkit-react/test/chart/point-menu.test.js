@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encode, normalize } from "pivotkit-core";
 import "../../src/deferred.js";
-import { pointActions } from "../../src/menu-ops.js";
+import { pointActions } from "../../src/point-actions.js";
 import { filtersOf, selectedItems } from "../../src/view-ops.js";
 import { MENU } from "../helpers.js";
 
@@ -30,6 +30,13 @@ test("a bar's menu: Show the rows, then Only and Without its category, then its 
     assert.deepEqual(pointActions(view, point, data, de, "de-DE").map((a) => a.text), ["Zeilen zeigen", "Nur East", "Ohne East", "Nur Hardware", "Ohne Hardware"]);
     // each filter entry names its field: with two fields on an axis, the item is the inner field's
     assert.deepEqual(actions.map((a) => a.field), [undefined, "Region", "Region", "Category", "Category"]);
+});
+
+test("Only filters the last field in the point's path, also when a group is folded", () => {
+    const nested = normalize({ rows: ["Region", "Category"], values: view.values, display: "chart" }, data).view;
+    const only = (rowPath) => pointActions(nested, { ...point, rowPath, colPath: [] }, data, en, "en-US").find((a) => a.id === "only-row").change().view;
+    assert.deepEqual(selectedItems(only(["East"]), "Region", ["East", "North", "West"]), ["East"]);
+    assert.deepEqual(selectedItems(only(["East", "Hardware"]), "Category", ["Hardware", "Software"]), ["Hardware"]);
 });
 
 test("Only keeps the one item, Without leaves it out of what is picked; each says what it did", () => {
