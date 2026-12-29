@@ -144,7 +144,13 @@ export async function drag(page, from, to, { toPosition } = {}) {
     const before = await liveTexts(page);
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
-    await page.mouse.move(start.x + 12, start.y + 12, { steps: 4 });
+    // A delayed module replays the held press. Keep moving until the source starts dragging
+    // before aiming at the target, which may only appear when the drag starts (#1778).
+    let x = start.x + 12;
+    await expect.poll(async () => {
+        await page.mouse.move(x++, start.y + 12, { steps: 4 });
+        return from.evaluate((el) => Boolean(el.closest(".pk-dragging")));
+    }).toBe(true);
     await to.waitFor();
     const b = await to.boundingBox();
     const end = toPosition ? { x: b.x + toPosition.x, y: b.y + toPosition.y } : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
