@@ -12,11 +12,11 @@
             "docs/reference/mcp.md": [886],
             "docs/reference/react.md": [852],
             "docs/reference/rest.md": [952],
-            "docs/reference/sources.md": [981],
+            "docs/reference/sources.md": [890],
             "docs/security.md": [923],
             "docs/use/charts.md": [488]
         },
-        "totalLines": 27090
+        "totalLines": 27066
     },
     "functions": {
         "complexity": {
