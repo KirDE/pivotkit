@@ -17,7 +17,7 @@ import { collisionRank, nextTarget } from "./dnd-collision.js";
 import { targetOf } from "./dnd-moves.js";
 
 /** Two data objects with the same values (a source's or a target's: plain values only). */
-const same = (a, b) => a === b || (Boolean(a) && Boolean(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
+const same = (a, b) => a === b || (a && b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
 
 /** The keys of a keyboard drag, by `KeyboardEvent.code`. */
 const KEYS = Object.freeze({ drop: ["Space", "Enter", "Tab"], cancel: ["Escape"], move: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] });
@@ -132,7 +132,7 @@ function keyboardDrag(manager, aim) {
     }
 
     /** A keyboard drag of the item `id`, started by `event` (Space or Enter on its grip). */
-    function startKeyboard(id, event) {
+    function startKeyboard(id, event = new KeyboardEvent("keydown", { code: "Space" })) {
         const source = manager.registry.draggables.get(id);
         if (!source?.element || !operation.status.idle) {
             return;
@@ -360,9 +360,10 @@ export function createDrag(on, grips = new Map()) {
         keyboardAt = null;
         startBox = null;
         keepUnselected(null);
-        on.onEnd(event.operation.source?.data ?? null, target?.data ?? null, event.canceled, keyboard && event.nativeEvent?.type === "keydown");
         const source = event.operation.source;
-        const to = event.canceled ? null : targetOf(target?.data ?? null);
+        const over = target?.data ?? null;
+        on.onEnd(source?.data ?? null, over, event.canceled, keyboard && event.nativeEvent?.type === "keydown");
+        const to = event.canceled ? null : targetOf(over);
         if (focused && source && to) {
             // once the report has drawn the drop
             requestAnimationFrame(() => focusAfterDrop(manager, grips, String(source.id), source.data, to));

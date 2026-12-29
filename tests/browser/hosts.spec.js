@@ -152,6 +152,50 @@ test.describe("a host page that provides React", () => {
             expect(warnings).toEqual([]);
         });
 
+        test("leaving can also start the load when a field moves under the pointer (#1760)", async ({ page }) => {
+            const warnings = [];
+            page.on("console", (message) => {
+                if (loadWarning(message)) warnings.push(message.text());
+            });
+            await page.goto("pages/host.html");
+            // A resize can deliver pointerover after beforeunload, before the old page is hidden.
+            await page.locator('.pk-field[data-field="Channel"]').evaluate((field) => {
+                window.addEventListener("beforeunload", () => field.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })), { once: true });
+            });
+            await page.goto("pages/host.html");
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+            expect(warnings).toEqual([]);
+        });
+
+        test("a real load failure still warns when the reader stays on the page (#1760)", async ({ page }) => {
+            await page.goto("pages/host.html");
+            // A real click lets the host ask before leaving.
+            await page.getByTestId("show-table").click();
+            let held;
+            const requested = new Promise((resolve) => {
+                held = resolve;
+            });
+            await page.route(chunk, (route) => held(route), { times: 1 });
+            await page.locator('.pk-field[data-field="Channel"]').hover();
+            const file = await requested;
+            const leaving = page.waitForEvent("dialog").then(async (question) => {
+                await question.dismiss();
+                return question.type();
+            });
+            await page.evaluate(() => {
+                window.addEventListener("beforeunload", (event) => {
+                    event.preventDefault();
+                    event.returnValue = "Stay?";
+                }, { once: true });
+                location.reload();
+            });
+            expect(await leaving).toBe("beforeunload");
+            const failed = page.waitForEvent("console", loadWarning);
+            await file.abort();
+            await failed;
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+        });
+
         test("when its file did not load, a press or focus tries again after a pause, not every pointer move, and dragging works", async ({ page }) => {
             // the chunk itself: a failed static import inside it stays failed in WebKit until a reload
             let asks = 0;

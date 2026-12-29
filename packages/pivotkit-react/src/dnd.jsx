@@ -113,16 +113,24 @@ function Overlay({ shown, moveRef, onGone, children }) {
     );
 }
 
+/** Listen on one target until the caller stops all these events together. */
+function listen(target, types, handler, capture = false) {
+    for (const type of types) target.addEventListener(type, handler, capture);
+    return () => {
+        for (const type of types) target.removeEventListener(type, handler, capture);
+    };
+}
+
 /** The events on an item that load dnd-run.js: a pointer over it, a press on it, the focus on it. */
 const WAKE_EVENTS = Object.freeze(["pointerover", "pointerdown", "focusin"]);
 
 /**
- * @typedef {{ again: () => void }} Press
- *   a press on an item before dnd-run.js was there: again() gives it to the drag, if the pointer is still down
+ * @typedef {() => void} Press
+ *   a press on an item before dnd-run.js was there: the function gives it to the drag, if the pointer is still down
  */
 
 /**
- * A press, kept until the pointer goes up: again() sends a press like it (the event as the new one's
+ * A press, kept until the pointer goes up: the function sends a press like it (the event as the new one's
  * init: its pointer, buttons and place) to where it was, which the drag's pointer sensor takes as its
  * start, so a drag that began before the library carries on.
  * @param {PointerEvent} event
@@ -138,18 +146,14 @@ function pressOf(event) {
             return;
         }
         down = false;
-        doc.removeEventListener("pointerup", up, true);
-        doc.removeEventListener("pointercancel", up, true);
+        stop();
     };
-    doc.addEventListener("pointerup", up, true);
-    doc.addEventListener("pointercancel", up, true);
-    return {
-        again: () => {
-            const still = down && target.isConnected;
-            up(event);
-            if (still) {
-                target.dispatchEvent(new PointerEvent("pointerdown", event));
-            }
+    const stop = listen(doc, ["pointerup", "pointercancel"], up, true);
+    return () => {
+        const still = down && target.isConnected;
+        up(event);
+        if (still) {
+            target.dispatchEvent(new PointerEvent("pointerdown", event));
         }
     };
 }
@@ -196,11 +200,9 @@ function useDragLibrary(grips, events) {
         let live = true;
         // Navigation can cancel the import before pagehide (#1760). Watch only while it is pending.
         let leaving = /** @type {BeforeUnloadEvent | undefined} */ (undefined);
-        const leave = (/** @type {BeforeUnloadEvent} */ event) => {
+        const stop = listen(window, ["beforeunload"], (/** @type {BeforeUnloadEvent} */ event) => {
             leaving = event;
-        };
-        const stop = () => window.removeEventListener("beforeunload", leave);
-        window.addEventListener("beforeunload", leave);
+        });
         library.load().then(
             (m) => {
                 stop();
@@ -216,7 +218,18 @@ function useDragLibrary(grips, events) {
                 }
                 // A host can ask the reader to stay. Keep the warning if the page may still be in use.
                 if (!leaving?.isTrusted || leaving.defaultPrevented || leaving.returnValue) {
-                    warnOnce(`pivotkit: drag and drop did not load, fields move through their menus only: ${messageOf(error)}`);
+                    // A field can wake under the pointer after beforeunload. In WebKit pagehide
+                    // then follows the rejection before the next paint. Cancel the warning there
+                    // so it does not appear when the user returns from the back-forward cache.
+                    let hidden = false;
+                    const done = listen(window, ["pagehide"], () => {
+                        hidden = true;
+                        done();
+                    });
+                    requestAnimationFrame(() => {
+                        done();
+                        if (!hidden) warnOnce(`pivotkit: drag and drop did not load, fields move through their menus only: ${messageOf(error)}`);
+                    });
                 }
                 // the next press or focus on an item tries again, after a pause that doubles with each
                 // failure (2 s up to a minute), so a missing file is not asked for on every move
@@ -247,9 +260,9 @@ function useDragLibrary(grips, events) {
         queueMicrotask(() => {
             const grip = id ? grips.get(id) : null;
             if (id && grip && activeIn(grip) === grip) {
-                drag.startKeyboard(id, new KeyboardEvent("keydown", { code: "Space" }));
+                drag.startKeyboard(id);
             }
-            press?.again();
+            press?.();
         });
     }, [drag, grips]);
 
@@ -377,14 +390,7 @@ function useEntity(kind, id, data, disabled = false) {
         if (drag || kind !== "draggable" || !el) {
             return undefined;
         }
-        for (const type of WAKE_EVENTS) {
-            el.addEventListener(type, wake);
-        }
-        return () => {
-            for (const type of WAKE_EVENTS) {
-                el.removeEventListener(type, wake);
-            }
-        };
+        return listen(el, WAKE_EVENTS, wake);
     }, [drag, kind, wake]);
     // in the commit that brings the manager, not after it: React 19 may run passive effects later,
     // and a Space on a grip in between found no item to drag and was lost
