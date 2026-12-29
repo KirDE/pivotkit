@@ -28,7 +28,9 @@ import { warnOnce } from "./warn-once.js";
 
 /**
  * @typedef {{ kind: "field" | "chip" | "table", field: string, zone?: string, index?: number, count?: number, type?: string, label?: string }} DragSource
- * @typedef {{ zone: string, index?: number }} DropTarget  zone "panel" removes
+ * @typedef {{ zone: string, index?: number, from: Element | null, focusMoved?: (entries: any) => void }} DropTarget
+ *   zone "panel" removes. `from` held focus in the item at the start of the drag. For a move between
+ *   zones `focusMoved` finds the new grip in the entries the host has returned.
  * @typedef {ReturnType<typeof import("./dnd-run.js").createDrag>} Drag
  * @typedef {{ id: string, source: DragSource, box: DOMRect, keyboard: boolean, places: Array<{ id: string, left: number, top: number }>,
  *   overId: string | null, over: any }} Dragging
@@ -160,7 +162,7 @@ function pressOf(event) {
 
 /**
  * @typedef {{ onStart: (id: string, data: any, box: DOMRect, keyboard: boolean) => void, onOver: (id: string | null, data: any) => void,
- *   onMove: (by: { x: number, y: number }) => void, onEnd: (data: any, target: any, canceled: boolean, keyboard: boolean) => void }} DragEvents
+ *   onMove: (by: { x: number, y: number }) => void, onEnd: (data: any, over: any, target: DropTarget | null) => void }} DragEvents
  */
 
 /**
@@ -169,7 +171,7 @@ function pressOf(event) {
  * dnd-run.js): a keyboard drag while its grip still has the focus, a press while the pointer is
  * still down.
  * @param {Map<string, HTMLElement>} grips
- * @param {(manager: () => Drag | null, moves: typeof import("./dnd-moves.js")) => DragEvents} events  what the manager's events do
+ * @param {(manager: () => Drag | null, announcementsOf: typeof import("./dnd-moves.js").announcementsOf) => DragEvents} events  what the manager's events do
  */
 function useDragLibrary(grips, events) {
     const [drag, setDrag] = useState(/** @type {Drag | null} */ (null));
@@ -207,7 +209,7 @@ function useDragLibrary(grips, events) {
             (m) => {
                 stop();
                 if (live) {
-                    manager = m.createDrag(events(() => manager, m), grips);
+                    manager = m.createDrag(events(() => manager, m.announcementsOf), grips);
                     setDrag(manager);
                 }
             },
@@ -299,9 +301,9 @@ export function PivotDnd({ labels, onDrop, onDragStart, renderOverlay, children 
         props.current = { labels, onDrop, onDragStart };
     });
 
-    /** What the manager's events do to the report. @type {(manager: () => Drag | null, moves: typeof import("./dnd-moves.js")) => DragEvents} */
+    /** What the manager's events do to the report. @type {(manager: () => Drag | null, announcementsOf: typeof import("./dnd-moves.js").announcementsOf) => DragEvents} */
     const events = useCallback(
-        (manager, { announcementsOf, targetOf }) => ({
+        (manager, announcementsOf) => ({
             onStart: (id, source, box, keyboard) => {
                 current.current = { id, source };
                 const places = source?.kind === "chip" ? (manager()?.placesOf(source.zone) ?? []) : [];
@@ -318,33 +320,22 @@ export function PivotDnd({ labels, onDrop, onDragStart, renderOverlay, children 
                     setSaid(announcementsOf(props.current.labels).over(current.current?.source, over));
                 }),
             onMove: (by) => moveRef.current(by),
-            onEnd: (source, over, canceled, byKeys) => {
+            onEnd: (source, over, target) => {
                 const a = announcementsOf(props.current.labels);
-                const target = canceled ? null : targetOf(over);
                 const id = current.current?.id ?? null;
                 current.current = null;
                 // one render for the drop and the end of the drag, also under a legacy root
                 unstable_batchedUpdates(() => {
                     setDragging(null);
-                    setSaid(canceled ? a.cancel(source) : a.end(source, over));
+                    setSaid(target ? a.end(source, over) : a.cancel(source));
                     setOverlay((o) => (o ? { ...o, to: () => (id ? (manager()?.elementOf(id) ?? null) : null) } : o));
                     if (source && target) {
                         props.current.onDrop(source, target);
                     }
                 });
-                if (byKeys && id) {
-                    // back to the grip of the item, if it is still there (a chip that moved within its zone);
-                    // a drag that a press or the focus outside the report ended leaves the focus there
-                    requestAnimationFrame(() => {
-                        const grip = grips.get(id);
-                        if (grip?.isConnected) {
-                            grip.focus();
-                        }
-                    });
-                }
             }
         }),
-        [grips]
+        []
     );
     const { drag, wake, startKeyboard } = useDragLibrary(grips, events);
     const gone = useCallback(() => setOverlay(null), []);

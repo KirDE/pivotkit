@@ -181,7 +181,7 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
         return new Set([...seen].flatMap((f) => Object.keys(out[f].inputs)));
     };
     const first = closure("index.js");
-    // Where to drop and what a screen reader hears only run during a drag.
+    // A screen reader only needs drag announcements during a drag.
     const moves = "src/dnd-moves.js";
     assert.ok(!first.has(moves), "drag moves are in the first load");
     assert.ok(Object.values(out).some((chunk) => chunk.entryPoint === "src/dnd-run.js" && Object.hasOwn(chunk.inputs, moves)), "drag moves are missing from the drag module");

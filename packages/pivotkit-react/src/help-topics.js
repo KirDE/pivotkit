@@ -147,6 +147,16 @@ export const HELP_TOPICS = Object.freeze([
         docs: "use/fields.md#adding-fields"
     },
     {
+        id: "find-field",
+        group: "fields",
+        question: { en: "How do I find a field?", de: "Wie finde ich ein Feld?" },
+        keywords: { en: "search fields list", de: "suchen Feldliste" },
+        steps: [
+            { en: "In “{searchFields}”, type part of the field’s name or description.", de: "In „{searchFields}“ einen Teil des Namens oder der Beschreibung eingeben." }
+        ],
+        docs: "use/fields.md#what-a-field-means"
+    },
+    {
         id: "filter",
         group: "filter",
         top: true,
@@ -302,8 +312,8 @@ export const HELP_TOPICS = Object.freeze([
         question: { en: "How do I make a chart?", de: "Wie mache ich ein Diagramm?" },
         keywords: { en: "chart graph plot diagram bars lines pie", de: "diagramm grafik balken linien kreis" },
         steps: [
-            { en: "Switch to the tab “{chart}”, or on a wide report “{both}”.", de: "Zum Tab „{chart}“ wechseln oder bei einem breiten Bericht zum Tab „{both}“." },
-            { en: "Open “{chartSettings}” and pick a chart type under “{chartType}”.", de: "„{chartSettings}“ öffnen und unter „{chartType}“ eine Art wählen." }
+            { en: "The chart appears as soon as you select the tab “{chart}” or, on a wide report, “{both}”.", de: "Das Diagramm erscheint sofort beim Wechsel zum Tab „{chart}“ oder bei einem breiten Bericht zu „{both}“." },
+            { en: "To change it, open “{chartSettings}” and pick a different “{chartType}”.", de: "Bei Bedarf in „{chartSettings}“ unter „{chartType}“ eine andere Art wählen." }
         ],
         docs: "use/charts.md#chart-types"
     },
@@ -514,6 +524,7 @@ export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
         zonesTitle: labels.zonesTitle,
         more: labels.more,
         field,
+        searchFields: labels.searchFields,
         optionsFor: fill(labels.fieldMenu, { field }),
         showMe: HELP_TEXTS[labels.lang === "de" ? "de" : "en"].showMe,
         addToRows: zone("rows"),

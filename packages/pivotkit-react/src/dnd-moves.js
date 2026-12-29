@@ -1,27 +1,9 @@
 /*
- * Where a drop goes and what a screen reader hears during a drag. Like dnd-collision.js, this
- * loads with dnd-run.js. The chips' shifts on each render stay in dnd-shifts.js.
+ * What a screen reader hears during a drag. Like dnd-collision.js, this loads with dnd-run.js.
+ * The chips' shifts on each render stay in dnd-shifts.js.
  */
 
 import { fill } from "./labels.js";
-
-/**
- * Where a drop on a target goes: the field list removes, a zone takes it at its end, a chip at its place.
- * @param {{ kind?: string, zone?: string, index?: number } | null} over  the target's data
- * @returns {{ zone: string, index?: number } | null}
- */
-export function targetOf(over) {
-    if (over?.kind === "panel") {
-        return { zone: "panel" };
-    }
-    if (over?.kind === "zone" && over.zone) {
-        return { zone: over.zone };
-    }
-    if (over?.kind === "chip" && over.zone) {
-        return { zone: over.zone, index: over.index };
-    }
-    return null;
-}
 
 /**
  * What a screen reader hears while dragging: the zone and the position ("Rows, position 2 of 3").

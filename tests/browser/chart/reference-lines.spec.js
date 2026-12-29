@@ -349,7 +349,7 @@ test.describe("reference lines", () => {
         });
     }
 
-    for (const width of [1440, 470, 390]) {
+    for (const width of [1440, 470, 390, 350]) {
         test(`at ${width} px no label covers another, with lines close together and far apart`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
             // A's average 25 and a target of 26, B's average 5 and both trends: five labels, two close
@@ -363,17 +363,20 @@ test.describe("reference lines", () => {
                     }
                 }
                 // the labels are inside the chart; a narrow one names its line where every label fits in 30 %
-                // of the width (470 px), else writes the value only, a trend its name (390 px) (#913)
+                // of the width. At 390 px the measured names fit (#955). At 350 only the values fit (#913).
                 const size = await chartEl.boundingBox();
                 for (const l of boxes) {
                     expect(l.box.x + l.box.width, l.label).toBeLessThanOrEqual(size.width + 1);
                     expect(l.box.x, l.label).toBeGreaterThanOrEqual(-1);
                 }
-                if (width < 400) {
+                if (width === 350) {
                     expect(boxes.every((l) => l.label === "Trend" || /^\d+$/.test(l.label)), boxes.map((l) => l.label).join(", ")).toBe(true);
                     expect(boxes.map((l) => l.label)).toContain("26");
                 } else {
-                    expect(boxes.map((l) => l.label)).toContain("Target 26");
+                    const named = boxes.map((l) => l.label);
+                    expect(named).toContain("Target 26");
+                    expect(named).toContain(chart.stacked ? "Average 30" : "Average 25");
+                    if (width < 480) expect(Math.max(...boxes.map((l) => l.box.width))).toBeLessThanOrEqual(size.width * 0.3 + 1);
                 }
             }
         });
