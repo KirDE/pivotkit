@@ -407,7 +407,7 @@ export async function present(context, name, input, caller, how = {}) {
  * @param {Record<string, any>} input
  * @param {import("./registry.js").Caller} caller
  * @param {{ upload?: PresentOptions["upload"], signal?: AbortSignal }} [how]  upload: a file sent in a multipart body; signal: the request's (a load stops waiting when it went away)
- * @returns {Promise<{ result: Record<string, any>, file: { bytes: Uint8Array, mediaType: string, extension: string, name: string } | null }>}
+ * @returns {Promise<{ result: Record<string, any>, warnings: { code: string, count: number, message: string }[], file: { bytes: Uint8Array, mediaType: string, extension: string, name: string } | null }>}
  */
 export async function renderFile(context, input, caller, how = {}) {
     checkDepth(input);
@@ -419,8 +419,11 @@ export async function renderFile(context, input, caller, how = {}) {
     }
     const format = input.format ?? "xlsx";
     const ran = await compute(context, "render_view", renderInput(input, format), resolved, caller, { signal: how.signal, surface: "rest" });
-    const { result, file } = ran.outcome;
+    const { result, file, cellsCut } = ran.outcome;
     const policy = ran.policy;
     const findings = withEmptyFilter(exposeFindings(result.findings, policy, result.uses), result, touchesClosed(policy, result.uses), policy);
-    return { result: { ok: result.ok, findings, uses: result.uses, format: result.format, mediaType: result.mediaType, ...asOfMembers(ran) }, file: file ?? null };
+    // Only the findings left by the policy may say anything about the file, even a count.
+    const cut = findings.find((f) => f.code === "cellsCut");
+    const warnings = cut && cellsCut ? [{ code: cut.code, count: cellsCut, message: cut.message }] : [];
+    return { result: { ok: result.ok, findings, uses: result.uses, format: result.format, mediaType: result.mediaType, ...asOfMembers(ran) }, warnings, file: file ?? null };
 }

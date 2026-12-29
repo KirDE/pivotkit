@@ -343,6 +343,14 @@ test("without OAuth the REST resource's metadata is not found, for every method"
     }
 });
 
+test("the file route documents the optional Pivotkit-Warnings response header (#1685)", () => {
+    const doc = openApiDocument();
+    const header = doc.paths["/api/v1/views/render/file"].post.responses[200].headers["Pivotkit-Warnings"];
+    assert.ok(header);
+    assert.notEqual(header.required, true);
+    assert.equal(doc.paths["/api/v1/views/render"].post.responses[200].headers?.["Pivotkit-Warnings"], undefined);
+});
+
 test("save is an input of POST /views/render, not of the file route", () => {
     const doc = openApiDocument();
     const schemaOf = (path) => {

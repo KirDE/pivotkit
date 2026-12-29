@@ -5,7 +5,7 @@
 // host's dark colours for a dark screen (#385).
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
-import { chipMenu, expect, test, toolbar, watchConsole } from "./fixtures.js";
+import { chipMenu, expect, test, toolbar, valueName, watchConsole } from "./fixtures.js";
 
 /** A host's theme keyed on the theme the report shows: light colours, and dark ones for the dark theme. */
 const HOST_THEME = (selector) => `
@@ -226,7 +226,7 @@ test.describe("exports from a dark report carry the host's light colours (#217)"
     test("React: the workbook and the HTML report get the light colours and --pk-scale-mid; the screen stays dark, nothing animates", async ({ page }) => {
         await page.goto("?data=sales&theme=dark");
         await page.addStyleTag({ content: HOST_THEME(".pk-root") });
-        await chipMenu(page, "Sum of Revenue");
+        await chipMenu(page, valueName("Revenue", "sum"));
         await page.locator(".pk-chip-menu").getByTestId("cond-colorScale").click();
         await expect(page.locator(".pk-td.pk-has-scale").first()).toBeVisible();
         await page.keyboard.press("Escape");
@@ -325,7 +325,7 @@ test.describe("the HTML report carries the host's dark colours too (#385)", () =
         test(`React: the HTML report from a ${theme} report shows the host's dark colours on a dark screen, its light ones on a light screen and on paper (#385)`, async ({ page, context }) => {
             await page.goto(`?data=sales&theme=${theme}`);
             await page.addStyleTag({ content: HOST_THEME(".pk-root") });
-            await chipMenu(page, "Sum of Revenue");
+            await chipMenu(page, valueName("Revenue", "sum"));
             await page.locator(".pk-chip-menu").getByTestId("cond-colorScale").click();
             await expect(page.locator(".pk-td.pk-has-scale").first()).toBeVisible();
             await page.keyboard.press("Escape");

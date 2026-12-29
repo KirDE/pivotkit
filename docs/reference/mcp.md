@@ -34,7 +34,7 @@ service: sources, policy, workers, output, sign-in. pivotkit-server brings
 
 | Tool | What it does | Writes |
 | --- | --- | --- |
-| `list_sources` | The sources the caller may use: id, title, whether a link or a schedule works, the parameters a source takes and those a link may carry (`linkParams`), its [named views](sources.md#views), and where known its row count and data date ([REST](rest.md#source-list) has the rules) | - |
+| `list_sources` | The sources the caller may use: id, title, whether a link or a schedule works, the parameters a source takes and those a link may carry (`linkParams`), its [named views](named-views.md#views), and where known its row count and data date ([REST](rest.md#source-list) has the rules) | - |
 | `describe_source` | A source's fields with their type, level and counts, the aggregators and filters each works with, example views from its own fields, its named views | - |
 | `suggest_view` | A draft view from a source's fields (marked `Draft:`), with what each part took and could take instead (`picks`). A `layout` replaces parts of it | - |
 | `get_view_guide` | How to write a view: its keys, the vocabulary (aggregators, filter types, date groupings), five example views | - |
@@ -54,7 +54,7 @@ from the data), then the JSON. A view with errors is not a tool error: `ok` or `
 the `view` it made.
 
 `render_view`, `create_link` and `draft_schedule` also take the name of a
-[named view](sources.md#views) as `view`. A link and a draft carry the view itself, so a view that
+[named view](named-views.md#views) as `view`. A link and a draft carry the view itself, so a view that
 holds values of a field the caller sees at `summary` gets neither.
 
 Every result over a source's data has `dataAsOf`. `list_sources` gives it per source where it is
@@ -309,7 +309,7 @@ when. Explain short or coded names in `fields.<name>.description` for `describe_
 
 Flags override JSON settings and extend lists. Paths are relative to the configuration file.
 Without one, `--output reports` starts in the working directory (for stdio, where the client starts the server).
-Restart after changes. Token files and [named views](sources.md#views) reload on every request.
+Restart after changes. Token files and [named views](named-views.md#views) reload on every request.
 An unknown key or value raises an error naming the key and suggesting a correction.
 
 | Key | Flag | Default | What it is |
@@ -320,7 +320,7 @@ An unknown key or value raises an error naming the key and suggesting a correcti
 | `sources.<id>.policy` | - | the server's | The source's exposure policy |
 | `sources.<id>.link`, `.linkKey` | - | none | The page that shows this source's reports, for create_link; the report's key there. `http.publicUrl` + `/live/<id>` is the server's own [viewer page](records.md#records-viewer) |
 | `sources.<id>.linkParams` | - | none | The parameters a link from create_link may carry in the page's query string, such as `["customer"]` ([link parameters](../concepts/sharing.md#link-params)). Declared `params` only, never one bound to a claim, and every required one. Without the list, create_link reads the params, the link carries none, and the answer warns with `paramsNotCarried` |
-| `sources.<id>.views`, `.viewsDir` | - | none | [Named views](sources.md#views): a name to a view file or a view, and a folder of view files. Read on every request, checked at start and by `check-config` |
+| `sources.<id>.views`, `.viewsDir` | - | none | [Named views](named-views.md#views): a name to a view file or a view, and a folder of view files. Read on every request, checked at start and by `check-config` |
 | `sources.<id>.template` | - | `output.template`, else built-in | [HTML print template](#print-templates) for this source, relative to the configuration file |
 | `sources.<id>.scopes` | - | none | OAuth or token scopes a caller needs to see and use it |
 | `sources.<id>.fields.<name>.description` | - | none | The operator's words about a field (at most 500 characters), shown by describe_source at every level but `hide`. Control and direction characters are removed |
