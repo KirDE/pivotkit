@@ -4,7 +4,24 @@
 // once its part of the view is changed by hand and comes back with Undo (#82); the host's own view
 // (defaultView, a controlled view, the element's default-view) is warned about too, once per view (#83).
 import { test as plain } from "@playwright/test";
-import { chipMenu, expect, openSaveAs, openZones, test, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de as labelsDe } from "../../packages/pivotkit-react/src/labels-de.js";
+import { en } from "../../packages/pivotkit-react/src/unused-texts.js";
+import { de } from "../../packages/pivotkit-react/src/unused-texts-de.js";
+import { chipMenu, expect, openSaveAs, openZones, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+
+const ONE_UNUSED = fill(TEXTS.unusedParts.one, { count: 1 });
+const TWO_UNUSED = fill(TEXTS.unusedParts.other, { count: 2 });
+const NINE_UNUSED = fill(TEXTS.unusedParts.other, { count: 9 });
+const TWO_UNUSED_DE = fill(labelsDe.unusedParts.other, { count: 2 });
+const MONEY_WARNING = fill(en.codes.unknownFormat, { value: "money" });
+
+const item = (texts, subject, text) => fill(texts.item, { subject, text });
+const scaleWarning = (texts) => item(texts, "Quakes", texts.codes.colorScaleColors);
+const legendWarning = (texts) => item(texts, texts.sections.chart, fill(texts.codes.unknownSetting, { setting: texts.settings.legend, value: "left" }));
+const missingRow = (field) => item(en, field, fill(en.codes.unknownFieldHere, { dropped: en.dropped.rows }));
+const sumOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
+const unitsAt = (n) => fill(en.position, { subject: sumOf("Units"), n, part: TEXTS.zones.values });
 
 /** A view for the sales data with a value whose colour scale has one colour and a legend place the chart does not know. */
 const VIEW = {
@@ -25,17 +42,17 @@ test("a view with unused parts shows a warning, open, each part in plain words w
     await page.goto("?data=sales");
     await paste(page, VIEW);
     const warning = page.getByTestId("view-issues");
-    await expect(warning.getByTestId("unused-title")).toHaveText("2 parts of this view could not be used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
     await expect(warning.locator("details")).toHaveAttribute("open", "");
     const items = warning.getByTestId("unused-item");
-    await expect(items.first()).toContainText("Quakes: the colour scale needs two or three colours - the default colours are used");
-    await expect(items.nth(1)).toContainText("Chart: the legend position “left” is unknown - the default is used");
+    await expect(items.first()).toContainText(scaleWarning(en));
+    await expect(items.nth(1)).toContainText(legendWarning(en));
     // the path and the core's message, small, for developers
-    await expect(items.first().getByTestId("unused-path")).toHaveText("For developers: values[0].conditional.colors · two or three colours as #rgb or #rrggbb");
+    await expect(items.first().getByTestId("unused-path")).toHaveText(`${TEXTS.unusedPath} values[0].conditional.colors · two or three colours as #rgb or #rrggbb`);
     await expect(items.first().locator("strong")).toHaveText("Quakes");
     // a screen reader hears it once: the status note says the view loaded partly, the live region
     // stays empty; the warning does not take the focus
-    await expect(page.locator(".pk-toast").filter({ hasText: "View loaded; some parts did not fit this data" })).toBeVisible();
+    await expect(page.locator(".pk-toast").filter({ hasText: TEXTS.toastViewLoadedPartly })).toBeVisible();
     await expect(page.getByTestId("unused-live")).toHaveText("");
     expect(await warning.evaluate((el) => el.contains(el.getRootNode().activeElement))).toBe(false);
     // the view's usable parts are there
@@ -46,7 +63,7 @@ test("one name of fieldLabels that another field has too is one line, counted on
     await page.goto("?data=sales");
     await paste(page, { rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg: "sum" }], fieldLabels: { Region: "Channel" } });
     const warning = page.getByTestId("view-issues");
-    await expect(warning.getByTestId("unused-title")).toHaveText("1 part of this view could not be used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(ONE_UNUSED);
     await expect(warning.getByTestId("unused-item")).toHaveCount(1);
     await expect(warning.getByTestId("unused-path")).toContainText("fieldLabels.Region");
 });
@@ -74,9 +91,9 @@ test("the warning folds by its title, with the mouse and the keyboard, and stays
     await paste(page, { ...VIEW, cols: ["Product"] });
     await expect(warning.locator("details")).toHaveAttribute("open", "");
     await paste(page, { rows: ["Region"], values: [{ field: "Units", agg: "sum", format: "money" }] });
-    await expect(warning.getByTestId("unused-title")).toHaveText("1 part of this view could not be used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(ONE_UNUSED);
     await expect(warning.locator("details")).toHaveAttribute("open", "");
-    await expect(warning.getByTestId("unused-item")).toContainText("Sum of Units: the number format “money” is unknown - the usual format is used");
+    await expect(warning.getByTestId("unused-item")).toContainText(item(en, sumOf("Units"), MONEY_WARNING));
     // dismissed, it goes, and the focus goes to what follows it, not back to the top of the report
     await page.getByTestId("dismiss-issues").click();
     await expect(warning).toHaveCount(0);
@@ -92,10 +109,10 @@ test("in German, the warning and its lines are German", async ({ page }) => {
     await page.goto("?data=sales&lang=de");
     await paste(page, VIEW);
     const warning = page.getByTestId("view-issues");
-    await expect(warning.getByTestId("unused-title")).toHaveText("2 Teile dieser Ansicht konnten nicht verwendet werden");
-    await expect(warning.getByTestId("unused-item").first()).toContainText("Quakes: die Farbskala braucht zwei oder drei Farben - die Standardfarben werden verwendet");
-    await expect(warning.getByTestId("unused-item").nth(1)).toContainText("Diagramm: Legendenposition „left“ ist unbekannt - die Voreinstellung gilt");
-    await expect(warning.getByTestId("unused-path").first()).toContainText("Für Entwickler: values[0].conditional.colors");
+    await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED_DE);
+    await expect(warning.getByTestId("unused-item").first()).toContainText(scaleWarning(de));
+    await expect(warning.getByTestId("unused-item").nth(1)).toContainText(legendWarning(de));
+    await expect(warning.getByTestId("unused-path").first()).toContainText(`${labelsDe.unusedPath} values[0].conditional.colors`);
 });
 
 // a host that did not deploy the chunks, or a connection that drops: the core's short messages stay
@@ -105,10 +122,10 @@ plain("without the plain words, each line keeps the core's short message and its
     await page.goto("?data=sales");
     await paste(page, VIEW);
     const warning = page.getByTestId("view-issues");
-    await expect(warning.getByTestId("unused-title")).toHaveText("2 parts of this view could not be used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
     const first = warning.getByTestId("unused-item").first();
     await expect(first).toContainText("two or three colours as #rgb or #rrggbb");
-    await expect(first.getByTestId("unused-path")).toHaveText("For developers: values[0].conditional.colors");
+    await expect(first.getByTestId("unused-path")).toHaveText(`${TEXTS.unusedPath} values[0].conditional.colors`);
     await expect(first.locator("strong")).toHaveCount(0);
 });
 
@@ -118,8 +135,8 @@ plain("without the German texts, a German report says its unused parts in Englis
     await paste(page, VIEW);
     const warning = page.getByTestId("view-issues");
     // the title is part of the first load: German
-    await expect(warning.getByTestId("unused-title")).toHaveText("2 Teile dieser Ansicht konnten nicht verwendet werden");
-    await expect(warning.getByTestId("unused-item").first()).toContainText("Quakes: the colour scale needs two or three colours - the default colours are used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED_DE);
+    await expect(warning.getByTestId("unused-item").first()).toContainText(scaleWarning(en));
 });
 
 /** A view for the sales data with nine parts the report cannot use, two values of one name among them. */
@@ -136,7 +153,7 @@ test("a saved view with many unused parts shows the first three, the rest on a b
     await openSaveAs(page);
     await page.getByTestId("saved-view-name").fill("Many");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “Many” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Many" }));
     // the stored view, made for other fields (an older data set, another program)
     await page.evaluate((view) => {
         const [mine] = JSON.parse(localStorage.getItem("pivotkit:views:playground"));
@@ -146,22 +163,22 @@ test("a saved view with many unused parts shows the first three, the rest on a b
     await toolbar(page, "views");
     await page.locator('[data-testid="topic-myViews"] [data-testid="saved-view-Many"]').click();
     const warning = page.getByTestId("view-issues");
-    await expect(warning.getByTestId("unused-title")).toHaveText("9 parts of this view could not be used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(NINE_UNUSED);
     const items = warning.getByTestId("unused-item");
-    await expect(items.first()).toContainText("Planet: the data has no field of this name - it is left out of Rows");
+    await expect(items.first()).toContainText(missingRow("Planet"));
     await expect(items).toHaveCount(3);
     // the status note names the view; the live region says the title, once
-    await expect(page.getByTestId("unused-live")).toHaveText("9 parts of this view could not be used");
+    await expect(page.getByTestId("unused-live")).toHaveText(NINE_UNUSED);
     const more = warning.getByTestId("unused-more");
-    await expect(more).toHaveText("Show 6 more");
+    await expect(more).toHaveText(fill(TEXTS.unusedMore.other, { count: 6 }));
     await more.focus();
     await page.keyboard.press("Enter");
     await expect(items).toHaveCount(9);
-    await expect(more).toHaveText("Show fewer");
+    await expect(more).toHaveText(TEXTS.unusedFewer);
     await expect(more).toBeFocused();
     // two values with the same name: each says which one it is
-    await expect(warning).toContainText("Sum of Units (no. 1 in Values): the number format “money” is unknown");
-    await expect(warning).toContainText("Sum of Units (no. 2 in Values): the colour scale needs two or three colours");
+    await expect(warning).toContainText(item(en, unitsAt(1), MONEY_WARNING));
+    await expect(warning).toContainText(item(en, unitsAt(2), en.codes.colorScaleColors));
     await more.click();
     await expect(items).toHaveCount(3);
 });
@@ -173,7 +190,7 @@ test("a narrow report shows the first two lines of a long warning", async ({ pag
     await page.getByTestId("load-anyway").click();
     const warning = page.getByTestId("view-issues");
     await expect(warning.getByTestId("unused-item")).toHaveCount(2);
-    await expect(warning.getByTestId("unused-more")).toHaveText("Show 7 more");
+    await expect(warning.getByTestId("unused-more")).toHaveText(fill(TEXTS.unusedMore.other, { count: 7 }));
     const box = await warning.boundingBox();
     expect(box?.height ?? 999).toBeLessThan(330);
 });
@@ -182,17 +199,17 @@ test("a line goes once its part of the view is changed by hand, and comes back w
     await page.goto("?data=sales");
     await paste(page, VIEW);
     const warning = page.getByTestId("view-issues");
-    await expect(warning.getByTestId("unused-title")).toHaveText("2 parts of this view could not be used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
     // the value whose colour scale did not fit is removed: its line goes, the legend's stays
     await chipMenu(page, "Quakes");
     await page.locator(".pk-chip-menu").getByTestId("menu-remove").click();
-    await expect(warning.getByTestId("unused-title")).toHaveText("1 part of this view could not be used");
+    await expect(warning.getByTestId("unused-title")).toHaveText(ONE_UNUSED);
     await expect(warning.getByTestId("unused-item")).toHaveCount(1);
-    await expect(warning.getByTestId("unused-item")).toContainText("Chart: the legend position “left” is unknown");
+    await expect(warning.getByTestId("unused-item")).toContainText(legendWarning(en));
     // Undo brings the value and its line back
     await page.getByTestId("undo").click();
-    await expect(warning.getByTestId("unused-title")).toHaveText("2 parts of this view could not be used");
-    await expect(warning.getByTestId("unused-item").first()).toContainText("Quakes: the colour scale needs two or three colours");
+    await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
+    await expect(warning.getByTestId("unused-item").first()).toContainText(scaleWarning(en));
 });
 
 test.describe("the host's own view (#83)", () => {
@@ -204,23 +221,23 @@ test.describe("the host's own view (#83)", () => {
             await page.goto(url);
             const report = page.locator("#one");
             const warning = report.getByTestId("view-issues");
-            await expect(warning.getByTestId("unused-title")).toHaveText("2 parts of this view could not be used");
-            await expect(warning.getByTestId("unused-item").first()).toContainText("Hostname: the data has no field of this name - it is left out of Rows");
-            await expect(warning.getByTestId("unused-item").nth(1)).toContainText("Sum of Cost: the number format “money” is unknown");
+            await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
+            await expect(warning.getByTestId("unused-item").first()).toContainText(missingRow("Hostname"));
+            await expect(warning.getByTestId("unused-item").nth(1)).toContainText(item(en, sumOf("Cost"), MONEY_WARNING));
             // no status note said it: the live region does
-            await expect(report.getByTestId("unused-live")).toHaveText("2 parts of this view could not be used");
+            await expect(report.getByTestId("unused-live")).toHaveText(TWO_UNUSED);
             // the value with the unknown format, its format chosen by hand: its line goes
             await openZones(page);
-            await report.getByTestId("chip-menu-Sum of Cost").click();
+            await report.getByTestId(`chip-menu-${sumOf("Cost")}`).click();
             await report.locator(".pk-chip-menu").getByTestId("menu-remove").click();
-            await expect(warning.getByTestId("unused-title")).toHaveText("1 part of this view could not be used");
+            await expect(warning.getByTestId("unused-title")).toHaveText(ONE_UNUSED);
         });
     }
 
     test("a controlled view the host gives on every render: the warning shows once, stays dismissed, and goes with the user's change", async ({ page }) => {
         await page.goto("pages/host.html?broken");
         const warning = page.getByTestId("view-issues");
-        await expect(warning.getByTestId("unused-title")).toHaveText("2 parts of this view could not be used");
+        await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
         // folded, it stays folded while the host renders again and again (every 200 ms)
         await warning.getByTestId("unused-title").click();
         await expect(warning.locator("details")).not.toHaveAttribute("open", "");
@@ -238,7 +255,7 @@ test.describe("the host's own view (#83)", () => {
     test("a controlled view: the user's change ends the warning, as the host gives back the view it got", async ({ page }) => {
         await page.goto("pages/host.html?broken");
         const warning = page.getByTestId("view-issues");
-        await expect(warning.getByTestId("unused-title")).toHaveText("2 parts of this view could not be used");
+        await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
         await openZones(page);
         await page.getByTestId("swap").click();
         await expect(warning).toHaveCount(0);

@@ -6,7 +6,7 @@
 // checked is what the user sees: the chips stay in their zones, the table and the chips' filter
 // marks stay as they were, and no dragged chip follows the pointer.
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, chips, expect, openRules, openZones, tableRows, test, toolbar, twoFrames } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, expect, openRules, openZones, tableRows, test, textOf, toolbar, twoFrames } from "./fixtures.js";
 
 /** The start view's month grouping, by its short name (fieldLabels). */
 const MONTH = "Month";
@@ -82,7 +82,7 @@ async function monthFilterWithPick(page) {
     await chipMenu(page, MONTH, "filter");
     const menu = page.locator(".pk-chip-menu");
     await menu.locator(".pk-value", { hasText: "Jan" }).getByRole("checkbox").click();
-    await expect(menu.getByTestId("filter-summary-head")).toHaveText("11 of 12 months shown");
+    await expect(menu.getByTestId("filter-summary-head")).toHaveText(textOf("summarySome", { shown: 11, total: 12, noun: TEXTS.nouns.month.other }));
     await expect(page.locator('[data-zone="cols"] .pk-chip-label')).not.toHaveText(MONTH);
     return menu;
 }
@@ -151,7 +151,7 @@ test.describe("a press inside a chip's menu never drags the chip", () => {
         const overlays = await press(page, from, [{ x: from.x + 4, y: from.y + 2 }, { x: from.x + 8, y: from.y + 3 }]);
         expect(overlays, "no dragged chip follows the pointer").toEqual([0, 0]);
         // the click did what it says: every month is back, the chip stays on Columns with no filter mark
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("All 12 months shown");
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(textOf("summaryAll", { total: 12, noun: TEXTS.nouns.month.other }));
         expect(await chips(page, "cols")).toEqual([MONTH]);
         expect(await chips(page, "values")).toEqual([MEAN]);
         await expect(page.locator('[data-zone="cols"] .pk-chip-label')).toHaveText(MONTH);

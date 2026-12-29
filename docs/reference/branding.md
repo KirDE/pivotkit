@@ -116,7 +116,7 @@ check the file while you write. In a network without internet access, point it a
       [viewer page](records.md#records-viewer) then write it.
     - **The command line** on local files: `--schema-url` or `PIVOTKIT_SCHEMA_URL`
       ([options](cli.md#options)). With a server, `pivotkit describe --suggest` writes the server's.
-    - **A report in your own page**: [`schemaUrl`](react.md#prop-schemaurl). It takes the whole
+    - **A report in your own page**: [`schemaUrl`](react-files.md#prop-schemaurl). It takes the whole
       address, with the file's name.
 3. Allow the address in your editor where it asks for that. VS Code loads schemas only from the hosts
    in its setting `json.schemaDownload.trustedDomains`.

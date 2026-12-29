@@ -15,7 +15,7 @@
  */
 
 import { OperationError } from "pivotkit-report/operations";
-import { REST_BASE } from "pivotkit-node/rest";
+import { FILE_WARNINGS, REST_BASE } from "pivotkit-node/rest";
 import { OPENAPI_PATH } from "../config.js";
 import { clientAddress, hostRefusal } from "../checks.js";
 import { BODY_BYTES, SIGNED_IN, takeSignIn } from "../listen.js";
@@ -58,7 +58,7 @@ import { viewOf } from "../views.js";
 const LARGE_PLACE = Symbol("large body place");
 
 /** The headers a browser may read from an answer (CORS). */
-const EXPOSED = "content-disposition, retry-after, www-authenticate, x-request-id";
+const EXPOSED = `content-disposition, ${FILE_WARNINGS.toLowerCase()}, retry-after, www-authenticate, x-request-id`;
 
 /** CORS headers for an allowed origin. */
 const corsOf = (origin) => (origin ? { "access-control-allow-origin": origin, vary: "Origin", "access-control-expose-headers": EXPOSED } : {});
