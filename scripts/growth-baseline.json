@@ -104,7 +104,7 @@
             "packages/pivotkit-react/src/info.jsx Function 'InfoButton'": [145],
             "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [194],
             "packages/pivotkit-react/src/quick-choices.jsx Function 'QuickChoices'": [321],
-            "packages/pivotkit-react/src/table.jsx Function 'PivotTable'": [321],
+            "packages/pivotkit-react/src/table.jsx Function 'PivotTable'": [248],
             "packages/pivotkit-react/src/toolbar-panels.jsx Function 'ViewsPanel'": [136],
             "packages/pivotkit-react/src/zones.jsx Function 'Zones'": [134],
             "packages/pivotkit-report/src/template.js Function 'parseTemplate'": [180],
