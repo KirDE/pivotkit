@@ -1,14 +1,13 @@
 {
     "docs": {
         "pages": {
-            "docs/concepts/charts.md": [315],
             "docs/concepts/limits.md": [431],
             "docs/getting-started/kubernetes.md": [491],
             "docs/learn.md": [458],
             "docs/model-data.md": [548],
             "docs/privacy.md": [513],
             "docs/reference/cli.md": [728],
-            "docs/reference/core.md": [682],
+            "docs/reference/core.md": [675],
             "docs/reference/mcp.md": [886],
             "docs/reference/react.md": [852],
             "docs/reference/rest.md": [952],
@@ -16,7 +15,7 @@
             "docs/security.md": [923],
             "docs/use/charts.md": [488]
         },
-        "totalLines": 27090
+        "totalLines": 27054
     },
     "functions": {
         "complexity": {

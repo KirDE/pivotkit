@@ -361,18 +361,11 @@ there swaps rows and columns for the chart. pivotkit-react and pivotkit-report d
 
 ### `referenceLineRules(view, chart, data)`
 
-Which reference lines (`chart.referenceLines`) a chart can draw, by the view alone. `chart` is what
-is drawn, `chartPlan`'s `chart`, never `"auto"`. It gives `{ average, trend, target, extremes }`,
-each `true` or `false`. High and low points (`extremes`) are drawn wherever an average is:
+Returns `{ average, trend, target, extremes }`. Each boolean says whether the view allows that
+`chart.referenceLines` setting. Pass the `chart` from `chartPlan` with `"auto"` resolved.
 
-- Pie, donut and heatmap: none.
-- Bars, lines and areas side by side: all three. A trend only along a time line: every field on
-  Rows a date or a grouping of one along the time line, none sorted by a value or by hand.
-- Stacked: all three when every value adds up, else none. A stack to 100 % (`chart.stackPercent`)
-  draws none.
-
-`referenceLineChecks` in [`pivotkit-core/chart`](#chart-marks) adds what depends on the numbers.
-[Charts](../concepts/charts.md#reference-lines) has the table.
+[`referenceLineChecks`](core-chart.md#reference-line-rules) in `pivotkit-core/chart` also checks
+the plotted values, for example whether a stack has a part below zero.
 
 ### `chartPlan(view, data)`, `swapAxes(view)` and `chartThemeFrom(style)`
 
