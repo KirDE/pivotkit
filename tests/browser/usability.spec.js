@@ -1,11 +1,13 @@
 // What a business user sees: words instead of bare icons, notes that explain, charts that stay
 // readable. Every test here fails without its fix.
-import { chipMenu, chips, expect, openLevel, openZones, tableRows, test, toolbar, untilStable } from "./fixtures.js";
+import { chipMenu, chips, expect, openLevel, openZones, pinFont, tableRows, test, toolbar, twoFrames, untilStable } from "./fixtures.js";
 
 test("narrow: on a small tablet (one line) and on a phone (two lines) every toolbar button keeps its text; the rest is in a labelled More menu", async ({ page }) => {
     for (const width of [640, 390]) {
         await page.setViewportSize({ width, height: 844 });
         await page.goto("?data=sales");
+        await pinFont(page);
+        await twoFrames(page);
         // the help's "?" is the one icon alone here (#919): its whole text is its name and its tooltip;
         // Undo and Redo show theirs alone only where that keeps one line (#1429)
         const buttons = page.locator('.pk-toolbar button:not([data-testid="help"])');
@@ -35,6 +37,8 @@ test("narrow: on a small tablet (one line) and on a phone (two lines) every tool
 test("wide German toolbar fits on one line", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("?data=sales&lang=de");
+    await pinFont(page);
+    await twoFrames(page);
     const tops = await page.locator(".pk-toolbar > :is(button, div)").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
     expect(tops).toHaveLength(1);
 });
@@ -114,6 +118,7 @@ test("a chip on a phone keeps its badges whole and a few characters of the field
             // scrollbar takes width from the chips)
             await page.setViewportSize({ width, height: 2200 });
             await page.goto(`?data=endoflife&preset=${preset}&lang=${lang}&height=2000`);
+            await pinFont(page);
             // the stacked zones of a phone need more room than some of these reports have: opened by hand
             await openZones(page);
             const text = page.locator(`[data-zone="rows"] .pk-chip[data-chip="${field}"] .pk-chip-label .pk-btn-text`);
@@ -215,6 +220,7 @@ test("a half-width report (650 px) stacks its zones; nothing in them is cut, in 
         await page.setViewportSize({ width: 690, height: 900 });
         // the report's default height: low for its stacked zones, so it starts folded; the heading row opens them
         await page.goto(`?data=tickets&lang=${lang}&height=640`);
+        await pinFont(page);
         await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", "medium");
         await page.getByTestId("layout-summary").click();
         const zones = page.locator(".pk-zone");
@@ -363,6 +369,7 @@ test("a pie in a low report is drawn inside its box, labels included", async ({ 
     await page.setViewportSize({ width: 1280, height: 800 });
     // low: the open zones and their heading leave the pie a small box (62 px more for the heading and the tabs)
     await page.goto("?data=tickets&height=542");
+    await pinFont(page);
     await page.getByTestId("layout-summary").click();
     await page.getByTestId("show-chart").click();
     await toolbar(page, "chart-settings");
