@@ -168,6 +168,21 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 # Pages that moved keep their address: the old page (and each of its sections, by its anchor) sends
 # the reader to the new place.
 [project.plugins.redirects.redirect_maps]
+"reference/core.md#tocsvgrid-options" = "reference/core-export.md#tocsvgrid-options"
+"reference/core.md#tocsvbytesgrid-options" = "reference/core-export.md#tocsvbytesgrid-options"
+"reference/core.md#toxlsxgrid-options" = "reference/core-export.md#toxlsxgrid-options"
+"reference/core.md#tojsongrid-options" = "reference/core-export.md#tojsongrid-options"
+"reference/core.md#rowstocsvdata-indices-options" = "reference/core-export.md#rowstocsvdata-indices-options"
+"reference/core.md#rowstocsvbytesdata-indices-options" = "reference/core-export.md#rowstocsvbytesdata-indices-options"
+"reference/core.md#rowstoxlsxdata-indices-options" = "reference/core-export.md#rowstoxlsxdata-indices-options"
+"reference/core.md#datatocsvdata-options" = "reference/core-export.md#datatocsvdata-options"
+"reference/core.md#datatocsvbytesdata-options" = "reference/core-export.md#datatocsvbytesdata-options"
+"reference/core.md#datatocsvpartsdata-options" = "reference/core-export.md#datatocsvpartsdata-options"
+"reference/core.md#datatojsondata-options" = "reference/core-export.md#datatojsondata-options"
+"reference/core.md#totsvgridorrows-options" = "reference/core-export.md#totsvgridorrows-options"
+"reference/core.md#isdataasofvalue" = "reference/core-export.md#isdataasofvalue"
+"reference/core.md#scalecolorcolors-t" = "reference/core-export.md#scalecolorcolors-t"
+"reference/core.md#exportcounter-limits" = "reference/core-export.md#exportcounter-limits"
 "overview.md" = "index.md"
 "overview.md#what-pivotkit-does" = "index.md"
 "overview.md#for-the-people-who-use-a-report" = "index.md#for-the-people-who-build-reports"
