@@ -444,17 +444,28 @@ test("operator output follows docsUrl: source-from-openapi's notes with --config
         const code = await sourceFromOpenApiCommand(argv, { stdout: { write: (t) => (out.stdout += t) }, stderr: { write: (t) => (out.stderr += t) } }, {});
         return { code, ...out };
     };
-    const plain = await run([join(dir, "api.json"), "--operation", "listOrders"]);
+    const command = [join(dir, "api.json"), "--operation", "listOrders"];
+    const plain = await run(command);
     assert.equal(plain.code, 0, plain.stderr);
     assert.match(plain.stderr, /Docs: https:\/\/pivotkit\.eize\.dev\/reference\/sources\/#openapi/);
-    const own = await run([join(dir, "api.json"), "--operation", "listOrders", "--config", join(dir, "pivotkit.json")]);
+    const own = await run([...command, "--config", join(dir, "pivotkit.json")]);
     assert.equal(own.code, 0, own.stderr);
     assert.match(own.stderr, /Docs: https:\/\/docs\.intranet\.example\/pivot\/reference\/sources\/#openapi/);
     assert.doesNotMatch(own.stderr, new RegExp(SITE));
     writeFileSync(join(dir, "none.json"), JSON.stringify({ branding: { docsUrl: null } }));
-    const none = await run([join(dir, "api.json"), "--operation", "listOrders", "--config", join(dir, "none.json")]);
+    const none = await run([...command, "--config", join(dir, "none.json")]);
     assert.equal(none.code, 0, none.stderr);
     assert.doesNotMatch(none.stderr, new RegExp(SITE));
+
+    // An explicit but unreadable config must not silently fall back to the public docs.
+    const broken = join(dir, "broken.json");
+    writeFileSync(broken, "{");
+    for (const [file, problem] of [[join(dir, "missing.json"), "not found"], [dir, "cannot be read"], [broken, "not valid JSON"]]) {
+        const failed = await run([...command, "--config", file]);
+        assert.equal(failed.code, 2, failed.stderr);
+        assert.equal(failed.stdout, "");
+        assert.equal(failed.stderr.split(";")[0], `pivotkit-server source-from-openapi: --config: ${problem}`);
+    }
 });
 
 test("a download sign-in with another issuer points to the docs, not to an issue", () => {
