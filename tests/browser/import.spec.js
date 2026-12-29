@@ -152,6 +152,7 @@ const insideItsHead = (element) =>
 
 // a comma between values: "1,234" reads with a decimal point (1234) and a note says it also fits the comma
 const SALES = { name: "sales.csv", type: CSV, text: 'Region,Sales,Units\nNorth,"1,234",3\nSouth,"2,500",4\n' };
+const headerMarkNote = (t, values) => `${fill(t.notes.DECIMAL_MARK, values)} ${t.markInHeader}`;
 
 test("a column whose numbers fit both decimal marks: the preview asks what the file's example means, by keyboard too, in English and German; Load data takes the mark picked", async ({ page }) => {
     await page.goto("?data=sales&import");
@@ -176,7 +177,7 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await expect(mark).toHaveValue(".");
     expect(await typesOnOneLine(dialog)).toBe(true);
     const note = dialog.locator("li[data-code='DECIMAL_MARK']");
-    await expect(note).toHaveText(fill(importEn.notes.DECIMAL_MARK, { column: "Sales", decimal: ".", example: "1,234" }));
+    await expect(note).toHaveText(headerMarkNote(importEn, { column: "Sales", decimal: ".", example: "1,234" }));
     // by keyboard: Tab from the type reaches the choice, typing the start of an option picks it (arrow keys open the
     // list on macOS instead); the rows and the note follow
     await dialog.getByTestId("import-type-1").focus();
@@ -185,7 +186,7 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await page.keyboard.type("1 p");
     await expect(mark).toHaveValue(",");
     await expect.poll(async () => (await preview(dialog)).rows.map((r) => r[1])).toEqual(["1.234", "2.5"]);
-    await expect(note).toHaveText(fill(importEn.notes.DECIMAL_MARK, { column: "Sales", decimal: ",", example: "1,234" }));
+    await expect(note).toHaveText(headerMarkNote(importEn, { column: "Sales", decimal: ",", example: "1,234" }));
     await expect(mark).toBeFocused();
     await expect(mark).toHaveAttribute("title", `${question} ${decimal}`);
     // as text the column has no mark; a number again, it keeps the mark picked
@@ -213,21 +214,31 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     expect((await preview(deDialog)).rows.map((r) => r[1])).toEqual(["1,234", "2,5"]);
     await deMark.selectOption(".");
     await expect.poll(async () => (await preview(deDialog)).rows.map((r) => r[1])).toEqual(["1.234", "2.500"]);
-    await expect(deDialog.locator("li[data-code='DECIMAL_MARK']")).toHaveText(fill(importDe.notes.DECIMAL_MARK, { column: "Sales", decimal: ".", example: "1,234" }));
+    await expect(deDialog.locator("li[data-code='DECIMAL_MARK']")).toHaveText(headerMarkNote(importDe, { column: "Sales", decimal: ".", example: "1,234" }));
 });
 
-test("the 60th column has its decimal mark in the header, the 61st in its note (#952)", async ({ page }) => {
-    const names = Array.from({ length: 59 }, (_, i) => `Field ${i + 1}`);
-    const text = `${names.join(",")},Units,Sales\n${names.map(() => "x").join(",")},"1,111","1,500"\n`;
-    for (const [lang, t, found, picked] of [["en", importEn, ".", ","], ["de", importDe, ",", "."]]) {
+for (const [lang, t, found, picked] of [["en", importEn, ".", ","], ["de", importDe, ",", "."]]) {
+    test(`${lang}: the note points to the 60th column's decimal mark in its header, the 61st has the choice in its note (#952, #1693)`, async ({ page }) => {
+        const names = Array.from({ length: 58 }, (_, i) => `Field ${i + 1}`);
+        const text = `${names.join(",")},Opened,Units,Sales\n${names.map(() => "x").join(",")},02/03/2026,"1,111","1,500"\n`;
         await page.goto(`?data=sales&import&lang=${lang}`);
         await pickThroughMenu(page, page, fileOf("wide.csv", CSV, text));
         const dialog = page.getByTestId("import-dialog");
         const table = dialog.getByTestId("import-preview");
         await expect(table.getByRole("columnheader")).toHaveCount(60);
-        const inHead = table.getByTestId("import-mark-59");
-        await expect(inHead).toHaveValue(found);
         const notes = dialog.getByTestId("import-notes");
+        // The date has a type selector only. Its note says which order was read.
+        const order = lang === "en" ? t.dateOrders.mdy : t.dateOrders.dmy;
+        await expect(notes.locator("li[data-code='DATE_ORDER']")).toHaveText(fill(t.notes.DATE_ORDER, { column: "Opened", order }));
+        await expect(table.getByRole("columnheader").filter({ hasText: "Opened" }).getByRole("combobox")).toHaveCount(1);
+        const units = notes.locator("li[data-code='DECIMAL_MARK']").filter({ hasText: "Units" });
+        await expect(units).toHaveText(headerMarkNote(t, { column: "Units", decimal: found, example: "1,111" }));
+        const inHead = table.getByRole("columnheader").filter({ hasText: "Units" }).getByTestId("import-mark-59");
+        await expect(inHead).not.toBeInViewport();
+        await inHead.scrollIntoViewIfNeeded();
+        await expect(inHead).toBeInViewport();
+        await expect(inHead).toHaveValue(found);
+        await expect(notes.locator("li[data-code='DECIMAL_MARK']").filter({ hasText: "Sales" })).not.toContainText(t.markInHeader);
         const mark = notes.getByRole("combobox", { name: `${fill(t.markQuestion, { example: "1,500" })} ${fill(t.markOf, { column: "Sales" })}` });
         await expect(mark).toHaveValue(found);
         await expect(notes.getByRole("combobox")).toHaveCount(1);
@@ -240,8 +251,8 @@ test("the 60th column has its decimal mark in the header, the 61st in its note (
         await page.getByTestId("field-search").fill("Sales");
         await drag(page, page.locator('.pk-field[data-field="Sales"]'), page.locator('[data-zone="values"]'));
         await expect.poll(async () => (await tableRows(page)).at(-1)?.at(-1)).toBe(lang === "en" ? "1.5" : "1.500");
-    }
-});
+    });
+}
 
 test("on a phone the decimal mark choice and its question show their whole text, in English and German", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -382,6 +382,42 @@ test.describe("a touch screen, where every button takes 44 px", () => {
         });
     }
 
+    test("a host's transform leaves the same room in layout pixels for the tabs (#1687)", async ({ page }) => {
+        await openRow(page, "en", 320);
+        await pinFont(page);
+        await page.addStyleTag({ content: ".pg { padding-inline: 24px; } .pk-root { transform: scale(0.8); transform-origin: top left; }" });
+        await twoFrames(page);
+        expect(await tabIcons(page)).toBe(0);
+        await expectOneLine(page);
+    });
+
+    for (const [spacing, icons] of [[-1, 2], [1.5, 0]]) {
+        test(`the same German tabs on the way down and back up across the padding change (${spacing} px spacing, #1687)`, async ({ page }) => {
+            await openRow(page, "de", 410);
+            await pinFont(page);
+            // At 384 px the row fits with icons for the narrower lettering and without them for the wider.
+            await page.addStyleTag({ content: `.pg { padding-inline: 24px; } .pg .pk-tab { letter-spacing: ${spacing}px; }` });
+            const resize = async (width) => {
+                await page.setViewportSize({ width, height: 844 });
+                await twoFrames(page);
+            };
+            const sample = async (width) => {
+                await resize(width);
+                const row = page.getByTestId("view-tabs-row");
+                const lines = await row.evaluate((el) => el.querySelector(".pk-result-actions").getBoundingClientRect().bottom < el.querySelector(".pk-tabs").getBoundingClientRect().top ? 2 : 1);
+                return { lines, icons: await tabIcons(page) };
+            };
+            const widths = [410, 390, 386, 384, 380, 360];
+            const down = new Map();
+            for (const width of widths) down.set(width, await sample(width));
+            expect(await sample(312)).toEqual({ lines: 2, icons: 2 });
+            for (const width of widths.reverse()) {
+                expect(await sample(width), `at ${width} px`).toEqual(down.get(width));
+            }
+            expect(down.get(384)).toEqual({ lines: 1, icons });
+        });
+    }
+
     // the phones of #760 and smaller ones; in German at 360 and 375 px the tabs drop their icons, so
     // the buttons keep their place beside them (#943). Wherever there is room, the icons stay
     const SMALLER = [["en", 360, 2], ["de", 360, 0], ["de", 375, 0]];

@@ -7,7 +7,7 @@ import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, animationsSettled, chipMenu, chips, expect, expectChartType, openSaveAs, openZones, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, animationsSettled, chipMenu, chips, expect, expectChartType, openSaveAs, openZones, pinFont, test, textOf, toolbar } from "./fixtures.js";
 
 /** The playground's address of a view (its link parameter). */
 const withView = (query, view) => `?${query}#pivot-playground=${encodeViewLink(toViewFile(view, {}, { link: true }))}`;
@@ -79,6 +79,7 @@ test("the toolbar keeps Undo next to Redo in English and German", async ({ page 
         await page.setViewportSize({ width, height: 900 });
         for (const lang of ["en", "de"]) {
             await page.goto(`?data=sales&lang=${lang}`);
+            await pinFont(page);
             await expect(page.getByTestId("undo")).toBeVisible();
             const [undo, redo] = await Promise.all(["undo", "redo"].map((id) => page.getByTestId(id).boundingBox()));
             expect(Math.abs(undo.y - redo.y), `${lang} ${width}: Undo and Redo in one line`).toBeLessThan(2);
@@ -120,6 +121,7 @@ test.describe("phone", () => {
 
     test("row labels break between words, never inside one, and a value stays in view", async ({ page }) => {
         await page.goto("?data=sales");
+        await pinFont(page);
         // one line each: the word is not cut in two
         for (const word of ["Central", "Switzerland"]) {
             const label = page.locator(".pk-table tbody th.pk-rowHeader .pk-th-text").filter({ hasText: new RegExp(`^${word}$`) }).first();
@@ -260,6 +262,7 @@ test("a status note shows at the bottom of the window when the report reaches pa
 
 test("a long field name takes two lines and has the whole name as its title", async ({ page }) => {
     await page.goto("?data=endoflife");
+    await pinFont(page);
     const label = page.locator('.pk-field[data-field="Active support until"] .pk-field-title');
     await expect(label).toHaveAttribute("title", "Active support until");
     const fits = await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1);
@@ -284,6 +287,7 @@ test.describe("touch", () => {
         // take the tip's place on a phone)
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto("?data=sales");
+        await pinFont(page);
         await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", "narrow");
         const tip = page.locator(".pk-tip:not(.pk-notice)").first();
         await expect(tip).toBeVisible();
@@ -299,6 +303,7 @@ test.describe("touch", () => {
         // an iPad in landscape, as PowerShell Universal shows it
         await page.setViewportSize({ width: 1180, height: 820 });
         await page.goto("?data=weather&preset=0");
+        await pinFont(page);
         expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
         await page.locator('.pk-field[data-field="Sunshine h"]').evaluate((el) => el.scrollIntoView({ block: "center" }));
         const result = await page.evaluate(() => {

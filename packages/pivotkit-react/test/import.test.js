@@ -186,6 +186,7 @@ test("a note in the report's language: counts in their plural form and the local
     assert.equal(noteText({ code: "SHEET", params: { sheet: "Data", count: 1 } }, en, where), "Read the sheet “Data”.");
     assert.equal(noteText({ code: "VALUES_NOT_CONVERTED", params: { column: "Hours", type: "number", count: 2 } }, de, { lang: "de", locale: "de-DE" }), "2 Werte in „Hours“ lassen sich nicht als Zahl lesen und bleiben leer.");
     assert.equal(noteText({ code: "DATE_ORDER", params: { column: "Opened", order: "mdy" } }, en, where), "Dates in “Opened” were read as month/day/year; the values fit both.");
+    assert.equal(noteText({ code: "DATE_ORDER", params: { column: "Opened", order: "dmy" } }, de, { lang: "de", locale: "de-DE" }), "Datumswerte in „Opened“ wurden als Tag/Monat/Jahr gelesen; die Werte passen zu beidem.");
     assert.equal(noteText({ code: "USED_RANGE", params: { usedRow: 900000, lastRow: 94312 } }, en, where), "The sheet's used range reaches row 900,000; the values end at row 94,312, the empty rows below were skipped.");
     assert.equal(noteText({ code: "PLUGIN_OWN", params: {}, message: "Read 3 records." }, en, where), "Read 3 records.");
     // a param from the file is text: markup stays as it is
@@ -253,9 +254,10 @@ test("importCells: a workbook's shared strings and formats are said as such, by 
 });
 
 test("a host's texts for loading data (labels.dataImport) win over the defaults, of the right kind only", () => {
-    const labels = resolveLabels("de-DE", { dataImport: { loadFile: "Datei öffnen…", rows: { one: "{count} Datensatz", other: "{count} Datensätze" }, cancel: 3 } });
+    const labels = resolveLabels("de-DE", { dataImport: { loadFile: "Datei öffnen…", markInHeader: "In der Spalte ändern.", rows: { one: "{count} Datensatz", other: "{count} Datensätze" }, cancel: 3 } });
     const t = importLabels(labels);
     assert.equal(t.loadFile, "Datei öffnen…");
+    assert.equal(t.markInHeader, "In der Spalte ändern.");
     assert.equal(t.rows.other, "{count} Datensätze");
     assert.equal(t.cancel, "Abbrechen", "a number for a text is ignored");
     assert.equal(t.apply, "Daten laden");
@@ -538,6 +540,8 @@ test("a loaded file's limits are the host's importLimits over its limits, key by
 });
 
 test("decimal mark choice: what the note's example reads as with each mark, with whether its separator is the decimal mark; no choice without both numbers, a mark or the texts", () => {
+    assert.match(en.markInHeader, /under the column's name/i);
+    assert.match(de.markInHeader, /unter dem Spaltennamen/i);
     const note = { column: "Sales", decimal: ".", example: "1,234", point: 1234, comma: 1.234 };
     assert.deepEqual(markTexts(note, en), {
         decimal: ".",
