@@ -100,7 +100,8 @@ question, a wrong `own` none of its own.
   question about a type of field that is in the data but not in Rows or Columns names it
   (`help-notice`) and walks the reader through adding it to Rows first. A control greyed out now is not marked: the answer says
   why (`help-none`). An answer that asks the reader to add a field first offers `add-field`
-  when the data has fields and `helpTopics` includes that question. Back returns to the answer.
+  when the data has fields and `helpTopics` includes that question. The guide adds the field to
+  Values if that answer needs a value, otherwise to Rows. Back returns to the answer.
   Saving a view has a step for naming it, without Do it for me, then goes on to
   Copy link; without a link, `help-note` says so. A question of one step (Swap, Undo) has Done and
   no count.

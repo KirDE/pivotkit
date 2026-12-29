@@ -49,6 +49,8 @@ fields, filtering and sorting, the table, charts, values, export and more.
     - A control that does nothing now, such as **Reset** at the start view, is not marked. The
       answer says why. If a field is missing from Rows, Columns or Values, follow **How do I add
       a field?** where offered. **Back** or **Escape** returns to the question you were reading.
+      **Show me** guides you to **Add to Values** if you need a value, otherwise to **Add to Rows**.
+      After adding the field, open the original question again.
 
 ??? info "More about the help"
     - When no question matches the search, **Clear the search to see all questions** empties it.

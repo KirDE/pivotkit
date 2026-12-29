@@ -126,11 +126,11 @@ const placed = (view) => new Set([...view.rows, ...view.cols, ...view.values.map
 /** Whether a field (or the field a grouping is of) is of a type. @param {ShowState} state @param {string} field @param {string} type */
 const isType = ({ typeOf, view }, field, type) => typeOf(sourceOf(view, field)) === type;
 
-/** A field of the field list's: the first one not placed (any for none), into Rows. @type {(state: ShowState) => ShowPlan} */
-function addField(state) {
+/** The first field not placed (any for none), into Rows or Values. @type {(state: ShowState, zone?: "rows" | "values") => ShowPlan} */
+function addField(state, zone = "rows") {
     const used = placed(state.view);
     const field = state.fields.find((f) => !used.has(f)) ?? state.fields[0];
-    return field === undefined ? { none: "noField" } : { steps: [...fieldMenu(state, field, used.has(field) ? CARD.fieldMenu : CARD.notPlaced), { key: `field-rows-${field}`, say: CARD.addToRows }], field };
+    return field === undefined ? { none: "noField" } : { steps: [...fieldMenu(state, field, used.has(field) ? CARD.fieldMenu : CARD.notPlaced), { key: `field-${zone}-${field}`, say: CARD.addToZone }], field };
 }
 
 /**
@@ -150,7 +150,7 @@ function typedPlan(state, type, then) {
     if (field === undefined) {
         return { none: "noField" };
     }
-    const add = { key: `field-rows-${field}`, say: CARD.addToRows };
+    const add = { key: `field-rows-${field}`, say: CARD.addToZone };
     return { notice: type === "date" ? "needDate" : "needNumber", steps: [...fieldMenu(state, field), add, ...chipMenu(state, "rows", state.view.rows.length), ...then], field };
 }
 
@@ -216,7 +216,7 @@ function share({ features }) {
 
 /**
  * What "Show me" does, by topic: a function of the report as it is now.
- * @type {Readonly<Record<string, (state: ShowState) => ShowPlan>>}
+ * @type {Readonly<Record<string, (state: ShowState, zone?: "rows" | "values") => ShowPlan>>}
  */
 const PLANS = Object.freeze({
     "add-field": addField,
@@ -283,9 +283,10 @@ const PLANS = Object.freeze({
  * The plan of a topic's "Show me" in the report as it is now.
  * @param {string} id  the topic's id
  * @param {ShowState} state
+ * @param {"rows" | "values"} [zone]  where the add-field guide puts the field
  * @returns {ShowPlan}
  */
-export const showPlan = (id, state) => (Object.hasOwn(PLANS, id) ? PLANS[id](state) : { none: "noField" });
+export const showPlan = (id, state, zone) => (Object.hasOwn(PLANS, id) ? PLANS[id](state, zone) : { none: "noField" });
 
 /**
  * Whether a topic shows in the list: one that `needs` a feature only where the report offers it, one

@@ -78,6 +78,16 @@ test("withShownNames and storedName: the drawn type's entries, a name of no entr
     assert.deepEqual(withShownNames({ hidden: ["A"] }, { series: [{ name: "A" }], categories: [] }).hidden, ["A"]);
 });
 
+test("a host's pie without stored names: each colour follows the matching category", () => {
+    const series = { series: [], categories: ["Straße", "Strasse"] };
+    const chart = { type: "pie", colors: [{ name: "straße", color: "#123456" }, { name: "strasse", color: "#abcdef" }] };
+    assert.deepEqual(withShownNames(chart, series).colors, [
+        { name: "Straße", color: "#123456" },
+        { name: "Strasse", color: "#abcdef" }
+    ]);
+    assert.equal(storedName(chart, series, "Straße"), "Straße");
+});
+
 test("listSeparator: a semicolon between numbers and number ranges where the locale writes a decimal comma", () => {
     const { view } = pivot({}, { derived: [{ name: "Band", field: "Size", by: "bin", size: 0.5 }], rows: ["Band"] });
     const of = (fields, locale) => listSeparator(view, DATA, fields, locale);

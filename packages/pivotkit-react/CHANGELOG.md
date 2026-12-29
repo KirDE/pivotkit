@@ -13,8 +13,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
-- When a help answer asks you to add a field first, you can open **How do I add a field?**
-  and come back to the answer ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
+- When a help answer asks you to add a field first, **How do I add a field?** guides you
+  to **Add to Values** if a value is missing, otherwise to **Add to Rows** ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),

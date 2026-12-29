@@ -125,7 +125,7 @@ export const CARD = Object.freeze({
     click: { en: "Click “{name}”.", de: "Auf „{name}“ klicken." },
     chartType: { en: "Pick a chart type under “{chartType}”.", de: "Unter „{chartType}“ eine Art wählen." },
     nameView: { en: "Give the view a name and save it.", de: "Der Ansicht einen Namen geben und sie speichern." },
-    addToRows: { en: "Choose “{addToRows}”. This adds the field to your report.", de: "„{addToRows}“ wählen. Das fügt das Feld dem Bericht hinzu." },
+    addToZone: { en: "Choose “{addToZone}”. This adds the field to your report.", de: "„{addToZone}“ wählen. Das fügt das Feld dem Bericht hinzu." },
     openFields: { en: "Click “{name}”: the field list opens.", de: "Auf „{name}“ klicken, um die Feldliste zu öffnen." },
     zones: ZONES_FOLDED,
     tableFirst: TABLE_FIRST,
@@ -142,7 +142,7 @@ export const HELP_TOPICS = Object.freeze([
         keywords: { en: "drag drop place put field list", de: "ziehen ablegen platzieren feldliste" },
         steps: [
             { en: "Drag a field from the field list into {rows}, {columns} or {values}.", de: "Ein Feld aus der Feldliste in einen der Bereiche {rows}, {columns} oder {values} ziehen." },
-            { en: "Without dragging: open “{optionsFor}” (⋯) next to the field and choose “{addToRows}”.", de: "Ohne Ziehen geht es auch. „{optionsFor}“ (⋯) neben dem Feld öffnen und „{addToRows}“ wählen." }
+            { en: "Without dragging: open “{optionsFor}” (⋯) next to the field and choose “{addToZone}”.", de: "Ohne Ziehen geht es auch. „{optionsFor}“ (⋯) neben dem Feld öffnen und „{addToZone}“ wählen." }
         ],
         docs: "use/fields.md#adding-fields"
     },
@@ -513,8 +513,9 @@ for (const { steps } of HELP_TOPICS) {
  * @param {string} field  the field a step is about, for "Options for {field}"
  * @param {string} [value]  the value a sort goes by, for "Largest {value} first"
  * @param {string} [mod]  "⌘" on a Mac, else the language's Ctrl key: the keys of Undo and of pasting data
+ * @param {"rows" | "values"} [target]  where the guide adds a field
  */
-export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
+export function helpNames(labels, field, value = "…", mod = labels.ctrlKey, target = "rows") {
     const zone = (z) => fill(labels.addTo, { zone: labels.zones[z] });
     const words = labels.core?.referenceLines ?? {};
     /** @type {Record<string, string>} */
@@ -527,7 +528,7 @@ export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
         field,
         optionsFor: fill(labels.fieldMenu, { field }),
         showMe: HELP_TEXTS[labels.lang === "de" ? "de" : "en"].showMe,
-        addToRows: zone("rows"),
+        addToZone: zone(target),
         addToFilters: zone("filters"),
         filter: labels.filterTopic,
         undoKeys: `${mod}Z`,

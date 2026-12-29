@@ -244,13 +244,15 @@ const guideSteps = (topic, steps, names, lang) => steps.map(({ say, ...step }) =
 /**
  * A topic's answer: its steps as the report is now, what Show me adds first or leaves out, "Show me"
  * or why there is nothing to show, and its docs. `add`: the question about adding a field, if offered.
- * @param {{ topic: import("./help-topics.js").HelpTopic, labels: any, t: any, lang: "en" | "de", report: HelpReport, close: () => void, add?: string, open: (id: string) => void }} props
+ * @param {{ topic: import("./help-topics.js").HelpTopic, labels: any, t: any, lang: "en" | "de", report: HelpReport, close: () => void, from?: string, add?: string, open: (id: string) => void }} props
  */
-function Answer({ topic, labels, t, lang, report, close, add, open }) {
+function Answer({ topic, labels, t, lang, report, close, from, add, open }) {
     const state = report.state();
-    const plan = showPlan(topic.id, state);
+    // A linked question about adding a field must use the zone the previous answer needs.
+    const zone = topic.id === "add-field" && from && showPlan(from, state).none === "noValue" ? "values" : "rows";
+    const plan = showPlan(topic.id, state, zone);
     // a field's menu in the field list names the field, not its grouping ("Date", not "Date by month")
-    const names = helpNames(labels, plan.field ? sourceOf(state.view, plan.field) : "…", plan.measure ? refLabel(state.view, plan.measure, labels) : "…", report.mod);
+    const names = helpNames(labels, plan.field ? sourceOf(state.view, plan.field) : "…", plan.measure ? refLabel(state.view, plan.measure, labels) : "…", report.mod, zone);
     const href = docsHref(topic, report.docsUrl, __PIVOTKIT_DOCS__);
     // why there is nothing to show, or what Show me leaves out (a link the report does not offer)
     const said = plan.none ?? plan.note;
@@ -372,7 +374,7 @@ export function HelpPanel({ labels, ctx, close }) {
                     <Questions sections={helpSections(shown)} id={`${id}-l`} labelledBy={`${id}-t`} className="pk-level-body pk-help-list" t={t} lang={lang} open={open} />
                 ) : (
                     <div key={level} className="pk-level-body pk-help-body" role="group" aria-labelledby={`${id}-t`}>
-                        {!topic ? <Shortcuts labels={labels} mod={report.mod} paste={report.paste} /> : "own" in topic ? <OwnAnswer topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} /> : <Answer topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} add={topicAt("add-field")?.question[lang]} open={open} />}
+                        {!topic ? <Shortcuts labels={labels} mod={report.mod} paste={report.paste} /> : "own" in topic ? <OwnAnswer topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} /> : <Answer topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} from={from} add={topicAt("add-field")?.question[lang]} open={open} />}
                     </div>
                 )}
             </div>
