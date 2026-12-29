@@ -25,7 +25,9 @@ taken out of the report, it leaves its filter behind.
 
 ??? info "Add to Filters, and dates in Filters"
     The field list's **Add to Filters** opens the filter first: **Apply** places the field with it,
-    **Cancel** changes nothing. A field you drag into Filters keeps every item until you filter it.
+    **Cancel** changes nothing. **Apply** keeps the saved pick if you leave the checkboxes alone.
+    The dialog edits the first rule on names. The other rules stay in effect.
+    A field you drag into Filters keeps every item until you filter it.
 
     A date in Filters is grouped by the span of its dates, as on Rows. **Group** in its chip's menu
     changes the unit, for example to **Year**, to filter whole years. The new grouping starts with every
