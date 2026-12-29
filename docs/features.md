@@ -64,7 +64,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 
 - [Choose a chart and adjust its display](use/charts.md).
 - [Zoom and hide series](use/charts.md#zoom-and-series) or [group small slices](use/charts.md#many-slices).
-- [Add a target, average or trend](use/charts.md#reference-lines) and [mark high and low points](use/charts.md#high-and-low-points).
+- [Add a target, average or trend](use/chart-settings.md#reference-lines) and [mark high and low points](use/chart-settings.md#high-and-low-points).
 - [Chart settings and series colours in a view](concepts/charts.md).
 
 ## Views, saving and sharing { #saved-views }

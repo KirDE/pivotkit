@@ -13,10 +13,9 @@
             "docs/reference/react.md": [852],
             "docs/reference/rest.md": [952],
             "docs/reference/sources.md": [981],
-            "docs/security.md": [923],
-            "docs/use/charts.md": [488]
+            "docs/security.md": [923]
         },
-        "totalLines": 27090
+        "totalLines": 27061
     },
     "functions": {
         "complexity": {
