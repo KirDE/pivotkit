@@ -23,7 +23,7 @@ test.describe("building a report", () => {
 
         // a click on a number field adds it to Values, with the host's defaults (fieldDefaults: average)
         await page.locator('.pk-field[data-field="Lead hours"] .pk-field-name').click();
-        await expect.poll(() => chips(page, "values")).toEqual(["Average of Lead hours"]);
+        await expect.poll(() => chips(page, "values")).toEqual([fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Lead hours" })]);
         await expect(page.getByTestId("pivot-table")).toBeVisible();
         // the chip is the feedback of an add: no note
         await expect(page.locator(".pk-toast")).toHaveCount(0);
@@ -133,7 +133,7 @@ test.describe("building a report", () => {
 
     test("value menu: common aggregators first, the statistics under them, show as renames the value, a colour scale", async ({ page }) => {
         await page.goto("?data=sales");
-        await chipMenu(page, "Sum of Revenue");
+        await chipMenu(page, fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" }));
         const menu = page.locator(".pk-chip-menu");
         // the first level is short: Remove field in view with it
         await expect(menu.getByTestId("menu-remove")).toBeInViewport();
@@ -147,11 +147,12 @@ test.describe("building a report", () => {
         await menu.getByTestId("level-back").click();
         await openLevel(menu, "showAs");
         await menu.getByTestId("showas-percentOfGrandTotal").click();
-        await expect.poll(() => chips(page, "values")).toEqual(["% of grand total of Revenue"]);
-        await expect(page.locator('[data-testid="pivot-table"] thead')).toContainText("% of grand total of Revenue");
+        const share = fill(TEXTS.core.showAsName, { showAs: TEXTS.core.showAs.percentOfGrandTotal, value: "Revenue" });
+        await expect.poll(() => chips(page, "values")).toEqual([share]);
+        await expect(page.locator('[data-testid="pivot-table"] thead')).toContainText(share);
         expect((await tableRows(page)).at(-1).at(-1)).toBe("100.0%");
         // the menu stays open on its first level, the value renamed
-        await expect(menu.getByTestId("menu-head")).toHaveText("% of grand total of Revenue");
+        await expect(menu.getByTestId("menu-head")).toHaveText(share);
         await menu.getByTestId("cond-colorScale").click();
         await expect(page.locator(".pk-td.pk-has-scale").first()).toBeVisible();
     });
@@ -178,7 +179,8 @@ test.describe("building a report", () => {
 test.describe("filter, table and chart", () => {
     test("the Filter level lists values with counts and filters the report", async ({ page }) => {
         await page.goto("?data=sales");
-        await expect(page.getByTestId("row-count")).toHaveText("4,000 rows");
+        const all = "4,000";
+        await expect(page.getByTestId("row-count")).toHaveText(fill(TEXTS.rowsCount.other, { count: all }));
         await chipMenu(page, "Region", "filter");
         const west = page.locator(".pk-value", { hasText: "West" });
         const count = Number((await west.locator(".pk-count").textContent()).replace(/,/g, ""));
@@ -186,7 +188,8 @@ test.describe("filter, table and chart", () => {
         // applied at once
         await west.locator("input").uncheck();
         // the rows the filter keeps of the data's (#108)
-        await expect(page.getByTestId("row-count")).toHaveText(`${(4000 - count).toLocaleString("en-US")} of 4,000 rows`);
+        const shown = (4000 - count).toLocaleString("en-US");
+        await expect(page.getByTestId("row-count")).toHaveText(fill(TEXTS.rowsFiltered.other, { shown, count: all }));
         expect((await tableRows(page)).some((r) => r[0] === "West")).toBe(false);
         await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-chip-badge').first()).toBeVisible();
     });
@@ -209,7 +212,7 @@ test.describe("filter, table and chart", () => {
         const value = Number((await cell.textContent()).replace(/,/g, ""));
         await cell.click();
         await expect(page.getByTestId("drill-panel")).toBeVisible();
-        await expect(page.getByTestId("drill-count")).toHaveText(`${value} rows`);
+        await expect(page.getByTestId("drill-count")).toHaveText(fill(TEXTS.drillCount.other, { count: value }));
         await expect(page.locator(".pk-drill-table tbody tr")).toHaveCount(value);
         await expect(page.getByTestId("pg-last-click")).toContainText(`${value} rows`);
         await page.keyboard.press("Escape");

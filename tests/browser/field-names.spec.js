@@ -1,15 +1,18 @@
 // The names in the field list wrap between words only (#114): next to a fixed navigation (pages/nav.html)
 // at desktop widths, a word too long for its line is cut with "…", never broken, and the whole name is
 // its tooltip.
-import { expect, test } from "./fixtures.js";
+import { expect, pinFont, test } from "./fixtures.js";
 
 test.describe("field names in the field list (#114)", () => {
-    for (const width of [1024, 1280, 1440]) {
-        test(`at ${width} px next to the navigation: names wrap between words only; a word too long is cut with "…"`, async ({ page }) => {
+    // Cover the word boundaries with a zone mark beside "Responsibilities" too (#810).
+    for (const [width, placed] of [[1024], [1280], [1280, true], [1440]]) {
+        test(`at ${width} px next to the navigation${placed ? ", with zone marks" : ""}: names wrap between words only; a word too long is cut with "…"`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
-            await page.goto("pages/nav.html");
+            await page.goto(placed ? "pages/nav.html?view=placed" : "pages/nav.html");
+            await pinFont(page);
             // Environment is in Rows: its badge takes room from its name
             await expect(page.locator('.pk-field[data-field="Environment"].pk-placed')).toHaveCount(1);
+            if (placed) await expect(page.locator('.pk-field[data-field="Responsibilities"].pk-placed')).toHaveCount(1);
             await expect(page.locator(".pk-field-title")).toHaveCount(10);
             const names = await page.locator(".pk-field-title").evaluateAll((els) =>
                 els.map((el) => {
@@ -30,7 +33,7 @@ test.describe("field names in the field list (#114)", () => {
                                 // the lines it takes (a word cut with "…" may be two boxes on one line)
                                 lines: new Set(rects.map((r) => Math.round(r.top))).size,
                                 // what of the word shows: its box within the name, or cut with an ellipsis
-                                inside: rects.every((r) => r.right <= button.right + 0.5),
+                                inside: holder.scrollWidth <= holder.clientWidth && rects.every((r) => r.right <= button.right + 0.5),
                                 cut: style.textOverflow === "ellipsis" && holder.scrollWidth > holder.clientWidth && hr.right <= button.right + 0.5
                             });
                         }
@@ -56,6 +59,9 @@ test.describe("a field name of up to 16 characters fits the field list on a desk
         test(`at ${width} px next to the navigation, with zone marks: no word of a name is cut`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
             await page.goto("pages/nav.html?view=placed");
+            await pinFont(page);
+            // Keep the host's 16 px. At 1280 px the zone mark left "Responsibilities" 2 px short (#1724).
+            await expect(page.locator('.pk-field[data-field="Responsibilities"] .pk-word')).toHaveCSS("font-size", "16px");
             // in zones, so each shows its zone mark beside its name
             for (const f of ["Environment", "Manufacturer", "Responsibilities"]) {
                 await expect(page.locator(`.pk-field[data-field="${f}"].pk-placed`)).toHaveCount(1);

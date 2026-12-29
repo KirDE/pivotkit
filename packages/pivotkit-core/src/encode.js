@@ -338,14 +338,13 @@ export function encode(rows, options) {
 function columnsOfRows(rows, wanted, limits, report) {
     checkLimit("rows", rows.length, limits.rows, "rows");
     const n = rows.length;
-    /** @type {Map<string, { name: string, raw: unknown[], spellings: Set<string> }>} */
+    /** @type {Map<string, { name: string, raw: unknown[], spellings: Set<string>, lastRow: number }>} */
     const found = new Map();
     for (let r = 0; r < n; r++) {
         const row = rows[r];
         if (row === null || typeof row !== "object") {
             continue;
         }
-        const seen = new Set();
         for (const k of Object.keys(row)) {
             const key = k.toLowerCase();
             let col = found.get(key);
@@ -353,16 +352,17 @@ function columnsOfRows(rows, wanted, limits, report) {
                 if (wanted && !wanted.has(key)) {
                     continue;
                 }
-                col = { name: k, raw: new Array(n).fill(null), spellings: new Set([k]) };
+                col = { name: k, raw: new Array(n).fill(null), spellings: new Set([k]), lastRow: -1 };
                 found.set(key, col);
             } else if (!col.spellings.has(k)) {
                 col.spellings.add(k);
                 report("columnCase", { column: col.name, spelling: k }, `"${k}" and "${col.name}" are one column: names match case-insensitively`);
             }
-            if (seen.has(key)) {
+            // A second spelling in this row also counts when the first value was blank.
+            if (col.lastRow === r) {
                 report("columnCaseValue", { column: col.name, spelling: k, row: r }, `row ${r} has "${k}" next to another spelling of it; the later value is used`);
             }
-            seen.add(key);
+            col.lastRow = r;
             col.raw[r] = row[k];
         }
     }

@@ -505,7 +505,7 @@ test("render --numbers shown warns about the values it writes as 0 that are not 
     assert.match(one.stderr, /shownZeros: 1 non-zero value rounds to 0/);
 });
 
-test("render --numbers shown applies exportText to the CSV even when the count uses a longer JSON text", async () => {
+test("render --numbers shown applies exportText to the CSV while counting rounded zeros", async () => {
     const input = "Region,Sales\nNorth,0.001\nSouth,2\n";
     const csv = ["render", "--data", "-", "--data-format", "csv", "--rows", "Region", "--values", "sum:Sales", "-f", "csv", "--numbers", "shown"];
     const fits = await run([...csv, "--limit", "exportText=45"], { input });

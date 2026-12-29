@@ -19,6 +19,7 @@
  */
 
 import { createHmac } from "node:crypto";
+import { BIDI_CONTROLS } from "pivotkit-core/internal";
 import { requestScope, withRequestScope } from "./request-id.js";
 
 /** The caller's fields a log line may hold; a person's groups, claims or issuer never, the subject only as audit gives it (callerFields). */
@@ -28,7 +29,7 @@ export const CALLER_LOG_FIELDS = Object.freeze(["client"]);
 export const AUDIT_PLAIN_TEXT = 128;
 
 /** What a subject logged as text leaves out: control characters (C0, C1), the bidi controls that turn text around, and U+2028/U+2029, which split a line; never the joiners (ZWJ, ZWNJ) a name may need. */
-const AUDIT_STRIPPED = /[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+const AUDIT_STRIPPED = new RegExp(String.raw`${BIDI_CONTROLS.source}|[\p{Cc}\p{Zl}\p{Zp}]`, "gu");
 
 
 /** The hex characters of a subject logged as a keyed hash (audit.subject "hash"). */

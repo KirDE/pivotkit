@@ -4,8 +4,11 @@
 // snapshot with plain JavaScript, relative to today as the browser sees it (the data is in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test, textOf } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 const eol = unpack(JSON.parse(readFileSync(new URL("../../examples/playground/data/endoflife.json", import.meta.url), "utf8")));
 const yearOf = (x) => Number(x.Released.slice(0, 4));
@@ -14,6 +17,9 @@ const thisYear = SNAPSHOT_DAY.getUTCFullYear();
 // "today" is the snapshot's day, so This year and Last N months mean the same in any year
 test.beforeEach(({ page }) => page.clock.setFixedTime(SNAPSHOT_DAY));
 const YEAR = "Released by year";
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const lastYears = (count, labels = TEXTS) => fill(labels.withRange, { text: fill(labels.relative.years, { count }), range: `${thisYear - count + 1}–${thisYear}` });
+
 /** Release cycles per year of release, as the table writes the counts. */
 const perYear = Object.entries(Object.groupBy(eol.filter((x) => x.Released), (x) => yearOf(x))).map(([y, list]) => [Number(y), list.length]);
 const rowsOf = (keep) => perYear.filter(([y, n]) => keep(y, n)).map(([y, n]) => [String(y), n.toLocaleString("en-US")]);
@@ -38,54 +44,55 @@ test.describe("the Filter level of a date field", () => {
         await chipMenu(page, YEAR, "filter");
         const menu = page.locator(".pk-chip-menu");
         // in this order: the summary, the quick choices (All checked and focused), the items, the folded rules
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(`All ${perYear.length} years shown`);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(textOf("summaryAll", { total: perYear.length, noun: TEXTS.nouns.year.other }));
         await expect(menu.getByTestId("quick-all")).toBeChecked();
         await expect(menu.getByTestId("quick-all")).toBeFocused();
-        await expect(menu.getByTestId("quick-this")).toHaveAccessibleName("This year");
+        await expect(menu.getByTestId("quick-this")).toHaveAccessibleName(capital(TEXTS.relativeMore.this.year));
         // a year grouping counts in years alone: no unit to choose, no "Last N months"
         await expect(menu.getByTestId("quick-last-unit")).toHaveCount(0);
         await expect(menu.getByTestId("quick-this-unit")).toHaveCount(0);
         await expect(menu.getByTestId("section-picks")).toHaveAttribute("aria-expanded", "true");
         await expect(menu.getByTestId("section-rules")).toHaveAttribute("aria-expanded", "false");
         // the count first, then its choice: applied a moment after the typing stops (2 is the count it starts with)
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName("Last 2 years");
+        const lastTwo = capital(fill(TEXTS.relativeMore.last.year.other, { count: 2 }));
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(lastTwo);
         await menu.getByTestId("quick-last-count").fill("3");
         const range = `${thisYear - 2}–${thisYear}`;
         await expect(menu.getByTestId("quick-last")).toBeChecked();
         await expect(menu.getByTestId("quick-choices")).toContainText(range);
         await expect.poll(() => yearRows(page)).toEqual(rowsOf((y) => y >= thisYear - 2));
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 3 years (${range})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(3));
         // the summary counts what shows and why not the rest; the years before sit in the folded tail of the list
         const kept = rowsOf((y) => y >= thisYear - 2).length;
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(`${kept} of ${perYear.length} years shown`);
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText(`${perYear.length - kept} outside last 3 years (${range})`);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(textOf("summarySome", { shown: kept, total: perYear.length, noun: TEXTS.nouns.year.other }));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(textOf("summaryQuick", { count: perYear.length - kept, quick: lastYears(3) }));
         await expect(menu.getByTestId("section-picks")).toHaveAttribute("aria-expanded", "false");
         await menu.getByTestId("section-picks").click();
         await expect(menu.locator(".pk-values > .pk-value")).toHaveCount(kept);
         await expect(menu.locator(".pk-values > .pk-value", { hasText: String(thisYear) })).toHaveCount(1);
-        await expect(menu.getByTestId("tail-toggle")).toHaveText(`Left out by the rules (${perYear.length - kept}) – their ticks apply again once they go`);
+        await expect(menu.getByTestId("tail-toggle")).toHaveText(fill(TEXTS.tailOut.other, { count: perYear.length - kept }));
         await menu.getByTestId("tail-toggle").click();
         await expect(menu.getByTestId("tail-list").locator(".pk-value", { hasText: String(thisYear - 3) }).locator("input")).toBeChecked();
         // a count above the most says so, and nothing changes
         await menu.getByTestId("quick-last-count").fill("501");
-        await expect(menu.getByTestId("quick-last-count-problem")).toHaveText("Enter a whole number up to 500.");
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 3 years (${range})`);
+        await expect(menu.getByTestId("quick-last-count-problem")).toHaveText(textOf("countMax", { max: 500 }));
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(3));
         await menu.getByTestId("quick-last-count").fill("2");
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 2 years (${thisYear - 1}–${thisYear})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(2));
         await menu.getByTestId("quick-last-count").fill("7");
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 7 years (${thisYear - 6}–${thisYear})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(7));
         // Undo while the level is open (its keys from a button): the count and the choice follow
         await menu.getByTestId("section-rules").focus();
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 2 years (${thisYear - 1}–${thisYear})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(2));
         await expect(menu.getByTestId("quick-last-count")).toHaveValue("2");
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName("Last 2 years");
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(lastTwo);
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 3 years (${range})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(3));
         await expect(menu.getByTestId("quick-last-count")).toHaveValue("3");
         // the first level says the same words; All takes it off
         await menu.getByTestId("level-back").click();
-        await expect(menu.getByTestId("topic-state-filter")).toHaveText(`● last 3 years (${range})`);
+        await expect(menu.getByTestId("topic-state-filter")).toHaveText(`● ${lastYears(3)}`);
         await openLevel(menu, "filter");
         await menu.getByTestId("quick-all").check();
         await expect(badge(page, "rows", YEAR)).toHaveCount(0);
@@ -100,32 +107,32 @@ test.describe("the Filter level of a date field", () => {
         await menu.getByTestId("rule-add-item").click();
         // "is from" first; the year is one of the grouping's items
         await expect(menu.getByTestId("rule-item-op")).toBeFocused();
-        await expect(menu.getByTestId("rule-item-op").locator("option:checked")).toHaveText("is from");
+        await expect(menu.getByTestId("rule-item-op").locator("option:checked")).toHaveText(TEXTS.dateOps[">="]);
         await pickItem(page, menu, "rule-item-value", "2022");
         await expect.poll(() => years(page)).toEqual(yearsOf((y) => y >= 2022));
-        await expect(badge(page, "rows", YEAR)).toHaveText("from 2022");
+        await expect(badge(page, "rows", YEAR)).toHaveText(fill(TEXTS.compareShort[">="], { value: 2022 }));
         // a rule, no quick choice: All stays, the rule counts on the header with its result line
         await expect(menu.getByTestId("quick-all")).toBeChecked();
-        await expect(menu.getByTestId("section-rules")).toContainText("1 rule");
-        await expect(menu.getByTestId("rule-result")).toHaveText(`Keeps ${yearsOf((y) => y >= 2022).length} of ${perYear.length} years`);
+        await expect(menu.getByTestId("section-rules")).toContainText(fill(TEXTS.rulesState.one, { count: 1 }));
+        await expect(menu.getByTestId("rule-result")).toHaveText(textOf("ruleKeeps", { kept: yearsOf((y) => y >= 2022).length, total: perYear.length, noun: TEXTS.nouns.year.other }));
         // with nothing in Values the total is the count of rows, named in full
         await menu.getByTestId("rule-add-total").click();
         // the sentence names the field's items: "Released by year items whose Count of rows …"
-        await expect(menu.getByTestId("rule").nth(1)).toContainText(`${YEAR} items whose`);
-        await expect(menu.getByTestId("value-filter-by")).toHaveText("Count of rows");
+        await expect(menu.getByTestId("rule").nth(1)).toContainText(textOf("ruleWhose", { field: YEAR }));
+        await expect(menu.getByTestId("value-filter-by")).toHaveText(TEXTS.countOfRows);
         await menu.getByTestId("value-filter-number").fill("20");
         await expect.poll(() => years(page)).toEqual(yearsOf((y, n) => y >= 2022 && n > 20));
-        await expect(badge(page, "rows", YEAR, "condition-badge")).toHaveText("Count of rows > 20");
+        await expect(badge(page, "rows", YEAR, "condition-badge")).toHaveText(fill(TEXTS.valueConditions.compare, { value: TEXTS.countOfRows, op: ">", number: 20 }));
         await expect(menu.getByTestId("rule")).toHaveCount(2);
-        await expect(menu.getByTestId("rule").nth(1)).toContainText("and");
+        await expect(menu.getByTestId("rule").nth(1)).toContainText(TEXTS.ruleAnd);
         // "is not" keeps no blank item: said under it
         await expect(menu.getByTestId("rule-blanks")).toHaveCount(0);
         await menu.getByTestId("rule-item-op").selectOption("!=");
-        await expect(menu.getByTestId("rule-blanks")).toHaveText("Blank items are not kept.");
+        await expect(menu.getByTestId("rule-blanks")).toHaveText(TEXTS.blanksOut);
         // between and its second year
         await menu.getByTestId("rule-item-op").selectOption("between");
         await pickItem(page, menu, "rule-item-value2", "2024");
-        await expect(badge(page, "rows", YEAR)).toHaveText("2022 to 2024");
+        await expect(badge(page, "rows", YEAR)).toHaveText(fill(TEXTS.compareShort.between, { from: 2022, to: 2024 }));
         await expect.poll(() => years(page)).toEqual(yearsOf((y, n) => y >= 2022 && y <= 2024 && n > 20));
         // the first rule's × takes it alone off
         await menu.getByTestId("rule-remove").first().click();
@@ -136,9 +143,9 @@ test.describe("the Filter level of a date field", () => {
         await menu.getByTestId("rule-add-item").click();
         await menu.getByTestId("rule-item-op").last().selectOption("last");
         await expect(menu.getByTestId("quick-last")).toBeChecked();
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 5 years (${thisYear - 4}–${thisYear})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(5));
         await expect(menu.getByTestId("rule")).toHaveCount(1);
-        await expect(menu.getByTestId("rule-quick")).toContainText(`Quick choice: last 5 years (${thisYear - 4}–${thisYear})`);
+        await expect(menu.getByTestId("rule-quick")).toContainText(textOf("quickLine", { text: lastYears(5) }));
     });
 
     test("a field in Filters gets the same Filter level, and filters the whole report", async ({ page }) => {
@@ -146,21 +153,22 @@ test.describe("the Filter level of a date field", () => {
         await page.getByTestId("chip-menu-Released").click();
         const menu = page.locator(".pk-chip-menu");
         // Filter, then Move to; no sort, grouping or Top items
-        await expect(menu.getByTestId("topic-state-filter")).toHaveText("All");
+        await expect(menu.getByTestId("topic-state-filter")).toHaveText(TEXTS.filterAll);
         await expect(menu.getByTestId("topic-sort")).toHaveCount(0);
         await openLevel(menu, "filter");
         // an ungrouped date counts in days and weeks too; months first, the count at the smallest that reaches the latest record (2 at least: one month is This month)
-        await expect(menu.getByTestId("quick-last-unit").locator("option")).toHaveText(["days", "weeks", "months", "quarters", "years"]);
+        const units = ["day", "week", "month", "quarter", "year"].map((unit) => TEXTS.relativeMore.last[unit].other.split("{count}")[1].trim());
+        await expect(menu.getByTestId("quick-last-unit").locator("option")).toHaveText(units);
         await expect(menu.getByTestId("quick-last-unit")).toHaveValue("month");
         await menu.getByTestId("quick-last").check();
-        await expect(badge(page, "filters", "Released")).toHaveText(/^last 2 months \(/);
+        await expect(badge(page, "filters", "Released")).toHaveText(new RegExp(`^${RegExp.escape(fill(TEXTS.relative.months, { count: 2 }))} \\(`));
         // another unit keeps the count while it reaches the data
         await menu.getByTestId("quick-last-unit").selectOption("year");
-        await expect(badge(page, "filters", "Released")).toHaveText(`last 2 years (${thisYear - 1}–${thisYear})`);
+        await expect(badge(page, "filters", "Released")).toHaveText(lastYears(2));
         await menu.getByTestId("quick-last-count").fill("3");
         const kept = eol.filter((x) => x.Released && yearOf(x) >= thisYear - 2).length;
-        await expect.poll(async () => (await tableRows(page)).find((r) => r[0] === "Grand Total")?.[1]).toBe(kept.toLocaleString("en-US"));
-        await expect(page.getByTestId("chip-menu-Released")).toHaveAccessibleName(`Released, last 3 years (${thisYear - 2}–${thisYear})`);
+        await expect.poll(async () => (await tableRows(page)).find((r) => r[0] === TEXTS.core.grandTotal)?.[1]).toBe(kept.toLocaleString("en-US"));
+        await expect(page.getByTestId("chip-menu-Released")).toHaveAccessibleName(`Released, ${lastYears(3)}`);
     });
 
     test("by keys alone: the menu, the Filter level, the quick choices with the arrow keys", async ({ page }) => {
@@ -177,11 +185,11 @@ test.describe("the Filter level of a date field", () => {
         // down: This year, then Last 2 years, each applied at once
         await page.keyboard.press("ArrowDown");
         await expect(menu.getByTestId("quick-this")).toBeFocused();
-        await expect(badge(page, "rows", YEAR)).toHaveText(`this year (${thisYear})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(textOf("withRange", { text: TEXTS.relativeMore.this.year, range: thisYear }));
         await page.keyboard.press("ArrowDown");
         await expect(menu.getByTestId("quick-last")).toBeFocused();
         // "Last 1 year" would be This year again: the count starts at 2
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 2 years (${thisYear - 1}–${thisYear})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(2));
         // Tab to its count, typed, Escape gives back what applies, Escape again goes back a level
         await page.keyboard.press("Tab");
         await expect(menu.getByTestId("quick-last-count")).toBeFocused();
@@ -202,20 +210,20 @@ test.describe("the Filter level of a date field", () => {
         await expect(hits.first()).toHaveText(new RegExp(`^Last 2 years \\(${thisYear - 1}–${thisYear}\\)`));
         await search.press("ArrowDown");
         await page.keyboard.press("Enter");
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 2 years (${thisYear - 1}–${thisYear})`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(2));
         await search.fill("from 2022");
         await expect(hits.first()).toHaveText(/^From 2022/);
         await search.press("ArrowDown");
         await page.keyboard.press("Enter");
         // a quick choice and a comparison: both apply, the chip says the first and "+1"
-        await expect(badge(page, "rows", YEAR)).toHaveText(`last 2 years (${thisYear - 1}–${thisYear}) +1`);
+        await expect(badge(page, "rows", YEAR)).toHaveText(`${lastYears(2)} +1`);
         await search.fill("rule");
         await search.press("ArrowDown");
         await page.keyboard.press("Enter");
         // the rules open on the comparison; the quick choice stands above them as a line
         await expect(menu.getByTestId("section-rules")).toHaveAttribute("aria-expanded", "true");
         await expect(menu.getByTestId("rule")).toHaveCount(1);
-        await expect(menu.getByTestId("rule-quick")).toContainText("Quick choice: last 2 years");
+        await expect(menu.getByTestId("rule-quick")).toContainText(textOf("quickLine", { text: lastYears(2) }));
         await expect(menu.getByTestId("rule-item-op").first()).toBeFocused();
     });
 
@@ -224,24 +232,25 @@ test.describe("the Filter level of a date field", () => {
         const chip = (await page.locator('[data-zone="rows"] .pk-chip').first().getAttribute("data-chip")) ?? "";
         await chipMenu(page, chip, "filter");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("quick-choices")).toContainText("Dieses Jahr");
+        await expect(menu.getByTestId("quick-choices")).toContainText(capital(de.relativeMore.this.year));
         await expect(menu.getByTestId("quick-choices")).toContainText("Letzte");
         // one year: its own words
         await menu.getByTestId("quick-last-count").fill("1");
         await expect(menu.getByTestId("quick-last")).toHaveAccessibleName("Letztes 1 Jahr");
         await menu.getByTestId("quick-last-count").fill("5");
         await menu.getByTestId("quick-last").check();
-        await expect(badge(page, "rows", chip)).toHaveText(`letzte 5 Jahre (${thisYear - 4}–${thisYear})`);
-        await expect(menu.getByTestId("filter-summary-why")).toContainText(`außerhalb von letzte 5 Jahre (${thisYear - 4}–${thisYear})`);
+        const lastFive = lastYears(5, de);
+        await expect(badge(page, "rows", chip)).toHaveText(lastFive);
+        await expect(menu.getByTestId("filter-summary-why")).toContainText(fill(menuDe.summaryQuick, { count: yearsOf((y) => y < thisYear - 4).length, quick: lastFive }));
         await openRules(menu);
-        await expect(menu.getByTestId("rules")).toContainText("Jahre behalten, für die alles zutrifft:");
-        await expect(menu.getByTestId("rule-quick")).toContainText("Schnellauswahl: letzte 5 Jahre");
+        await expect(menu.getByTestId("rules")).toContainText(fill(menuDe.rulesKeep, { noun: menuDe.nouns.year.other }));
+        await expect(menu.getByTestId("rule-quick")).toContainText(fill(menuDe.quickLine, { text: lastFive }));
         await menu.getByTestId("rule-add-item").click();
-        await menu.getByTestId("rule-item-op").selectOption({ label: "ab" });
+        await menu.getByTestId("rule-item-op").selectOption({ label: menuDe.dateOps[">="] });
         await pickItem(page, menu, "rule-item-value", "2022");
         // the quick choice first on the chip, the rule as "+1"
-        await expect(badge(page, "rows", chip)).toHaveText(`letzte 5 Jahre (${thisYear - 4}–${thisYear}) +1`);
-        await expect(menu.getByTestId("section-rules")).toContainText("1 Regel");
+        await expect(badge(page, "rows", chip)).toHaveText(`${lastFive} +1`);
+        await expect(menu.getByTestId("section-rules")).toContainText(fill(menuDe.rulesState.one, { count: 1 }));
         await menu.getByTestId("rule-item-op").selectOption("last");
         await menu.getByTestId("rule-last-count").fill("1");
         await expect(menu.getByTestId("rule-item-op").locator("option:checked")).toHaveText("im letzten");
@@ -528,6 +537,6 @@ test("a rule on the total that nothing meets names the items with the nearest to
     await openZones(report);
     await report.getByTestId("chip-menu-Text").click();
     await page.getByTestId("topic-filter").click();
-    await expect(page.getByTestId("filter-summary-head")).toHaveText("Nothing shown");
+    await expect(page.getByTestId("filter-summary-head")).toHaveText(TEXTS.summaryNone);
     await expect(page.getByTestId("filter-summary-why")).toHaveText(/the totals go from 1 \(low y+\) to 3 \(high y+\)\.$/);
 });

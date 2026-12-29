@@ -15,7 +15,7 @@ import { ITEM_LENGTH } from "./limits.js";
 import { PivotkitError } from "./errors.js";
 import { numberFormat } from "./intl.js";
 import { fill, numberItemText, pluralForm } from "./labels.js";
-import { get, isPlainObject, optionsOf, plainText, resolveLocale, separatorOf, shown } from "./util.js";
+import { cut, get, isPlainObject, optionsOf, plainText, resolveLocale, separatorOf, shown } from "./util.js";
 import { normalize, validate, viewFields } from "./view.js";
 import { FIELD_TYPES } from "./view-file.js";
 
@@ -32,7 +32,7 @@ function valueText(value, type) {
         return iso.endsWith("T00:00:00.000Z") ? iso.split("T")[0] : iso.slice(0, -8);
     }
     const text = String(value);
-    return text.length > DESCRIBE_LIMITS.text ? `${text.slice(0, DESCRIBE_LIMITS.text - 1)}…` : text;
+    return text.length > DESCRIBE_LIMITS.text ? `${cut(text, DESCRIBE_LIMITS.text - 1)}…` : text;
 }
 
 /** The filter types that work on a field of a type (FILTERS' field-type matrix); a data set has no groupings. */

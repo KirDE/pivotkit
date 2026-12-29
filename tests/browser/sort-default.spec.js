@@ -1,12 +1,14 @@
 // Default order in a field's menu (#917): from a sort by a value, by one column or a custom order it
 // brings back the order of a new view, the header shows no sort arrow, and Undo brings the sort back.
 import { encodeViewLink } from "pivotkit-core/link";
-import { expect, test, textOf } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { expect, test, TEXTS, textOf } from "./fixtures.js";
 
 /** Revenue by region and channel: the regions in Rows, the channels in Columns. */
 const VIEW = { rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg: "sum" }] };
 const rowNames = (page) => page.locator(".pk-table tbody th.pk-rowHeader").allTextContents();
 const sortedHeaders = (page) => page.locator(".pk-table thead th[aria-sort]");
+const sortedRegion = new RegExp(`^Region, ${TEXTS.stateSorted.split("{order}").map(RegExp.escape).join(".+")}`);
 
 /** Opens the field's menu and picks Default order; the menu says it is the default then. */
 async function defaultOrder(page, field) {
@@ -37,7 +39,7 @@ test("from a sort by a value or by one column: the order of a new view, no arrow
     ];
     for (const sort of sorts) {
         await sort();
-        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(/^Region, sorted /);
+        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(sortedRegion);
         const sorted = await rowNames(page);
         expect(sorted).not.toEqual(start);
         await defaultOrder(page, "Region");
@@ -47,9 +49,9 @@ test("from a sort by a value or by one column: the order of a new view, no arrow
         await expect(page.locator(".pk-table thead .pk-th-sort.pk-sorted")).toHaveCount(0);
         await page.getByTestId("undo").click();
         // the step has its own name
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: default order of Region");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastUndone", { step: fill(TEXTS.steps.sortDefault, { field: "Region" }) }));
         await expect.poll(() => rowNames(page)).toEqual(sorted);
-        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(/^Region, sorted /);
+        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(sortedRegion);
         await page.getByTestId("undo").click();
         await expect.poll(() => rowNames(page)).toEqual(start);
     }
@@ -102,7 +104,7 @@ test("the search finds Default order by reset or unsorted, greyed out with its r
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await page.locator(".pk-table thead th", { hasText: /^Online$/ }).locator(".pk-th-sort").click();
-    await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(/^Region, sorted /);
+    await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(sortedRegion);
     await page.getByTestId("chip-menu-Region").click();
     await menu.getByTestId("menu-search").fill("unsorted");
     const hit = hitOf(menu);
