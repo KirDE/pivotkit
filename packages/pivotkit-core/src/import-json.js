@@ -10,9 +10,8 @@
  * Strings stay text unless they are ISO dates, as in `encode`: JSON says what is a number.
  */
 
-import { ROW_STEP, bytesOf, checkFileLimit, createAsyncTable, fileError, fileName, readOptions } from "./import-table.js";
-import { pause } from "./util.js";
-import { decodeText } from "./import-text.js";
+import { ROW_STEP, checkFileLimit, createAsyncTable, fileError } from "./import-table.js";
+import { readText } from "./import-text.js";
 import { whatIsWrong } from "./json-error.js";
 
 /** Levels of nested objects that become columns; deeper ones stay JSON text. */
@@ -144,13 +143,12 @@ function fillRow(obj, prefix, depth, names, cells) {
  * @param {import("./import-table.js").ReadOptions} [options]
  * @returns {Promise<import("./import-table.js").ImportTable>}
  */
-export async function read(file, options) {
-    const o = readOptions(options);
-    const name = fileName(file, o);
-    o.signal?.throwIfAborted();
-    const bytes = await bytesOf(file, o.limits, name);
-    o.onProgress?.({ phase: "read", done: bytes.length, total: bytes.length });
-    const { text } = decodeText(bytes, name);
+export function read(file, options) {
+    return readText(file, options, parse);
+}
+
+/** @type {import("./import-text.js").ParseText} */
+async function parse({ text }, name, o, rowStep) {
     let doc;
     try {
         doc = JSON.parse(text);
@@ -168,13 +166,9 @@ export async function read(file, options) {
 
     const limits = o.limits;
     let done = 0;
-    const step = async (total) => {
-        if (++done % ROW_STEP === 0) {
-            o.onProgress?.({ phase: "parse", done, total });
-            await pause();
-            o.signal?.throwIfAborted();
-        }
-    };
+    function step(total) {
+        if (++done % ROW_STEP === 0) return rowStep(done, total);
+    }
 
     if (shape.kind === "columnar") {
         const n = shape.data[0]?.length ?? 0;

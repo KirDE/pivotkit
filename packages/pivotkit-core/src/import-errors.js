@@ -1,6 +1,7 @@
 // The errors and notes shared by all readers. A message may quote a name or value from a file.
 import { PivotkitError } from "./errors.js";
 import { REMOVED, cleanText } from "./import-values.js";
+import { cut } from "./util.js";
 
 /** The separators in the English messages; a front end names them in its own language from `params.separator`. */
 const SEPARATOR_NAMES = { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "vertical bars" };
@@ -53,7 +54,7 @@ const MESSAGE_LENGTH = 1_024;
 const QUOTED_LENGTH = 256;
 
 /** Text from a file for a message: cleaned, and cut without leaving half of an astral character. */
-const shortText = (text, max) => cleanText(text).slice(0, max).replace(/\p{Surrogate}$/u, "");
+const shortText = (text, max) => cut(cleanText(text), max);
 
 /**
  * A PivotkitError for a file that cannot be read, naming it. The message and the texts in `params` may
@@ -120,6 +121,6 @@ export const noteMessage = (code, p) => (Object.hasOwn(NOTE_TEXTS, code) ? NOTE_
 export function note(code, params = {}) {
     // a param can come from the file (a sheet name, a JSON key, a separator): text, cleaned and short
     const clean = {};
-    for (const [k, v] of Object.entries(params)) clean[k] = typeof v === "string" ? v.replace(REMOVED, "").slice(0, QUOTED_LENGTH) : v;
+    for (const [k, v] of Object.entries(params)) clean[k] = typeof v === "string" ? cut(v.replace(REMOVED, ""), QUOTED_LENGTH) : v;
     return { code, params: clean, message: noteMessage(code, clean) };
 }

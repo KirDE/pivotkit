@@ -1,6 +1,6 @@
 // Cell values shared by all readers, from cleaning raw input to inferring and converting a column.
 import { isDateMs, parseIso } from "./time.js";
-import { CONTROLS, HIDDEN } from "./util.js";
+import { CONTROLS, HIDDEN, cut } from "./util.js";
 
 /**
  * @typedef {import("./import-table.js").ImportHints} ImportHints
@@ -91,14 +91,14 @@ export function cleanValue(v, max, counts = { removed: 0, cut: 0 }) {
 function cleanString(s, max, counts) {
     // far more than is kept: replacing in a text of tens of millions of characters takes gigabytes
     const most = Math.max(LONGEST_CLEANED, max);
-    let t = s.slice(0, most);
+    let t = s.length > most ? cut(s, most) : s;
     if (REMOVED_ANY.test(t)) {
         t = t.replace(REMOVED, "");
         counts.removed++;
     }
     t = t.replace(BREAKS, " ").trim();
     if (t.length > max || s.length > most) {
-        t = t.slice(0, max);
+        t = cut(t, max);
         counts.cut++;
     }
     // a copy where little is left: V8 keeps the whole text behind a part of it
