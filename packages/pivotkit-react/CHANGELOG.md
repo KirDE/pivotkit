@@ -13,6 +13,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- Leaving the page while drag and drop loads no longer warns that the file failed to load.
+  A failed load on the current page still gives a warning
+  ([#1760](https://github.com/eizedev/pivotkit/issues/1760)).
+
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
