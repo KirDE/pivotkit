@@ -92,7 +92,7 @@ A view is JSON and cannot carry functions. So a value names its format:
 | `percent`, `percent:0` | 25% | The value is a fraction (0.25); up to 1 decimal by default. |
 | `percent100` | 25% | The value is a percentage already (25). |
 | `compact` | 1.2M | The locale's short form. |
-| `bytes` | 1.5 MB | Powers of 1024. |
+| `bytes` | 1.5 MB | Powers of 1024. A negative amount keeps its minus sign unless it rounds to zero. |
 | `duration`, `duration:h` | 2 h 5 min | The value in seconds, or in `ms`, `s`, `min`, `h`, `d`. |
 | `date`, `datetime`, `time` | | A date value. |
 | `text` | 40072 | As it is, without grouping: for identifiers. |

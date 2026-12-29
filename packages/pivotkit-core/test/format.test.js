@@ -42,6 +42,15 @@ test("values that round to zero show no minus sign", () => {
     assert.equal(formatter("number", en)(-1.5), "-1.5");
 });
 
+test("bytes keep the minus with non-Latin digits unless the value rounds to zero", () => {
+    const bytes = formatter("bytes", { locale: "en-US-u-nu-fullwide" });
+    assert.equal(bytes(-1536), "-１.５ KB");
+    assert.equal(bytes(1536), "１.５ KB");
+    assert.equal(bytes(-0.5), "-１ B");
+    assert.equal(bytes(-0.49), "０ B");
+    assert.equal(bytes(-0), "０ B");
+});
+
 test("explicit decimals are exact for number, percent and percent100; up to 20", () => {
     const en = { locale: "en-US" };
     assert.equal(formatter("percent:2", en)(0.25), "25.00%");
