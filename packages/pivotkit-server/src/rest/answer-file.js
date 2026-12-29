@@ -4,8 +4,6 @@
  * problem with its findings.
  */
 
-import { FILE_WARNINGS } from "pivotkit-node/rest";
-import { BIDI_CONTROLS } from "pivotkit-core/internal";
 import { RENDER_FORMATS } from "pivotkit-report";
 import { renderFile } from "../present.js";
 import { callerFields } from "../log.js";
@@ -13,8 +11,7 @@ import { SAFE_HEADERS } from "./problem.js";
 import { FILE_CSP } from "../downloads/files.js";
 
 /** The direction controls a name could hide its real extension with ("gnp.exe" shown as "exe.png"). */
-// No global flag so that test() works on consecutive characters.
-const BIDI = new RegExp(BIDI_CONTROLS.source);
+const BIDI = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
 
 /** A file's name without a path, a reserved or a control character, at most 80 characters. */
 const safeName = (name) =>
@@ -41,7 +38,7 @@ function disposition(name) {
  * @returns {Promise<Response>}
  */
 export async function answerFile(context, input, caller, { signal, upload, entry, operation, problem }) {
-    const { result, file, warnings } = await renderFile(context, input, caller, { signal, ...(upload ? { upload } : {}) });
+    const { result, file } = await renderFile(context, input, caller, { signal, ...(upload ? { upload } : {}) });
     if (!file) {
         return problem("VIEW_HAS_ERRORS", "the view has errors; fix them (see findings) and render again", { extra: { findings: result.findings } });
     }
@@ -50,14 +47,6 @@ export async function answerFile(context, input, caller, { signal, upload, entry
     context.log.download({ operation, ...callerFields(caller), requestId: entry.requestId, source: entry.source, format: result.format, bytes: file.bytes.length, status: 200 });
     return new Response(/** @type {any} */ (file.bytes), {
         status: 200,
-        headers: {
-            ...SAFE_HEADERS,
-            "content-type": format.mediaType,
-            "content-disposition": disposition(name),
-            "content-security-policy": FILE_CSP,
-            "content-length": String(file.bytes.length),
-            // Only fixed ASCII text, a count and a cell address, never text from the data.
-            ...(warnings.length ? { [FILE_WARNINGS]: JSON.stringify(warnings) } : {})
-        }
+        headers: { ...SAFE_HEADERS, "content-type": format.mediaType, "content-disposition": disposition(name), "content-security-policy": FILE_CSP, "content-length": String(file.bytes.length) }
     });
 }
