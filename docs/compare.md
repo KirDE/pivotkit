@@ -62,7 +62,7 @@ project's own docs name.
 
 | | Licence | Latest release | Where the pivot is computed | Rows its docs name | Frameworks | Excel (.xlsx) export |
 | --- | --- | --- | --- | --- | --- | --- |
-| **pivotkit** | MIT | pivotkit-core 0.17.0 on 2026-12-28 | JavaScript on the page; the engine also in Node | [Measured up to 1,000,000](concepts/limits.md#measured-in-the-browser) (Apple M4, 16 GB) | React 18 and 19, web component, Node | [Native, of the pivoted view](use/export.md) |
+| **pivotkit** | MIT | pivotkit-core 0.17.0 on 2026-12-28 | JavaScript on the page; the engine also in Node | [Measured up to 1,000,000](concepts/performance.md) (Apple M4, 16 GB) | React 18 and 19, web component, Node | [Native, of the pivoted view](use/export.md) |
 | [Perspective](https://perspective-dev.github.io/) | [Apache-2.0](https://github.com/perspective-dev/perspective/blob/master/LICENSE.md) | [5.9.1 on 2026-11-12](https://github.com/perspective-dev/perspective/releases/tag/v5.9.1) (`@perspective-dev/*`) | [WebAssembly in a Web Worker, or on a server; also SQL engines](https://perspective-dev.github.io/guide/use_cases/large_datasets.md) | ["Millions of rows is routine; tens of millions is practical for narrow numeric tables"](https://perspective-dev.github.io/guide/use_cases/large_datasets.md) | Web component, React, Python, Node, Rust | [None built in](https://perspective-dev.github.io/guide/FAQ.md); CSV, Arrow, HTML |
 | [Graphic Walker](https://docs.kanaries.net/graphic-walker) | [Apache-2.0](https://github.com/Kanaries/graphic-walker/blob/main/LICENSE) | [0.6.0 on 2026-11-12](https://github.com/Kanaries/graphic-walker/releases/tag/v0.6.0) | [Web workers; DuckDB WASM or your server optional](https://docs.kanaries.net/graphic-walker/guides/computation) | [100K-1M "Usable", above 1M on a server](https://docs.kanaries.net/graphic-walker/faq) | React 19, plain JS mount functions | Not found; [SVG, PNG](https://docs.kanaries.net/graphic-walker/guides/chart-export), CSV |
 | [PivotTable.js](https://pivottable.js.org/) / [react-pivottable](https://github.com/plotly/react-pivottable) | MIT | [2.23.0 on 2018-11-04](https://github.com/nicolaskruchten/pivottable/releases/tag/v2.23.0) / [0.11.1 on 2026-03-13](https://github.com/plotly/react-pivottable/releases/tag/v0.11.1) | JavaScript in the browser | ["up to around a hundred thousand records"](https://github.com/nicolaskruchten/pivottable#readme) | jQuery and jQuery UI / React | Not found; TSV renderer; [open request](https://github.com/plotly/react-pivottable/issues/168) |
@@ -78,7 +78,7 @@ project's own docs name.
   as SQL against DuckDB, ClickHouse, PostgreSQL and Polars. Its `restore()` checks a saved config
   and `migrate()` updates old ones. pivotkit computes on the page. At 1,000,000 rows the first table
   takes 1 to 2.5 s on an Apple M4, and the page is frozen meanwhile. See
-  [measured](concepts/limits.md#measured-in-the-browser).
+  [measured](concepts/performance.md).
 - **Charts**: Perspective draws more than 15 chart types with WebGL. Graphic Walker is a chart
   builder first, built on Vega-Lite. pivotkit draws bars, lines, area, pie, donut, heatmap, bars
   and lines, and a treemap. See [charts](use/charts.md).
@@ -129,7 +129,7 @@ project's own docs name.
   [security](security.md#pivotkit-is-not-access-control).
 - The report in the browser computes on the page, not in WebAssembly or a worker. It has no server
   row model and no streaming updates. For more than a million rows, aggregate on the server first.
-  See [more than a million rows](concepts/limits.md#more-than-a-million-rows).
+  See [more than a million rows](concepts/performance.md#more-than-a-million-rows).
 - It is a pivot report, not a data grid or a dashboard tool. It has no editing of cells, no
   calculated fields from formulas and no dashboards of several reports.
 - pivotkit claims no conformance level of WCAG, and it ships two UI languages.

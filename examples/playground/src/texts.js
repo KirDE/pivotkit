@@ -17,7 +17,7 @@ export const TEXTS = {
         asOf: ", as of {date}",
         pick: "Pick a question under Start, then change it.",
         generatedIntro: "Generated data with a fixed seed. Drag fields, click values, export.",
-        help: "The report’s help (How do I…?, or only ? where its toolbar is short of room) shows each step."
+        help: "“How do I…?” shows each step. On a narrow toolbar, look for the question mark."
     },
     de: {
         data: "Daten",
@@ -34,6 +34,6 @@ export const TEXTS = {
         asOf: ", Stand {date}",
         pick: "Unter Start eine Frage wählen, dann ändern.",
         generatedIntro: "Erzeugte Daten, fester Startwert. Felder ziehen, Werte anklicken, exportieren.",
-        help: "Die Hilfe des Berichts (Wie geht …?, bei wenig Platz nur ?) zeigt jeden Schritt."
+        help: "„Wie geht …?“ zeigt jeden Schritt. Bei wenig Platz steht dort nur „?“."
     }
 };

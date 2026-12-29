@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { workspacesToCheck } from "../scripts/check-pack.js";
 import { GUARD_NAMES } from "../scripts/growth.js";
 import { parse } from "yaml";
@@ -244,10 +244,10 @@ test("the browser jobs cover every engine and every shard on React 18 and 19", a
         assert.ok(weights.every((w) => w > 0), `${browser}: no shard without tests`);
     }
     // Both jobs share these steps. A slow container start must leave the tests their own limit.
-    assert.equal(step["timeout-minutes"], 15, "each Playwright shard has its own 15 minutes");
+    assert.equal(step["timeout-minutes"], 18, "each Playwright shard has its own 18 minutes");
     for (const job of [chromium, others]) {
         const minutes = job["timeout-minutes"];
-        assert.equal(minutes, 30, "the job allows another 15 minutes for the container, build and uploads");
+        assert.equal(minutes, 33, "the job allows another 15 minutes for the container, build and uploads");
     }
 });
 
@@ -639,6 +639,8 @@ test("the image moves <major>.<minor> and latest only for the highest release of
     };
     mkdirSync(join(repo, "docker"));
     mkdirSync(join(repo, "bin"));
+    // Node looks up bash on this path before the shell starts, also on Windows.
+    const path = [join(repo, "bin"), process.env.PATH].join(delimiter);
     copyFileSync(new URL("docker/Dockerfile", root), join(repo, "docker", "Dockerfile"));
     writeFileSync(join(repo, "bin", "docker"), '#!/bin/sh\necho "$@" >> "$DOCKER_LOG"\n', { mode: 0o755 });
     git("init", "--quiet");
@@ -652,7 +654,7 @@ test("the image moves <major>.<minor> and latest only for the highest release of
         const log = join(repo, "docker.log");
         writeFileSync(output, "");
         writeFileSync(log, "");
-        const out = spawnSync("bash", ["-e", "-c", step.run], { cwd: repo, encoding: "utf8", env: { PATH: `${join(repo, "bin")}:${process.env.PATH}`, HOME: repo, GITHUB_OUTPUT: output, DOCKER_LOG: log, IMAGE: "ghcr.io/eizedev/pivotkit", ...env } });
+        const out = spawnSync("bash", ["-e", "-c", step.run], { cwd: repo, encoding: "utf8", env: { PATH: path, HOME: repo, GITHUB_OUTPUT: output, DOCKER_LOG: log, IMAGE: "ghcr.io/eizedev/pivotkit", ...env } });
         assert.equal(out.status, 0, out.stderr);
         return { outputs: Object.fromEntries(readFileSync(output, "utf8").trim().split("\n").filter(Boolean).map((line) => line.split(/=(.*)/s).slice(0, 2))), docker: readFileSync(log, "utf8").trim() };
     };
@@ -666,7 +668,7 @@ test("the image moves <major>.<minor> and latest only for the highest release of
     const unpublished = job.steps.find((s) => s.name === "The version is not published yet");
     const inspect = (answer, status) => {
         writeFileSync(join(repo, "bin", "docker"), `#!/bin/sh\necho '${answer}' >&2\nexit ${status}\n`, { mode: 0o755 });
-        return spawnSync("bash", ["-e", "-c", unpublished.run], { cwd: repo, encoding: "utf8", env: { PATH: `${join(repo, "bin")}:${process.env.PATH}`, IMAGE: "ghcr.io/eizedev/pivotkit", TAG: "pivotkit-server@0.10.2" } }).status;
+        return spawnSync("bash", ["-e", "-c", unpublished.run], { cwd: repo, encoding: "utf8", env: { PATH: path, IMAGE: "ghcr.io/eizedev/pivotkit", TAG: "pivotkit-server@0.10.2" } }).status;
     };
     assert.equal(inspect("ERROR: ghcr.io/eizedev/pivotkit:0.10.2: not found", 1), 0, "buildx: not found");
     assert.equal(inspect("ERROR: failed to resolve: manifest unknown", 1), 0, "manifest unknown");

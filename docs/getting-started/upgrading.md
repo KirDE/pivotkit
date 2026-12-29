@@ -121,6 +121,13 @@ claude plugin update pivotkit-mcp@pivotkit
 
 ## What changed { #changes }
 
+### In the next release { #next }
+
+| Change | Applies to you when | Action |
+| --- | --- | --- |
+| `pivotkit render --url --strict` exits 1 when the [server reports a cut Excel cell](../reference/rest.md#downloads) (`cellsCut`) | a script downloads workbooks with very long texts or lists | render CSV for the whole text, or omit `--strict` to write the workbook with a warning |
+| New texts: `anchorDayHidden` for the date a quick range counts from, and `dataImport.markInHeader` for the decimal mark in the import | your `labels` are in a language of your own | add [the texts](../reference/localisation.md#another-language) |
+
 ### From 0.19 to 0.20 { #from-0-19 }
 
 Every package moves one minor with this release, because pivotkit-core does: pivotkit-react and

@@ -25,6 +25,7 @@
     "test": "node scripts/test-run.js npm test --workspaces --if-present && node scripts/test-run.js node --test \"tests/*.test.js\"",
     "types": "npm run types --workspaces --if-present && npm run test:types --workspaces --if-present",
     "coverage": "node scripts/test-run.js npm run coverage --workspaces --if-present",
+    "coverage:report": "node scripts/coverage-report.js",
     "pack:check": "node scripts/check-pack.js",
     "playground": "node examples/playground/build.js --serve",
     "build:playground": "node examples/playground/build.js && node packages/pivotkit-element/build.js && node packages/pivotkit-xlsx/build.js && node tests/browser/pages/build.js",

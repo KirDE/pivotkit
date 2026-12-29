@@ -86,6 +86,9 @@ const strict = (object, path = "TEXTS") =>
 export const TEXTS = strict({ ...LABELS.en, ...menuEn });
 export const textOf = (key, values = {}) => fill(TEXTS[key], values);
 
+/** A value's default name. The test chooses the field and the aggregation. */
+export const valueName = (field, agg, { core } = TEXTS) => fill(core.valueName, { field, agg: core.aggregators[agg] });
+
 /** The chip texts of a zone, in order. */
 export async function chips(page, zone) {
     return page.locator(`[data-zone="${zone}"] .pk-chip`).evaluateAll((els) => els.map((e) => e.getAttribute("data-chip")));
@@ -144,7 +147,13 @@ export async function drag(page, from, to, { toPosition } = {}) {
     const before = await liveTexts(page);
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
-    await page.mouse.move(start.x + 12, start.y + 12, { steps: 4 });
+    // A delayed module replays the held press. Keep moving until the source starts dragging
+    // before aiming at the target, which may only appear when the drag starts (#1778).
+    let x = start.x + 12;
+    await expect.poll(async () => {
+        await page.mouse.move(x++, start.y + 12, { steps: 4 });
+        return from.evaluate((el) => Boolean(el.closest(".pk-dragging")));
+    }).toBe(true);
     await to.waitFor();
     const b = await to.boundingBox();
     const end = toPosition ? { x: b.x + toPosition.x, y: b.y + toPosition.y } : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -214,8 +223,9 @@ export const weatherLongName = (query = "") => `?data=weather&empty${query}#pivo
  * Sets the report's font to Arial, or Liberation Sans on Linux, which has Arial's widths: a test that
  * measures text in pixels (a chip that must wrap or fit at a width) measures the same on every machine.
  * @param {import("@playwright/test").Page} page
+ * @param {string} [font]  another font list whose widths are the same on every machine
  */
-export const pinFont = (page) => page.addStyleTag({ content: '.pk-root { --pk-font: Arial, "Liberation Sans", sans-serif; }' });
+export const pinFont = (page, font = 'Arial, "Liberation Sans", sans-serif') => page.addStyleTag({ content: `.pk-root { --pk-font: ${font}; }` });
 
 /**
  * Waits two frames of the page. The toolbar decides again which buttons stand in "More" as the report

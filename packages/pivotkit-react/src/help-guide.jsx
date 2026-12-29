@@ -350,9 +350,9 @@ function usePlace(marked, root, layer, card, origin, zones, hostTarget, act) {
             const report = root.getBoundingClientRect();
             // the card is drawn above the dimming: no hole for it
             const kept = [beside, ...(from && !sheet ? [from.box] : [])];
-            // a bottom sheet has its scrim, forced colours no transparency: no dimming
-            const dim = sheet || hostTarget || forced ? null : { ...fromOrigin({ top: report.top, left: report.left }, zero), width: report.width, height: report.height, path: dimPath(report, dimHoles(kept, report, HOLE_PAD)) };
             const boxOf = (/** @type {DOMRect} */ b) => ({ ...fromOrigin({ top: b.top, left: b.left }, zero), width: b.width, height: b.height });
+            // a bottom sheet has its scrim, forced colours no transparency: no dimming
+            const dim = sheet || hostTarget || forced ? null : { ...boxOf(report), path: dimPath(report, dimHoles(kept, report, HOLE_PAD)) };
             const ring = hostTarget ? boxOf(box) : null;
             // the origin's ring: not while the marked control is the origin or inside it (the step that
             // opens the menu), whose own ring is the step's one ring; it still keeps the card off it

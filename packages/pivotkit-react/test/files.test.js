@@ -1,8 +1,8 @@
-// Files the report writes (files.js): a safe file name, and a data: URL as a Blob.
+// Files the report writes (files.js), from safe names to a PNG on the clipboard.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BIDI_CONTROLS as exportControls } from "pivotkit-core/internal";
-import { BIDI_CONTROLS, dataUrlToBlob, fileNameWith, safeFileName } from "../src/files.js";
+import { BIDI_CONTROLS, copyImage, dataUrlToBlob, fileNameWith, safeFileName } from "../src/files.js";
 import { cpuClock } from "../../../tests/cpu-time.js";
 
 test("file names: no path, no reserved characters or names", () => {
@@ -60,4 +60,20 @@ test("a data: URL becomes a Blob without fetch()", async () => {
     assert.deepEqual([...new Uint8Array(await png.arrayBuffer())].slice(1, 4).map((c) => String.fromCharCode(c)).join(""), "PNG");
     assert.equal(await dataUrlToBlob("data:text/plain,a%20b").text(), "a b");
     assert.throws(() => dataUrlToBlob("https://example.com/x.png"), TypeError);
+});
+
+test("the chart image on the clipboard: a PNG item; false without the clipboard or when it is refused", async () => {
+    const blob = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+    const written = [];
+    class Item {
+        constructor(parts) {
+            this.parts = parts;
+        }
+    }
+    const clipboard = { write: async (items) => written.push(...items) };
+    assert.equal(await copyImage(blob, { clipboard, ClipboardItem: Item }), true);
+    assert.deepEqual(Object.keys(written[0].parts), ["image/png"]);
+    assert.equal(await copyImage(blob, { clipboard: undefined, ClipboardItem: Item }), false);
+    assert.equal(await copyImage(blob, { clipboard, ClipboardItem: undefined }), false);
+    assert.equal(await copyImage(blob, { clipboard: { write: async () => { throw new Error("NotAllowedError"); } }, ClipboardItem: Item }), false);
 });

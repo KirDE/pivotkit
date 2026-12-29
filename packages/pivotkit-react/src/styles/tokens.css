@@ -1,0 +1,336 @@
+/*
+ * pivotkit-react styles. Every colour, font weight and family, size, spacing, corner radius, focus-ring
+ * width and duration is a --pk-* custom property; rules use the tokens, never a literal colour, weight,
+ * radius, font family, ring width or length in px (test/tokens.test.js names the few exceptions). The defaults sit in
+ * :where() rules with zero specificity, so a host overrides any token with a plain rule on .pk-root
+ * (or on its className), for example:
+ *
+ *   .pk-root { --pk-accent: #0a7d5a; --pk-radius: 4px; }
+ *   .pk-root[data-pk-theme="dark"] { --pk-surface: #101418; }
+ */
+
+/* ---- tokens ---- */
+
+:where(.pk-root) {
+    --pk-font-size: max(14px, 1em);
+    /* secondary text (hints, counts, section titles): never below 14 px */
+    --pk-small: max(14px, 0.93em);
+    /* the smallest hit area of a control (WCAG 2.5.8) */
+    --pk-target: 24px;
+    /* the smallest hit area of a small control on a touch screen (a coarse pointer) */
+    --pk-target-touch: 44px;
+    /* font weights, the only ones the rules use: plain text inside a bolder part (hints, table
+       cells); a light emphasis (row labels, segmented buttons); titles, field chips and emphasis
+       (buttons, links, chosen options, subtotals); grand totals and step numbers */
+    --pk-weight-normal: 400;
+    --pk-weight-medium: 500;
+    --pk-weight-strong: 600;
+    --pk-weight-bold: 700;
+    /* corners: containers (panels, zones and popovers); controls (buttons, chips, fields and a field's
+       name in the table) */
+    --pk-radius: 8px;
+    --pk-radius-sm: 7px;
+    /* smaller corners, in step with --pk-radius-sm (4, 5 and 6 px by default): links, a picker's
+       options, a column's sort button and keys; small parts inside a chip, a cell or a list (a field's
+       grip, a badge, a filter's value, a group's fold button); a field's type icon */
+    --pk-radius-xs: calc(var(--pk-radius-sm) * 4 / 7);
+    --pk-radius-mark: calc(var(--pk-radius-sm) * 5 / 7);
+    --pk-radius-icon: calc(var(--pk-radius-sm) * 6 / 7);
+    /* the chart's tooltip and the HTML report's chart card; the chart's bars and slices (a heatmap's
+       cells three quarters of it), which the chart reads as a length in px (chart-decorate.js
+       resolves it) */
+    --pk-radius-card: 8px;
+    --pk-radius-chart: var(--pk-radius-xs);
+    /* the spacing scale: the padding, gaps, margins and offsets of the rules are its steps, or a
+       multiple of one. A step's number is its default in px, halved; the scale has room for steps
+       between. A host sets the steps in em to let the spacing grow with the text */
+    --pk-space-1: 2px;
+    --pk-space-2: 4px;
+    --pk-space-3: 6px;
+    --pk-space-4: 8px;
+    --pk-space-5: 10px;
+    --pk-space-6: 12px;
+    --pk-space-7: 14px;
+    --pk-space-8: 16px;
+    --pk-space-10: 20px;
+    --pk-space-12: 24px;
+    --pk-space-16: 32px;
+    /* lines heavier than a 1 px hairline: a zone's frame, the remove hint's dashed frame, a picker's
+       chevron; the line beside the quick choices' More choices, a spinner's ring, a file drop's frame
+       and, in forced colours, the frame of the tab shown */
+    --pk-stroke: 1.5px;
+    --pk-stroke-thick: 2px;
+    /* the report's least height until it is measured; the result's least height, wide and narrow,
+       which the report reads in px (use-fit-height.js): it grows to keep it, or folds its zones */
+    --pk-min-h: 320px;
+    --pk-result-least: 240px;
+    --pk-result-least-narrow: 280px;
+    /* the widths of the menus: any menu at least and at most (narrower than the window by
+       --pk-space-8); a chip's menu, the filter, the chart's settings, a date picker, a setting's "i",
+       the help, its "Show me" card; the drill-down's panel, the import dialog */
+    --pk-menu-min-w: 220px;
+    --pk-menu-max-w: 380px;
+    --pk-chip-menu-w: 420px;
+    --pk-filter-menu-w: 340px;
+    --pk-chart-menu-w: 340px;
+    --pk-picker-w: 280px;
+    --pk-info-w: 320px;
+    --pk-help-w: 380px;
+    --pk-guide-card-w: 320px;
+    --pk-drill-w: 560px;
+    --pk-import-w: 900px;
+    /* the divider between the table and the chart side by side; on a touch screen */
+    --pk-split-w: 9px;
+    --pk-split-w-touch: 24px;
+    /* a live report's states: the mark of a message, as large and in a banner; the loading spinner */
+    --pk-server-mark: 56px;
+    --pk-server-mark-sm: 32px;
+    --pk-spinner: 18px;
+    /* the room between a data bar and its cell's left and right edge: keeps neighbouring bars apart */
+    --pk-bar-inset: 3px;
+    /* the code font of the JSON text field (a view or a template pasted) */
+    --pk-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    /* the chart's title: as large as the report's text, at least 16 px; the chart's other text (axes,
+       legend, labels): secondary text, at least 14 px (chart-decorate.js resolves both to px) */
+    --pk-chart-title-size: max(16px, var(--pk-font-size));
+    --pk-chart-text-size: var(--pk-small);
+    /* a treemap tile's text: its size, the weight of its name and the room around it
+       (chart-decorate.js resolves the lengths to px) */
+    --pk-chart-tile-size: var(--pk-chart-text-size);
+    --pk-chart-tile-weight: var(--pk-weight-strong);
+    --pk-chart-tile-padding: 8px;
+    /* the focus ring: its width and its gap to the control (inside a list, a cell or a segmented
+       button it sits inside the control, as wide); the soft ring around a focused text field and a zone
+       a field is dragged over */
+    --pk-focus-width: 2px;
+    --pk-focus-offset: 2px;
+    --pk-glow-width: 3px;
+    /* the inset ring of a zone a field is dropped on to remove it; a clickable cell's hover ring and a
+       file drop's ring are three quarters and one and a half of it */
+    --pk-ring-width: 2px;
+    --pk-row-h: 2.45em;
+    /* the field list: room for a name of about 16 characters next to its grip, type, zone mark and menu */
+    --pk-panel-w: 288px;
+    --pk-rail-w: 40px;
+    /* the field list in the medium layout, at most (--pk-panel-w if narrower); on a narrow report, as a drawer */
+    --pk-panel-w-medium: 284px;
+    --pk-drawer-w: 320px;
+    /* the section of the zones ("Fields in the report"): the rules above and below it, the space
+       between a rule and its heading row (and between the row and the open panel), the chevron's
+       size, the heading's size, the open panel's indent (to the heading's text), background and
+       padding */
+    --pk-section-rule: var(--pk-border);
+    --pk-section-space: var(--pk-space-2);
+    --pk-section-chevron: 16px;
+    --pk-section-title-size: max(15px, 1.07em);
+    --pk-section-indent: 26px;
+    --pk-section-bg: var(--pk-surface-2);
+    --pk-section-pad: var(--pk-space-3);
+    /* the zones as shelves in a grid: the room between shelves and between chips, a shelf's padding at
+       its sides and at its top and bottom, the least width of a half (narrower: one column), its frame
+       at rest, a chip's height; "+ Add" after the zone's title and "i", and its background on hover and
+       while its menu is open */
+    --pk-shelf-gap: var(--pk-space-2);
+    --pk-shelf-pad: var(--pk-space-2);
+    --pk-shelf-pad-block: calc(var(--pk-shelf-pad) + var(--pk-space-1));
+    --pk-shelf-min: 17em;
+    --pk-zone-border: var(--pk-border-strong);
+    --pk-chip-gap: var(--pk-space-3);
+    --pk-chip-h: 2.2em;
+    --pk-add-gap: var(--pk-space-6);
+    --pk-add-hover: var(--pk-accent-soft);
+    /* the line on top of the tab shown (Table, Chart): its height and its colour */
+    --pk-tab-mark: 3px;
+    --pk-tab-mark-color: var(--pk-accent);
+    /* the tabs Table and Chart: background and text of a tab not shown, and of the tab shown */
+    --pk-tab-bg: transparent;
+    --pk-tab-text: var(--pk-muted);
+    --pk-tab-selected-bg: var(--pk-surface);
+    --pk-tab-selected-text: var(--pk-accent);
+    /* a button that shows only its icon (.pk-icon-btn: a field's menu, Close, the field list's fold):
+       its icon's colour, and its background on hover or while its menu is open */
+    --pk-icon-button-text: var(--pk-muted);
+    --pk-icon-button-hover-bg: var(--pk-surface-3);
+    /* the frame of a button (the toolbar's, Table settings, Enlarge), at rest and on hover */
+    --pk-button-border: var(--pk-border);
+    --pk-button-border-hover: var(--pk-border-strong);
+    /* the help's "How do I…?" button after More: its text, frame and fill */
+    --pk-help-button-text: var(--pk-accent);
+    --pk-help-button-border: var(--pk-accent);
+    --pk-help-button-bg: var(--pk-surface);
+    /* the help's "All questions" below its list: its text and icon, and the fill behind its count */
+    --pk-help-all-text: var(--pk-accent);
+    --pk-help-all-count-bg: var(--pk-surface-2);
+    /* the help's "Show me": the ring of the control it marks (not the focus ring; both can show) and
+       its width, the card with the step beside it (fill, frame, text) and its arrow's size, the quieter
+       dashed ring of the control the menu opened from (its colour, the guide's ring mixed into the
+       surface by each theme's --pk-guide-origin-mix; its width, its room outside the control) */
+    --pk-guide-width: 3px;
+    --pk-guide-card-bg: var(--pk-surface-raised);
+    --pk-guide-card-text: var(--pk-text);
+    --pk-guide-arrow: 14px;
+    --pk-guide-origin: color-mix(in srgb, var(--pk-guide-ring) var(--pk-guide-origin-mix), var(--pk-surface));
+    --pk-guide-origin-width: 2px;
+    --pk-guide-origin-offset: 3px;
+    /* the main action of a dialog (Apply, Save, Load): its fill and frame, text, fill on hover */
+    --pk-primary-bg: var(--pk-accent);
+    --pk-primary-text: var(--pk-accent-text);
+    --pk-primary-hover-bg: color-mix(in srgb, var(--pk-accent) 88%, var(--pk-text));
+    /* the chart tooltip's series names: a longer one ends in "…" */
+    --pk-tooltip-name-w: 12em;
+    --pk-duration: 180ms;
+    --pk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* the stacking of the menus' layer where the browser has no Popover API (no top layer): a host
+       with fixed parts above it (a navigation at z-index 1200) raises it */
+    --pk-layer-z: 50;
+    --pk-heat-low: #eaf1fb;
+    --pk-heat-high: #2a78d6;
+    /* colour scales a view leaves to the theme: low and high, the heatmap's colours in both themes
+       (light for low, strong for high: "more", not "good" or "bad"); a host may add --pk-scale-mid.
+       The Excel export writes them as the light theme resolves them (export-run.js) */
+    --pk-scale-low: var(--pk-heat-low);
+    --pk-scale-high: var(--pk-heat-high);
+
+    color-scheme: light;
+    --pk-surface: #ffffff;
+    --pk-surface-2: #f6f7f9;
+    --pk-surface-3: #eceff3;
+    --pk-surface-raised: #ffffff;
+    --pk-text: #1a1d23;
+    --pk-muted: #5a6270;
+    --pk-border: #dde1e7;
+    --pk-border-strong: #c3c9d2;
+    /* the edge of a text field or a select in a menu: 3:1 against the surfaces it sits on */
+    --pk-input-border: #7d8592;
+    /* the dashed edge of an empty drop zone: 3:1 against --pk-surface-2 */
+    --pk-drop-border: #868e9a;
+    /* the rule between a menu's groups: 3:1 against the menu, since More's groups have no titles */
+    --pk-rule: #868e9a;
+    --pk-grid: #edf0f3;
+    --pk-accent: #2b5fd9;
+    --pk-accent-text: #ffffff;
+    --pk-accent-soft: #e9effc;
+    --pk-drop: #dfe8fd;
+    --pk-total: #eef1f5;
+    --pk-total-strong: #e9edf3;
+    --pk-danger: #b42318;
+    --pk-danger-soft: #fdecea;
+    --pk-warn: #8a5a00;
+    --pk-focus: #2b5fd9;
+    --pk-guide-ring: #b54a00;
+    /* how much of the guide's ring the origin's takes, the rest the surface: 3.2:1 on --pk-surface-3,
+       so it still shows (WCAG 1.4.11). It stands outside the control, on a surface, never on a
+       chip's zone fill */
+    --pk-guide-origin-mix: 80%;
+    --pk-guide-card-border: #b54a00;
+    /* the report around what "Show me" marks, dimmed */
+    --pk-guide-dim: rgb(10 14 22 / 0.3);
+    --pk-shadow-sm: 0 1px 1px rgb(16 24 40 / 0.04);
+    --pk-shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 4px 12px rgb(16 24 40 / 0.08);
+    --pk-shadow-lg: 0 12px 32px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.08);
+    --pk-scrim: rgb(10 14 22 / 0.32);
+    --pk-scrim-light: rgb(10 14 22 / 0.18);
+    --pk-note: #eef3fd;
+    /* a field's type icon (text, number, date, yes/no): neutral by default; a host may colour each */
+    --pk-type-string: var(--pk-muted);
+    --pk-type-number: var(--pk-muted);
+    --pk-type-date: var(--pk-muted);
+    --pk-type-boolean: var(--pk-muted);
+    /* the zones' colours: the icon of a zone's title, of its chips' fill and of its fields' names in
+       the table, and the field list's mark of a zone. For icons only, never for text */
+    --pk-zone-rows: #1d5fcc;
+    --pk-zone-columns: #a85a00;
+    --pk-zone-values: #0b785c;
+    --pk-zone-filters: var(--pk-muted);
+    /* the fill of a chip, of a field's name in the table and of a zone's mark in the field list: this
+       share of its zone's colour mixed into one opaque base, so a zone's fill is the same colour in
+       the zones, in the field list and in the table */
+    --pk-zone-tint: 16%;
+    --pk-zone-tint-base: var(--pk-surface);
+    /* the small controls on a chip (its grip, the arrow of its menu, its x): 3:1 on every fill */
+    --pk-control-icon: var(--pk-muted);
+    /* the mark of a sorted header and of a sorted chip: one glyph for one order, in the accent; a host
+       sets its own colour here (red, say). 3:1 on the header and on every zone's fill */
+    --pk-sort-arrow: var(--pk-accent);
+    /* the up-down mark of every other header that sorts, at rest: it says the header sorts; 3:1 on
+       the header and on every zone's fill */
+    --pk-sort-arrow-rest: var(--pk-muted);
+    /* a field of the field list under the pointer: its background */
+    --pk-field-hover: var(--pk-surface);
+    /* chart palette, shared with ECharts */
+    --pk-chart-1: #2a78d6;
+    --pk-chart-2: #eb6834;
+    --pk-chart-3: #1baf7a;
+    --pk-chart-4: #eda100;
+    --pk-chart-5: #e87ba4;
+    --pk-chart-6: #008300;
+    --pk-chart-7: #6250d6;
+    --pk-chart-8: #e34948;
+    /* the chart's reference lines of no series: a target, a stack's total (a series' own take its colour) */
+    --pk-chart-reference: var(--pk-muted);
+    /* the slice "Other (n)" that holds a pie's smallest slices when their labels have no room */
+    --pk-chart-other: var(--pk-muted);
+    /* the text on a treemap's tiles, in both themes, and the contrast it keeps: a tile too light for
+       it is darkened just that far (0 keeps every tile's colour) */
+    --pk-chart-tile-text: #ffffff;
+    --pk-chart-tile-contrast: 4.6;
+}
+
+:where(.pk-root[data-pk-theme="dark"]) {
+    color-scheme: dark;
+    --pk-surface: #16181d;
+    --pk-surface-2: #1c1f25;
+    --pk-surface-3: #262a32;
+    --pk-surface-raised: #22262d;
+    --pk-text: #e8eaef;
+    --pk-muted: #a3aab7;
+    --pk-border: #2f343e;
+    --pk-border-strong: #454c58;
+    --pk-input-border: #737b88;
+    --pk-drop-border: #6f7785;
+    --pk-rule: #6f7785;
+    --pk-grid: #23272e;
+    --pk-accent: #84a3ff;
+    --pk-accent-text: #0d1426;
+    --pk-accent-soft: #232d48;
+    --pk-drop: #263a6b;
+    --pk-total: #21252d;
+    --pk-total-strong: #252a33;
+    --pk-danger: #ff8b80;
+    --pk-danger-soft: #3a1f1d;
+    --pk-warn: #f3c56b;
+    --pk-focus: #84a3ff;
+    --pk-guide-ring: #ffa65c;
+    /* 3.3:1 on --pk-surface-3 */
+    --pk-guide-origin-mix: 60%;
+    --pk-guide-card-border: #ffa65c;
+    --pk-guide-dim: rgb(0 0 0 / 0.5);
+    --pk-shadow-sm: 0 1px 1px rgb(0 0 0 / 0.3);
+    --pk-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3);
+    --pk-scrim: rgb(0 0 0 / 0.5);
+    --pk-scrim-light: rgb(0 0 0 / 0.3);
+    --pk-note: #1e2638;
+    --pk-shadow-lg: 0 16px 40px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
+    --pk-zone-rows: #8db4ff;
+    --pk-zone-columns: #f2b559;
+    --pk-zone-values: #5fd6ac;
+    --pk-heat-low: #1d2735;
+    --pk-heat-high: #3987e5;
+    --pk-chart-1: #3987e5;
+    --pk-chart-2: #d95926;
+    --pk-chart-3: #199e70;
+    --pk-chart-4: #c98500;
+    --pk-chart-5: #d55181;
+    --pk-chart-6: #008300;
+    --pk-chart-7: #9085e9;
+    --pk-chart-8: #e66767;
+    --pk-chart-reference: var(--pk-muted);
+    /* the slice "Other (n)" that holds a pie's smallest slices when their labels have no room */
+    --pk-chart-other: #6b7280;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :where(.pk-root) {
+        --pk-duration: 0ms;
+    }
+}

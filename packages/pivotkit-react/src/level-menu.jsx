@@ -28,6 +28,17 @@ import { rowName, searchEntries, searchHits } from "./menu-topics.js";
 /** @typedef {import("./levels.jsx").MenuTopic} MenuTopic */
 
 /**
+ * Run a toolbar menu choice, closing its menu first when requested.
+ * @param {() => void} close
+ */
+export const runChoice = (close) => (/** @type {MenuChoice} */ c) => {
+    if (c.closes) {
+        close();
+    }
+    c.run?.();
+};
+
+/**
  * The outer menu around a "nested" section's level: its name, the level's title and its Back. Null
  * everywhere else.
  * @type {React.Context<{ name: string, title: string, back: () => void } | null>}

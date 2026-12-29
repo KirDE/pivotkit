@@ -8,7 +8,7 @@ import { DARK_TOKENS, LIGHT_TOKENS, SHAPE_TOKENS, SIZE_TOKENS, WEIGHT_TOKENS, re
 import { cleanTokens } from "../src/tokens.js";
 import { SALES } from "./fixtures.js";
 
-const css = readFileSync(new URL("../../pivotkit-react/src/styles.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../../pivotkit-react/src/styles/tokens.css", import.meta.url), "utf8");
 /** The --pk-* declarations of the first rule whose selector is `selector`. */
 function tokensOf(selector) {
     const start = css.indexOf(`${selector} {`);

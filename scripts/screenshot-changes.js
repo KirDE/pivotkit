@@ -74,7 +74,7 @@ export function changedPictures(names, before, after) {
     });
 }
 
-/** The shot of a picture: "chart-tooltip-dark.png" is the shot "chart-tooltip" (SHOTS of docs-screenshots.js). */
+/** The shot of a picture: "chart-tooltip-dark.png" is the shot "chart-tooltip" (SHOTS of docs-shots.js). */
 const shotOf = (name) => name.replace(/-(light|dark)\.png$/, "");
 
 /**

@@ -1,0 +1,83 @@
+/* ---- narrow: field list as a drawer, zones stacked ---- */
+
+.pk-root[data-pk-size="narrow"] :is(.pk-layout, .pk-skel-layout) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.pk-root[data-pk-size="narrow"] .pk-panel-slot {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 42;
+    width: min(var(--pk-drawer-w), 88%);
+    border-right: 1px solid var(--pk-border);
+    box-shadow: var(--pk-shadow-lg);
+    transform: translateX(-104%);
+    visibility: hidden;
+    transition: transform calc(var(--pk-duration) * 1.4) var(--pk-ease), visibility 0s linear calc(var(--pk-duration) * 1.4);
+}
+
+.pk-root[data-pk-size="narrow"] .pk-drawer-open .pk-panel-slot {
+    transform: none;
+    visibility: visible;
+    transition: transform calc(var(--pk-duration) * 1.4) var(--pk-ease), visibility 0s;
+}
+
+/* a narrow shelf (a phone, a half of the grid on a medium report): its title row above its chips, so
+   a chip has the shelf's width for its name and its badges ("15 of 45", "Top 10"); the title and its
+   "i" at the left, "+ Add" at the row's end */
+@container pk-zone (width < 26em) {
+    .pk-zone-head {
+        width: 100%;
+    }
+
+    .pk-zone-add {
+        margin-inline-start: auto;
+    }
+}
+
+/* the skeleton's main column too (skeleton.jsx), so it sits where the report's will */
+.pk-root[data-pk-size="narrow"] :is(.pk-main, .pk-skel-main) {
+    padding: var(--pk-space-4) var(--pk-space-4) 0;
+    gap: var(--pk-space-4);
+}
+
+.pk-root[data-pk-size="narrow"] .pk-result {
+    --pk-result-least: var(--pk-result-least-narrow);
+}
+
+/* a height of the host's (a card): the report stays in its box, the result scrolls inside it */
+.pk-root[data-pk-fit="contain"],
+.pk-root[data-pk-fit="contain"] .pk-result {
+    min-height: 0;
+}
+
+/* such a report below the wide class, built from an empty one (use-zone-fold.js), its shelves one
+   below the other: a shelf without a field is one line, and the picture and the tip that repeats the
+   steps step aside, so the first steps have the room (#1547) */
+@container pk-main (width < 640px) {
+    .pk-root[data-pk-building] {
+        & .pk-zone:has(.pk-zone-hint) {
+            padding-block: var(--pk-space-1);
+        }
+
+        & .pk-zone:has(.pk-zone-hint) .pk-zone-head {
+            min-height: 0;
+        }
+
+        & :is(.pk-chips:has(> .pk-zone-hint), .pk-empty-art, .pk-tips:has(> [data-tip="menus"]:only-child)) {
+            display: none;
+        }
+
+        & .pk-empty {
+            gap: var(--pk-space-5);
+            margin-top: 0;
+            padding: var(--pk-space-6);
+        }
+    }
+}
+
+.pk-root[data-pk-size="narrow"] .pk-drill {
+    width: 100%;
+}
