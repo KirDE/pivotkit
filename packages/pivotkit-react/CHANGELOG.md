@@ -13,6 +13,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- Running `npm pack` again after a source change leaves out the old JavaScript chunks from the
+  previous build ([#1821](https://github.com/eizedev/pivotkit/issues/1821)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
