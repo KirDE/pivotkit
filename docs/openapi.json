@@ -912,7 +912,8 @@
             "$ref": "#/components/responses/Problem405"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "$ref": "#/components/responses/Problem409",
+            "description": "The server cannot save the report file (NO_OUTPUT)."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -1015,7 +1016,8 @@
             "$ref": "#/components/responses/Problem405"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "$ref": "#/components/responses/Problem409",
+            "description": "The source has no report page or the request supplies the data (NO_LINK)."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -1142,7 +1144,8 @@
             "$ref": "#/components/responses/Problem405"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "$ref": "#/components/responses/Problem409",
+            "description": "The source cannot be scheduled (NOT_SCHEDULABLE). The server cannot save the schedule draft (NO_OUTPUT)."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -5304,7 +5307,7 @@
         }
       },
       "Problem409": {
-        "description": "The server cannot do this. Render: no output directory (NO_OUTPUT). Link: no link page for the source, or data sent in the request (NO_LINK). Schedule draft: a source that cannot have a schedule (NOT_SCHEDULABLE), or no room in the output directory (NO_OUTPUT).",
+        "description": "The operation conflicts with the current state of the source or the server.",
         "content": {
           "application/problem+json": {
             "schema": {

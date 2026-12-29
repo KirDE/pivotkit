@@ -121,6 +121,12 @@ claude plugin update pivotkit-mcp@pivotkit
 
 ## What changed { #changes }
 
+### In the next release { #next }
+
+| Change | Applies to you when | Action |
+| --- | --- | --- |
+| The descriptions of `render_view`, `create_link` and `draft_schedule` list the conflicts each tool can report | you use an MCP client | reconnect it to refresh the tool descriptions |
+
 ### From 0.19 to 0.20 { #from-0-19 }
 
 Every package moves one minor with this release, because pivotkit-core does: pivotkit-react and

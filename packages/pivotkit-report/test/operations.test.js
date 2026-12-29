@@ -43,6 +43,20 @@ test("every operation has its words, schemas without $schema, an HTTP route of i
     }
 });
 
+test("the operations declare their conflicts, including those from saving the result (#1423)", () => {
+    const conflicts = {};
+    for (const [name, op] of Object.entries(OPERATIONS)) {
+        if (!op.conflicts) continue;
+        assert.ok(Object.isFrozen(op.conflicts), name);
+        conflicts[name] = Object.keys(op.conflicts);
+        for (const [code, reason] of Object.entries(op.conflicts)) {
+            assert.equal(OPERATION_ERRORS[code], 409, code);
+            assert.ok(reason.trim(), code);
+        }
+    }
+    assert.deepEqual(conflicts, { render_view: ["NO_OUTPUT"], create_link: ["NO_LINK"], draft_schedule: ["NOT_SCHEDULABLE", "NO_OUTPUT"] });
+});
+
 test("the view guide's examples and the examples built from a source's fields are valid views without findings", async () => {
     for (const { title, view } of [...VIEW_GUIDE.examples, ...exampleViews(encoded.schema.fields)]) {
         const { result } = await OPERATIONS.validate_view.run({ source: "sales", view }, env);

@@ -6,6 +6,11 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ## [Unreleased]
 
+### Added
+
+- An operation can declare its server conflicts by code and reason in `conflicts`
+  ([#1423](https://github.com/eizedev/pivotkit/issues/1423)).
+
 ### Fixed
 
 - HTML and SVG leave out the direction characters U+206A to U+206F, as pivotkit-core's exports do.

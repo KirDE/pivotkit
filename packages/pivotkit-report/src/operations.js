@@ -92,6 +92,7 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
  * @property {string} description  one paragraph: an MCP tool's description, an OpenAPI operation's, a CLI command's help line
  * @property {string | null} cli  the CLI command it is, or null
  * @property {{ method: "GET" | "POST", path: string }} http
+ * @property {Readonly<Partial<Record<keyof typeof import("./operations/errors.js").OPERATION_ERRORS, string>>>} [conflicts]  HTTP 409 codes and their reasons on the server, including saving the result
  * @property {Array<keyof OperationEnv>} needs
  * @property {{ readOnly: boolean, idempotent: boolean, writesFile: boolean }} annotations
  * @property {Record<string, unknown>} input  JSON Schema of the input (draft 2020-12)

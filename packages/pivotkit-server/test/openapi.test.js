@@ -218,6 +218,7 @@ test("a route lists 409 exactly when it answers 409, and 405 for the other metho
         statuses[key] = res.status;
         if (res.status === 409) {
             answered.push(key);
+            assert.ok(op.responses[409].description.includes(res.data.code), key);
         }
         if (Object.hasOwn(op.responses, "409")) {
             listed.push(key);
@@ -230,6 +231,10 @@ test("a route lists 409 exactly when it answers 409, and 405 for the other metho
         assert.equal(wrong.headers.get("allow"), Object.keys(doc.paths[path]).map((m) => m.toUpperCase()).join(", "), `${method} ${path}`);
         assert.ok(Object.hasOwn(op.responses, "405"), key);
     });
+    const codes = (path) => doc.paths[`/api/v1/${path}`].post.responses[409].description.match(/\b[A-Z]+_[A-Z]+\b/g);
+    assert.deepEqual(codes("views/render"), ["NO_OUTPUT"]);
+    assert.deepEqual(codes("views/link"), ["NO_LINK"]);
+    assert.deepEqual(codes("schedules/draft"), ["NOT_SCHEDULABLE", "NO_OUTPUT"]);
     assert.deepEqual(answered, ["post /api/v1/views/render", "post /api/v1/views/link", "post /api/v1/schedules/draft"], JSON.stringify(statuses));
     assert.deepEqual(listed, answered, JSON.stringify(statuses));
 });
