@@ -9,15 +9,45 @@
 // real DataTransfer holding a File, dispatched as dragenter, dragover and drop.
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chips, drag, expect, tableRows, test, toolbar, twoFrames, watchConsole } from "./fixtures.js";
+import { chips, drag, expect, tableRows, test, TEXTS, textOf, toolbar, twoFrames, watchConsole } from "./fixtures.js";
 import { XLSXWRITER_CALC, makeXlsx } from "../../packages/pivotkit-xlsx/test/make-xlsx.js";
 import { dataMenu, dropFiles, fieldNames, fileOf, nextFileChooser, pasteKey, pickThroughMenu } from "./import-helpers.js";
 import { de as importDe, en as importEn } from "../../packages/pivotkit-react/src/import-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 
 const TICKETS = "Id;Team;Opened;Hours;Zip\n1001;Network;10.11.2026;1,5;01067\n1002;Server;11.11.2026;2,25;10115\n1003;Network;12.11.2026;4;01067\n\n1004;Client;13.11.2026;0,5;20095\n";
 const CSV = "text/csv";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+const TICKET_LINE = fill(importEn.sourceLine, { name: "tickets.csv" });
+const TICKET_ROWS = fill(importEn.rows.other, { count: 4 });
+const TICKET_COLUMNS = fill(importEn.columns.other, { count: 5 });
+
+/** The counts in the preview's metadata. A prefix also checks the separator before the file size. */
+const previewCounts = (rows, columns, prefix = false) => {
+    const counts = RegExp.escape(`${rows} · ${columns}`);
+    return new RegExp(prefix ? `^${counts} · ` : counts);
+};
+
+/** The readings of "1,234" in the preview: no grouping mark in the first, the fraction spelt out in the second. */
+const readings = (t) => [fill(t.markOption.thousands, { value: "1234" }), fill(t.markOption.decimal, { whole: "1", fraction: "234" })];
+
+/** The three readers in the playground, in menu order. */
+const dropHint = (t, lang, keys) => {
+    const formats = new Intl.ListFormat(lang).format([t.formatNames.xlsx, t.formatNames.csv, t.formatNames.json]);
+    return `${fill(t.dropHint, { keys })}. ${fill(t.formats, { formats })}`;
+};
+
+/** A file the reader refused, naming the limit and its formatted maximum. */
+const overLimit = (name, limit, max) => {
+    const message = fill(importEn.overLimit, { max, what: importEn.limitWhat[limit], key: `limits.${limit}` });
+    return fill(importEn.failed, { name, message });
+};
+
+/** A limit on the report itself: only the counts left open can vary. */
+const limitPattern = (text) => text.split(/\{(?:value|max)\}/).map(RegExp.escape).join("[\\d,]+");
+const LIMIT_NOTE = new RegExp([TEXTS.tooLarge, TEXTS.tooManyRows, TEXTS.tooMuchWork].map(limitPattern).join("|"));
 
 /** The preview table: its header cells (column names) and body rows as texts. */
 async function preview(dialog) {
@@ -41,18 +71,18 @@ test("a CSV dropped onto the report: the overlay, the preview with types and not
     expect((await worker).url()).toMatch(/\/import-worker\.js$/);
     const dialog = page.getByTestId("import-dialog");
     await expect(dialog).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "Load tickets.csv" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: fill(importEn.previewTitle, { name: "tickets.csv" }) })).toBeVisible();
     const p = await preview(dialog);
     expect(p.columns).toEqual(["Id", "Team", "Opened", "Hours", "Zip"]);
     // German numbers with a semicolon, dates before numbers, a leading zero keeps the postcode text
     expect(p.types).toEqual(["number", "string", "date", "number", "string"]);
     expect(p.rows[0]).toEqual(["1,001", "Network", "2026-11-10", "1.5", "01067"]);
     expect(p.rows).toHaveLength(4);
-    await expect(dialog.getByTestId("import-meta")).toHaveText(/4 rows · 5 columns/);
+    await expect(dialog.getByTestId("import-meta")).toHaveText(previewCounts(TICKET_ROWS, TICKET_COLUMNS));
     // the readers' notes, in words: the encoding, the separator, the empty row
     const notes = dialog.getByTestId("import-notes");
-    await expect(notes.locator("li[data-code='ROWS_EMPTY']")).toHaveText("1 empty row was left out.");
-    await expect(notes.locator("li[data-code='SEPARATOR']")).toContainText("semicolon");
+    await expect(notes.locator("li[data-code='ROWS_EMPTY']")).toHaveText(fill(importEn.notes.ROWS_EMPTY.one, { count: 1 }));
+    await expect(notes.locator("li[data-code='SEPARATOR']")).toHaveText(fill(importEn.notes.SEPARATOR, { name: importEn.separatorNames[";"] }));
     // the focus is on Load data: Enter loads, Tab reaches the types
     await expect(dialog.getByTestId("import-apply")).toBeFocused();
     // the Id as text: its values as the file has them, not as numbers
@@ -61,16 +91,16 @@ test("a CSV dropped onto the report: the overlay, the preview with types and not
     // Hours as a date: no value is a date; they are empty, a note counts them
     await dialog.getByTestId("import-type-3").selectOption("date");
     expect((await preview(dialog)).rows.map((r) => r[3])).toEqual(["", "", "", ""]);
-    await expect(notes.locator("li[data-code='VALUES_NOT_CONVERTED']")).toHaveText("4 values in “Hours” cannot be read as Date and are empty.");
+    await expect(notes.locator("li[data-code='VALUES_NOT_CONVERTED']")).toHaveText(fill(importEn.notes.VALUES_NOT_CONVERTED.other, { count: 4, column: "Hours", type: importEn.types.date }));
     await dialog.getByTestId("import-type-3").selectOption("number");
     await expect(notes.locator("li[data-code='VALUES_NOT_CONVERTED']")).toHaveCount(0);
     await dialog.getByTestId("import-apply").click();
     await expect(dialog).toHaveCount(0);
     // the file's columns, the source line under the result, the dot on Data, the bar at the top
     await expect.poll(() => fieldNames(page)).toEqual(["Id", "Team", "Opened", "Hours", "Zip"]);
-    await expect(page.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(TICKET_LINE);
     await expect(page.getByTestId("data-loaded")).toHaveCount(1);
-    await expect(page.getByTestId("load-bar")).toContainText("tickets.csv loaded: 4 rows, 5 columns");
+    await expect(page.getByTestId("load-bar")).toContainText(fill(importEn.loaded, { name: "tickets.csv", rows: TICKET_ROWS, columns: TICKET_COLUMNS }));
     await expect(page.getByTestId("pg-last-load")).toHaveText("onDataLoad: load, tickets.csv, 4 rows, 5 columns");
     // the Id is text now: a report on it counts teams per Id
     await drag(page, page.locator('.pk-field[data-field="Team"]'), page.locator('[data-zone="rows"]'));
@@ -83,7 +113,7 @@ test("a CSV dropped onto the report: the overlay, the preview with types and not
     await expect.poll(() => fieldNames(page)).toEqual(before);
     await expect(page.getByTestId("source-line")).toHaveCount(0);
     await expect(page.getByTestId("data-loaded")).toHaveCount(0);
-    await expect(page.locator(".pk-toast").last()).toContainText("Undone: tickets.csv loaded");
+    await expect(page.locator(".pk-toast").last()).toContainText(textOf("toastUndone", { step: fill(importEn.stepLoaded, { name: "tickets.csv" }) }));
     await expect(page.getByTestId("pg-last-load")).toContainText("onDataLoad: undo, Sales");
     // Redo: the file again, then its step
     await page.getByTestId("redo").click();
@@ -127,7 +157,7 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await page.goto("?data=sales&import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await dropFiles(page, page.getByTestId("pivot-table"), [SALES]);
-    const dialog = page.getByRole("dialog", { name: "Load sales.csv" });
+    const dialog = page.getByRole("dialog", { name: fill(importEn.previewTitle, { name: "sales.csv" }) });
     expect((await preview(dialog)).rows.map((r) => r[1])).toEqual(["1,234", "2,500"]);
     // only the column the note names has the choice, with the note's mark: the question with the example above it,
     // the options what "1,234" is with each mark, without a thousands separator; the question names the select
@@ -135,11 +165,12 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await expect(dialog.locator("select[data-testid^='import-mark-']")).toHaveCount(1);
     const mark = dialog.getByTestId("import-mark-1");
     const question = fill(importEn.markQuestion, { example: "1,234" });
+    const [thousands, decimal] = readings(importEn);
     await expect(dialog.getByTestId("import-question-1")).toBeVisible();
     await expect(mark).toHaveAccessibleName(`${question} ${fill(importEn.markOf, { column: "Sales" })}`);
-    await expect(mark).toHaveAttribute("title", `${question} 1234 (thousands)`);
+    await expect(mark).toHaveAttribute("title", `${question} ${thousands}`);
     await expect(mark).toHaveValue(".");
-    await expect(mark.locator("option")).toHaveText(["1234 (thousands)", "1 point 234"]);
+    await expect(mark.locator("option")).toHaveText([thousands, decimal]);
     await dialog.getByTestId("import-question-1").click();
     await expect(mark).toBeFocused();
     await expect(mark).toHaveValue(".");
@@ -156,7 +187,7 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await expect.poll(async () => (await preview(dialog)).rows.map((r) => r[1])).toEqual(["1.234", "2.5"]);
     await expect(note).toHaveText(fill(importEn.notes.DECIMAL_MARK, { column: "Sales", decimal: ",", example: "1,234" }));
     await expect(mark).toBeFocused();
-    await expect(mark).toHaveAttribute("title", `${question} 1 point 234`);
+    await expect(mark).toHaveAttribute("title", `${question} ${decimal}`);
     // as text the column has no mark; a number again, it keeps the mark picked
     await dialog.getByTestId("import-type-1").selectOption("string");
     await expect(dialog.locator("select[data-testid^='import-mark-']")).toHaveCount(0);
@@ -174,11 +205,11 @@ test("a column whose numbers fit both decimal marks: the preview asks what the f
     await page.goto("?data=sales&lang=de&import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await dropFiles(page, page.getByTestId("pivot-table"), [SALES]);
-    const deDialog = page.getByRole("dialog", { name: "sales.csv laden" });
+    const deDialog = page.getByRole("dialog", { name: fill(importDe.previewTitle, { name: "sales.csv" }) });
     const deMark = deDialog.getByTestId("import-mark-1");
     await expect(deMark).toHaveAccessibleName(`${fill(importDe.markQuestion, { example: "1,234" })} ${fill(importDe.markOf, { column: "Sales" })}`);
     await expect(deMark).toHaveValue(",");
-    await expect(deMark.locator("option")).toHaveText(["1234 (Tausender)", "1 Komma 234"]);
+    await expect(deMark.locator("option")).toHaveText(readings(importDe));
     expect((await preview(deDialog)).rows.map((r) => r[1])).toEqual(["1,234", "2,5"]);
     await deMark.selectOption(".");
     await expect.poll(async () => (await preview(deDialog)).rows.map((r) => r[1])).toEqual(["1.234", "2.500"]);
@@ -214,14 +245,14 @@ test("the 60th column has its decimal mark in the header, the 61st in its note (
 
 test("on a phone the decimal mark choice and its question show their whole text, in English and German", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const [lang, name] of [["", "Load sales.csv"], ["&lang=de", "sales.csv laden"]]) {
+    for (const [lang, t] of [["", importEn], ["&lang=de", importDe]]) {
         await page.goto(`?data=sales&import${lang}`);
         await expect(page.locator(".pk-root")).toBeVisible();
         await dataMenu(page);
         const chooser = nextFileChooser(page);
         await page.getByTestId("load-file").click();
         await (await chooser).setFiles({ name: SALES.name, mimeType: CSV, buffer: Buffer.from(SALES.text) });
-        const dialog = page.getByRole("dialog", { name });
+        const dialog = page.getByRole("dialog", { name: fill(t.previewTitle, { name: "sales.csv" }) });
         const mark = dialog.getByTestId("import-mark-1");
         for (const value of [".", ","]) {
             await mark.selectOption(value);
@@ -244,8 +275,9 @@ test("the Data menu by keyboard: where the data comes from, Load data… opens t
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("data-menu")).toBeVisible();
     await expect(page.getByTestId("data-name")).toHaveText("Sales");
-    await expect(page.getByTestId("data-size")).toHaveText(/^4,000 rows × \d+ columns$/);
-    await expect(page.getByTestId("drop-hint")).toHaveText(`or drop a file onto the report, or paste cells with ${await pasteKey(page)}. Reads Excel workbook, CSV or text, and JSON`);
+    const columns = importEn.columns.other.split("{count}").map(RegExp.escape).join("\\d+");
+    await expect(page.getByTestId("data-size")).toHaveText(new RegExp(`^${RegExp.escape(fill(importEn.rows.other, { count: "4,000" }))} × ${columns}$`));
+    await expect(page.getByTestId("drop-hint")).toHaveText(dropHint(importEn, "en", await pasteKey(page)));
     // the first entry takes the focus once the menu is there; no Back while the playground's data is shown
     await expect(page.getByTestId("load-file")).toBeFocused();
     await expect(page.getByTestId("back-to-original")).toHaveCount(0);
@@ -255,7 +287,7 @@ test("the Data menu by keyboard: where the data comes from, Load data… opens t
     // the chooser offers what the readers read
     expect(await page.getByTestId("file-input").getAttribute("accept")).toBe(".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,.tsv,.txt,.tab,text/csv,text/tab-separated-values,text/plain,.json,application/json");
     await fc.setFiles({ name: "tickets.csv", mimeType: CSV, buffer: Buffer.from(TICKETS) });
-    const dialog = page.getByRole("dialog", { name: "Load tickets.csv" });
+    const dialog = page.getByRole("dialog", { name: fill(importEn.previewTitle, { name: "tickets.csv" }) });
     await expect(dialog.getByTestId("import-apply")).toBeFocused();
     // Tab stays in the dialog: Load data is its last stop, Cancel before it, the types before that
     await page.keyboard.press("Tab");
@@ -285,7 +317,7 @@ test("saved views stay with their file: Back to original data, the same file aga
     await page.getByTestId("save-as").click();
     await page.getByTestId("saved-view-name").fill("Tickets by team");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “Tickets by team” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Tickets by team" }));
     // the view file of the store names the file and its columns
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pivotkit:views:playground")));
     const saved = stored.find((f) => f.name === "Tickets by team");
@@ -293,12 +325,12 @@ test("saved views stay with their file: Back to original data, the same file aga
     // Back to original data: the playground's data with the view it had, without the file's views
     await dataMenu(page);
     await expect(page.getByTestId("data-name")).toHaveText("tickets.csv");
-    await expect(page.getByTestId("data-size")).toHaveText("4 rows × 5 columns");
+    await expect(page.getByTestId("data-size")).toHaveText(`${TICKET_ROWS} × ${TICKET_COLUMNS}`);
     await page.getByTestId("back-to-original").click();
     await expect(page.getByTestId("source-line")).toHaveCount(0);
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await expect.poll(() => chips(page, "rows")).not.toEqual(["Team"]);
-    await expect(page.locator(".pk-toast").last()).toContainText("The original data is shown");
+    await expect(page.locator(".pk-toast").last()).toContainText(importEn.originalShown);
     await toolbar(page, "views");
     await expect(page.getByTestId("saved-view-Tickets by team")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -321,9 +353,9 @@ test("a workbook with formulas saved without their results: the preview counts t
     // as PowerShell's Export-Excel writes them without -Calculate
     const bytes = makeXlsx({ sheets: [{ name: "Sheet1", rows: [["Item", "Units", "Total"], ["A1", 1, { formula: "B2*2" }], ["A2", 2, { formula: "B3*2" }]] }] });
     await dropFiles(page, page.getByTestId("pivot-table"), [fileOf("export.xlsx", XLSX, bytes)]);
-    const dialog = page.getByRole("dialog", { name: "Load export.xlsx" });
+    const dialog = page.getByRole("dialog", { name: fill(importEn.previewTitle, { name: "export.xlsx" }) });
     expect((await preview(dialog)).rows).toEqual([["A1", "1", ""], ["A2", "2", ""]]);
-    await expect(dialog.getByTestId("import-notes").locator("li[data-code='FORMULAS_WITHOUT_VALUE']")).toHaveText("Formulas without a saved result are empty: 2. Open the file in Excel, save it, then import it again.");
+    await expect(dialog.getByTestId("import-notes").locator("li[data-code='FORMULAS_WITHOUT_VALUE']")).toHaveText(fill(importEn.notes.FORMULAS_WITHOUT_VALUE, { count: 2 }));
     await expect(dialog.getByTestId("import-apply")).toBeEnabled();
 });
 
@@ -332,8 +364,8 @@ test("a workbook of XlsxWriter, whose formulas are all saved as 0: the preview s
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     const bytes = makeXlsx({ calcPr: XLSXWRITER_CALC, sheets: [{ name: "Sheet1", rows: [["Item", "Units", "Total"], ["A1", 1, { formula: "B2*2", value: 0 }], ["A2", 2, { formula: "B3*2", value: 0 }]] }] });
     await dropFiles(page, page.getByTestId("pivot-table"), [fileOf("export.xlsx", XLSX, bytes)]);
-    const dialog = page.getByRole("dialog", { name: "export.xlsx laden" });
-    await expect(dialog.getByTestId("import-notes").locator("li[data-code='FORMULAS_ALL_ZERO']")).toHaveText("Bei allen 2 Formeln ist 0 als Ergebnis gespeichert. Vielleicht fehlen die Werte. Datei in Excel öffnen und speichern, dann neu importieren.");
+    const dialog = page.getByRole("dialog", { name: fill(importDe.previewTitle, { name: "export.xlsx" }) });
+    await expect(dialog.getByTestId("import-notes").locator("li[data-code='FORMULAS_ALL_ZERO']")).toHaveText(fill(importDe.notes.FORMULAS_ALL_ZERO.other, { count: 2 }));
     await expect(dialog.getByTestId("import-apply")).toBeEnabled();
 });
 
@@ -348,22 +380,22 @@ test("an Excel workbook through pivotkit-xlsx: the sheet to read, its first rows
         ]
     });
     await dropFiles(page, page.getByTestId("pivot-table"), [fileOf("Assets.xlsx", XLSX, bytes)]);
-    const dialog = page.getByRole("dialog", { name: "Assets.xlsx laden" });
+    const dialog = page.getByRole("dialog", { name: fill(importDe.previewTitle, { name: "Assets.xlsx" }) });
     expect((await preview(dialog)).columns).toEqual(["Hostname", "Team", "In Betrieb seit"]);
     expect((await preview(dialog)).types).toEqual(["string", "string", "date"]);
     expect((await preview(dialog)).rows[0]).toEqual(["srv-01", "Server", "2024-02-03"]);
-    await expect(dialog.locator("li[data-code='SHEET']")).toHaveText("Gelesen wurde das Blatt „Inventar“ von 3 Blättern.");
-    await expect(dialog.locator("li[data-code='USED_RANGE']")).toHaveText("Der benutzte Bereich des Blatts reicht bis Zeile 5.000; die Werte enden in Zeile 3, die leeren Zeilen darunter wurden übersprungen.");
+    await expect(dialog.locator("li[data-code='SHEET']")).toHaveText(fill(importDe.notes.SHEETS, { sheet: "Inventar", count: 3 }));
+    await expect(dialog.locator("li[data-code='USED_RANGE']")).toHaveText(fill(importDe.notes.USED_RANGE, { usedRow: "5.000", lastRow: 3 }));
     // the sheets, a hidden one marked; another sheet reads the file again
     const sheet = dialog.getByTestId("import-sheet");
-    await expect(sheet.locator("option")).toHaveText(["Inventar", "Legende", "Intern (ausgeblendet)"]);
-    await expect(sheet).toHaveAccessibleName("Blatt");
+    await expect(sheet.locator("option")).toHaveText(["Inventar", "Legende", fill(importDe.hiddenSheet, { name: "Intern" })]);
+    await expect(sheet).toHaveAccessibleName(importDe.sheet);
     await sheet.selectOption({ label: "Legende" });
     await expect.poll(async () => (await preview(dialog)).columns).toEqual(["Begriff", "Bedeutung"]);
-    await expect(dialog.getByTestId("import-meta")).toHaveText(/^1 Zeile · 2 Spalten · /);
+    await expect(dialog.getByTestId("import-meta")).toHaveText(previewCounts(fill(importDe.rows.one, { count: 1 }), fill(importDe.columns.other, { count: 2 }), true));
     await dialog.getByTestId("import-apply").click();
     await expect.poll(() => fieldNames(page)).toEqual(["Begriff", "Bedeutung"]);
-    await expect(page.getByTestId("source-line")).toHaveText("Assets.xlsx, Blatt „Legende“, nur in diesem Browser");
+    await expect(page.getByTestId("source-line")).toHaveText(fill(importDe.sourceSheet, { name: "Assets.xlsx", sheet: "Legende" }));
 });
 
 test("a file that cannot be read says why with the reader's message; the data stays. Two files at once are refused", async ({ page }) => {
@@ -371,7 +403,7 @@ test("a file that cannot be read says why with the reader's message; the data st
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     const before = await fieldNames(page);
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "broken.csv", type: CSV, text: 'a,b\n1,"open\n2,3\n' }]);
-    await expect(page.locator(".pk-toast.pk-error")).toHaveText('broken.csv could not be loaded: the quote that opens a value in line 2 is never closed.');
+    await expect(page.locator(".pk-toast.pk-error")).toHaveText(fill(importEn.failed, { name: "broken.csv", message: "the quote that opens a value in line 2 is never closed." }));
     await expect(page.getByTestId("import-dialog")).toHaveCount(0);
     await expect.poll(() => fieldNames(page)).toEqual(before);
     // a workbook with macros is refused by the plugin before anything is parsed
@@ -383,7 +415,7 @@ test("a file that cannot be read says why with the reader's message; the data st
     // two files: one at a time
     await page.locator(".pk-toast-x").first().click();
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "a.csv", type: CSV, text: "x\n1\n" }, { name: "b.csv", type: CSV, text: "y\n2\n" }]);
-    await expect(page.locator(".pk-toast.pk-error").last()).toHaveText(/Drop one file at a time\./);
+    await expect(page.locator(".pk-toast.pk-error").last()).toHaveText(new RegExp(RegExp.escape(importEn.dropOne)));
     await expect.poll(() => fieldNames(page)).toEqual(before);
     // a drag that leaves again changes nothing
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "a.csv", type: CSV, text: "x\n1\n" }], { drop: false });
@@ -418,7 +450,7 @@ test("a paused file read shows its progress and Cancel stops it; the data stays"
     await table.dispatchEvent("dragenter", { dataTransfer: dt });
     await table.dispatchEvent("dragover", { dataTransfer: dt });
     await table.dispatchEvent("drop", { dataTransfer: dt });
-    const dialog = page.getByRole("dialog", { name: "Load big.csv" });
+    const dialog = page.getByRole("dialog", { name: fill(importEn.previewTitle, { name: "big.csv" }) });
     await expect(dialog.getByTestId("import-progress")).toBeVisible();
     await expect(dialog.getByRole("progressbar")).toBeVisible();
     await expect(dialog).toHaveAttribute("aria-busy", "true");
@@ -480,7 +512,7 @@ strict("the element under a strict CSP: a CSV read in its own worker, a workbook
     await pickThroughMenu(page, report, fileOf("assets.xlsx", XLSX, makeXlsx({ sheets: [{ name: "Assets", rows: [["Host", "Cost"], ["a", 1], ["b", 2]] }] })));
     await report.getByTestId("import-apply").click();
     await expect.poll(() => fieldNames(report)).toEqual(["Host", "Cost"]);
-    await expect(report.getByTestId("source-line")).toHaveText("assets.xlsx, sheet “Assets”, only in this browser");
+    await expect(report.getByTestId("source-line")).toHaveText(fill(importEn.sourceSheet, { name: "assets.xlsx", sheet: "Assets" }));
     // Back to original data: the page's own source
     await dataMenu(report);
     await report.getByTestId("back-to-original").click();
@@ -551,12 +583,12 @@ strict("the element takes columnar data; without data, the empty report offers t
     await drag(page, report.locator('.pk-field[data-field="Team"]'), report.locator('[data-zone="rows"]'));
     expect((await tableRows(report)).slice(0, 2).map((r) => r[0])).toEqual(["Network", "Server"]);
     report = await elementPage(page, "?empty");
-    await expect(report.getByTestId("empty-state").getByRole("heading")).toHaveText("Load data to start");
-    await expect(report.getByTestId("empty-drop")).toContainText("Drop a file onto the report, or");
+    await expect(report.getByTestId("empty-state").getByRole("heading")).toHaveText(TEXTS.emptyNoData);
+    await expect(report.getByTestId("empty-drop")).toContainText(TEXTS.emptyDrop);
     const chooser = nextFileChooser(page);
     await report.getByTestId("empty-load").click();
     await (await chooser).setFiles({ name: "teams.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ data: [{ Team: "A", Hours: 2 }, { Team: "B", Hours: 3 }] })) });
-    await expect(report.getByTestId("import-notes").locator("li[data-code='JSON_PROPERTY']")).toHaveText("The rows were read from “data”.");
+    await expect(report.getByTestId("import-notes").locator("li[data-code='JSON_PROPERTY']")).toHaveText(fill(importEn.notes.JSON_PROPERTY, { property: "data" }));
     await report.getByTestId("import-apply").click();
     await expect.poll(() => fieldNames(report)).toEqual(["Team", "Hours"]);
 });
@@ -596,39 +628,39 @@ test("importLimits (issue #169): the host's 2,000 rows stay while a file over th
     // limit note, its fields, the report's 2,000 rows behind it
     await expect(page.getByTestId("pivot-table").locator("td, th")).not.toHaveCount(0);
     expect(await page.getByTestId("pivot-table").locator("td, th").count()).toBeGreaterThan(100);
-    await expect(page.getByText(/more than the limit of/)).toHaveCount(0);
+    await expect(page.getByText(LIMIT_NOTE)).toHaveCount(0);
     const hostFields = await fieldNames(page);
     expect(hostFields).toContain("Region");
     await dataMenu(page);
-    await expect(page.getByTestId("data-size")).toHaveText(/^2,000 rows × /);
+    await expect(page.getByTestId("data-size")).toHaveText(new RegExp(`^${RegExp.escape(fill(importEn.rows.other, { count: "2,000" }))} × `));
     await page.keyboard.press("Escape");
     const csvOf = (n) => `Team,Hours\n${Array.from({ length: n }, (_, i) => `T${i % 7},${i}`).join("\n")}\n`;
     // a file of 1,001 rows, dropped: refused, the limit named, the host's data stays
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "big.csv", type: CSV, text: csvOf(1001) }]);
-    await expect(page.locator(".pk-toast.pk-error")).toHaveText("big.csv could not be loaded: it has more than 1,000 rows (limits.rows): load a smaller extract of it, or ask the people who run this application to raise it");
+    await expect(page.locator(".pk-toast.pk-error")).toHaveText(overLimit("big.csv", "rows", "1,000"));
     await expect(page.getByTestId("import-dialog")).toHaveCount(0);
     await expect.poll(() => fieldNames(page)).toEqual(hostFields);
     await page.locator(".pk-toast-x").first().click();
     // five columns: over the host's limits.columns, which importLimits leaves to it
     await pickThroughMenu(page, page, { name: "tickets.csv", type: CSV, text: TICKETS });
-    await expect(page.locator(".pk-toast.pk-error")).toHaveText("tickets.csv could not be loaded: it has more than 4 columns (limits.columns): load a smaller extract of it, or ask the people who run this application to raise it");
+    await expect(page.locator(".pk-toast.pk-error")).toHaveText(overLimit("tickets.csv", "columns", 4));
     await expect.poll(() => fieldNames(page)).toEqual(hostFields);
     await page.locator(".pk-toast-x").first().click();
     // 1,000 rows fit: the preview, Load data, the file's data shown
     await pickThroughMenu(page, page, { name: "fits.csv", type: CSV, text: csvOf(1000) });
-    await expect(page.getByTestId("import-meta")).toHaveText(/1,000 rows · 2 columns/);
+    await expect(page.getByTestId("import-meta")).toHaveText(previewCounts(fill(importEn.rows.other, { count: "1,000" }), fill(importEn.columns.other, { count: 2 })));
     await page.getByTestId("import-apply").click();
     await expect.poll(() => fieldNames(page)).toEqual(["Team", "Hours"]);
     expect((await page.evaluate(() => window.__loads)).map((l) => [l.cause, l.rows])).toEqual([["load", 1000]]);
     // the file's views have the import limits too: 1,000 hours in Rows make a grid over its 100 cells
-    await expect(page.getByText(/more than the limit of/)).toHaveCount(0);
+    await expect(page.getByText(LIMIT_NOTE)).toHaveCount(0);
     await drag(page, page.locator('.pk-field[data-field="Hours"]'), page.locator('[data-zone="rows"]'));
-    await expect(page.getByText(/^This layout makes [\d,]+ cells, more than the limit of 100\./)).toBeVisible();
+    await expect(page.getByText(new RegExp(`^${limitPattern(textOf("tooLarge", { max: 100 }))}`))).toBeVisible();
     // Back to original data: the host's 2,000 rows again, under its own limits
     await dataMenu(page);
     await page.getByTestId("back-to-original").click();
     await expect.poll(() => fieldNames(page)).toEqual(hostFields);
-    await expect(page.getByText(/more than the limit of/)).toHaveCount(0);
+    await expect(page.getByText(LIMIT_NOTE)).toHaveCount(0);
 });
 
 strict("the element's importLimits property: the page's 1,000 rows show, a file over the import rows is refused in its worker", async ({ page }) => {
@@ -636,11 +668,11 @@ strict("the element's importLimits property: the page's 1,000 rows show, a file 
     await expect(report.getByTestId("pivot-table")).toBeVisible();
     await expect.poll(() => fieldNames(report).then((f) => f.length)).toBeGreaterThan(3);
     const before = await fieldNames(report);
-    await expect(report.getByText(/more than the limit of/)).toHaveCount(0);
+    await expect(report.getByText(LIMIT_NOTE)).toHaveCount(0);
     const worker = page.waitForEvent("worker", { timeout: 10_000 });
     await dropFiles(page, report.getByTestId("pivot-table"), [{ name: "tickets.csv", type: CSV, text: TICKETS }]);
     expect((await worker).url()).toMatch(/\/import-worker\.js$/);
-    await expect(report.locator(".pk-toast.pk-error")).toHaveText("tickets.csv could not be loaded: it has more than 3 rows (limits.rows): load a smaller extract of it, or ask the people who run this application to raise it");
+    await expect(report.locator(".pk-toast.pk-error")).toHaveText(overLimit("tickets.csv", "rows", 3));
     await expect(report.getByTestId("import-dialog")).toHaveCount(0);
     await expect.poll(() => fieldNames(report)).toEqual(before);
     expect(await page.evaluate(() => window.__loads)).toEqual([]);
@@ -649,7 +681,7 @@ strict("the element's importLimits property: the page's 1,000 rows show, a file 
 test("review fixes: Undo's keys in the preview leave the report behind it alone; no warning about the host's view after a load; a new file closes old error notes", async ({ page }) => {
     await page.goto("?data=sales&import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
-    await page.getByRole("button", { name: "Swap rows and columns" }).click();
+    await page.getByRole("button", { name: TEXTS.swap }).click();
     const rowsBefore = await chips(page, "rows");
     // an error note first
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "slides.pdf", type: "application/pdf", text: "%PDF" }]);
@@ -732,10 +764,10 @@ test("review fixes: the formats in German; the empty report without data says it
     await page.goto("?data=sales&lang=de&import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await dataMenu(page);
-    await expect(page.getByTestId("drop-hint")).toHaveText(`oder eine Datei auf den Bericht ziehen oder Zellen mit ${await pasteKey(page, "Strg+V")} einfügen. Liest Excel-Arbeitsmappe, CSV oder Text und JSON`);
+    await expect(page.getByTestId("drop-hint")).toHaveText(dropHint(importDe, "de", await pasteKey(page, `${de.ctrlKey}V`)));
     await page.goto("pages/element-import.html?empty");
     await page.waitForFunction(() => window.__ready === true);
-    await expect(page.locator("pivot-report").getByTestId("empty-drop")).toContainText("Drop a file onto the report, or");
+    await expect(page.locator("pivot-report").getByTestId("empty-drop")).toContainText(TEXTS.emptyDrop);
 });
 
 const TICKET_FIELDS = ["Id", "Team", "Opened", "Hours", "Zip"];
@@ -764,7 +796,7 @@ test(`a host that mounts the report again (PowerShell Universal's theme switch)$
     // the host mounts the report again and starts its own (controlled) view again, as PSU does
     await mountAgain(page, "host-remount");
     await expect.poll(() => fieldNames(page)).toEqual(TICKET_FIELDS);
-    await expect(page.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(TICKET_LINE);
     await expect(page.getByTestId("data-loaded")).toHaveCount(1);
     await expect.poll(() => chips(page, "rows")).toEqual(["Team"]);
     expect(await tableRows(page)).toEqual(table);
@@ -794,7 +826,7 @@ test(`a host that mounts the report again (PowerShell Universal's theme switch)$
     // twice in a row works the same
     await mountAgain(page, "host-remount");
     await expect.poll(() => chips(page, "rows")).toEqual(["Team"]);
-    await expect(page.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(TICKET_LINE);
     await page.getByTestId("undo").click();
     await expect.poll(() => chips(page, "rows")).toEqual([]);
     await page.getByTestId("undo").click();
@@ -840,7 +872,7 @@ async function peopleOverKeptView(page, query) {
         };
     });
     await page.goto(`pages/host.html?import&persist&remount&zonesopen${query}`);
-    await page.getByRole("button", { name: "Remove Country" }).click();
+    await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
     await expect.poll(() => tabView(page).then((v) => v?.rows)).toEqual(["Region"]);
     const kept = await tabView(page);
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "people.csv", type: CSV, text: PEOPLE }]);
@@ -899,7 +931,7 @@ for (const [host, query] of [["", ""], [", a host that passes the view back a mo
         await expect.poll(() => chips(page, "cols")).toEqual(kept.cols);
         await expectNoneKept(page);
         // the view of the host's data is kept as before
-        await page.getByRole("button", { name: "Remove Region" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Region" }) }).click();
         await expect.poll(() => tabView(page).then((v) => v.rows)).toEqual([]);
         await expectNoneKept(page);
     });
@@ -916,7 +948,7 @@ for (const [title, button] of [["in the same commit", "host-remount-twice"], ["3
             const table = await ticketsWithTeam(page);
             await mountAgain(page, button);
             await expect.poll(() => fieldNames(page)).toEqual(TICKET_FIELDS);
-            await expect(page.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+            await expect(page.getByTestId("source-line")).toHaveText(TICKET_LINE);
             await expect.poll(() => chips(page, "rows")).toEqual(["Team"]);
             expect(await tableRows(page)).toEqual(table);
             // both mounts restored the file
@@ -949,7 +981,7 @@ for (const [host, query] of [["", ""], [", a host that passes the view back half
         // Opened into Columns, and the host mounts the report again before it passed that view back
         await drag(page, page.locator('.pk-field[data-field="Opened"]'), page.locator('[data-zone="cols"]'));
         await mountAgain(page, "host-remount");
-        await expect(page.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+        await expect(page.getByTestId("source-line")).toHaveText(TICKET_LINE);
         await expect.poll(() => chips(page, "rows")).toEqual(["Team"]);
         await expect.poll(() => chips(page, "cols")).not.toEqual([]);
         const columns = await chips(page, "cols");
@@ -970,7 +1002,7 @@ test("a host that passes its own view again after a restore: the next mount show
     await page.getByTestId("host-start-view").click();
     await expect.poll(() => chips(page, "rows")).toEqual([]);
     await mountAgain(page, "host-remount");
-    await expect(page.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(TICKET_LINE);
     await expect.poll(() => chips(page, "rows")).toEqual([]);
     // the host's view was a step from outside: Undo goes back to the file's view
     await page.getByTestId("undo").click();
@@ -990,7 +1022,7 @@ test("a host that mounts the report before its data is there keeps the file for 
     await expect(page.getByTestId("source-line")).toHaveCount(0);
     await mountAgain(page, "host-remount");
     await expect.poll(() => fieldNames(page)).toEqual(TICKET_FIELDS);
-    await expect(page.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(TICKET_LINE);
 });
 
 test("what a report mounted again does not bring back: the host's data after Back to original data or Undo, other data from the host, a report without storageKey", async ({ page }) => {
@@ -1060,8 +1092,8 @@ test("two reports on a page, each with its own storageKey: each gets its own fil
     await mountAgain(page, "host-remount", second);
     await expect.poll(() => fieldNames(first)).toEqual(TICKET_FIELDS);
     await expect.poll(() => fieldNames(second)).toEqual(["Team", "Hours"]);
-    await expect(first.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
-    await expect(second.getByTestId("source-line")).toHaveText("teams.json, only in this browser");
+    await expect(first.getByTestId("source-line")).toHaveText(TICKET_LINE);
+    await expect(second.getByTestId("source-line")).toHaveText(fill(importEn.sourceLine, { name: "teams.json" }));
 });
 
 for (const [title, query] of [["", ""], [", its view controlled and started again by the page", "&controlled"]]) {
@@ -1072,7 +1104,7 @@ for (const [title, query] of [["", ""], [", its view controlled and started agai
         const table = await ticketsWithTeam(page, report);
         await page.evaluate(() => window.__putBackTwice());
         await expect.poll(() => fieldNames(report)).toEqual(TICKET_FIELDS);
-        await expect(report.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+        await expect(report.getByTestId("source-line")).toHaveText(TICKET_LINE);
         await expect.poll(() => chips(report, "rows")).toEqual(["Team"]);
         expect(await tableRows(report)).toEqual(table);
         expect((await page.evaluate(() => window.__loads)).map((l) => l.cause)).toEqual(["load", "restore", "restore"]);
@@ -1101,7 +1133,7 @@ strict("the element taken out of the page and put back (with storage-key): the l
     await page.evaluate(() => document.body.append(window.__parked));
     await expect.poll(() => fieldNames(report)).toEqual(TICKET_FIELDS);
     await expect.poll(() => chips(report, "rows")).toEqual(["Team"]);
-    await expect(report.getByTestId("source-line")).toHaveText("tickets.csv, only in this browser");
+    await expect(report.getByTestId("source-line")).toHaveText(TICKET_LINE);
     expect((await page.evaluate(() => window.__loads)).map((l) => l.cause)).toEqual(["load", "restore"]);
     await report.getByTestId("undo").click();
     await expect.poll(() => chips(report, "rows")).toEqual([]);

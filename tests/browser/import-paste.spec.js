@@ -38,7 +38,7 @@ test("cells pasted on the report open the preview as pasted data; Load data repl
     // a date and German numbers, in a report in English: the tab keeps "1,5" one value
     expect(p.types).toEqual(["string", "date", "number"]);
     expect(p.rows).toEqual([["Nord", "2026-11-10", "1,234.5"], ["Süd", "2026-11-11", "1.5"]]);
-    await expect(dialog.getByTestId("import-notes").locator("li[data-code='SEPARATOR']")).toContainText("tabs");
+    await expect(dialog.getByTestId("import-notes").locator("li[data-code='SEPARATOR']")).toHaveText(fill(importEn.notes.SEPARATOR, { name: importEn.separatorNames["\t"] }));
     await expect(dialog.getByTestId("import-apply")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
