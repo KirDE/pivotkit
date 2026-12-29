@@ -17,7 +17,7 @@
             "packages/pivotkit-cli/src/sign-in.js Async function 'loginCommand'": [27],
             "packages/pivotkit-core/src/chart-fit.js Function 'pointLabels'": [43],
             "packages/pivotkit-core/src/chart-style.js Function 'decorateOption'": [130],
-            "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [69],
+            "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [64],
             "packages/pivotkit-core/src/filters.js Function 'relativeDateRange'": [30],
             "packages/pivotkit-core/src/import-csv.js Function 'splitRows'": [29],
             "packages/pivotkit-core/src/import-table.js Function 'inferText'": [33],
@@ -94,7 +94,6 @@
         "lines": {
             "packages/pivotkit-cli/src/credential-store.js Function 'credentialStore'": [134],
             "packages/pivotkit-cli/src/remote.js Function 'createClient'": [161],
-            "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [124],
             "packages/pivotkit-mcp/src/http.js Async function 'createHttpHandler'": [159],
             "packages/pivotkit-react/src/chip-menus.jsx Function 'TopLevel'": [125],
             "packages/pivotkit-react/src/fields.jsx Function 'FieldPanel'": [139],
