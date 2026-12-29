@@ -82,9 +82,9 @@ report: the report itself, field list included, is at least 1,024 pixels wide.
 
 - Each tile shows its name in bold and its value below it, at its top left, in one text colour.
 - A tile too light for that text is drawn darker, just enough for it to read.
-- A name wider than its tile ends in "…" after at least 4 characters; a value that does not fit is
-  left out. A tile with less room, or lower than a line, shows no text; on a phone that is most small
-  tiles. Point at or tap a tile for both.
+- A name wider than its tile ends in "…". If even the first letter and "…" are too wide, the tile
+  shows just the value when it fits. Values are never shortened. Point at or tap a tile to see its
+  full name and value.
 - A row with a total of 0 or less gets no tile.
 - The colours only tell the tiles apart. They do not stand for a value.
 - The text's colour, size and weight, its padding and the contrast are tokens ([Theming](../reference/theming.md#chart-colours)).
