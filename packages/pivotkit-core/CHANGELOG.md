@@ -13,6 +13,8 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ### Fixed
 
+- `decorateOption` can place the labels of high and low points from the drawn bars with `barModel`
+  ([#954](https://github.com/eizedev/pivotkit/issues/954)).
 - Negative `bytes` keep their minus sign in locales that use digits other than 0–9, except when
   the amount rounds to zero ([#1757](https://github.com/eizedev/pivotkit/issues/1757)).
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.

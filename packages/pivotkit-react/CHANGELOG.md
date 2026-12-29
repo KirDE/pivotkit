@@ -16,6 +16,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- Labels of high and low points take the widths and gaps of the bars on screen into account,
+  including those set in `chartOptions` ([#954](https://github.com/eizedev/pivotkit/issues/954)).
 - Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
   ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
