@@ -6,8 +6,17 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Changed
+
+- `encode` uses less temporary storage when it checks an array of rows for column names that
+  differ only in case ([#187](https://github.com/eizedev/pivotkit/issues/187)).
+
 ### Fixed
 
+- Negative `bytes` keep their minus sign in locales that use digits other than 0–9, except when
+  the amount rounds to zero ([#1757](https://github.com/eizedev/pivotkit/issues/1757)).
+- A rolling month, quarter or year keeps the right rows even when its cutoff falls in the first
+  or last month a JavaScript `Date` can represent ([#1795](https://github.com/eizedev/pivotkit/issues/1795)).
 - A chart stacked to 100% starts its value axis at zero again when you hide the last series with
   a negative value ([#1816](https://github.com/eizedev/pivotkit/issues/1816)).
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.

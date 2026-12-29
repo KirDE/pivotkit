@@ -4,7 +4,14 @@ import { readFile } from "node:fs/promises";
 import { test as plain } from "@playwright/test";
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { captureClipboard, chips, expect, openZones, test, textOf, toolbar, watchConsole } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { en as unused } from "../../packages/pivotkit-react/src/unused-texts.js";
+import { captureClipboard, chips, expect, openZones, test, TEXTS, textOf, toolbar, watchConsole } from "./fixtures.js";
+
+const CHART_TITLE = `${TEXTS.chart}: Revenue by region`;
+const REMOVE_COUNTRY = textOf("removeField", { field: "Country" });
+const WEATHER_SOURCE = textOf("loadCheckSource", { source: "Weather of 14 cities, 2023-2025" });
+const missingRow = (subject) => fill(unused.item, { subject, text: fill(unused.codes.unknownFieldHere, { dropped: unused.dropped.rows }) });
 
 /** A switch of a menu (its checkbox is drawn as a track): by keyboard, as a person reaches it. */
 async function flip(locator) {
@@ -25,14 +32,14 @@ test.describe("chart display", () => {
         await expect(page.getByTestId("labels-percent")).toHaveCount(0);
         await page.getByTestId("labels-value").click();
         // a choice applies at once, the menu stays open and its row says what is set
-        await expect(page.getByTestId("topic-state-valueLabels")).toContainText("Value");
+        await expect(page.getByTestId("topic-state-valueLabels")).toContainText(TEXTS.valueLabelNames.value);
         await page.getByTestId("topic-legend").click();
         await page.getByTestId("legend-right").click();
-        await expect(page.getByTestId("topic-state-legend")).toContainText("Right");
+        await expect(page.getByTestId("topic-state-legend")).toContainText(TEXTS.legendNames.right);
         await page.getByTestId("topic-title").click();
         await page.getByTestId("chart-title").fill("Revenue by region");
         await page.getByTestId("chart-title").press("Enter");
-        await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", "Chart: Revenue by region");
+        await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", CHART_TITLE);
         await page.getByTestId("level-back").click();
         // the settings stay when the type changes; a line offers smooth lines, a pie its shares
         await page.getByTestId("chart-line").click();
@@ -56,12 +63,12 @@ test.describe("chart display", () => {
         // the × removes the title at once, as one step Undo takes back
         await page.getByTestId("topic-title").click();
         await page.locator(".pk-chart-menu .pk-clear-x").click();
-        await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", "Chart");
+        await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", TEXTS.chart);
         await expect(page.getByTestId("chart-title")).toBeFocused();
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
         await page.getByTestId("undo").click();
-        await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", "Chart: Revenue by region");
+        await expect(page.getByTestId("pivot-chart")).toHaveAttribute("aria-label", CHART_TITLE);
         // the image has what the screen shows: it is exported from the drawn chart
         await toolbar(page, "export");
         await page.getByTestId("topic-chart").click();
@@ -76,11 +83,11 @@ test.describe("sharing a view", () => {
         await page.goto("?data=sales");
         // the playground's address says what the report starts from, in words
         await expect.poll(() => new URL(page.url()).searchParams.get("start")).toBe("revenue-by-region-and-category");
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: REMOVE_COUNTRY }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         await toolbar(page, "views");
         await page.getByTestId("copy-link").click();
-        await expect(page.locator(".pk-toasts")).toContainText("Link copied");
+        await expect(page.locator(".pk-toasts")).toContainText(TEXTS.toastLinkCopied);
         const link = await page.evaluate(() => /** @type {any} */ (window).__copied);
         // data, start and rows of the playground; the page's own query (theme, language) stays out
         expect(link).toMatch(/\?data=sales&start=revenue-by-region-and-category&rows=4000#pivot-playground=1\.[A-Za-z0-9_-]+$/);
@@ -88,7 +95,7 @@ test.describe("sharing a view", () => {
         const problems = watchConsole(other);
         await other.goto(link);
         await expect.poll(() => chips(other, "rows")).toEqual(["Region"]);
-        await expect(other.locator(".pk-toasts")).toContainText("Opened the view from the link");
+        await expect(other.locator(".pk-toasts")).toContainText(TEXTS.toastLinkOpened);
         // the link's view is where the report starts; Reset still goes to the start template
         await toolbar(other, "reset");
         await expect.poll(() => chips(other, "rows")).toEqual(["Region", "Country"]);
@@ -97,7 +104,7 @@ test.describe("sharing a view", () => {
 
     test("the playground keeps the view in its address: a reload shows it again", async ({ page }) => {
         await page.goto("?data=sales");
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: REMOVE_COUNTRY }).click();
         await expect.poll(() => page.url()).toContain("#pivot-playground=1.");
         await page.reload();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
@@ -106,9 +113,9 @@ test.describe("sharing a view", () => {
     test("a hash route next to the view stays byte for byte, for the playground's writer and for Copy link", async ({ page }) => {
         await captureClipboard(page);
         await page.goto("?data=sales&theme=light#/reports/a?tab=2");
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: REMOVE_COUNTRY }).click();
         await expect.poll(() => new URL(page.url()).hash).toMatch(/^#\/reports\/a\?tab=2&pivot-playground=1\.[A-Za-z0-9_-]+$/);
-        await page.getByRole("button", { name: "Remove Region" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Region" }) }).click();
         // the entry is replaced, not added again
         await expect.poll(() => (new URL(page.url()).hash.match(/pivot-playground=/g) ?? []).length).toBe(1);
         await toolbar(page, "views");
@@ -120,7 +127,7 @@ test.describe("sharing a view", () => {
 
     test("a link opened in the same tab is a step Undo takes back; the link at load is the start", async ({ page }) => {
         await page.goto("?data=sales");
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: REMOVE_COUNTRY }).click();
         await expect.poll(() => page.url()).toContain("#pivot-playground=1.");
         const withRegionOnly = page.url();
         await toolbar(page, "reset");
@@ -136,7 +143,7 @@ test.describe("sharing a view", () => {
 
     test("a damaged link and one with fields the data lacks say so in plain words", async ({ page }) => {
         await page.goto("?data=sales#pivot-playground=1.broken");
-        await expect(page.locator(".pk-toasts")).toContainText("This link is damaged or not a link to a report.");
+        await expect(page.locator(".pk-toasts")).toContainText(TEXTS.viewFailed.badLink);
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
     });
 
@@ -145,7 +152,7 @@ test.describe("sharing a view", () => {
         await page.goto("?data=sales");
         await toolbar(page, "views");
         await page.getByTestId("copy-json").click();
-        await expect(page.locator(".pk-toasts")).toContainText("View copied as JSON");
+        await expect(page.locator(".pk-toasts")).toContainText(TEXTS.toastJsonCopied);
         // a view file: the envelope with the source and the fields the view uses, the view inside
         const copied = await page.evaluate(() => /** @type {any} */ (window).__copied);
         const json = JSON.parse(copied);
@@ -172,19 +179,19 @@ test.describe("sharing a view", () => {
         await expect(page.getByTestId("load-view-text")).toBeFocused();
         await page.getByTestId("load-view-text").fill("{ nope");
         await page.getByTestId("load-view-apply").click();
-        await expect(page.getByTestId("load-view-problem")).toHaveText("This is neither a view in JSON nor a link to a report.");
+        await expect(page.getByTestId("load-view-problem")).toHaveText(TEXTS.viewFailed.notJson);
         await page.getByTestId("load-view-text").fill(JSON.stringify({ rows: ["Product", "Planet"], values: [{ field: "Units", agg: "sum" }] }));
         await page.getByTestId("load-view-apply").click();
         // a bare view: no source to compare, but a field the data lacks: asked first
-        await expect(page.getByTestId("load-check")).toContainText("Fields this data does not have: “Planet”.");
+        await expect(page.getByTestId("load-check")).toContainText(textOf("loadCheckMissing", { fields: textOf("quote", { text: "Planet" }) }));
         await expect(page.getByTestId("load-switch")).toHaveCount(0);
         await page.getByTestId("load-anyway").click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Product"]);
         // a warning, not an error: the note goes by itself; what was left out stays above the result
-        const note = page.locator(".pk-toast").filter({ hasText: "View loaded; some parts did not fit this data" });
+        const note = page.locator(".pk-toast").filter({ hasText: TEXTS.toastViewLoadedPartly });
         await expect(note).toBeVisible();
         await expect(note).not.toHaveClass(/pk-error/);
-        await expect(page.getByTestId("view-issues")).toContainText("Planet: the data has no field of this name - it is left out of Rows");
+        await expect(page.getByTestId("view-issues")).toContainText(missingRow("Planet"));
         await expect(note).toHaveCount(0, { timeout: 10_000 });
         await expect(page.getByTestId("view-issues")).toBeVisible();
         await page.getByTestId("dismiss-issues").click();
@@ -197,7 +204,7 @@ test.describe("sharing a view", () => {
         await toolbar(page, "views");
         await page.getByTestId("load-view").click();
         await page.getByTestId("load-view-file").setInputFiles(file);
-        await expect(page.locator(".pk-toasts")).toContainText("View loaded");
+        await expect(page.locator(".pk-toasts")).toContainText(TEXTS.toastViewLoaded);
         await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
     });
 
@@ -213,7 +220,7 @@ test.describe("sharing a view", () => {
         };
         await open();
         // the source's name is the host's (sources), shown as text
-        await expect(page.getByTestId("load-check")).toContainText("It was made for “Weather of 14 cities, 2023-2025”.");
+        await expect(page.getByTestId("load-check")).toContainText(WEATHER_SOURCE);
         // Cancel: nothing changed, the form is back
         await page.getByTestId("load-cancel").click();
         await expect(page.getByTestId("load-view-text")).toBeVisible();
@@ -232,7 +239,7 @@ test.describe("sharing a view", () => {
         await page.getByTestId("load-switch").click();
         await expect.poll(() => new URL(page.url()).searchParams.get("data")).toBe("weather");
         await expect.poll(() => chips(page, "rows")).toEqual(["City"]);
-        await expect.poll(() => chips(page, "values")).toEqual(["Average of Sunshine h"]);
+        await expect.poll(() => chips(page, "values")).toEqual([fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Sunshine h" })]);
     });
 
     test("a view file of a newer format is refused with the advice to update the application", async ({ page }) => {
@@ -241,7 +248,7 @@ test.describe("sharing a view", () => {
         await page.getByTestId("load-view").click();
         await page.getByTestId("load-view-text").fill(JSON.stringify({ format: "pivotkit-view", formatVersion: 3, view: { rows: ["Region"] } }));
         await page.getByTestId("load-view-apply").click();
-        await expect(page.getByTestId("load-view-problem")).toContainText("Update the application to open it.");
+        await expect(page.getByTestId("load-view-problem")).toContainText(TEXTS.viewFailed.newer);
     });
 
     test("a host's page: the view is kept for the tab (persistView), chartOptions and loading change nothing else", async ({ page }) => {
@@ -250,10 +257,10 @@ test.describe("sharing a view", () => {
         // one status that names what it waits for; not busy, so it is announced
         await expect(page.getByTestId("skeleton")).toHaveAttribute("role", "status");
         await expect(page.getByTestId("skeleton")).not.toHaveAttribute("aria-busy", /.*/);
-        await expect(page.getByRole("status").filter({ hasText: "Loading the report…" })).toHaveCount(1);
+        await expect(page.getByRole("status").filter({ hasText: TEXTS.loadingReport })).toHaveCount(1);
         await expect(page.getByTestId("pivot-table")).toBeVisible();
         await expect(page.getByTestId("skeleton")).toHaveCount(0);
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: REMOVE_COUNTRY }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         await page.getByTestId("show-chart").click();
         // drawn: ECharts has loaded (a reload during its load is a warning in Firefox)
@@ -295,9 +302,9 @@ test.describe("help switches", () => {
         await expect(page.locator(".pk-zone-info")).toHaveCount(4);
         await expect(page.locator('.pk-field[data-field="Population"] .pk-info')).toHaveCount(1);
         const rows = page.getByTestId("zone-info-rows");
-        await expect(rows).toHaveAccessibleName("About Rows");
+        await expect(rows).toHaveAccessibleName(textOf("aboutField", { field: TEXTS.zones.rows }));
         await rows.focus();
-        await expect(page.locator(".pk-info-pop")).toContainText("Example: Region in Rows");
+        await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.zoneInfo.rows);
         await page.keyboard.press("Escape");
         await toolbar(page, "help");
         // the switches in More: the help's button, tips and explanations - one for every kind of "i"
@@ -410,7 +417,7 @@ test.describe("a link for other data and a load check by keyboard", () => {
         const link = encodeViewLink(toViewFile(view, { source: { id: "weather" } }, { link: true }));
         await page.goto(`?data=sales#pivot-playground=${link}`);
         const check = page.getByTestId("link-check");
-        await expect(check).toContainText("It was made for “Weather of 14 cities, 2023-2025”.");
+        await expect(check).toContainText(WEATHER_SOURCE);
         // the check above the result leaves the open zones no room: they fold (#93); open them to read the chips
         await openZones(page);
         // not opened yet: the start view stays
@@ -428,7 +435,7 @@ test.describe("a link for other data and a load check by keyboard", () => {
         await expect(page.getByTestId("link-check")).toBeVisible();
         await page.getByTestId("link-check").getByTestId("load-anyway").click();
         await expect.poll(() => chips(page, "rows")).toEqual([]);
-        await expect(page.getByTestId("view-issues")).toContainText("City: the data has no field of this name");
+        await expect(page.getByTestId("view-issues")).toContainText(missingRow("City"));
     });
 
     test("the load check takes the focus when it replaces the form", async ({ page, browserName }) => {
@@ -454,7 +461,7 @@ plain("a menu whose code cannot be loaded says so and loads on Try again", async
     await page.goto("?data=sales");
     await toolbar(page, "table-settings");
     const failed = page.getByTestId("menu-failed");
-    await expect(failed).toContainText("This menu could not be loaded.");
+    await expect(failed).toContainText(TEXTS.menuFailed);
     await expect(page.getByTestId("menu-retry")).toBeFocused();
     blocked = false;
     await page.getByTestId("menu-retry").click();

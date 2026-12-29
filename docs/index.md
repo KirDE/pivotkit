@@ -127,7 +127,7 @@ and platforms, and how each one was tested.
     - The report in the browser computes on the page in JavaScript. The REST service and the MCP
       server compute on your server. In the browser, pivotkit is measured up to 1,000,000 rows. At
       that size the first table takes 1 to 2.5 s, and the page waits meanwhile. For more rows,
-      aggregate on the server first. See [limits](concepts/limits.md#measured-in-the-browser).
+      aggregate on the server first. See [browser performance](concepts/performance.md).
     - It draws bars, lines, area, pie, donut, heatmap, bars and lines, and a treemap, not dozens
       of chart types. See [charts](use/charts.md). It ships English and German, and you can replace every text. See
       [localisation](reference/localisation.md).

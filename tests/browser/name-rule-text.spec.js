@@ -14,8 +14,9 @@ const countries = new Map();
 for (const r of nobel) if (r.Country) countries.set(r.Country, (countries.get(r.Country) ?? 0) + 1);
 /** The countries (with their counts as the table writes them) whose name passes `keep`, sorted. */
 const shown = (keep) => [...countries].filter(([c]) => keep(c.toLowerCase())).map(([c, k]) => [c, n(k)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+const { grandTotal, blank } = TEXTS.core;
 /** The table's rows without the grand total and the blank item, as [label, count], sorted. */
-const bodyRows = async (page) => (await tableRows(page)).filter((r) => r[0] !== "Grand Total" && r[0] !== "(blank)").map((r) => [r[0], r[1]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+const bodyRows = async (page) => (await tableRows(page)).filter((r) => r[0] !== grandTotal && r[0] !== blank).map((r) => [r[0], r[1]]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 const badge = (page) => page.locator('[data-zone="rows"] .pk-chip[data-chip="Country"] [data-testid="rule-badge"]');
 const all = shown(() => true);
 /** The values of the controls a locator finds, in order. */
@@ -124,7 +125,7 @@ test.describe("a rule on the name, typed (#159)", () => {
     test("emptied and typed again keeps Also keep items without a value; spaces only take the rule off; the row's × folds the rules", async ({ page }) => {
         const menu = await beginsWith(page);
         const text = menu.getByTestId("filter-condition-text");
-        const blankRow = async () => (await tableRows(page)).some((r) => r[0] === "(blank)");
+        const blankRow = async () => (await tableRows(page)).some((r) => r[0] === blank);
         await text.click();
         await page.keyboard.type("czech");
         await expect.poll(() => bodyRows(page)).toEqual(shown((c) => c.startsWith("czech")));
