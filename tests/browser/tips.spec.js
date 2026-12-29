@@ -1,12 +1,16 @@
 // The tips above the result: one at a time, dismissible with the keyboard, remembered per report,
 // switched off and back in Options, and the ones that act (remove a filter, group a date, save).
 // Every test here fails without its feature.
-import { chipMenu, chips, drag, expect, tableRows, test, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, tableRows, test, textOf, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+
+const addToValues = textOf("addTo", { zone: TEXTS.zones.values });
+const productTip = fill(TEXTS.tips.textValue, { field: "Product" });
 
 test("one tip at a time; x dismisses it by keyboard, the next one takes its place and the focus; a reload remembers it", async ({ page }) => {
     await page.goto("?data=sales");
     await page.getByTestId("field-menu-Product").click();
-    await page.getByRole("menuitem", { name: "Add to Values" }).click();
+    await page.getByRole("menuitem", { name: addToValues }).click();
     const tips = page.getByTestId("tips").locator(".pk-tip");
     // the most important one; the next waits
     await expect(tips).toHaveCount(1);
@@ -14,18 +18,18 @@ test("one tip at a time; x dismisses it by keyboard, the next one takes its plac
     await expect(page.getByTestId("tip-cells")).toHaveCount(0);
     // a screen reader hears them through the polite region that is always there
     await expect(page.getByTestId("tips-live")).toHaveAttribute("aria-live", "polite");
-    await expect(page.getByTestId("tips-live")).toContainText("Product is text");
-    await tips.nth(0).getByRole("button", { name: "Dismiss tip" }).focus();
+    await expect(page.getByTestId("tips-live")).toContainText(productTip);
+    await tips.nth(0).getByRole("button", { name: TEXTS.dismissTip }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("tip-textValue")).toHaveCount(0);
-    await expect(page.getByTestId("tip-cells").getByRole("button", { name: "Dismiss tip" })).toBeFocused();
+    await expect(page.getByTestId("tip-cells").getByRole("button", { name: TEXTS.dismissTip })).toBeFocused();
     // the table is not covered: the tips sit above it
     const last = await page.getByTestId("tips").boundingBox();
     const table = await page.getByTestId("pivot-table").boundingBox();
     expect(last.y + last.height).toBeLessThanOrEqual(table.y);
     await page.reload();
     await page.getByTestId("field-menu-Product").click();
-    await page.getByRole("menuitem", { name: "Add to Values" }).click();
+    await page.getByRole("menuitem", { name: addToValues }).click();
     await expect(page.getByTestId("tip-cells")).toBeVisible();
     await expect(page.getByTestId("tip-textValue")).toHaveCount(0);
 });
@@ -33,9 +37,9 @@ test("one tip at a time; x dismisses it by keyboard, the next one takes its plac
 test("a notice that the result is cut stays: no x, with tips off; next to a tip on a desktop, in its place on a phone", async ({ page }) => {
     await page.goto("?data=countries&preset=0");
     const top = page.getByTestId("tip-top");
-    await expect(top).toContainText("Country shows the top 3 only");
+    await expect(top).toContainText(fill(TEXTS.tips.top, { field: "Country", count: 3 }));
     await expect(top).toHaveAttribute("data-kind", "notice");
-    await expect(top.getByRole("button", { name: "Dismiss tip" })).toHaveCount(0);
+    await expect(top.getByRole("button", { name: TEXTS.dismissTip })).toHaveCount(0);
     await expect(page.getByTestId("tip-cells")).toBeVisible();
     await toolbar(page, "help");
     const sw = page.getByTestId("show-tips");
@@ -64,7 +68,7 @@ test("on a phone one note shows above the result: a notice takes the tip's place
 
 test("More, Help (help={false}): Show tips off hides every tip, Show dismissed tips again brings them back", async ({ page }) => {
     await page.goto("?data=sales&help=off");
-    await page.getByTestId("tip-cells").getByRole("button", { name: "Dismiss tip" }).click();
+    await page.getByTestId("tip-cells").getByRole("button", { name: TEXTS.dismissTip }).click();
     await expect(page.getByTestId("tips")).toHaveCount(0);
     await toolbar(page, "help");
     await page.getByTestId("reset-tips").click();
@@ -82,8 +86,8 @@ test("More, Help (help={false}): Show tips off hides every tip, Show dismissed t
     await expect(page.getByTestId("tip-cells")).toBeVisible();
     // the keyboard shortcuts are a level of their own, inside Help
     await page.getByTestId("shortcuts").click();
-    await expect(page.getByTestId("level-title")).toHaveText("More › Help › Keyboard shortcuts");
-    await expect(page.getByTestId("level-shortcuts").getByTestId("shortcuts")).toContainText("Undo");
+    await expect(page.getByTestId("level-title")).toHaveText([TEXTS.more, TEXTS.help, TEXTS.shortcutsTitle].join(" › "));
+    await expect(page.getByTestId("level-shortcuts").getByTestId("shortcuts")).toContainText(TEXTS.shortcuts.undo);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("shortcuts")).toBeFocused();
 });
@@ -94,7 +98,7 @@ test("a filter that leaves nothing says so and removes the filter", async ({ pag
     await page.getByTestId("select-none").click();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("tip-filterEmpty")).toContainText("Nothing matches the filter");
+    await expect(page.getByTestId("tip-filterEmpty")).toContainText(TEXTS.tips.filterEmpty);
     await page.getByTestId("tip-action-filterEmpty").click();
     await expect(page.getByTestId("tip-filterEmpty")).toHaveCount(0);
     expect((await tableRows(page)).length).toBeGreaterThan(3);
@@ -103,23 +107,24 @@ test("a filter that leaves nothing says so and removes the filter", async ({ pag
 test("a text field in Values is counted, and the tip says so", async ({ page }) => {
     await page.goto("?data=sales");
     await page.getByTestId("field-menu-Product").click();
-    await page.getByRole("menuitem", { name: "Add to Values" }).click();
-    await expect(page.getByTestId("tip-textValue")).toHaveText("Product is text, so Values counts its entries. Use a number field for sums.");
+    await page.getByRole("menuitem", { name: addToValues }).click();
+    await expect(page.getByTestId("tip-textValue")).toHaveText(productTip);
 });
 
 test("an ungrouped date with many columns: the tip groups it by month", async ({ page }) => {
     await page.goto("?data=tickets&empty");
     await page.getByTestId("field-menu-Team").click();
-    await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
     await page.getByTestId("field-menu-Created").click();
-    await page.getByRole("menuitem", { name: "Add to Columns" }).click();
-    await chipMenu(page, "Created by month", "group");
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.cols }) }).click();
+    const byMonth = textOf("derivedName", { field: "Created", unit: TEXTS.unitInName.yearMonth });
+    await chipMenu(page, byMonth, "group");
     await page.getByTestId("group-none").click();
     await expect.poll(() => chips(page, "cols")).toEqual(["Created"]);
     const tip = page.getByTestId("tip-dateUngrouped");
-    await expect(tip).toContainText("Created makes a row or column for every date");
+    await expect(tip).toContainText(fill(TEXTS.tips.dateUngrouped, { field: "Created", unit: TEXTS.units.yearMonth }));
     await page.getByTestId("tip-action-dateUngrouped").click();
-    await expect.poll(() => chips(page, "cols")).toEqual(["Created by month"]);
+    await expect.poll(() => chips(page, "cols")).toEqual([byMonth]);
 });
 
 test("after several changes the tip offers to save the view as a template", async ({ page }) => {
@@ -127,7 +132,7 @@ test("after several changes the tip offers to save the view as a template", asyn
     for (let i = 0; i < 3; i++) {
         await page.getByTestId("swap").click();
     }
-    await page.getByRole("button", { name: "Remove Category" }).click();
+    await page.getByRole("button", { name: textOf("removeField", { field: "Category" }) }).click();
     await page.keyboard.press("ControlOrMeta+z");
     await page.getByTestId("swap").click();
     await expect(page.getByTestId("tip-saveTemplate")).toBeVisible();
@@ -139,10 +144,10 @@ test("after several changes the tip offers to save the view as a template", asyn
 test("after the first drag: Undo and the menus", async ({ page }) => {
     await page.goto("?data=sales&empty");
     // the empty report's tip says what to do without dragging
-    await expect(page.getByTestId("tip-menus")).toHaveText(/No need to drag: use \+ Add, or a field's menu \(⋮\)\./);
+    await expect(page.getByTestId("tip-menus")).toHaveText(new RegExp(RegExp.escape(TEXTS.tips.menus)));
     await drag(page, page.locator('.pk-field[data-field="Region"] .pk-handle'), page.locator('[data-zone="rows"]'));
     await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
-    await expect(page.getByTestId("tip-afterDrag")).toContainText("Undo takes the last step back");
+    await expect(page.getByTestId("tip-afterDrag")).toContainText(TEXTS.tips.afterDrag);
 });
 
 test("web component: tips attribute, its own storage key per element, pivot-tip-dismiss", async ({ page }) => {
@@ -151,14 +156,14 @@ test("web component: tips attribute, its own storage key per element, pivot-tip-
     const b = page.locator("#b");
     await expect(a.getByTestId("tip-cells")).toBeVisible();
     await expect(b.getByTestId("tip-cells")).toBeVisible();
-    await a.getByTestId("tip-cells").getByRole("button", { name: "Dismiss tip" }).click();
+    await a.getByTestId("tip-cells").getByRole("button", { name: TEXTS.dismissTip }).click();
     await expect(a.getByTestId("tip-cells")).toHaveCount(0);
     await expect(b.getByTestId("tip-cells")).toBeVisible();
     expect(await page.evaluate(() => window.__tipEvents)).toEqual([{ target: "a", id: "cells", dismissed: ["cells"] }]);
     expect(await page.evaluate(() => [localStorage.getItem("pivotkit:tips:fields-a"), localStorage.getItem("pivotkit:tips:fields-b")])).toEqual(['["cells"]', null]);
     // #b allows cells and values only: a text value shows no tip there
     await b.getByTestId("field-menu-Product").click();
-    await page.getByRole("menuitem", { name: "Add to Values" }).click();
+    await page.getByRole("menuitem", { name: addToValues }).click();
     await expect(b.getByTestId("tip-textValue")).toHaveCount(0);
     await page.reload();
     await expect(page.locator("#a").getByTestId("tip-cells")).toHaveCount(0);
@@ -167,7 +172,7 @@ test("web component: tips attribute, its own storage key per element, pivot-tip-
 
 test("More, Tips and help (the report's help): Show tips off hides every tip, Show dismissed tips again brings them back (#919)", async ({ page }) => {
     await page.goto("?data=sales");
-    await page.getByTestId("tip-cells").getByRole("button", { name: "Dismiss tip" }).click();
+    await page.getByTestId("tip-cells").getByRole("button", { name: TEXTS.dismissTip }).click();
     await expect(page.getByTestId("tips")).toHaveCount(0);
     await toolbar(page, "help");
     await page.getByTestId("reset-tips").click();
