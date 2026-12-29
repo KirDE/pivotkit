@@ -4,6 +4,7 @@
  * problem with its findings.
  */
 
+import { BIDI_CONTROLS } from "pivotkit-core/internal";
 import { RENDER_FORMATS } from "pivotkit-report";
 import { renderFile } from "../present.js";
 import { callerFields } from "../log.js";
@@ -11,7 +12,8 @@ import { SAFE_HEADERS } from "./problem.js";
 import { FILE_CSP } from "../downloads/files.js";
 
 /** The direction controls a name could hide its real extension with ("gnp.exe" shown as "exe.png"). */
-const BIDI = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+// No global flag so that test() works on consecutive characters.
+const BIDI = new RegExp(BIDI_CONTROLS.source);
 
 /** A file's name without a path, a reserved or a control character, at most 80 characters. */
 const safeName = (name) =>

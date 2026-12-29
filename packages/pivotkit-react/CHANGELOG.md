@@ -13,6 +13,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
+  ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
