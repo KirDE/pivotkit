@@ -7,6 +7,7 @@ The root [AGENTS.md](../AGENTS.md) applies too.
 
 ```bash
 node scripts/test-run.js node --test "tests/*.test.js"   # the repository checks alone
+npm run coverage:report                                   # workspace coverage with LCOV and a Markdown table
 npm run test:browser                                      # build, then Playwright in three engines
 npm run test:browser -- tests/browser/<spec> --project=chromium   # build, then one spec in Chromium
 PLAYGROUND_PORT=4195 npm run test:browser                 # when port 4173 is taken
@@ -16,6 +17,10 @@ npm ci --prefix tests/react19                             # once, before the lin
 npm run types --prefix tests/react19                      # React 19's types, after npm run types
 npm run bench:browser                                     # benchmark, 100k to 1M rows; not a test
 ```
+
+`npm run coverage:report` runs `npm run coverage` with a second reporter. Each package with a coverage
+script writes `coverage/lcov.info` under its own directory. On success, the root `coverage/summary.md`
+shows each file's line and branch percentages, grouped by package. Both outputs are replaced on each run.
 
 ## Temporary directories
 
@@ -111,7 +116,7 @@ npm run bench:browser                                     # benchmark, 100k to 1
 ## Browser benchmark
 
 - `bench/browser/` drives the report by real clicks in three engines. It has no pass or fail.
-- Its numbers go into `docs/concepts/limits.md` with the machine and the date they were taken on.
+- Its numbers go into `docs/concepts/performance.md` with the machine and the date they were taken on.
 
 ## Repository checks
 
