@@ -10,7 +10,7 @@
 import { createRequire } from "node:module";
 import { OPERATIONS } from "pivotkit-report/operations";
 import { RENDER_FORMATS } from "pivotkit-report";
-import { REST_BASE } from "pivotkit-node/rest";
+import { FILE_WARNINGS, REST_BASE } from "pivotkit-node/rest";
 import { VERSION } from "../context.js";
 import { presentedInput, presentedOutput } from "../present.js";
 import { PROBLEM_CODES } from "./problem.js";
@@ -41,6 +41,26 @@ const PROBLEMS = Object.freeze({
     503: "Busy or not ready: try again as Retry-After says.",
     504: "The report took longer than the server allows."
 });
+
+/** The file route's successful answer. A download without a warning omits the header. */
+const FILE_HEADERS = {
+    "Content-Disposition": { schema: { type: "string" } },
+    [FILE_WARNINGS]: {
+        description: "Warnings about the file. For xlsx, cellsCut counts cells cut to Excel's limit, only when every field of the view is shown.",
+        content: {
+            "application/json": {
+                schema: {
+                    type: "array",
+                    items: {
+                        type: "object",
+                        required: ["code", "message"],
+                        properties: { code: { type: "string" }, message: { type: "string" }, count: { type: "integer", minimum: 1 } }
+                    }
+                }
+            }
+        }
+    }
+};
 
 /** The headers a problem's answer carries, by status. */
 const PROBLEM_HEADERS = Object.freeze({
@@ -339,7 +359,7 @@ export function openApiDocument(options = {}) {
                   }
                 : {}),
             responses: {
-                200: route.answer === "file" ? { description: `The file (${Object.keys(RENDER_FORMATS).join(", ")}), as an attachment.`, headers: { "Content-Disposition": { schema: { type: "string" } } }, content: okContent } : { description: okTextOf(route), content: okContent },
+                200: route.answer === "file" ? { description: `The file (${Object.keys(RENDER_FORMATS).join(", ")}), as an attachment.`, headers: FILE_HEADERS, content: okContent } : { description: okTextOf(route), content: okContent },
                 ...Object.fromEntries(errorsOf(route).map((s) => [s, { $ref: `#/components/responses/Problem${s}` }]))
             }
         };

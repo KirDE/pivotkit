@@ -2,18 +2,20 @@
 // report opened on its own (its policy loads and runs nothing), and the print frame the browser's
 // dialog prints, with print() stubbed (a headless browser has no dialog).
 import { readFile } from "node:fs/promises";
-import { capturePrint, expect, test, toolbar, watchConsole } from "./fixtures.js";
+import { REPORT_TEXTS } from "pivotkit-report";
+import { capturePrint, expect, test, TEXTS, textOf, toolbar, watchConsole } from "./fixtures.js";
 
+const grandTotal = new RegExp(`^${RegExp.escape(TEXTS.core.grandTotal)}$`);
 const printed = (page) => page.evaluate(() => /** @type {any} */ (window).__printed ?? null);
 
 test.describe("Export menu: HTML report, SVG and print", () => {
     test("HTML report (.html): the table as shown, the details, a policy first in <head>; it opens on its own", async ({ page, context }) => {
         await page.goto("?data=tickets");
         await toolbar(page, "export");
-        await expect(page.getByTestId("export-html")).toHaveText(/HTML report \(\.html\)/);
+        await expect(page.getByTestId("export-html")).toHaveText(new RegExp(RegExp.escape(TEXTS.exportHtml)));
         const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-html").click()]);
         expect(download.suggestedFilename()).toBe("pivotkit-tickets.html");
-        await expect(page.locator(".pk-toasts")).toContainText("Exported pivotkit-tickets.html");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastExported", { file: "pivotkit-tickets.html" }));
         const html = await readFile(await download.path(), "utf8");
         expect(html).toMatch(/^<!doctype html>\n<html lang="en-US" dir="ltr">\n<head>\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:/);
         // the table view has no chart in its report
@@ -22,11 +24,11 @@ test.describe("Export menu: HTML report, SVG and print", () => {
         const report = await context.newPage();
         const problems = watchConsole(report);
         await report.setContent(html);
-        const grand = report.locator("th", { hasText: /^Grand Total$/ }).first();
+        const grand = report.locator("th", { hasText: grandTotal }).first();
         await expect(grand).toBeVisible();
         expect(Number(await grand.evaluate((el) => getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(700);
         await expect(report.locator("tbody tr").last().locator("td").last()).toHaveText("4,000");
-        await expect(report.locator(".pk-report-details")).toContainText("Rows");
+        await expect(report.locator(".pk-report-details")).toContainText(REPORT_TEXTS.en.rows);
         expect(problems).toEqual([]);
         await report.close();
     });
@@ -86,7 +88,7 @@ test.describe("Export menu: HTML report, SVG and print", () => {
         const report = await context.newPage();
         const problems = watchConsole(report);
         await report.setContent(html);
-        const grand = report.locator("th", { hasText: /^Grand Total$/ }).first();
+        const grand = report.locator("th", { hasText: grandTotal }).first();
         await expect(grand).toBeVisible();
         expect(await grand.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("800");
         expect(await report.locator("thead th").first().evaluate((el) => getComputedStyle(el).fontWeight)).toBe("500");
@@ -98,7 +100,7 @@ test.describe("Export menu: HTML report, SVG and print", () => {
         await page.goto("?data=tickets");
         await toolbar(page, "export");
         await expect(page.getByTestId("topic-chart")).toBeDisabled();
-        await expect(page.getByTestId("topic-chart")).toContainText("Switch to Chart first.");
+        await expect(page.getByTestId("topic-chart")).toContainText(TEXTS.exportPngNeedsChart);
         await page.keyboard.press("Escape");
         await page.getByTestId("show-chart").click();
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
@@ -125,7 +127,7 @@ test.describe("Export menu: HTML report, SVG and print", () => {
         await page.getByTestId("show-chart").click();
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
         await toolbar(page, "export");
-        await expect(page.getByTestId("export-print")).toHaveText(/Print or save as PDF…/);
+        await expect(page.getByTestId("export-print")).toHaveText(new RegExp(RegExp.escape(TEXTS.exportPrint)));
         await page.getByTestId("export-print").click();
         await expect.poll(() => printed(page)).not.toBeNull();
         const p = await printed(page);
@@ -139,7 +141,7 @@ test.describe("Export menu: HTML report, SVG and print", () => {
         expect(p.body).toMatch(/<figure class="pk-report-chart"><svg /);
         expect(p.body).toContain("<table class=\"pk-table\">");
         // nothing was downloaded, nothing said: the dialog is the answer
-        await expect(page.locator(".pk-toasts")).not.toContainText("Exported");
+        await expect(page.locator(".pk-toasts")).not.toContainText(textOf("toastExported", { file: "" }).trim());
         // printing again replaces the frame: one frame, never two
         const frames = page.locator("iframe.pk-print-frame");
         await expect(frames).toHaveCount(1);

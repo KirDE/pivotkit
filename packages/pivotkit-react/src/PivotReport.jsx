@@ -39,7 +39,7 @@ import { loadECharts } from "./chart.jsx";
 import { PivotDnd } from "./dnd.jsx";
 import { AboveResult } from "./above-result.jsx";
 import { FieldSlot } from "./fields.jsx";
-import { labelsHere, langOf, onLabels, requestLabels, resolveLabels } from "./labels.js";
+import { labelsHere, langOf, onLabels, requestLabels } from "./labels.js";
 import { DEFERRED } from "./deferred.js";
 import { loadServer, serverNow } from "./server.js";
 import { MenuPanel } from "./lazy-menus.jsx";
@@ -52,7 +52,6 @@ import { Skeleton } from "./skeleton.jsx";
 import { Toasts, useToasts } from "./toasts.jsx";
 import { FormNameContext, activeIn, useFormPrefix } from "./dom.js";
 import { ReportToolbar } from "./report-toolbar.jsx";
-import { stableKey } from "./prop-key.js";
 import { useChartState } from "./use-chart-state.js";
 import { useDismissed } from "./use-dismissed.js";
 import { useDrawer } from "./use-drawer.js";
@@ -60,7 +59,7 @@ import { useDrill } from "./use-drill.js";
 import { useHelp } from "./use-help.js";
 import { useExport } from "./use-export.js";
 import { useFields } from "./use-fields.js";
-import { useHostProps } from "./use-host-props.js";
+import { useHostProps, useHostLabels } from "./use-host-props.js";
 import { useImport, useImportApi } from "./use-import.js";
 import { useMenus } from "./use-menus.js";
 import { usePivotResult } from "./use-pivot-result.js";
@@ -262,10 +261,10 @@ function useTipsTable() {
  * @param {import("./index.js").PivotReportProps & { silent?: boolean, slow?: any, failed?: import("./use-server-rows.js").LiveRows | null }} props
  *   slow: server-module.js, once loading the server's rows takes a while (its words over the skeleton)
  */
-function WaitingReport({ locale = "en-US", labels: customLabels, theme = "auto", height = 640, className, label, view, defaultView, zones, loadingIndicator, silent = false, slow = null, failed = null }) {
+function WaitingReport(props) {
+    const { locale = "en-US", theme = "auto", height = 640, className, label, view, defaultView, zones, loadingIndicator, silent = false, slow = null, failed = null } = props;
     const root = useRef(/** @type {HTMLDivElement | null} */ (null));
-    const labelsKey = stableKey(customLabels);
-    const labels = useMemo(() => resolveLabels(locale, JSON.parse(labelsKey)), [locale, labelsKey]);
+    const labels = useHostLabels(props, locale);
     const themeName = useResolvedTheme(theme, root);
     const { size, short } = useSizeClass(root);
     // the zones folded where the report will start them folded (use-zone-fold.js): the host's
@@ -427,9 +426,9 @@ function Report(props) {
                         <FieldSlot slotRef={panelRef} root={root} labels={labels} fields={fields} placing={placing} drawer={drawer} dismissed={dismissed} announce={announce} />
                         <div className="pk-main" ref={mainRef}>
                             <ReportToolbar view={view} labels={labels} locale={locale} size={size} shown={shown} empty={empty} history={history} data={data} steps={steps} loads={loads} saved={saved} share={link.context} exporting={exporting} chartState={pivot.chartShown ? chart.state : null} drawer={drawer} dismissed={dismissed} dataMenu={allowImport ? { api } : null} help={helpParts} fields={fields} />
-                            <Zones view={view} types={fields.types} labels={labels} commit={commit} encoded={encoded} locale={fields.dateLocale} onSwap={results.onSwap} id={zonesId} folded={fold.folded} onFold={() => fold.setFolded(!fold.folded)} defaultsOf={fields.defaultsOf} infoOf={fields.infoOf} titleOf={fields.titleOf} earlier={history.earlier} explain={dismissed.explainZones} showInfo={dismissed.showFieldInfo} adding={placing.adding} />
+                            <Zones id={zonesId} view={view} encoded={encoded} labels={labels} fields={fields} commit={commit} earlier={history.earlier} onSwap={results.onSwap} fold={fold} dismissed={dismissed} placing={placing} />
                             <AboveResult labels={labels} view={view} types={fields.types} context={pivot.context} narrow={drawer.narrow} enlarged={big.enlarged} hint={pivot.tableOnScreen && view.values.length ? hintId : null} link={link} notes={notes} tips={tips} onTipDismiss={dismissed.dismiss} focusReport={focusReport} />
-                            <ResultArea id={resultId} hintId={hintId} view={view} labels={labels} locale={locale} size={size} themeName={themeName} root={root} big={big} waiting={loading || link.opening || imp.pasting} loadingIndicator={props.loadingIndicator} encoded={encoded} viewKey={history.viewKey} pivot={pivot} chart={chart} chartHost={host} drill={drill} fields={fields} showInfo={dismissed.showFieldInfo} onSort={placing.sortFromHeader} steps={results} empty={startScreen} source={imp.mod ? <imp.mod.SourceLine api={api} /> : null} recover={recover} />
+                            <ResultArea view={view} panel={{ id: resultId, labels, locale, encoded, waiting: loading || link.opening || imp.pasting, loadingIndicator: props.loadingIndicator, viewKey: history.viewKey, empty: startScreen, recover }} table={{ fields, showInfo: dismissed.showFieldInfo, onSort: placing.sortFromHeader }} hintId={hintId} size={size} big={big} pivot={pivot} chart={chart} chartHost={{ themeName, root, chartOptions: host.chartOptions, colorMap: host.colorMap }} drill={drill} steps={results} source={imp.mod ? <imp.mod.SourceLine api={api} /> : null} />
                             {/* the status notes at the bottom edge of what is on screen of the report */}
                             <div className="pk-toast-dock">
                                 <Toasts toasts={toasts} said={said} dismiss={dismiss} pause={pause} closeLabel={labels.close} />
