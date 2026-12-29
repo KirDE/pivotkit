@@ -196,7 +196,7 @@ Besides the fields, a model reads:
     - a source's id, `title` and `description`, in `list_sources`
     - a field's `description`, at every level but `hide`
     - a parameter's `description`, `example`, `enum` and `pattern`
-    - a [named view](reference/sources.md#views)'s name, title and description. A view that uses a
+    - a [named view](reference/named-views.md#views)'s name, title and description. A view that uses a
       field hidden from the caller is not listed.
     - whether a source takes a link or a schedule
     - the cap of [data it may send](#model-writes)

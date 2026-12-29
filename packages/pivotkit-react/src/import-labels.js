@@ -49,6 +49,7 @@ export const en = {
     // choice's two options; docs/reference/localisation.md has their placeholders. The decimal reading
     // is spelt out: "1,234" next to “1,234” means would read as "1,234 means 1,234"
     markOf: "(decimal mark of {column})",
+    markInHeader: "Change it under the column's name.",
     markQuestion: "“{example}” means",
     markOption: { decimal: "{whole} point {fraction}", thousands: "{value} (thousands)" },
     yes: "Yes",
@@ -149,6 +150,7 @@ export const de = {
     typeOf: "Typ von {column}",
     types: { string: "Text", number: "Zahl", date: "Datum", boolean: "Ja/Nein" },
     markOf: "(Dezimalzeichen von {column})",
+    markInHeader: "Unter dem Spaltennamen ändern.",
     markQuestion: "„{example}“ bedeutet",
     markOption: { decimal: "{whole} Komma {fraction}", thousands: "{value} (Tausender)" },
     yes: "Ja",
@@ -247,14 +249,13 @@ export const textsOf = (texts, pasted) => (pasted ? { ...texts, ...texts.paste }
  */
 export function markTexts(params, texts) {
     const { decimal, example, point, comma } = params;
-    if (typeof point !== "number" || typeof comma !== "number" || !Number.isFinite(point) || !Number.isFinite(comma)) {
+    if (!Number.isFinite(point) || !Number.isFinite(comma)) {
         return null;
     }
     if (decimal !== "." && decimal !== ",") {
         return null;
     }
-    const forms = /** @type {Record<string, unknown>} */ (texts.markOption ?? {});
-    if (typeof texts.markQuestion !== "string" || typeof texts.markOf !== "string" || typeof forms.decimal !== "string" || typeof forms.thousands !== "string") {
+    if (![texts.markQuestion, texts.markOf, texts.markOption?.decimal, texts.markOption?.thousands].every((label) => typeof label === "string")) {
         return null;
     }
     // the separator in the example (it has one: only "1,234" or "1.234" with a sign read as different
@@ -298,10 +299,10 @@ export function noteText(note, texts, where) {
     if (code === "SEPARATOR") {
         const names = /** @type {Record<string, string>} */ (texts.separatorNames);
         values.name = fill(names[Object.hasOwn(names, values.separator) ? values.separator : "other"], values);
-    } else if (code === "DATE_ORDER") {
-        values.order = Object.hasOwn(texts.dateOrders, String(p.order)) ? /** @type {any} */ (texts.dateOrders)[String(p.order)] : values.order;
-    } else if (code === "VALUES_NOT_CONVERTED") {
-        values.type = Object.hasOwn(texts.types, String(p.type)) ? /** @type {any} */ (texts.types)[String(p.type)] : values.type;
+    } else if (code === "DATE_ORDER" && Object.hasOwn(texts.dateOrders, values.order)) {
+        values.order = /** @type {any} */ (texts.dateOrders)[values.order];
+    } else if (code === "VALUES_NOT_CONVERTED" && Object.hasOwn(texts.types, values.type)) {
+        values.type = /** @type {any} */ (texts.types)[values.type];
     }
     return fill(typeof form === "string" ? form : plural(form, Number(p.count) || 0, where), values);
 }

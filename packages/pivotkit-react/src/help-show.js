@@ -229,6 +229,7 @@ function share({ features }) {
  */
 const PLANS = Object.freeze({
     "add-field": addField,
+    "find-field": (state) => ({ steps: [...fieldsFirst(state), { select: testId("field-search"), say: 0, keep: true }] }),
     // A row count can be removed, but it has no field to move.
     "move-field": chipAction({ key: "topic-move" }, ALL_ZONES, "noAxis", (f) => f != null),
     "remove-field": chipAction({ key: "menu-remove" }, ALL_ZONES, "noAxis"),

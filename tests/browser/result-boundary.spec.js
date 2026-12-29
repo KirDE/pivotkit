@@ -2,6 +2,7 @@
 // and the toolbar keep working, and Undo or Start over shows the result again. The page breaks the
 // table on purpose: while window.__breakTable.broken is set, the table's ResizeObserver throws as the table
 // mounts (table.jsx observes its box in an effect, and React passes an effect's error to the boundary).
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { test as plain } from "@playwright/test";
 import { chips, expect, test, textOf } from "./fixtures.js";
 import { ROWS, VIEW } from "./chart/report.js";
@@ -107,11 +108,11 @@ test("the note's texts are German in a German report", async ({ page }) => {
     await page.goto("?data=sales&lang=de");
     await expect(page.locator(".pk-table")).toBeVisible();
     await breakTable(page, true);
-    await page.getByRole("tab", { name: "Diagramm" }).click();
-    await page.getByRole("tab", { name: "Tabelle" }).click();
+    await page.getByRole("tab", { name: de.chart }).click();
+    await page.getByRole("tab", { name: de.table }).click();
     const note = page.getByTestId("result-failed");
-    await expect(note).toContainText("Dieses Ergebnis konnte nicht angezeigt werden.");
-    await expect(note.getByRole("button")).toHaveText(["Rückgängig", "Neu beginnen"]);
+    await expect(note).toContainText(de.resultFailed);
+    await expect(note.getByRole("button")).toHaveText([de.undo, de.startOver]);
 });
 
 test("a result that fails at the first render leaves the focus on the page; without a step to undo, the note offers Start over alone", async ({ page }) => {
@@ -151,12 +152,12 @@ test("a result that fails while the focus has dropped to the page takes the focu
     await page.locator(".pk-table td").first().click();
     await breakTable(page, true);
     // the tabs clicked from script: the focus stays on the page's body, where it dropped
-    await page.evaluate(() => {
+    await page.evaluate(({ chart, table }) => {
         document.activeElement?.blur();
         const tab = (name) => [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === name);
-        tab("Chart").click();
-        requestAnimationFrame(() => tab("Table").click());
-    });
+        tab(chart).click();
+        requestAnimationFrame(() => tab(table).click());
+    }, { chart: textOf("chart"), table: textOf("table") });
     await expect(page.getByTestId("result-failed")).toBeFocused();
 });
 

@@ -13,16 +13,18 @@
 //   npm run bench:browser -- --runs 3 --sizes 100000,250000 --browsers chromium --json out.json
 //   npm run bench:browser -- --views 0,2                         only these views, by their place in VIEWS
 //
-// Timings for the documentation (docs/concepts/limits.md, "Measured in the browser"): machines differ.
+// Timings for the documentation (docs/concepts/performance.md, "Measured in the browser"): machines differ.
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { arch, cpus, loadavg, platform, release, totalmem } from "node:os";
-import { extname, join, normalize } from "node:path";
+import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import * as esbuild from "esbuild";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { options as packageOptions } from "../../packages/pivotkit-react/build.js";
+import { wrongRows } from "./check-rows.js";
+import { filePath } from "./file-path.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const out = join(here, "dist");
@@ -110,7 +112,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 /** A file server for dist/ on a free port of 127.0.0.1. */
 async function serve() {
     const server = createServer(async (req, res) => {
-        const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)).replace(/^\/+/, "") || "index.html";
+        const path = filePath(req.url ?? "/");
         if (path.startsWith("..")) {
             res.writeHead(404).end();
             return;
@@ -163,8 +165,9 @@ async function run(browser, engine, url, name, n) {
         const rendered = await heap(cdp);
         if (cdp) result.heap = { dataMB: (withData - empty) / 1e6, reportMB: (rendered - withData) / 1e6, totalMB: rendered / 1e6 };
         // the table shows every row of the data set: a check that the result is the one asked for
-        if (!result.render.error && dataset === "sales" && result.render.rowCount !== `${n.toLocaleString("en-US")} rows`) {
-            result.wrong = `row count "${result.render.rowCount}", expected ${n} rows`;
+        if (!result.render.error && dataset === "sales") {
+            const wrong = wrongRows(result.render.rowCount, n);
+            if (wrong) result.wrong = `row count ${wrong}`;
         }
         if (interact && !result.render.error) result.steps = await steps(page, n, result);
     } catch (error) {
@@ -190,9 +193,8 @@ async function steps(page, n, result) {
     const west = page.locator(".pk-value", { hasText: "West" });
     const count = Number((await west.locator(".pk-count").textContent()).replace(/,/g, ""));
     out["take a value out of a filter"] = await step(page, "changed", () => west.locator("input").uncheck());
-    if (out["take a value out of a filter"].rowCount !== `${(n - count).toLocaleString("en-US")} rows`) {
-        result.wrong = `after the filter: "${out["take a value out of a filter"].rowCount}", expected ${n - count} rows`;
-    }
+    const wrong = wrongRows(out["take a value out of a filter"].rowCount, n, n - count);
+    if (wrong) result.wrong = `after the filter: ${wrong}`;
     await page.keyboard.press("Escape");
     await page.getByTestId("field-menu-Channel").click();
     out["add a field"] = await step(page, "changed", () => page.getByRole("menuitem", { name: "Add to Rows" }).click());
