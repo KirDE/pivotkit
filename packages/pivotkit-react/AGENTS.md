@@ -36,6 +36,7 @@ One module is the only place for each of these:
 
 | Concern | Module |
 | --- | --- |
+| Sort target, current order and next order of a table header | `header-sort.js` |
 | Chart types | `chart-types.js` |
 | Tips | `tips.js` (`TIPS`) |
 | The help's questions | `help-topics.js` |
