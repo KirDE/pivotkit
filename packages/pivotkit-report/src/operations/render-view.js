@@ -1,5 +1,6 @@
 // render_view turns a checked view or layout into a file and, on request, text for a reader.
 import { viewFileFields, withoutExtension, withoutOwnExtension } from "pivotkit-core";
+import { countShownZeros } from "pivotkit-core/internal";
 import { toCsv, toJson } from "pivotkit-core/export";
 import { RENDER_FORMATS, VIEW_READ, render } from "../render.js";
 import { defineOperation } from "./definition.js";
@@ -25,14 +26,17 @@ export function inlineOf(grid, format, input, limits) {
         return {};
     }
     const text = format === "json" ? toJson(grid, { numbers, space: 0, limits }) : toCsv(grid, { numbers, flatHeader: input.flatHeader === true, limits });
-    return { inline: { text, zeros: numbers === "shown" ? shownZeros(grid, limits) : 0 } };
+    return { inline: { text, zeros: numbers === "shown" ? countShownZeros(grid) : 0 } };
 }
 
-/** The values "shown" writes as 0 though they are not 0 (a sum of 1e-9 at two decimals): json's values shown against full. */
-function shownZeros(grid, limits) {
-    const values = (numbers) => JSON.parse(toJson(grid, { numbers, space: 0, limits })).rows.flatMap((/** @type {{ values: unknown[] }} */ row) => row.values);
-    const full = values("full");
-    return values("shown").filter((v, i) => v === 0 && typeof full[i] === "number" && full[i] !== 0).length;
+/** The CLI needs the file's count alone. An inline answer can ask for different precision. */
+function textDetails(grid, format, numbers, input, env) {
+    const details = input.inline ? inlineOf(grid, format, input, env.limits) : {};
+    if (!env.countShownZeros || numbers !== "shown" || (format !== "csv" && format !== "json")) {
+        return details;
+    }
+    const shownZeros = details.inline && input.inline.numbers !== "full" ? details.inline.zeros : countShownZeros(grid);
+    return { ...details, shownZeros };
 }
 
 /**
@@ -149,7 +153,8 @@ export const RENDER_VIEW = defineOperation({
         const given = viewOrLayout(input, source, env);
         const read = readView(given.view);
         const template = env.template ? await env.template(input.source) : undefined;
-        const result = await render(given.view, source.data, renderOptions(input, env, source, { format, template, read }));
+        const options = renderOptions(input, env, source, { format, template, read });
+        const result = await render(given.view, source.data, options);
         const findings = [...(source.notes ?? []), ...given.notes, ...viewFindings(result.issues, read.failed ? null : read.view, source.data, env)];
         const kind = RENDER_FORMATS[format];
         // the file's name: the one asked for, else the title, the view's name, the data's name
@@ -157,7 +162,7 @@ export const RENDER_VIEW = defineOperation({
         return {
             result: { ok: result.ok && !given.notes.some((f) => f.severity === "error"), findings, uses: result.view ? viewFileFields(result.view) : [], ...(given.fromLayout && result.view ? { view: result.view } : {}), format, mediaType: kind.mediaType, summary: result.summary },
             ...(result.body ? { file: { bytes: result.body, mediaType: kind.mediaType, extension: kind.extension, name: withoutOwnExtension(name, kind.extension) } } : {}),
-            ...(result.body && result.grid && input.inline ? inlineOf(result.grid, format, input, env.limits) : {})
+            ...(result.body && result.grid ? textDetails(result.grid, result.format, options.numbers, input, env) : {})
         };
     }
 });

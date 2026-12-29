@@ -231,6 +231,13 @@ test("values: control and direction characters out, line breaks and tabs as spac
     assert.ok(t.notes.some((n) => n.code === "CHARACTERS_REMOVED" && n.params.count === 1));
 });
 
+test("imported values keep whole characters at the text limit (#904)", async () => {
+    const table = await readFile(text("v.csv", "Name\nabc😀!\nab😀!\nab😀\n"), { limits: { textLength: 4 } });
+    assert.deepEqual(col(table, "Name"), ["abc", "ab😀", "ab😀"]);
+    assert.deepEqual(table.notes.find((n) => n.code === "TEXT_CUT").params, { count: 2, max: 4 });
+    assert.ok(!table.notes.some((n) => n.code === "CHARACTERS_REMOVED"));
+});
+
 test("rows with more values than names get columns named Column N", async () => {
     const t = await readFile(text("x.csv", "A;B\n1;2\n3;4;5\n"));
     assert.deepEqual(t.columns, ["A", "B", "Column 3"]);
@@ -364,6 +371,27 @@ test("retype: a column made a number reads in its values' notation, and notes of
     const both = retype(await readFile(text("c.csv", 'Kg\n"1,234"\n"2,500"\nx\n'), { types: { Kg: "string" } }), { Kg: "number" });
     assert.deepEqual(col(both, "Kg"), [1234, 2500, null]);
     assert.deepEqual(codes(both).filter((c) => c === "DECIMAL_MARK" || c === "VALUES_NOT_CONVERTED"), ["DECIMAL_MARK", "VALUES_NOT_CONVERTED"]);
+});
+
+test("readFile picks decimal marks by final column name or position, with the same values and notes as retype", async () => {
+    const file = text("a.csv", 'Sales,,Kg,Code\n"1,234",,"1,5",X\n"-5,678",,"2,5",Y\n');
+    const original = await readFile(file);
+    const decimal = { sales: ",", KG: ".", Code: "," };
+    const byName = await readFile(file, { decimal });
+    assert.deepEqual(byName.columns, ["Sales", "Kg", "Code"]);
+    assert.deepEqual(byName.data, [[1.234, -5.678], [null, null], ["X", "Y"]]);
+    assert.deepEqual(byName, retype(original, {}, { decimal }));
+    assert.deepEqual(await readFile(file, { decimal: [",", "."] }), byName);
+    assert.deepEqual(await readFile(file, { decimal: { Sales: ";" } }), original);
+});
+
+test("readFile uses a mark only for a number column, including one picked with types", async () => {
+    const file = text("a.json", '[{"Code":"1,234","Sales":"1,234"},{"Code":"5,678","Sales":2.5}]');
+    const decimal = [",", ","];
+    const types = { Sales: "number" };
+    const table = await readFile(file, { types, decimal });
+    assert.deepEqual(table.data, [["1,234", "5,678"], [1.234, 2.5]]);
+    assert.deepEqual(table, retype(await readFile(file), types, { decimal }));
 });
 
 test("retype with decimal: a caller picks a number column's mark; the note stays, with the mark picked and the example's two numbers", async () => {
@@ -775,6 +803,12 @@ test("a JSON key in a note is cleaned and cut", async () => {
     assert.equal(p.length, 256);
 });
 
+test("a JSON key in a note keeps whole characters at the cut (#904)", async () => {
+    const prefix = "x".repeat(255);
+    const t = await readFile(text("k.json", JSON.stringify({ [prefix + "😀!"]: [{ a: 1 }] })));
+    assert.equal(t.notes.find((n) => n.code === "JSON_PROPERTY").params.property, prefix);
+});
+
 test("file names capped at 256 units keep complete Unicode characters", () => {
     for (const prefix of [254, 255, 256]) {
         const name = "a".repeat(prefix) + "😀.csv";
@@ -885,6 +919,13 @@ test("a text of millions of characters is cut before it is cleaned", () => {
     assert.ok(longest <= 1024 * 1024, `${longest} characters`);
     assert.equal(data[0][0], "a ".repeat(LIMITS.textLength).slice(0, LIMITS.textLength));
     assert.equal(notes.find((n) => n.code === "TEXT_CUT")?.params.count, 2);
+});
+
+test("cutting a very long value before cleaning does not count half a character as removed (#1721)", () => {
+    const table = createTable({ file: "a.x", limits: LIMITS });
+    table.header(["a"]);
+    table.row(["a".repeat(1024 * 1024 - 1) + "😀!"]);
+    assert.deepEqual(table.finish().notes.map((n) => n.code), ["TEXT_CUT"]);
 });
 
 test("fileError: the message and the texts of details are cleaned and cut, and the advice stays", () => {

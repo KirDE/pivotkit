@@ -184,6 +184,11 @@ view of that file, on its sheet.
 The reader infers a column's type from all its values, unless the caller names it. The caller names
 it with `types`, by position or by column name.
 
+To read `1,234` in Sales as 1.234 from the start, use `readFile(file, { decimal: { Sales: "," } })`.
+For the second column, use `decimal: [null, ","]`. Names ignore case and positions follow the
+columns left after empty columns without a name are dropped. As in [retype](#retype), the mark
+applies to text in a number column. Use `types` as well to read a text column as numbers.
+
 | Values | Type | Notes |
 | --- | --- | --- |
 | `true`, `false` (also `WAHR`, `FALSCH`), in any case | boolean | |
@@ -382,7 +387,7 @@ runs the readers in its own worker needs `worker-src 'self'`, or the worker's or
 
 | Name | What |
 | --- | --- |
-| `readFile(file, options)` | Reads a `File` or `Blob` with the reader that accepts it. Options: `plugins` (the host's reader plugins), `reader` (one plugin, skipping the choice), `sheet` (a workbook's sheet, by name or 0-based index), `types`, `locale`, `limits`, `signal`, `onProgress`, `name` (the file name for messages, for a `Blob`).<br><small>Returns `Promise<ImportTable>`</small> |
+| `readFile(file, options)` | Reads a `File` or `Blob` with the reader that accepts it. Options: `plugins` (the host's reader plugins), `reader` (one plugin, skipping the choice), `sheet` (a workbook's sheet, by name or 0-based index), `types`, `decimal`, `locale`, `limits`, `signal`, `onProgress`, `name` (the file name for messages, for a `Blob`).<br><small>Returns `Promise<ImportTable>`</small> |
 | `retype(table, types, options)` | The table with other column types, from `table.raw`. Options: `decimal` (the decimal mark of number columns, by name or position).<br><small>Returns `ImportTable`</small> |
 | `readerFor(file, plugins)` | The plugin that accepts a `{ name, type }`, or `undefined`. |
 | `loadReader(plugin)` | The plugin's reader module, loaded once and checked (`read`, optional `sheets`). |

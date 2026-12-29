@@ -44,9 +44,9 @@ The module that `load()` returns offers:
 | `read(file, options)` | Reads the file into a table. `file` is a `File`, a `Blob`, an `ArrayBuffer` or a `Uint8Array`. Required. Build the table with `createTable` (below). A table built by hand needs `columns`, `types`, `data` (one array per column, all of one length) and `notes` (each with a `code`). `readFile` fills in `raw`, `detected`, `rowCount` and `hints` ([The table](import.md#the-table)) and checks the limits. It refuses a wrong table with `INVALID_ARGUMENT` and names the plugin and the field. Only `readFile` completes the table: `loadReader(plugin).read()` returns the table as the plugin built it.<br><small>Returns `Promise<PluginTable>`</small> |
 | `sheets(file, options)` | For formats with several tables, such as a workbook's sheets: `[{ name, index, visible }]`. Optional.<br><small>Returns `Promise<SheetInfo[]>`</small> |
 
-`options` are `ReadOptions`: `name`, `sheet`, `types`, `locale`, `limits`, `signal` and `onProgress`,
-as in [Loading files](import.md#functions). A reader passes `types` to `finish()` and honours the
-others as the rules below say.
+`options` are `ReadOptions`: `name`, `sheet`, `types`, `decimal`, `locale`, `limits`, `signal`
+and `onProgress`, as in [Loading files](import.md#functions). A reader passes `decimal` to
+`createTable()` for the [marks per column](import.md#types) and `types` to `finish()`.
 
 ## The helpers
 
@@ -57,7 +57,7 @@ others as the rules below say.
 | `readOptions(options)` | The options with `limits` resolved (the host's merged over `LIMITS`). |
 | `fileName(file, options)` | The file's name for messages, cleaned. |
 | `bytesOf(file, limits, name)` | The file's bytes, after its size was checked against `limits.fileBytes`. |
-| `createTable({ file, limits, locale, hints })` | The table builder. `header(names)` when the format names its columns apart from the rows (JSON). Without it, the builder finds the header in the first rows. `row(cells)` per row, values of any JSON type or `Date`. `note(code, params)` for what the reader did (`ENCODING`, `SHEET`, ...). `finish(types)` gives the typed `ImportTable`. `hints.decimal` (`"."` or `","`) and `hints.dateOrder` say how to read numbers and dates in text. `hints.textNumbers: false` keeps text as text, for formats that type their values, as JSON does. `hints.serialDates` lets a number column become dates as Excel serial days. `text(value)` is for a format whose cells name texts, as a workbook's shared strings: call it once per text and put what it returns in the row of each cell. The text is then cleaned once, and its `text` says what is left of it. |
+| `createTable({ file, limits, locale, hints, decimal })` | The table builder. `header(names)` when the format names its columns apart from the rows (JSON). Without it, the builder finds the header in the first rows. `row(cells)` per row, values of any JSON type or `Date`. `note(code, params)` for what the reader did (`ENCODING`, `SHEET`, ...). `finish(types)` gives the typed `ImportTable`. `hints.decimal` (`"."` or `","`) and `hints.dateOrder` say how to read numbers and dates in text. `hints.textNumbers: false` keeps text as text, for formats that type their values, as JSON does. `hints.serialDates` lets a number column become dates as Excel serial days. `text(value)` is for a format whose cells name texts, as a workbook's shared strings: call it once per text and put what it returns in the row of each cell. The text is then cleaned once, and its `text` says what is left of it. |
 | `fileError(reason, file, message, params)` | A `PivotkitError` `INVALID_FILE` that names the file. |
 | `checkFileLimit(limit, value, max, file, what)`, `limitError(...)` | A `LIMIT_EXCEEDED` that names the file and the limit. |
 | `dateToIso(date)` | A `Date` whose UTC fields are the wall clock as ISO text, to the second when it is within 2 ms of one. |
@@ -109,7 +109,7 @@ export async function read(file, options) {
     const o = readOptions(options);
     const name = fileName(file, o);
     const bytes = await bytesOf(file, o.limits, name);
-    const table = createTable({ file: name, limits: o.limits, locale: o.locale });
+    const table = createTable({ file: name, limits: o.limits, locale: o.locale, decimal: o.decimal });
     for (const cells of parseYourFormat(bytes, name)) {   // throw fileError(...) for a broken file
         table.row(cells);
         // between steps: o.signal?.throwIfAborted(); o.onProgress?.({ phase: "parse", done, total });

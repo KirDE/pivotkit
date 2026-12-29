@@ -292,6 +292,7 @@ async function sourcesRemote(positionals, values, ctx, client) {
                 const needs = Array.isArray(s.params) ? s.params.filter((p) => p?.required === true && typeof p.name === "string").map((p) => client.clean(p.name)) : [];
                 const line = `${client.clean(s.id).padEnd(width)}  ${client.clean(s.title ?? "")}${s.description ? ` - ${client.clean(s.description)}` : ""}${needs.length ? ` (needs: ${needs.join(", ")})` : ""}`;
                 ctx.io.stdout.write(`${line.trimEnd()}\n`);
+                writeSourceDetails(s, client, ctx.io.stdout);
             }
         }
         const note = list.length ? null : "this token reaches no source of the server (the operator gives each token its sources)";
@@ -310,6 +311,22 @@ async function sourcesRemote(positionals, values, ctx, client) {
         }
     }
     return { findings: client.cleanFindings(data.notes), extra: { kind: "source", source: id, description } };
+}
+
+/** The views and link parameters GET /sources lists, under their source. */
+function writeSourceDetails(source, client, stdout) {
+    if (Array.isArray(source.views)) {
+        for (const view of source.views) {
+            const name = typeof view?.name === "string" ? client.clean(view.name) : "";
+            if (!name) continue;
+            const title = typeof view.title === "string" ? client.clean(view.title) : "";
+            stdout.write(`  view: ${name}${title && title !== name ? ` - ${title}` : ""}\n`);
+        }
+    }
+    if (Array.isArray(source.linkParams)) {
+        const names = source.linkParams.filter((name) => typeof name === "string").map((name) => client.clean(name)).filter(Boolean);
+        if (names.length) stdout.write(`  link params: ${names.join(", ")}\n`);
+    }
 }
 
 /** A JSON route's object; the view's errors of a 422 there are no answer the route gives. */
