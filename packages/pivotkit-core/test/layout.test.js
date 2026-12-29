@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computePivot, encode, findNode, toGrid, toSeries } from "../src/index.js";
-import { axisLines } from "../src/layout.js";
 import { SALES, bodyRow, texts } from "./fixtures.js";
 
 const data = encode(SALES);
@@ -80,18 +79,24 @@ test("a nested collapse hides only the children of the full path", () => {
         { A: "North", B: "Tea", C: "Black" }, { A: "North", B: "Tea", C: "Green" },
         { A: "North", B: "Water", C: "Still" }, { A: "South", B: "Tea", C: "Green" }
     ]);
-    const { rowRoot } = computePivot(rows, { rows: ["A", "B", "C"], values: [{ agg: "count" }] });
-    const lines = axisLines(rowRoot, 3, [["North", "Tea"]], false, false);
-    assert.deepEqual(lines.map(({ kind, node }) => [kind, node.path]), [
-        ["collapsed", ["North", "Tea"]], ["leaf", ["North", "Water", "Still"]], ["leaf", ["South", "Tea", "Green"]]
+    const view = {
+        rows: ["A", "B", "C"], values: [{ agg: "count" }], collapsed: { rows: [["North", "Tea"]] },
+        totals: { grandTotalRow: false, rowSubtotals: false }
+    };
+    assert.deepEqual(toGrid(computePivot(rows, view)).bodyRows, [
+        { rowPath: ["North", "Tea"], total: 0, collapsed: true },
+        { rowPath: ["North", "Water", "Still"], total: 0, collapsed: false },
+        { rowPath: ["South", "Tea", "Green"], total: 0, collapsed: false }
     ]);
 });
 
 test("an axis without fields is a leaf, one with all rows filtered out still has its total", () => {
-    const root = computePivot(data, { values: base.values }).rowRoot;
-    assert.deepEqual(axisLines(root, 0, [], false, false), [{ kind: "leaf", node: root }]);
-    const empty = computePivot(data, { ...base, filters: [{ field: "Region", type: "include", items: ["absent"] }] }).rowRoot;
-    assert.deepEqual(axisLines(empty, 2, [], false, false), [{ kind: "grand", node: empty }]);
+    const totals = { grandTotalRow: false, rowSubtotals: false };
+    const values = toGrid(computePivot(data, { values: base.values, totals }));
+    assert.deepEqual(values.bodyRows, [{ rowPath: [], total: 0, collapsed: false }]);
+    const filters = [{ field: "Region", type: "include", items: ["absent"] }];
+    const empty = toGrid(computePivot(data, { ...base, totals, filters }));
+    assert.deepEqual(empty.bodyRows, [{ rowPath: [], total: 2, collapsed: false }]);
 });
 
 test("a collapsed group shows its total in one row", () => {
