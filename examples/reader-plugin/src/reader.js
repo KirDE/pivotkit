@@ -52,7 +52,7 @@ export async function read(file, options) {
     }
     // 4. the table: createTable counts limits.rows, limits.columns and limits.importCells as it grows
     //    and cleans each value; JSON says what is a number, so text is not read as one
-    const table = createTable({ file: name, limits: o.limits, locale: o.locale, hints: { textNumbers: false } });
+    const table = createTable({ file: name, limits: o.limits, locale: o.locale, decimal: o.decimal, hints: { textNumbers: false } });
     table.header([...names.keys()]);
     for (const obj of objects) {
         const cells = new Array(names.size).fill(null);

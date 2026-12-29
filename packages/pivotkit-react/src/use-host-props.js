@@ -2,7 +2,7 @@
  * The host's props as the report reads them. A host may render the report on every change of its
  * state and build its objects anew each time, so `labels`, `limits`, `importLimits`, `fieldDefaults`,
  * `chartOptions` and `colorMap` are compared by value: what depends on them runs again only when they
- * change. usePropWarnings says once in the console what a prop holds that the report does not know.
+ * change. The hooks below say once in the console what a prop holds that the report does not know.
  */
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
@@ -21,6 +21,38 @@ function optionsKey(options) {
     } catch {
         return options;
     }
+}
+
+/**
+ * Use no override when a host's prop cannot be written as JSON. Say so after mount, with the
+ * prop's name alone. The empty key marks failure and is distinct from the JSON for null.
+ * @param {import("./index.js").PivotReportProps} props
+ * @param {"labels" | "fieldDefaults" | "limits" | "importLimits"} name
+ */
+function useJSONProp(props, name) {
+    const key = stableKey(props[name], "");
+    useEffect(() => {
+        if (!key) {
+            warnOnce(`pivotkit: ${name} is not JSON`);
+        }
+    }, [key, name]);
+    return useMemo(() => JSON.parse(key || "null"), [key]);
+}
+
+/**
+ * The same host labels in the report and its frame before the data arrives.
+ * @param {import("./index.js").PivotReportProps} props
+ * @param {string} locale
+ */
+export function useHostLabels(props, locale) {
+    const customLabels = useJSONProp(props, "labels");
+    // a host's labels for texts the report no longer shows: ignored, said once with what replaces them
+    useEffect(() => {
+        for (const [key, now] of removedLabels(customLabels)) {
+            warnOnce(`pivotkit: labels.${key} is no longer shown and is ignored; set labels.${now} instead`);
+        }
+    }, [customLabels]);
+    return useMemo(() => resolveLabels(locale, customLabels), [locale, customLabels]);
 }
 
 /** A string prop that says something, else undefined. */
@@ -42,27 +74,25 @@ function ordersOf(ordersKey) {
  * @param {import("./index.js").PivotReportProps} props
  */
 export function useHostProps(props) {
-    const { locale = "en-US", labels: customLabels, fieldDefaults, limits: limitsProp, importLimits: importLimitsProp, chartOptions, colorMap, source } = props;
+    const { locale = "en-US", fieldDefaults, chartOptions, colorMap, source } = props;
     // past its box only without a height of the host's (or when the host asks for it): a card with a
     // height keeps the report inside, its result scrolls
     const grow = props.grow === "on" || (props.grow !== "off" && props.height === undefined);
-    const labelsKey = stableKey(customLabels);
-    usePropWarnings({ fieldList: props.fieldList, labelsKey, zones: props.zones });
-    const defaultsKey = stableKey(fieldDefaults);
+    usePropWarnings(props);
+    const fieldDetails = useJSONProp(props, "fieldDefaults");
     // what the host says about its fields: display names, descriptions, links; nothing changes without it
-    const info = useMemo(() => fieldInfoOf(JSON.parse(defaultsKey)), [defaultsKey]);
+    const info = useMemo(() => fieldInfoOf(fieldDetails), [fieldDetails]);
     // English while the language's texts are not here; texts that arrive after English stood in for
     // them (deferred-late.js) take their place
     const textsHere = useSyncExternalStore(onLabels, () => hasLabels(locale), () => hasLabels(locale));
-    const baseLabels = useMemo(() => resolveLabels(textsHere ? locale : "en", JSON.parse(labelsKey)), [textsHere, locale, labelsKey]);
+    const baseLabels = useHostLabels(props, textsHere ? locale : "en");
     const typesKey = JSON.stringify(typesOf(fieldDefaults));
-    const limitsKey = JSON.stringify(limitsProp ?? null);
-    const hostLimits = useMemo(() => JSON.parse(limitsKey) ?? undefined, [limitsKey]);
+    const hostLimits = useJSONProp(props, "limits") ?? undefined;
     // a loaded file's limits: the host's `importLimits` over its `limits`, key by key, so a host that
     // keeps uploads small does not cap its own data; without importLimits the very object of hostLimits,
     // so showing a file or the host's data again does not re-run what depends on the limits
-    const importLimitsKey = JSON.stringify(importLimitsProp ?? null);
-    const fileLimits = useMemo(() => /** @type {object | undefined} */ (importLimitsOf(hostLimits, JSON.parse(importLimitsKey))), [hostLimits, importLimitsKey]);
+    const importLimits = useJSONProp(props, "importLimits");
+    const fileLimits = useMemo(() => /** @type {object | undefined} */ (importLimitsOf(hostLimits, importLimits)), [hostLimits, importLimits]);
     // the host's custom orders (fieldDefaults.order), compared by value: every view shown sorts by them
     const ordersKey = stableKey(
         fieldDefaults && typeof fieldDefaults === "object"
@@ -93,21 +123,15 @@ export function useHostProps(props) {
 }
 
 /**
- * Says once in the console what of `fieldList`, `labels` and `zones` the report ignores.
- * @param {{ fieldList: unknown, labelsKey: string, zones: unknown }} props  labelsKey: the host's labels as JSON
+ * Says once in the console what of `fieldList` and `zones` the report ignores.
+ * @param {import("./index.js").PivotReportProps} props
  */
-function usePropWarnings({ fieldList, labelsKey, zones }) {
+function usePropWarnings({ fieldList, zones }) {
     useEffect(() => {
         if (fieldList !== undefined && fieldList !== "open" && fieldList !== "collapsed") {
             warnOnce(`pivotkit: fieldList ${JSON.stringify(String(fieldList)).slice(0, 40)} is neither "open" nor "collapsed"; the user's choice decides`);
         }
     }, [fieldList]);
-    // a host's labels for texts the report no longer shows: ignored, said once with what replaces them
-    useEffect(() => {
-        for (const [key, now] of removedLabels(JSON.parse(labelsKey))) {
-            warnOnce(`pivotkit: labels.${key} is no longer shown and is ignored; set labels.${now} instead`);
-        }
-    }, [labelsKey]);
     useEffect(() => {
         if (zones !== undefined && zonesStart(zones) === null) {
             warnOnce(`pivotkit: zones ${JSON.stringify(String(zones)).slice(0, 40)} is neither "open" nor "folded"; the report's height decides`);

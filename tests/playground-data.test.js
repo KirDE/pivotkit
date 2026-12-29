@@ -3,14 +3,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { encode, normalize } from "pivotkit-core";
 import { FACTS } from "../examples/playground/data/labels.js";
 import { unpack } from "../examples/playground/data/sources.js";
-import { REAL } from "../examples/playground/src/data.js";
+import { DATASETS, REAL } from "../examples/playground/src/data.js";
 import { snapshotFacts } from "../scripts/docs-data.js";
+
+function snapshotRows(name) {
+    return unpack(JSON.parse(readFileSync(new URL(`../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
+}
+
+test("each playground preset fits the fields of its data set", () => {
+    for (const [name, set] of Object.entries(DATASETS)) {
+        const data = encode(set.make ? set.make(2000) : snapshotRows(name));
+        for (const preset of set.presets) {
+            assert.deepEqual(normalize(preset.view, data).issues, [], `${name}: ${preset.name}`);
+        }
+    }
+});
 
 test("the data set labels name the years, cities and products in the snapshots", () => {
     const data = {};
-    for (const name of Object.keys(REAL)) data[name] = unpack(JSON.parse(readFileSync(new URL(`../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
+    for (const name of Object.keys(REAL)) data[name] = snapshotRows(name);
     const facts = snapshotFacts(data);
     assert.deepEqual(FACTS, facts, "run node scripts/docs-data.js --labels-only");
     assert.deepEqual(Object.fromEntries(Object.entries(REAL).map(([name, set]) => [name, set.label])), {
