@@ -590,6 +590,29 @@ export function itemTotals(encoded, view, field, by, filters, limits) {
 }
 
 /**
+ * What each rule on the items keeps by itself and the list for the quick choice alone.
+ * The list already has the answer for a single rule. Picks and totals leave its kept flags
+ * alone, but a quick choice and a loaded blank filter also affect them (core's keptByRules).
+ * @param {any} view
+ * @param {string} field
+ * @param {any[]} rules
+ * @param {any[]} quick
+ * @param {import("pivotkit-core").FieldItem[]} items
+ * @param {(filters: any[]) => import("pivotkit-core").FieldItem[]} list
+ * @returns {{ counts: Map<any, number>, itemRules: number, choice: import("pivotkit-core").FieldItem[] }}
+ */
+export function ruleItems(view, field, rules, quick, items, list) {
+    const counts = new Map();
+    const ruleCount = rules.length + filtersOf(view, field, ["blank"]).length;
+    const alone = ruleCount === 1 && !quick.length;
+    for (const rule of rules) {
+        counts.set(rule, (alone ? items : list([rule])).filter((i) => i.kept).length);
+    }
+    const choice = quick.length ? (ruleCount ? list(quick) : items) : [];
+    return { counts, choice, itemRules: ruleCount };
+}
+
+/**
  * The totals the Filter level shows, and the totals and count for each rule on its own.
  * @param {import("pivotkit-core").Encoded} encoded
  * @param {any} view  normalised
