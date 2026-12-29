@@ -103,6 +103,24 @@ export function wheelScrollsInside(path, popover, dx, dy) {
 }
 
 /**
+ * Focus the first option or control on opening and when a panel arrives later. Keep the focus
+ * if the user already reached a control here or in a popover opened from this one.
+ * @param {Element | null} el
+ */
+export function focusPopover(el) {
+    if (!el?.isConnected) return;
+    const now = activeIn(el);
+    if (now && now !== el && (el.contains(now) || now.closest(".pk-popover")?.getAttribute("data-pk-parent") === el.id)) return;
+    const shown = (/** @type {Element} */ o) => o.getClientRects().length > 0;
+    const first =
+        el.querySelector("[data-autofocus]") ??
+        [...el.querySelectorAll(OPTION)].find(shown) ??
+        [...el.querySelectorAll(FOCUSABLE)].find((o) => shown(o) && !o.classList.contains("pk-info")) ??
+        (el.querySelector(OPTION) ? el : null);
+    /** @type {HTMLElement | null} */ (first)?.focus({ preventScroll: true });
+}
+
+/**
  * @param {{ open: boolean, anchor: React.RefObject<HTMLElement>, onClose: () => void, label?: string,
  *   role?: "menu" | "dialog" | "tooltip", align?: "start" | "end", className?: string, id?: string,
  *   passive?: boolean, fill?: boolean, onPointerEnter?: (e: React.PointerEvent) => void, onPointerLeave?: (e: React.PointerEvent) => void,
@@ -125,13 +143,8 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
     const sheet = size === "narrow" && !passive;
     const scrim = useRef(/** @type {HTMLDivElement | null} */ (null));
     const scrimPressed = useRef(false);
-    // whether this popover goes into the top layer: read when it mounts, the same in every render of
-    // it. A description shown on hover (passive) stays in the report's layer: in CI's WebKit (Linux)
-    // the pointer moving from its "i" onto it in the top layer closed it, so its link could not be
-    // reached; a click shows it as a dialog, which goes into the top layer. A description of an "i"
-    // inside a menu that is in the top layer goes there too, shown after the menu, so it is drawn
-    // above it, not behind it (#213)
-    const [top] = useState(() => hasTopLayer() && (!passive || Boolean(anchor.current?.closest?.(".pk-popover")?.hasAttribute("popover"))));
+    // Read once on mount. A description also needs to clear the host's fixed bars (#223).
+    const [top] = useState(hasTopLayer);
     // the attribute as a spread: React 18's types do not know it yet (React passes it on as it is)
     const inTopLayer = /** @type {any} */ (top ? { popover: "manual" } : {});
     // into the top layer before it is placed: there it is fixed to the window, whatever its ancestors
@@ -225,20 +238,8 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
             return undefined;
         }
         const el = ref.current;
-        // After placement, which can be a late frame on a busy page. Resolve the target then:
-        // a control the person already reached inside keeps its focus (#139).
-        const t = requestAnimationFrame(() => {
-            if (!el?.isConnected) return;
-            const now = activeIn(el);
-            if (now && now !== el && (el.contains(now) || now.closest(".pk-popover")?.getAttribute("data-pk-parent") === elId)) return;
-            const shown = (/** @type {Element} */ o) => o.getClientRects().length > 0;
-            const first =
-                el.querySelector("[data-autofocus]") ??
-                [...el.querySelectorAll(OPTION)].find(shown) ??
-                [...el.querySelectorAll(FOCUSABLE)].find((o) => shown(o) && !o.classList.contains("pk-info")) ??
-                (el.querySelector("[data-pk-option]") ? el : null);
-            /** @type {HTMLElement | null} */ (first)?.focus({ preventScroll: true });
-        });
+        // After placement, which can be a late frame on a busy page (#139).
+        const t = requestAnimationFrame(() => focusPopover(el));
         // a press inside a popover opened from this one (a rule's item picker) is inside
         const onDown = (e) => {
             pressedAt.current = eventWithin(e, [anchor.current]) ? performance.now() : 0;
