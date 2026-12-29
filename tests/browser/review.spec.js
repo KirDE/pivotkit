@@ -5,11 +5,16 @@
 // long press. Every test here fails without its change.
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { TEXTS, animationsSettled, chipMenu, chips, expect, expectChartType, openSaveAs, openZones, test, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { TEXTS, animationsSettled, chipMenu, chips, expect, expectChartType, openSaveAs, openZones, test, textOf, toolbar } from "./fixtures.js";
 
 /** The playground's address of a view (its link parameter). */
 const withView = (query, view) => `?${query}#pivot-playground=${encodeViewLink(toViewFile(view, {}, { link: true }))}`;
 const BY_MONTH = { name: "Month by month", field: "Month", by: "yearMonth" };
+const revenue = (agg) => fill(TEXTS.core.valueName, { agg, field: "Revenue" });
+const lines = textOf("chartSummary", { type: TEXTS.chartTypes.line, values: revenue(TEXTS.core.aggregators.sum), categories: BY_MONTH.name });
+const chartSummary = (type) => new RegExp(`^${textOf("chartSummary", { type }).split(/\{(?:values|categories)\}/).map(RegExp.escape).join(".+")}`);
 
 test.describe("the chart type the data suggests", () => {
     test("no type chosen: dates on Columns draw lines with the months along the axis; the table keeps its layout", async ({ page }) => {
@@ -17,8 +22,8 @@ test.describe("the chart type the data suggests", () => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(withView("data=sales&import=off", { rows: ["Region"], cols: ["Month by month"], derived: [BY_MONTH], values: [{ field: "Revenue", agg: "sum" }], display: "chart" }));
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
-        await expect(page.getByTestId("chart-summary")).toContainText(/^Lines: Sum of Revenue by Month by month\./);
-        await expectChartType(page, "Automatic", "auto");
+        await expect(page.getByTestId("chart-summary")).toContainText(new RegExp(`^${RegExp.escape(lines)}`));
+        await expectChartType(page, TEXTS.chartTypes.auto, "auto");
         await expect(page.getByTestId("tips").locator('[data-tip^="chart"]')).toHaveCount(0);
         // the view is not changed: Region stays on Rows
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
@@ -30,16 +35,16 @@ test.describe("the chart type the data suggests", () => {
         // the report without the Data button (import=off)
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(withView("data=sales&import=off", { rows: ["Region"], cols: ["Month by month"], derived: [BY_MONTH], values: [{ field: "Revenue", agg: "sum" }], display: "chart", chart: { type: "bar" } }));
-        await expect(page.getByTestId("chart-summary")).toContainText(/^Bars: /);
+        await expect(page.getByTestId("chart-summary")).toContainText(chartSummary(TEXTS.chartTypes.bar));
         const tip = page.getByTestId("tip-chartOverTime");
-        await expect(tip).toContainText("Month by month is a date: lines show how the values change over time.");
-        await tip.getByRole("button", { name: "Show as lines over time" }).click();
-        await expect(page.getByTestId("chart-summary")).toContainText(/^Lines: Sum of Revenue by Month by month\./);
-        await expectChartType(page, "Automatic", "auto");
+        await expect(tip).toContainText(fill(TEXTS.tips.chartOverTime, { field: BY_MONTH.name }));
+        await tip.getByRole("button", { name: TEXTS.tipActions.auto }).click();
+        await expect(page.getByTestId("chart-summary")).toContainText(new RegExp(`^${RegExp.escape(lines)}`));
+        await expectChartType(page, TEXTS.chartTypes.auto, "auto");
         await expect(page.getByTestId("tip-chartOverTime")).toHaveCount(0);
         // one step Undo takes back
         await page.getByTestId("undo").click();
-        await expect(page.getByTestId("chart-summary")).toContainText(/^Bars: /);
+        await expect(page.getByTestId("chart-summary")).toContainText(chartSummary(TEXTS.chartTypes.bar));
     });
 });
 
@@ -47,23 +52,23 @@ test("a pie of many slices suggests bars; a pie with columns says it adds them u
     const top = (count) => ({ rows: ["Country"], values: [{ field: "Population", agg: "sum" }], filters: [{ field: "Country", type: "top", count, by: { field: "Population", agg: "sum" } }], display: "chart", chart: { type: "donut" } });
     await page.goto(withView("data=countries", top(12)));
     const tip = page.getByTestId("tip-pieSlices");
-    await expect(tip).toContainText("A pie works for up to about 7 parts; this one has 12.");
-    await tip.getByRole("button", { name: "Switch to Bars" }).click();
-    await expect(page.getByTestId("chart-summary")).toContainText(/^Bars: /);
+    await expect(tip).toContainText(fill(TEXTS.tips.pieSlices, { max: 7, count: 12 }));
+    await tip.getByRole("button", { name: TEXTS.tipActions.bars }).click();
+    await expect(page.getByTestId("chart-summary")).toContainText(chartSummary(TEXTS.chartTypes.bar));
     await page.goto(withView("data=sales&import=off", { rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg: "sum" }], display: "chart", chart: { type: "pie" } }));
-    await expect(page.getByTestId("tip-pieColumns")).toContainText("adds up the columns (Channel)");
+    await expect(page.getByTestId("tip-pieColumns")).toContainText(fill(TEXTS.tips.pieColumns, { fields: "Channel" }));
 });
 
 test("stacked bars of an average say the stack is no total and switch to bars; sums stack without the tip", async ({ page }) => {
     const view = (agg) => ({ rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg }], display: "chart", chart: { type: "bar", stacked: true } });
     await page.goto(withView("data=sales&import=off", view("average")));
     const tip = page.getByTestId("tip-stackedTotal");
-    await expect(tip).toContainText("Average of Revenue does not add up, so the top of a stack is no total.");
-    await tip.getByRole("button", { name: "Switch to Bars" }).click();
-    await expect(page.getByTestId("chart-summary")).toContainText(/^Bars: /);
+    await expect(tip).toContainText(fill(TEXTS.tips.stackedTotal, { value: revenue(TEXTS.core.aggregators.average) }));
+    await tip.getByRole("button", { name: TEXTS.tipActions.bars }).click();
+    await expect(page.getByTestId("chart-summary")).toContainText(chartSummary(TEXTS.chartTypes.bar));
     await expect(page.getByTestId("tip-stackedTotal")).toHaveCount(0);
     await page.goto(withView("data=sales&import=off", view("sum")));
-    await expect(page.getByTestId("chart-summary")).toContainText(/^Stacked bars: /);
+    await expect(page.getByTestId("chart-summary")).toContainText(chartSummary(TEXTS.chartTypes.stacked));
     await expect(page.getByTestId("tip-stackedTotal")).toHaveCount(0);
 });
 
@@ -95,7 +100,7 @@ test.describe("phone", () => {
         await expect(page.getByTestId("top-count")).toBeInViewport();
         await expect(page.getByTestId("top-by")).toBeInViewport();
         await expect(page.getByTestId("level-back")).toBeInViewport();
-        await expect(page.getByTestId("level-title")).toHaveText("Country › Top items");
+        await expect(page.getByTestId("level-title")).toHaveText(`Country › ${TEXTS.topN}`);
     });
 
     test("More is a sheet at the bottom of the window: every entry is reachable", async ({ page }) => {
@@ -131,7 +136,7 @@ test.describe("phone", () => {
 
 test("the filter of a date has no condition on the names; text has one, a number one on its label", async ({ page }) => {
     await page.goto("?data=sales");
-    for (const [field, legend] of [["Month", null], ["Channel", "Only if the name…"], ["Units", "Only if the name…"]]) {
+    for (const [field, legend] of [["Month", null], ["Channel", TEXTS.condition], ["Units", TEXTS.conditionNumber]]) {
         await page.getByTestId(`field-menu-${field}`).click();
         await page.getByTestId(`field-filter-${field}`).click();
         await expect(page.getByTestId("filter-search")).toBeVisible();
@@ -151,8 +156,8 @@ test.describe("the field list for the keyboard", () => {
         test.skip(browserName === "webkit", "Safari's Tab skips buttons unless the user turns that on");
         await page.goto("?data=sales");
         // a named list that says its keys
-        const list = page.getByRole("list", { name: "Fields" });
-        await expect(list).toHaveAccessibleDescription(/Arrow keys up and down move between the fields/);
+        const list = page.getByRole("list", { name: TEXTS.fields });
+        await expect(list).toHaveAccessibleDescription(new RegExp(RegExp.escape(TEXTS.fieldListKeys)));
         await page.getByTestId("field-search").focus();
         await page.keyboard.press("Tab");
         const name = (field) => page.locator(`.pk-field[data-field="${field}"] .pk-field-name`);
@@ -175,10 +180,10 @@ test.describe("the field list for the keyboard", () => {
         await expect(page.locator('.pk-field[data-field="Region"] .pk-handle')).toBeFocused();
         await page.keyboard.press("ArrowRight");
         await page.keyboard.press("Shift+F10");
-        await expect(page.getByRole("menu", { name: "Options for Region" })).toBeVisible();
-        await expect(page.getByRole("menuitem", { name: "Add to Rows" })).toBeVisible();
+        await expect(page.getByRole("menu", { name: textOf("fieldMenu", { field: "Region" }) })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) })).toBeVisible();
         // the menu takes the focus a frame after it opens; an Escape before that leaves it on the name
-        await expect(page.getByRole("menu", { name: "Options for Region" }).locator(":focus")).toHaveCount(1);
+        await expect(page.getByRole("menu", { name: textOf("fieldMenu", { field: "Region" }) }).locator(":focus")).toHaveCount(1);
         await page.keyboard.press("Escape");
         // the focus goes back to the menu button, and Tab back into the list returns to it
         await expect(page.getByTestId("field-menu-Region")).toBeFocused();
@@ -207,7 +212,8 @@ test.describe("the field list for the keyboard", () => {
 });
 
 test("a date grouping is named in words: Month by month, Month nach Monat", async ({ page }) => {
-    for (const [lang, name] of [["en", "Month by month"], ["de", "Month nach Monat"]]) {
+    for (const [lang, labels] of [["en", TEXTS], ["de", de]]) {
+        const name = fill(labels.derivedName, { field: "Month", unit: labels.unitInName.yearMonth });
         await page.goto(`?data=sales&empty&lang=${lang}`);
         await page.getByTestId("field-menu-Month").click();
         await page.locator(".pk-popover [data-pk-option]").nth(1).click();
@@ -227,7 +233,7 @@ test("a save closes the Views menu, the focus back on Views; the saved view is m
     await openSaveAs(page);
     await page.getByTestId("saved-view-name").fill("Mine");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “Mine” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
     await expect(page.getByTestId("views")).toBeFocused();
     await toolbar(page, "views");
     await expect(page.getByTestId("saved-view-Mine")).toHaveAttribute("aria-current", "true");
@@ -246,7 +252,7 @@ test("a status note shows at the bottom of the window when the report reaches pa
     await page.getByTestId("swap").click();
     await page.getByTestId("undo").click();
     const note = page.locator(".pk-toast").first();
-    await expect(note).toContainText("Undone");
+    await expect(note).toContainText(textOf("toastUndone", { step: TEXTS.steps.swap }));
     await expect(note).toBeInViewport({ ratio: 1 });
     // the report's own end is far below
     expect((await page.locator(".pk-status").boundingBox()).y).toBeGreaterThan(600);

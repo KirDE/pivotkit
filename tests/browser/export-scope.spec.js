@@ -3,7 +3,7 @@
 // with { columns }, both hold only those columns, in that order, and with none that matches both
 // are off. Each CSV comes for Excel and unchanged, unless unchangedCsv is false. A host page (tests/browser/pages/host.jsx) with 2,000 sales rows.
 import { readFile } from "node:fs/promises";
-import { captureClipboard, copied, expect, test, toolbar } from "./fixtures.js";
+import { captureClipboard, copied, expect, test, TEXTS, textOf, toolbar } from "./fixtures.js";
 
 /** Opens the drill-down of the table's first value. */
 async function openDrill(page) {
@@ -132,7 +132,9 @@ test("exportData with columns: Source data and the drill-down's exports hold tho
 const CSV_ENTRIES = [
     {
         id: "export-csv",
-        name: "CSV",
+        name: TEXTS.exportCsv,
+        excelName: TEXTS.exportCsvForExcel,
+        unchangedName: TEXTS.exportCsvUnchanged,
         open: async (page, both = true) => {
             await toolbar(page, "export");
             if (both) await page.getByTestId("topic-csv").click();
@@ -140,13 +142,21 @@ const CSV_ENTRIES = [
     },
     {
         id: "export-data-csv",
-        name: "All rows as CSV",
+        name: TEXTS.exportDataCsv,
+        excelName: TEXTS.exportDataCsvForExcel,
+        unchangedName: TEXTS.exportDataCsvUnchanged,
         open: async (page) => {
             await toolbar(page, "export");
             await page.getByTestId("topic-data").click();
         }
     },
-    { id: "drill-csv", name: "Download CSV", open: async (page) => (await openDrill(page)).getByTestId("drill-export").click() }
+    {
+        id: "drill-csv",
+        name: TEXTS.drillCsv,
+        excelName: TEXTS.drillCsvForExcel,
+        unchangedName: TEXTS.drillCsvUnchanged,
+        open: async (page) => (await openDrill(page)).getByTestId("drill-export").click()
+    }
 ];
 
 for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
@@ -154,13 +164,13 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
         await page.setViewportSize(size);
         await page.goto("pages/host.html?exportdata");
         await expect(page.locator(".pk-root")).toBeVisible();
-        for (const { id, name, open } of CSV_ENTRIES) {
+        for (const { id, excelName, unchangedName, open } of CSV_ENTRIES) {
             await open(page);
             const forExcel = page.getByTestId(id);
             const unchanged = page.getByTestId(`${id}-unchanged`);
-            await expect(forExcel).toContainText(`${name} for Excel`);
-            await expect(unchanged).toContainText(`${name}, unchanged`);
-            for (const [entry, line] of [[forExcel, "Against formulas: a ' before some texts"], [unchanged, "For a database, a CRM, other programs"]]) {
+            await expect(forExcel).toContainText(excelName);
+            await expect(unchanged).toContainText(unchangedName);
+            for (const [entry, line] of [[forExcel, TEXTS.csvForExcel], [unchanged, TEXTS.csvForPrograms]]) {
                 await entry.scrollIntoViewIfNeeded();
                 await expect(entry.getByText(line)).toBeVisible();
                 // a screen reader hears the line too: in the name or as the description
@@ -198,15 +208,18 @@ test("CSV for Excel guards a name, CSV unchanged writes it as it is, in a file o
     expect((await csvLines(rows))[0]).toMatch(/^@Region,/);
 });
 
+// The words shared by the entries and the explanation, without the file extension.
+const unchangedCsv = TEXTS.exportCsvUnchanged.replace(" (.csv)", "");
+
 test("unchangedCsv with a value that is no boolean: the unchanged entries are off, and the console says so", async ({ page }) => {
     const said = [];
     page.on("console", (message) => said.push(message.text()));
     await page.goto("pages/host.html?exportdata&unchangedcsv=false");
     await toolbar(page, "export");
-    await expect(page.getByTestId("export-csv")).toContainText("CSV (.csv)");
+    await expect(page.getByTestId("export-csv")).toContainText(TEXTS.exportCsv);
     await page.getByTestId("topic-data").click();
     await expect(page.getByTestId("export-data-csv")).toBeVisible();
-    await expect(page.getByText("CSV, unchanged")).toHaveCount(0);
+    await expect(page.getByText(unchangedCsv)).toHaveCount(0);
     expect(said).toContain('pivotkit: unchangedCsv "false" is neither true nor false; the unchanged CSV is off');
 });
 
@@ -215,8 +228,8 @@ test("unchangedCsv false: only the CSV for Excel, whose text does not name the o
     await expect(page.locator(".pk-root")).toBeVisible();
     await toolbar(page, "export");
     await page.getByTestId("setting-info-exportCsv").click();
-    await expect(page.getByRole("dialog", { name: "About CSV (.csv)" })).toContainText("@anna becomes '@anna");
-    await expect(page.getByText("CSV, unchanged")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: textOf("aboutSetting", { setting: TEXTS.exportCsv }) })).toContainText("@anna becomes '@anna");
+    await expect(page.getByText(unchangedCsv)).toHaveCount(0);
     // the text over the menu closes first
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
@@ -225,7 +238,7 @@ test("unchangedCsv false: only the CSV for Excel, whose text does not name the o
         await expect(page.getByTestId("topic-csv")).toHaveCount(0);
         await expect(page.getByTestId(id)).toBeVisible();
         // with no other to tell it from, it has its plain name; what the ' is for stays under it
-        await expect(page.getByTestId(id).locator(".pk-option-text")).toHaveText(`${name}${id === "drill-csv" ? "" : " (.csv)"}Against formulas: a ' before some texts`);
+        await expect(page.getByTestId(id).locator(".pk-option-text")).toHaveText(name + TEXTS.csvForExcel);
         await expect(page.getByTestId(`${id}-unchanged`)).toHaveCount(0);
         await page.keyboard.press("Escape");
         if (id === "export-data-csv") await page.keyboard.press("Escape");

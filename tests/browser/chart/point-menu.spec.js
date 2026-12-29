@@ -5,6 +5,13 @@ import { TEXTS, expect, test, textOf } from "../fixtures.js";
 import { HARDWARE, NORTH, SOFTWARE, barMiddle, cellMiddle, hover, linePoint, mount, pointOf, sliceMiddle, tooltipOf } from "./report.js";
 
 const onlyName = (item, field) => `${textOf("pointOnly", { item })} ${field}`;
+// textContent joins the two lines of each filter entry without the space in its accessible name.
+const barFilters = [
+    textOf("pointOnly", { item: "North" }) + "Region",
+    textOf("pointWithout", { item: "North" }) + "Region",
+    textOf("pointOnly", { item: "Software" }) + "Category",
+    textOf("pointWithout", { item: "Software" }) + "Category"
+];
 const menu = (page) => page.getByRole("menu");
 const lastView = (page) => page.evaluate(() => window.__views.at(-1));
 /** The categories the chart draws now, in order. */
@@ -25,10 +32,10 @@ test.describe("the menu at a clicked point of the chart", () => {
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
         await expect(menu(page)).toBeVisible();
-        await expect(menu(page)).toHaveAccessibleName("Filter or open North, Software");
+        await expect(menu(page)).toHaveAccessibleName(textOf("pointMenu", { name: "North, Software" }));
         // the point's names on top; each filter entry with its field's name under it
         await expect(menu(page)).toContainText("North, Software");
-        await expect(menu(page).getByRole("menuitem")).toHaveText(["Show the rows", "Only NorthRegion", "Without NorthRegion", "Only SoftwareCategory", "Without SoftwareCategory"]);
+        await expect(menu(page).getByRole("menuitem")).toHaveText([TEXTS.pointRows, ...barFilters]);
         // at the bar: the menu's corner within a few pixels of the click
         const box = await menu(page).boundingBox();
         expect(Math.min(Math.abs(box.x - at.x), Math.abs(box.x + box.width - at.x))).toBeLessThan(40);
@@ -72,7 +79,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         const before = await categories(chartEl);
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
-        await menu(page).getByRole("menuitem", { name: "Only North" }).click();
+        await menu(page).getByRole("menuitem", { name: textOf("pointOnly", { item: "North" }) }).click();
         await expect(menu(page)).toHaveCount(0);
         await expect.poll(() => categories(chartEl)).toEqual(["North"]);
         // the field's pick, as the chip's filter writes it (its chip says "1 of 3")
@@ -90,7 +97,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         for (let i = 0; i < 4; i++) {
             await page.keyboard.press("ArrowDown");
         }
-        await expect(menu(page).getByRole("menuitem", { name: "Without Hardware" })).toBeFocused();
+        await expect(menu(page).getByRole("menuitem", { name: textOf("pointWithout", { item: "Hardware" }) })).toBeFocused();
         await page.keyboard.press("Enter");
         await expect.poll(() => chartEl.evaluate(async (el) => {
             const { getInstanceByDom } = await import("echarts/core");
@@ -118,13 +125,13 @@ test.describe("the menu at a clicked point of the chart", () => {
         let chartEl = await mount(page, { type: "bar" }, { drillDown: false });
         let at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
-        await expect(menu(page).getByRole("menuitem")).toHaveText(["Only NorthRegion", "Without NorthRegion", "Only SoftwareCategory", "Without SoftwareCategory"]);
+        await expect(menu(page).getByRole("menuitem")).toHaveText(barFilters);
         await page.keyboard.press("Escape");
         // the host listens: the entry calls it, and no panel opens
         chartEl = await mount(page, { type: "bar" }, { drillDown: false, cellClicks: true });
         at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
-        await menu(page).getByRole("menuitem", { name: "Show the rows" }).click();
+        await menu(page).getByRole("menuitem", { name: TEXTS.pointRows }).click();
         await expect.poll(() => page.evaluate(() => window.__cellClicks)).toEqual([{ row: ["North"], col: ["Software"], count: 1, value: 30 }]);
         await expect(page.getByTestId("drill-panel")).toHaveCount(0);
     });
@@ -176,7 +183,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         const at = await pointOf(chartEl, cellMiddle, { x: SOFTWARE, y: NORTH });
         await page.mouse.click(at.x, at.y);
         await expect(menu(page)).toContainText("North, Software");
-        await menu(page).getByRole("menuitem", { name: /^Only Software/ }).click();
+        await menu(page).getByRole("menuitem", { name: new RegExp(`^${RegExp.escape(textOf("pointOnly", { item: "Software" }))}`) }).click();
         await expect.poll(async () => (await lastView(page)).filters.map((f) => [f.field, f.type])).toEqual([["Category", "in"]]);
     });
 
@@ -187,8 +194,8 @@ test.describe("the menu at a clicked point of the chart", () => {
         await expect(menu(page)).toBeVisible();
         const items = await menu(page).getByRole("menuitem").allTextContents();
         expect(items).toHaveLength(2);
-        expect(items[0]).toMatch(/^Only /);
-        expect(items[1]).toMatch(/^Without /);
+        expect(items[0]).toMatch(new RegExp(`^${RegExp.escape(textOf("pointOnly", { item: "" }))}`));
+        expect(items[1]).toMatch(new RegExp(`^${RegExp.escape(textOf("pointWithout", { item: "" }))}`));
     });
 });
 
@@ -210,7 +217,7 @@ test.describe("a touch screen", () => {
         await expect(menu(page)).toBeVisible();
         const heights = await menu(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
         expect(heights.every((h) => h >= 44)).toBe(true);
-        await menu(page).getByRole("menuitem", { name: "Only North" }).tap();
+        await menu(page).getByRole("menuitem", { name: textOf("pointOnly", { item: "North" }) }).tap();
         await expect.poll(() => categories(chartEl)).toEqual(["North"]);
     });
 });

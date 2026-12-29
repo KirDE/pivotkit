@@ -185,6 +185,38 @@ test("zoom: the latest categories first on a time line; a kept window, its label
     assert.equal(decorateOption(option, tokens, { width: 390, height: 360, zoom: "auto" }).dataZoom[0].height, 24);
 });
 
+test("zoom: one category has no slider, two can be selected, only a valid range is kept", () => {
+    const option = (n) => toEChartsOption(computePivot(encode(Array.from({ length: n }, (_, i) => ({ Country: String(i), Units: i + 1 }))), { ...LONG_AXIS, chart: { type: "bar" } }));
+    const settings = { width: 800, height: 480, zoom: "on" };
+    assert.equal(decorateOption(option(1), NO_TOKENS, settings).dataZoom, undefined);
+    const [pair] = decorateOption(option(2), NO_TOKENS, settings).dataZoom;
+    assert.deepEqual([pair.startValue, pair.endValue, pair.minValueSpan], [0, 1, 1]);
+    const four = option(4);
+    const range = (start, end) => {
+        const [slider] = decorateOption(four, NO_TOKENS, { ...settings, zoomAt: { start, end } }).dataZoom;
+        return [slider.startValue, slider.endValue];
+    };
+    assert.deepEqual(range(1, 2), [1, 2]);
+    for (const [start, end] of [[-1, 2], [1, 4], [2, 2], [3, 1], [1.5, 3], [0, 2.5]]) {
+        assert.deepEqual(range(start, end), [0, 3]);
+    }
+});
+
+test("zoom: a vertical slider takes the track, fill, handle and label colours from the theme", () => {
+    const option = toEChartsOption(computePivot(COUNTRIES, { ...LONG_AXIS, chart: { type: "bar", horizontal: true } }));
+    const tokens = { "--pk-border": "#112233", "--pk-accent-soft": "#aabbcc", "--pk-accent": "#334455", "--pk-muted": "#556677" };
+    const [slider] = decorateOption(option, { getPropertyValue: (key) => tokens[key] ?? "" }, { zoom: "on" }).dataZoom;
+    assert.equal(slider.top, "middle");
+    assert.equal(slider.brushSelect, false);
+    assert.equal(slider.borderColor, "#112233");
+    assert.equal(slider.fillerColor, "#aabbcc");
+    assert.deepEqual(slider.handleStyle, { color: "#334455", borderColor: "#334455" });
+    assert.equal(slider.moveHandleStyle.color, "#334455");
+    assert.equal(slider.textStyle.color, "#556677");
+    assert.equal(slider.dataBackground.lineStyle.color, "#112233");
+    assert.equal(slider.dataBackground.areaStyle.color, "#112233");
+});
+
 test("zoom with group labels drives both category axes", () => {
     const rows = [];
     for (const region of ["Africa", "Americas", "Asia", "Europe"]) {
