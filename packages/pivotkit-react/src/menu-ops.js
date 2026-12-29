@@ -192,14 +192,15 @@ export function setItemFilter(view, field, selected, all) {
 /**
  * A rule on the name of a field's items: a text filter ({ op, value, on }, `op` a menu's operator of
  * RULE_OPS.text, `on` textOn()), case and runs of whitespace ignored, or null to remove the field's
- * text filters.
+ * displayed text filter. Other rules stay in place.
  * @param {any} view
  * @param {string} field
  * @param {{ op: string, value: string, on: "value" | "label" } | null} condition
+ * @param {object | null} [previous]  the rule the dialog opened on, null for a new one
  */
-export function setLabelFilter(view, field, condition) {
+export function setLabelFilter(view, field, condition, previous = filtersOf(view, field, ["text"])[0] ?? null) {
     // a text of spaces only matches as an empty one: no condition, as in the Filter level's rule
-    return replaceFilters(view, field, ["text"], condition && condition.value.trim() !== "" ? [textRule(field, condition)] : []);
+    return replaceFilter(view, field, previous, condition && condition.value.trim() !== "" ? textRule(field, condition) : null);
 }
 
 /**
@@ -590,6 +591,29 @@ export function itemTotals(encoded, view, field, by, filters, limits) {
 }
 
 /**
+ * What each rule on the items keeps by itself and the list for the quick choice alone.
+ * The list already has the answer for a single rule. Picks and totals leave its kept flags
+ * alone, but a quick choice and a loaded blank filter also affect them (core's keptByRules).
+ * @param {any} view
+ * @param {string} field
+ * @param {any[]} rules
+ * @param {any[]} quick
+ * @param {import("pivotkit-core").FieldItem[]} items
+ * @param {(filters: any[]) => import("pivotkit-core").FieldItem[]} list
+ * @returns {{ counts: Map<any, number>, itemRules: number, choice: import("pivotkit-core").FieldItem[] }}
+ */
+export function ruleItems(view, field, rules, quick, items, list) {
+    const counts = new Map();
+    const ruleCount = rules.length + filtersOf(view, field, ["blank"]).length;
+    const alone = ruleCount === 1 && !quick.length;
+    for (const rule of rules) {
+        counts.set(rule, (alone ? items : list([rule])).filter((i) => i.kept).length);
+    }
+    const choice = quick.length ? (ruleCount ? list(quick) : items) : [];
+    return { counts, choice, itemRules: ruleCount };
+}
+
+/**
  * The totals the Filter level shows, and the totals and count for each rule on its own.
  * @param {import("pivotkit-core").Encoded} encoded
  * @param {any} view  normalised
@@ -839,7 +863,8 @@ export function pointActions(view, point, encoded, labels, locale, { showRows = 
     const out = point.slice || !showRows ? [] : [{ id: "rows", text: labels.pointRows }];
     const add = (axis, field, key) => {
         const info = itemsOf(encoded, field, { view, locale, labels: labels.core, limits });
-        if (!info) {
+        // Both picks exclude values from the full list. An unseen item would stay in the chart.
+        if (!info || info.truncated) {
             return;
         }
         const all = info.items.map((i) => i.value);
