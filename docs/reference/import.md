@@ -16,7 +16,7 @@ It runs in the browser, where nothing is uploaded, and in Node. The table it ret
 
 !!! note "In the report"
     This page describes the readers. The report uses them itself with
-    [`allowImport`](react.md#prop-allowimport), the element's `allow-import`. The person then gets a
+    [`allowImport`](react-files.md#prop-allowimport), the element's `allow-import`. The person then gets a
     Data menu, can drop a file onto the report, and picks the column types in a preview
     ([Load your own data](../use/load-data.md)). A host that reads a file itself passes the table as
     `data`. Both take the columnar input `{ columns, types, data }`.
@@ -109,8 +109,8 @@ and one shared part (`createTable`) does the rest.
 
 ## How a loaded file is named { #how-a-loaded-file-is-named }
 
-A file loaded in the report ([`allowImport`](react.md#prop-allowimport)) becomes the report's
-[`source`](react.md#prop-source) while its data is shown. Its `id` names the views saved for it:
+A file loaded in the report ([`allowImport`](react-files.md#prop-allowimport)) becomes the report's
+[`source`](react-files.md#prop-source) while its data is shown. Its `id` names the views saved for it:
 
 - in the browser store (`templateStore="browser"`)
 - in the view files and links shared from it
@@ -292,7 +292,7 @@ most 256 characters. Show them as text, never as HTML.
 
 pivotkit checks each file against [`LIMITS`](../concepts/limits.md#limits) before the step each
 limit guards, so a file that is too large costs no memory first. The `limits` option is merged over
-them. In the report, [`importLimits`](react.md#prop-importlimits) is merged over `limits`.
+them. In the report, [`importLimits`](react-files.md#prop-importlimits) is merged over `limits`.
 
 The JSON reader parses a file whole, in one step, after its size check. The parsed objects take
 several times the file's size, and the step shows no progress and ignores the abort signal. A host
@@ -373,7 +373,7 @@ take longer. For files of tens of megabytes, a host can run `readFile` in a modu
 The readers use no DOM, and the table is plain arrays, which `postMessage` copies.
 
 The readers start no worker themselves. The report runs the built-in ones in a worker where the host
-gives one ([`importWorker`](react.md#prop-importworker)). pivotkit-element brings its own,
+gives one ([`importWorker`](react-files.md#prop-importworker)). pivotkit-element brings its own,
 `dist/import-worker.js`. pivotkit-xlsx starts none either, not even a `blob:` worker to unpack.
 So a strict Content-Security-Policy without `worker-src blob:` works. A host that
 runs the readers in its own worker needs `worker-src 'self'`, or the worker's origin.
