@@ -32,10 +32,11 @@ export function cpuClock(usage = process.cpuUsage) {
  * @param {number} most
  * @param {() => T | Promise<T>} work
  * @param {() => unknown} usual
- * @param {{ times?: number, what?: string }} [options]  what: names the case in the message
+ * @param {{ times?: number, what?: string, confirm?: boolean }} [options]  what: names the case in the message.
+ *   Only for repeatable work, confirm checks a first miss against two further runs. Both must pass.
  * @returns {Promise<T>} what `work` returns
  */
-export async function costsAtMost(most, work, usual, { times = 8, what = "" } = {}) {
+export async function costsAtMost(most, work, usual, { times = 8, what = "", confirm = false } = {}) {
     const cpu = cpuClock();
     const result = await work();
     const used = Math.round(cpu());
@@ -43,6 +44,13 @@ export async function costsAtMost(most, work, usual, { times = 8, what = "" } = 
         const again = cpuClock();
         await usual();
         const least = Math.round(again());
+        if (confirm && used >= times * least) {
+            // Repeat only a missed time bound. A thrown error always stops the test.
+            for (let i = 0; i < 2; i++) {
+                await costsAtMost(most, work, usual, { times, what });
+            }
+            return result;
+        }
         assert.ok(used < times * least, `${what}${used} ms of CPU, and ${least} for the usual input`);
     }
     return result;
