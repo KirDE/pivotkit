@@ -5,7 +5,9 @@
 // the test runs.
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, expect, test } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { TEXTS, chipMenu, expect, test, textOf } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const weather = unpack(JSON.parse(readFileSync(new URL("../../examples/playground/data/weather.json", import.meta.url), "utf8")));
@@ -24,19 +26,21 @@ async function open(page, lang = "en", shown = view) {
 
 test("the row count says how many of the data's rows a filter keeps, and only then", async ({ page }) => {
     const all = weather.length.toLocaleString("en-US");
+    const unfiltered = fill(TEXTS.rowsCount.other, { count: all });
     await page.clock.setFixedTime(TODAY);
     await open(page);
-    await expect(page.getByTestId("row-count")).toHaveText(`${all} rows`);
+    await expect(page.getByTestId("row-count")).toHaveText(unfiltered);
     await chipMenu(page, YEAR, "filter");
     const menu = page.locator(".pk-chip-menu");
     await menu.getByTestId("quick-last").check();
     expect(lastTwo).toBeGreaterThan(0);
-    await expect(page.getByTestId("row-count")).toHaveText(`${lastTwo.toLocaleString("en-US")} of ${all} rows`);
+    const shown = lastTwo.toLocaleString("en-US");
+    await expect(page.getByTestId("row-count")).toHaveText(fill(TEXTS.rowsFiltered.other, { shown, count: all }));
     // the Filter level's summary counts the same rows
-    await expect(menu.locator(".pk-filter-summary")).toContainText(`${lastTwo.toLocaleString("en-US")} of ${all} rows`);
+    await expect(menu.locator(".pk-filter-summary")).toContainText(textOf("summaryRows", { rows: shown, total: all }));
     // All again: nothing left out, the count as before
     await menu.getByTestId("quick-all").check();
-    await expect(page.getByTestId("row-count")).toHaveText(`${all} rows`);
+    await expect(page.getByTestId("row-count")).toHaveText(unfiltered);
 });
 
 test("German, on a phone: the count on one line under the result", async ({ page }) => {
@@ -46,7 +50,7 @@ test("German, on a phone: the count on one line under the result", async ({ page
     const all = weather.length.toLocaleString("de-DE");
     const kept = weather.filter((r) => r.City !== "Berlin").length.toLocaleString("de-DE");
     const count = page.getByTestId("row-count");
-    await expect(count).toHaveText(`${kept} von ${all} Zeilen`);
+    await expect(count).toHaveText(fill(de.rowsFiltered.other, { shown: kept, count: all }));
     // one line: not wrapped, inside the report's width
     const box = await count.evaluate((el) => {
         const r = el.getBoundingClientRect();

@@ -1,6 +1,6 @@
 // Every popover fits the window: a filter opened from a field low in the field list keeps Apply in view
 // and clickable, and the menus of the chips and the toolbar stay inside a 1280 x 720 window.
-import { test, expect, toolbar } from "./fixtures.js";
+import { test, expect, toolbar, valueName } from "./fixtures.js";
 
 /** The box of the open popover against the window: inside, with the margin of place.js. */
 async function insideWindow(page, selector = ".pk-popover") {
@@ -80,7 +80,7 @@ test("chip menus, the value filter, Views, Table settings and More stay inside a
  * and the size do not change. With `rect`, the box on screen (transforms included) instead.
  */
 async function infoBoxes(page, { ms = 700, rect = false } = {}) {
-    await page.getByTestId("chip-menu-Sum of Revenue").click();
+    await page.getByTestId(`chip-menu-${valueName("Revenue", "sum")}`).click();
     await page.getByTestId("topic-showAs").click();
     await page.getByTestId("setting-info-showAs").click();
     return page.evaluate(

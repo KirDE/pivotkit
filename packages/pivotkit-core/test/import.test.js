@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { BUILT_IN_READERS, PLUGIN_API_VERSION, csvReader, jsonReader, loadReader, readFile, readerFor, retype, validatePlugin } from "../src/import.js";
 import { LIMITS, PivotkitError, computePivot, encode, toGrid } from "../src/index.js";
 
-import { createTable, dateToIso, fileError, fileName, noteMessage } from "../src/import-table.js";
+import { ROW_STEP, createTable, dateToIso, fileError, fileName, noteMessage } from "../src/import-table.js";
 import { cpuClock } from "../../../tests/cpu-time.js";
 import { longKeys, longTexts } from "../../../tests/long-keys.js";
 
@@ -229,6 +229,13 @@ test("values: control and direction characters out, line breaks and tabs as spac
     assert.ok(t.notes.some((n) => n.code === "ROWS_EMPTY" && n.params.count === 2));
     assert.ok(t.notes.some((n) => n.code === "TEXT_CUT" && n.params.count === 1 && n.params.max === 20));
     assert.ok(t.notes.some((n) => n.code === "CHARACTERS_REMOVED" && n.params.count === 1));
+});
+
+test("imported values keep whole characters at the text limit (#904)", async () => {
+    const table = await readFile(text("v.csv", "Name\nabc😀!\nab😀!\nab😀\n"), { limits: { textLength: 4 } });
+    assert.deepEqual(col(table, "Name"), ["abc", "ab😀", "ab😀"]);
+    assert.deepEqual(table.notes.find((n) => n.code === "TEXT_CUT").params, { count: 2, max: 4 });
+    assert.ok(!table.notes.some((n) => n.code === "CHARACTERS_REMOVED"));
 });
 
 test("rows with more values than names get columns named Column N", async () => {
@@ -530,6 +537,53 @@ test("limits: the file size before reading, rows, columns and cells while readin
     await rejects(readFile(text("w.json", JSON.stringify([{ a: 1, b: 2, c: 3 }])), { limits: { columns: 2 } }), (e) => e.details.limit === "columns");
 });
 
+test("an abort on read stops CSV before splitting rows, but a JSON syntax error still comes first (#895)", async () => {
+    function abortOnRead(file) {
+        const controller = new AbortController();
+        const onProgress = ({ phase }) => {
+            if (phase === "read") controller.abort();
+        };
+        return readFile(file, { signal: controller.signal, onProgress });
+    }
+    await assert.rejects(abortOnRead(text("open.csv", 'A\n"open')), { name: "AbortError" });
+    await rejects(abortOnRead(text("open.json", "[")), (e) => e.details.reason === "INVALID_JSON");
+});
+
+test("CSV reports bytes read, then characters parsed through the last partial step (#895)", async () => {
+    const first = "A\n" + "ä\n".repeat(ROW_STEP - 1);
+    const content = first + "ö\n";
+    const file = text("many.csv", content);
+    const progress = [];
+    const table = await readFile(file, { onProgress: (p) => progress.push(p) });
+    assert.equal(table.rowCount, ROW_STEP);
+    assert.deepEqual(progress, [
+        { phase: "read", done: file.size, total: file.size },
+        { phase: "parse", done: first.length, total: content.length },
+        { phase: "parse", done: content.length, total: content.length }
+    ]);
+});
+
+test("JSON reports full steps in data rows; the header in an array of arrays counts towards the total only (#895)", async () => {
+    const rows = Array(ROW_STEP + 1).fill([1]);
+    const file = text("many.json", JSON.stringify([["A"], ...rows]));
+    const progress = [];
+    const table = await readFile(file, { onProgress: (p) => progress.push(p) });
+    assert.equal(table.rowCount, rows.length);
+    assert.deepEqual(progress, [
+        { phase: "read", done: file.size, total: file.size },
+        { phase: "parse", done: ROW_STEP, total: rows.length + 1 }
+    ]);
+});
+
+test("JSON gives Cancel a turn even when the last step is full (#895)", async () => {
+    const file = text("many.json", JSON.stringify({ columns: ["A"], data: [Array(ROW_STEP).fill(1)] }));
+    const controller = new AbortController();
+    const onProgress = ({ phase }) => {
+        if (phase === "parse") setTimeout(() => controller.abort(), 0);
+    };
+    await assert.rejects(readFile(file, { signal: controller.signal, onProgress }), { name: "AbortError" });
+});
+
 test("abort and progress", async () => {
     const controller = new AbortController();
     controller.abort();
@@ -749,6 +803,12 @@ test("a JSON key in a note is cleaned and cut", async () => {
     assert.equal(p.length, 256);
 });
 
+test("a JSON key in a note keeps whole characters at the cut (#904)", async () => {
+    const prefix = "x".repeat(255);
+    const t = await readFile(text("k.json", JSON.stringify({ [prefix + "😀!"]: [{ a: 1 }] })));
+    assert.equal(t.notes.find((n) => n.code === "JSON_PROPERTY").params.property, prefix);
+});
+
 test("file names capped at 256 units keep complete Unicode characters", () => {
     for (const prefix of [254, 255, 256]) {
         const name = "a".repeat(prefix) + "😀.csv";
@@ -859,6 +919,13 @@ test("a text of millions of characters is cut before it is cleaned", () => {
     assert.ok(longest <= 1024 * 1024, `${longest} characters`);
     assert.equal(data[0][0], "a ".repeat(LIMITS.textLength).slice(0, LIMITS.textLength));
     assert.equal(notes.find((n) => n.code === "TEXT_CUT")?.params.count, 2);
+});
+
+test("cutting a very long value before cleaning does not count half a character as removed (#1721)", () => {
+    const table = createTable({ file: "a.x", limits: LIMITS });
+    table.header(["a"]);
+    table.row(["a".repeat(1024 * 1024 - 1) + "😀!"]);
+    assert.deepEqual(table.finish().notes.map((n) => n.code), ["TEXT_CUT"]);
 });
 
 test("fileError: the message and the texts of details are cleaned and cut, and the advice stays", () => {

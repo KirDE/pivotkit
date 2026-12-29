@@ -3,10 +3,13 @@
 // sort is chosen (on the others on hover and focus, #920), and the arrows widen nothing on a wide
 // screen. A header's arrow follows the last word of its name, also on a name in two lines.
 import { encodeViewLink } from "pivotkit-core/link";
-import { animationsSettled, expect, pinFont, test, weatherLongName } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { animationsSettled, expect, pinFont, test, TEXTS, textOf, weatherLongName } from "./fixtures.js";
 
 /** Revenue by region and channel: the regions in Rows, the channels in Columns. */
 const VIEW = { rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg: "sum" }] };
+const sum = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
+const revenueIn = (column) => textOf("valueInColumn", { value: sum("Revenue"), column });
 const rowNames = (page) => page.locator(".pk-table tbody th.pk-rowHeader").allTextContents();
 /** The values of one column of the body, by its header's text, as numbers in the rows' order. */
 const columnValues = (page, name) =>
@@ -21,13 +24,13 @@ test("a column's header sorts the rows by that column: largest first, smallest f
     await expect(page.locator(".pk-table")).toBeVisible();
     const before = await rowNames(page);
     const online = page.locator(".pk-table thead th", { hasText: /^Online$/ }).locator(".pk-th-sort");
-    await expect(online).toHaveAttribute("title", "Sort by Sum of Revenue in Online: largest first");
+    await expect(online).toHaveAttribute("title", textOf("headerSortDesc", { value: revenueIn("Online") }));
     await online.click();
     await expect(page.locator(".pk-table thead th", { hasText: /^Online$/ })).toHaveAttribute("aria-sort", "descending");
     const desc = await columnValues(page, "Online");
     expect(desc).toEqual([...desc].sort((a, b) => b - a));
-    await expect(page.getByTestId("sort-status")).toContainText("Largest Sum of Revenue in Online first");
-    await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-chip-label')).toHaveAttribute("title", /sorted largest Sum of Revenue in Online first/);
+    await expect(page.getByTestId("sort-status")).toHaveText(textOf("headerSorted", { field: "Region", order: textOf("sortValueDesc", { value: revenueIn("Online") }) }));
+    await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-chip-label')).toHaveAttribute("title", `Region, ${textOf("stateSorted", { order: textOf("stateValueDesc", { value: revenueIn("Online") }) })}`);
     await online.click();
     const asc = await columnValues(page, "Online");
     expect(asc).toEqual([...asc].sort((a, b) => a - b));
@@ -149,7 +152,9 @@ test("with column subtotals, a column is named by its group, not by its subtotal
     await expect(page.locator(".pk-table")).toBeVisible();
     const titles = await page.locator(".pk-table thead tr:last-child th.pk-colHeader .pk-th-sort").evaluateAll((els) => els.map((e) => e.title));
     // a channel under a category: "Hardware › Online"; the category's subtotal: "Hardware"
-    expect(titles.some((t) => / in [^›:]+ › [^:]+: largest first$/.test(t))).toBe(true);
-    expect(titles.filter((t) => / in [^›:]+: largest first$/.test(t)).length).toBeGreaterThan(0);
-    expect(titles.some((t) => /Total/.test(t.replace(/^Sort by /, "")))).toBe(false);
+    const title = (column) => textOf("headerSortDesc", { value: revenueIn(column) });
+    expect(titles).toContain(title("Hardware › Online"));
+    expect(titles).toContain(title("Hardware"));
+    const subtotal = fill(TEXTS.core.total, { label: "" }).trim();
+    expect(titles.some((t) => t.includes(subtotal) || t.includes(TEXTS.core.grandTotal))).toBe(false);
 });
