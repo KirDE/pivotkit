@@ -4,7 +4,7 @@
 import { expect, pinFont, test } from "./fixtures.js";
 
 test.describe("field names in the field list (#114)", () => {
-    // At 16 px the zone mark can leave too little room for "Responsibilities" (#810).
+    // Cover the word boundaries with a zone mark beside "Responsibilities" too (#810).
     for (const [width, placed] of [[1024], [1280], [1280, true], [1440]]) {
         test(`at ${width} px next to the navigation${placed ? ", with zone marks" : ""}: names wrap between words only; a word too long is cut with "…"`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
@@ -60,9 +60,8 @@ test.describe("a field name of up to 16 characters fits the field list on a desk
             await page.setViewportSize({ width, height: 900 });
             await page.goto("pages/nav.html?view=placed");
             await pinFont(page);
-            // #810: use the playground's 15 px for the medium report. At 16 px the bold name
-            // takes 123 px of the 121 px beside its zone mark, covered by the wrap check above.
-            if (width === 1280) await page.addStyleTag({ content: ".host-main { font-size: 15px; }" });
+            // Keep the host's 16 px. At 1280 px the zone mark left "Responsibilities" 2 px short (#1724).
+            await expect(page.locator('.pk-field[data-field="Responsibilities"] .pk-word')).toHaveCSS("font-size", "16px");
             // in zones, so each shows its zone mark beside its name
             for (const f of ["Environment", "Manufacturer", "Responsibilities"]) {
                 await expect(page.locator(`.pk-field[data-field="${f}"].pk-placed`)).toHaveCount(1);

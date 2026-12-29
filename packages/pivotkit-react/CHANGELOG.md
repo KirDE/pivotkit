@@ -13,6 +13,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- In a medium report the field list leaves enough room for “Responsibilities” beside its zone
+  mark at 16 px in Arial ([#1724](https://github.com/eizedev/pivotkit/issues/1724)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
