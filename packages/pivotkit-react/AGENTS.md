@@ -158,6 +158,7 @@ Visual values come from `--pk-*` tokens. A host can then match its design withou
 ## Adding a language
 
 1. First-load texts in `src/labels-<lang>.js`, added in `deferred.js`, loaded in `deferred-late.js`.
+   The picker and a view's description take their chart names from pivotkit-core's `chart-type-names.js`.
 2. Menu texts in `src/menu-labels-<lang>.js`.
 3. Its loader in `MENU_TEXTS_OF` (`menu-texts.js`).
 4. The entry `"menu-texts-<lang>"` in `build.js`.

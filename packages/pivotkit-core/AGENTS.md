@@ -81,6 +81,7 @@ Reuse these instead of writing a second version:
 | A loaded file's source id | `sourceIdOf` in `source-id.js` |
 | Grouping names and report words, en and de | `GROUPING_NAMES`, `REPORT_LABELS` in `labels.js` |
 | describeView's words, en and de | `DESCRIBE_LABELS` in `describe-labels.js` |
+| Chart type names for the picker and a view's description | `chart-type-names.js` |
 | Chart data and the type "auto" stands for | `toSeries`, `autoChartType` in `chart-series.js` |
 | The ECharts option, loaded with the chart | `toEChartsOption` in `chart.js`, also exported by `chart-style.js` |
 | Chart marks for screen, SVG and print | `decorateOption` in `chart-style.js` |

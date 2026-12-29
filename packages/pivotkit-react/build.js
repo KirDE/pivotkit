@@ -33,6 +33,14 @@ const deferredFile = {
     name: "deferred-file",
     setup(build) {
         build.onResolve({ filter: /^\.\/deferred\.js$/ }, (args) => (args.kind === "import-statement" && /PivotReport\.jsx$/.test(args.importer) ? { path: "./deferred.js", external: true } : undefined));
+        // A host's import map has no pivotkit-core/internal. Bundle the picker names with their
+        // language. A suffix per file lets esbuild drop the other languages and the long names.
+        build.onResolve({ filter: /^pivotkit-core\/internal$/ }, ({ importer }) => {
+            const file = basename(importer);
+            if (/^labels(?:-[\w-]+)?\.js$/.test(file)) {
+                return { path: fileURLToPath(new URL("../pivotkit-core/src/chart-type-names.js", import.meta.url)), suffix: `?${file}` };
+            }
+        });
     }
 };
 
