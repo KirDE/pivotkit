@@ -93,7 +93,7 @@ export function ValueList({ items, truncated, selected, onChange, labels, locale
                 <button type="button" className="pk-action" onClick={() => setAll(true)} data-testid="select-all">
                     {labels.selectAll}
                 </button>
-                <button type="button" className="pk-action" onClick={() => setAll(false)} data-testid="select-none">
+                <button type="button" className="pk-action" disabled={truncated} onClick={() => setAll(false)} data-testid="select-none">
                     {labels.selectNone}
                 </button>
                 {note ? (

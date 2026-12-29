@@ -359,7 +359,7 @@ export const en = {
     // beside Select all and Select none in a field's Filter level, whose every tick applies at once
     appliesAtOnce: "Applies at once",
     onlyThis: "Only",
-    partialList: "The list is incomplete. Picks count listed values only.",
+    partialList: "The list is incomplete. Untick a listed value to leave it out.",
     valuesShown: "{shown} of {total} values; search to find more",
     conditionNumber: "Only if the name…",
     conditionNone: "(any name)",

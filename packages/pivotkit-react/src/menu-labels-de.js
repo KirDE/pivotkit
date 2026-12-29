@@ -308,7 +308,7 @@ export const de = {
     selectNone: "Keine auswählen",
     appliesAtOnce: "Wirkt sofort",
     onlyThis: "Nur",
-    partialList: "Die Liste ist unvollständig. Nur aufgelistete Werte zählen zur Auswahl.",
+    partialList: "Die Liste ist unvollständig. Aufgelistete Werte zum Ausschließen abwählen.",
     valuesShown: "{shown} von {total} Werten; suchen, um weitere zu finden",
     conditionNumber: "Der Name …",
     conditionNone: "(jeder Name)",

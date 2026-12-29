@@ -692,6 +692,15 @@ function FixedRule({ rule, ctx }) {
     );
 }
 
+/** An applied rule needs the whole list for a count. A draft still says when it will apply. */
+function RuleResult({ result }) {
+    return result ? (
+        <p className={`pk-hint pk-rule-result${result.kept === 0 ? " pk-rule-result-empty" : ""}`} data-testid="rule-result">
+            {result.text}
+        </p>
+    ) : null;
+}
+
 const ROWS = { item: ItemRule, total: TotalRule, name: NameRule, fixed: FixedRule };
 
 /**
@@ -701,7 +710,7 @@ const ROWS = { item: ItemRule, total: TotalRule, name: NameRule, fixed: FixedRul
  * choice, when set, stands first as a line to read. `focusFirst`: opened from the search, the focus
  * on the first row (or the first button).
  */
-function RuleEditor({ ctx, rules, focusFirst, quickLine, results, blanks }) {
+function RuleEditor({ ctx, rules, focusFirst, quickLine, resultOf, blanks }) {
     const { view, field, labels, locale, commit, note, fk, nameKind, noun } = ctx;
     const { explain } = useContext(HelpContext);
     const lang = { lang: labels.lang, locale };
@@ -848,7 +857,6 @@ function RuleEditor({ ctx, rules, focusFirst, quickLine, results, blanks }) {
                 }
             }
         };
-        const result = rule ? results.get(rule) : null;
         const open = info === i;
         const infoId = `${gen}-${i}`;
         return (
@@ -869,9 +877,7 @@ function RuleEditor({ ctx, rules, focusFirst, quickLine, results, blanks }) {
                         <Icon name="x" size={14} />
                     </button>
                 </span>
-                <p className={`pk-hint pk-rule-result${result && result.kept === 0 ? " pk-rule-result-empty" : ""}`} data-testid="rule-result">
-                    {result ? result.text : labels.ruleIncomplete}
-                </p>
+                <RuleResult result={rule ? resultOf(rule) : { text: labels.ruleIncomplete }} />
                 {open ? (
                     <p className="pk-rule-info-text" id={infoId} data-testid="rule-info-text">
                         {infoText(rule, kind)}
@@ -1129,17 +1135,16 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
         }
     }
     // the result line of each rule: what it keeps by itself
-    const results = new Map();
-    for (const r of rules) {
-        if (r.type === "value") {
-            const own = totals.perRule.get(r);
-            const text = own.kept === 0 ? fill(labels.ruleKeepsNone, { total: number(all.length), noun: plural(noun, all.length, lang), spread: spread(own.totals, r.by) ?? "" }) : fill(labels.ruleKeeps, { kept: number(own.kept), total: number(all.length), noun: plural(noun, all.length, lang) });
-            results.set(r, { kept: own.kept, text });
-        } else {
-            const n = /** @type {number} */ (itemResults.get(r) ?? 0);
-            results.set(r, { kept: n, text: fill(labels.ruleKeeps, { kept: number(n), total: number(all.length), noun: plural(noun, all.length, lang) }) });
+    const resultOf = (r) => {
+        if (info.truncated) {
+            return null;
         }
-    }
+        const own = totals.perRule.get(r);
+        const kept = own?.kept ?? itemResults.get(r) ?? 0;
+        const count = { total: number(all.length), noun: plural(noun, all.length, lang) };
+        const text = own && kept === 0 ? fill(labels.ruleKeepsNone, { ...count, spread: spread(own.totals, r.by) ?? "" }) : fill(labels.ruleKeeps, { ...count, kept: number(kept) });
+        return { kept, text };
+    };
     // the scope of a total: the other axes' items and the data's dates ("all 14 City items and the dates Jan 1, 2023 – Dec 31, 2025")
     const others = [...view.rows, ...view.cols].filter((f) => f.toLowerCase() !== field.toLowerCase());
     const scopeParts = others.map((f) => fill(labels.scopeItems, { count: number(itemsOf(encoded, f, { view, locale, labels: labels.core, limits })?.items.length ?? 0), field: fieldLabel(f, labels.core) }));
@@ -1217,7 +1222,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
             <FoldSection
                 id="picks"
                 title={labels.pickItems}
-                state={unpicked ? fill(labels.picksState, { picked: number(picked.length), total: number(all.length) }) : fill(labels.picksAll, { total: number(all.length) })}
+                state={info.truncated ? null : unpicked ? fill(labels.picksState, { picked: number(picked.length), total: number(all.length) }) : fill(labels.picksAll, { total: number(all.length) })}
                 open={picksOpen}
                 onToggle={togglePicks}
                 action={<SectionAction text={labels.clear} label={labels.clearPicks} disabled={!canClear} onClick={() => act(setItemFilter(view, field, all, all), "section-picks")} testId="filter-clear-picks" />}
@@ -1249,7 +1254,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
                 onToggle={toggleRules}
                 action={<SectionAction text={labels.removeAll} label={labels.removeRules} disabled={!rules.length} onClick={() => act(removeRules(view, field, quick.filters), "section-rules")} testId="filter-remove-rules" />}
             >
-                <RuleEditor ctx={ctx} rules={rules} focusFirst={hint === "conditions"} quickLine={quickWords} results={results} blanks={blanks} />
+                <RuleEditor ctx={ctx} rules={rules} focusFirst={hint === "conditions"} quickLine={quickWords} resultOf={resultOf} blanks={blanks} />
             </FoldSection>
         </div>
     );

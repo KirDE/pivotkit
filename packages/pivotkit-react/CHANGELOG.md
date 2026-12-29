@@ -13,8 +13,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
-- When a field has more values than the filter can list, both menus say so. They no longer offer
-  **Only** or give a count for the whole field based on the incomplete list
+- When a field has more values than the filter can list, both menus say so. They hide **Only**,
+  disable **Select none** and omit item counts for picks and rules
   ([#1836](https://github.com/eizedev/pivotkit/issues/1836)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
