@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- Help shows how to move a field to another zone or remove it. Both guides stop at the command
+  in the field's menu ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
+
 ### Changed
 
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
