@@ -13,6 +13,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- On a pie or donut, a slice filters the category you clicked even when the chart skips empty or
+  non-positive totals or groups small slices. **Other** keeps its tooltip and has no filter menu
+  ([#1773](https://github.com/eizedev/pivotkit/issues/1773)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
