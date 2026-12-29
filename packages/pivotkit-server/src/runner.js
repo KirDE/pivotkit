@@ -264,7 +264,7 @@ export async function run(argv, io) {
         }
         if (command === "source-from-openapi") {
             // the generator is loaded only for this command, never by the server
-            const { HELP, sourceFromOpenApiCommand } = await import("./openapi-source.js");
+            const { HELP, sourceFromOpenApiCommand } = await import("./openapi-command.js");
             if (rest.includes("--help") || rest.includes("-h")) {
                 io.stdout.write(HELP);
                 return 0;

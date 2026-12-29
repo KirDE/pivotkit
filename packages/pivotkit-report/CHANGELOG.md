@@ -6,8 +6,17 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ## [Unreleased]
 
+### Added
+
+- With `env.countShownZeros`, `render_view` returns the number of values rounded to zero in CSV
+  and JSON with `numbers: "shown"` ([#1691](https://github.com/eizedev/pivotkit/issues/1691)).
+- `render_view` returns the number of cut Excel cells alongside the file as `cellsCut`
+  ([#1685](https://github.com/eizedev/pivotkit/issues/1685)).
+
 ### Fixed
 
+- Counting values rounded to zero in an inline CSV no longer needs room for a second export
+  as JSON ([#1691](https://github.com/eizedev/pivotkit/issues/1691)).
 - HTML and SVG leave out the direction characters U+206A to U+206F, as pivotkit-core's exports do.
 
 ## [0.13.0] - 2026-12-28

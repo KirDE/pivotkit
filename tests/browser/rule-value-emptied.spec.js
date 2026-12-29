@@ -5,12 +5,15 @@
 // and "endoflife" (Released by year, its total).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, expect, openRules, tableRows, test } from "./fixtures.js";
+import { TEXTS, chipMenu, expect, openRules, tableRows, test } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
 const nobel = load("nobel");
 const eol = load("endoflife");
+const keeps = new RegExp(`^${RegExp.escape(TEXTS.ruleKeeps.split("{kept}")[0])}`);
+const countAbove = (number) => fill(TEXTS.valueConditions.compare, { value: TEXTS.core.countRows, op: ">", number });
 /** The distinct years of a data set, sorted. */
 const yearsIn = (list) => [...new Set(list)].sort((a, b) => a - b);
 const nobelYears = yearsIn(nobel.map((r) => r.Year));
@@ -56,7 +59,7 @@ test.describe("a rule's value emptied (#244)", () => {
         await expect.poll(() => years(page)).toEqual(nobelYears);
         await expect(badge(page, "Year")).toHaveCount(0);
         await expect(menu.getByTestId("rule")).toHaveCount(1);
-        await expect(menu.getByTestId("rule-result")).toHaveText("Applies once it is complete.");
+        await expect(menu.getByTestId("rule-result")).toHaveText(TEXTS.ruleIncomplete);
         await expect(menu.getByTestId("rule-item-op")).toHaveValue(">=");
         await expect(value).toBeFocused();
         // a new value applies again in the same row
@@ -90,12 +93,12 @@ test.describe("a rule's value emptied (#244)", () => {
         const day = quakeDays[Math.floor(quakeDays.length / 2)];
         await menu.getByTestId("rule-item-value").fill(day);
         await expect(badge(page, "Time")).toHaveCount(1);
-        await expect(menu.getByTestId("rule-result")).not.toHaveText("Applies once it is complete.");
+        await expect(menu.getByTestId("rule-result")).not.toHaveText(TEXTS.ruleIncomplete);
         await menu.getByTestId("rule-item-value").fill("");
         await expect(badge(page, "Time")).toHaveCount(0);
         await expect(menu.getByTestId("rule")).toHaveCount(1);
-        await expect(menu.getByTestId("rule-result")).toHaveText("Applies once it is complete.");
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(/^All /);
+        await expect(menu.getByTestId("rule-result")).toHaveText(TEXTS.ruleIncomplete);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(new RegExp(`^${RegExp.escape(TEXTS.summaryAll.split("{total}")[0])}`));
     });
 
     test("on the total: the number emptied takes the rule off; a new number applies it in its place before the next rule", async ({ page }) => {
@@ -109,17 +112,17 @@ test.describe("a rule's value emptied (#244)", () => {
         await number.click();
         await page.keyboard.type("20");
         await expect.poll(() => years(page)).toEqual(eolPerYear.filter(([, n]) => n > 20).map(([y]) => y));
-        await expect(badge(page, YEAR, "condition-badge")).toHaveText("Count > 20");
+        await expect(badge(page, YEAR, "condition-badge")).toHaveText(countAbove(20));
         await empty(page);
         await expect(number).toHaveValue("");
         await expect.poll(() => years(page)).toEqual(all);
         await expect(badge(page, YEAR, "condition-badge")).toHaveCount(0);
         await expect(menu.getByTestId("rule")).toHaveCount(1);
-        await expect(menu.getByTestId("rule-result")).toHaveText("Applies once it is complete.");
+        await expect(menu.getByTestId("rule-result")).toHaveText(TEXTS.ruleIncomplete);
         await expect(number).toBeFocused();
         await page.keyboard.type("100");
         await expect.poll(() => years(page)).toEqual(eolPerYear.filter(([, n]) => n > 100).map(([y]) => y));
-        await expect(badge(page, YEAR, "condition-badge")).toHaveText("Count > 100");
+        await expect(badge(page, YEAR, "condition-badge")).toHaveText(countAbove(100));
     });
 });
 
@@ -141,7 +144,7 @@ test.describe("a second rule added while the first one's value still waits (#245
         await page.keyboard.type("2010");
         const both = nobelYears.filter((y) => y >= 2000 && y <= 2010);
         await expect.poll(() => years(page)).toEqual(both);
-        await expect(menu.getByTestId("rule-result")).toHaveText([/^Keeps /, /^Keeps /]);
+        await expect(menu.getByTestId("rule-result")).toHaveText([keeps, keeps]);
         await expect.poll(() => menu.getByTestId("rule-item-op").evaluateAll((list) => list.map((c) => c.value))).toEqual([">=", "<="]);
         await menu.getByTestId("section-rules").focus();
         await page.keyboard.press("Escape");
@@ -167,7 +170,7 @@ test.describe("a second rule added while the first one's value still waits (#245
         await menu.getByTestId("value-filter-number").last().click();
         await page.keyboard.type("300");
         await expect.poll(() => years(page)).toEqual(eolPerYear.filter(([, n]) => n > 20 && n < 300).map(([y]) => y));
-        await expect(menu.getByTestId("rule-result")).toHaveText([/^Keeps /, /^Keeps /]);
+        await expect(menu.getByTestId("rule-result")).toHaveText([keeps, keeps]);
         await expect.poll(() => menu.getByTestId("value-filter-op").evaluateAll((list) => list.map((c) => c.value))).toEqual([">", "<"]);
     });
 });
@@ -241,7 +244,6 @@ async function timersHeld(page, act) {
     await act();
     await page.clock.resume();
 }
-const incomplete = "Applies once it is complete.";
 
 test.describe("a rule's × clicked while its value surely still waits: the page's timers held (#320)", () => {
     test.beforeEach(async ({ page }) => {
@@ -259,7 +261,7 @@ test.describe("a rule's × clicked while its value surely still waits: the page'
             await timersHeld(page, async () => {
                 await page.keyboard.type(text);
                 await expect(menu.getByTestId(field)).toHaveValue(text);
-                await expect(menu.getByTestId("rule-result")).toHaveText(incomplete);
+                await expect(menu.getByTestId("rule-result")).toHaveText(TEXTS.ruleIncomplete);
                 await menu.getByTestId("rule-remove").click();
             });
             await expect(menu.getByTestId("rule")).toHaveCount(0);
@@ -285,7 +287,7 @@ test.describe("a rule's × clicked while its value surely still waits: the page'
         await timersHeld(page, async () => {
             await page.keyboard.type("2010");
             await expect(menu.getByTestId("rule-item-value").last()).toHaveValue("2010");
-            await expect(menu.getByTestId("rule-result").last()).toHaveText(incomplete);
+            await expect(menu.getByTestId("rule-result").last()).toHaveText(TEXTS.ruleIncomplete);
             await menu.getByTestId("rule-remove").first().click();
         });
         await expect(menu.getByTestId("rule")).toHaveCount(1);
@@ -304,14 +306,14 @@ test.describe("a rule's × clicked while its value surely still waits: the page'
             await menu.getByTestId("rule-item-op").nth(i).selectOption(op);
             await menu.getByTestId("rule-item-value").nth(i).click();
             await page.keyboard.type(text);
-            await expect(menu.getByTestId("rule-result").nth(i)).toHaveText(/^Keeps /);
+            await expect(menu.getByTestId("rule-result").nth(i)).toHaveText(keeps);
         }
         await expect.poll(() => years(page)).toEqual(nobelYears.filter((y) => y >= 1990 && y <= 2010));
         // C emptied, then B: both rows wait for a new value, only A applies
         for (const i of [2, 1]) {
             await menu.getByTestId("rule-item-value").nth(i).click();
             await empty(page);
-            await expect(menu.getByTestId("rule-result").nth(i)).toHaveText(incomplete);
+            await expect(menu.getByTestId("rule-result").nth(i)).toHaveText(TEXTS.ruleIncomplete);
         }
         await expect.poll(() => years(page)).toEqual(nobelYears.filter((y) => y >= 1950));
         await expect(menu.getByTestId("rule")).toHaveCount(3);
@@ -319,11 +321,11 @@ test.describe("a rule's × clicked while its value surely still waits: the page'
         await timersHeld(page, async () => {
             await page.keyboard.type("2010");
             await expect(menu.getByTestId("rule-item-value").nth(1)).toHaveValue("2010");
-            await expect(menu.getByTestId("rule-result").nth(1)).toHaveText(incomplete);
+            await expect(menu.getByTestId("rule-result").nth(1)).toHaveText(TEXTS.ruleIncomplete);
             await menu.getByTestId("rule-remove").first().click();
         });
         await expect.poll(() => years(page)).toEqual(nobelYears.filter((y) => y <= 2010));
         await expect(menu.getByTestId("rule")).toHaveCount(1);
-        await expect(menu.getByTestId("rule-result")).toHaveText([/^Keeps /]);
+        await expect(menu.getByTestId("rule-result")).toHaveText([keeps]);
     });
 });

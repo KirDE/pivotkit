@@ -1,8 +1,12 @@
 // Chart extras (#54) with real pointer input: the chart image on the clipboard, a fixed colour per
 // series or slice (the host's colorMap and the view's colours from Display), and the share of the total
 // in the tooltip. Positions come from the chart's own layout.
-import { expect, test, toolbar } from "../fixtures.js";
+import { TEXTS, expect, test, textOf, toolbar } from "../fixtures.js";
+import { fill } from "../../../packages/pivotkit-react/src/labels.js";
 import { barMiddle, chartOf, hover, inChart, mountReport, pointOf, ROWS, settled, sliceMiddle, tooltipOf, VIEW } from "./report.js";
+
+const colorOf = (name) => textOf("colorOf", { name });
+const sumOfRevenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
 
 /** navigator.clipboard.write that keeps the types and the first bytes of what it was given (every engine, no permission). */
 async function captureImageClipboard(page) {
@@ -67,7 +71,7 @@ test.describe("chart extras (#54)", () => {
         await expect.poll(() => page.evaluate(() => window.__images)).toEqual([expect.objectContaining({ type: "image/png", head: [137, 80, 78, 71] })]);
         expect(await page.evaluate(() => window.__images[0].size)).toBeGreaterThan(1000);
         expect(await page.evaluate(() => window.__exports)).toEqual([{ kind: "copy-chart", fileName: "pivot.png", type: "image/png" }]);
-        await expect(report.locator(".pk-toasts")).toContainText("Chart copied as an image");
+        await expect(report.locator(".pk-toasts")).toContainText(TEXTS.toastChartCopied);
     });
 
     test("the host's colorMap fixes a series' colour by name, one per theme; others keep the palette", async ({ page }) => {
@@ -93,7 +97,7 @@ test.describe("chart extras (#54)", () => {
         await report.getByTestId("topic-series").click();
         const level = report.getByTestId("level-series");
         // each series: its switch, then its colour, as items of the menu
-        const swatch = level.getByRole("menuitem", { name: "Colour of Hardware" });
+        const swatch = level.getByRole("menuitem", { name: colorOf("Hardware") });
         await level.getByRole("menuitemcheckbox", { name: "Hardware" }).focus();
         await page.keyboard.press("ArrowDown");
         await expect(swatch).toBeFocused();
@@ -109,7 +113,7 @@ test.describe("chart extras (#54)", () => {
         // the level stays, the focus back on the colour
         await expect(swatch).toBeFocused();
         // Default: the host's colour again
-        await level.getByRole("menuitem", { name: "Default: Hardware" }).click();
+        await level.getByRole("menuitem", { name: `${TEXTS.colorDefault}: Hardware` }).click();
         await expect.poll(() => lastChart(page).then((c) => c?.colors)).toEqual([]);
         await settled(chartEl);
         expect((await inChart(chartEl, drawnColors)).Hardware).toBe("#e3000f");
@@ -126,9 +130,9 @@ test.describe("chart extras (#54)", () => {
         await toolbar(report, "export");
         await report.getByTestId("export-copy-chart").click();
         const toast = report.locator(".pk-toasts");
-        await expect(toast).toContainText("This page does not allow copying the image.");
+        await expect(toast).toContainText(TEXTS.toastImageCopyBlocked);
         const download = page.waitForEvent("download");
-        await toast.getByRole("button", { name: "Download PNG" }).click();
+        await toast.getByRole("button", { name: TEXTS.downloadPng }).click();
         expect((await download).suggestedFilename()).toBe("pivot.png");
         expect(await page.evaluate(() => window.__exports.map((e) => e.kind))).toEqual(["copy-chart", "png"]);
     });
@@ -142,7 +146,7 @@ test.describe("chart extras (#54)", () => {
         // one series: listed for its colour, its switch always on
         await report.getByTestId("topic-series").click();
         const level = report.getByTestId("level-series");
-        await expect(level.getByRole("menuitemcheckbox", { name: "Sum of Revenue" })).toHaveAttribute("aria-disabled", "true");
+        await expect(level.getByRole("menuitemcheckbox", { name: sumOfRevenue })).toHaveAttribute("aria-disabled", "true");
         const field = report.getByTestId("series-0-color-field");
         await field.evaluate((el) => {
             window.__fieldClicks = 0;
@@ -151,31 +155,31 @@ test.describe("chart extras (#54)", () => {
                 e.preventDefault();
             });
         });
-        const drawn = (await inChart(chartEl, drawnColors))["Sum of Revenue"].toLowerCase();
-        const swatch = level.getByRole("menuitem", { name: `Colour of Sum of Revenue, ${drawn}` });
+        const drawn = (await inChart(chartEl, drawnColors))[sumOfRevenue].toLowerCase();
+        const swatch = level.getByRole("menuitem", { name: `${colorOf(sumOfRevenue)}, ${drawn}` });
         await expect(swatch).toHaveAttribute("aria-haspopup", "dialog");
         await swatch.click();
         await expect.poll(() => page.evaluate(() => window.__fieldClicks)).toBe(1);
         // a colour picked: the view has it, the focus is back on the swatch, named with the new colour
         await field.fill("#aa5500");
         await field.blur();
-        await expect.poll(() => lastChart(page).then((c) => c?.colors)).toEqual([{ name: "Sum of Revenue", color: "#aa5500" }]);
-        await expect(level.getByRole("menuitem", { name: "Colour of Sum of Revenue, #aa5500" })).toBeFocused();
+        await expect.poll(() => lastChart(page).then((c) => c?.colors)).toEqual([{ name: sumOfRevenue, color: "#aa5500" }]);
+        await expect(level.getByRole("menuitem", { name: `${colorOf(sumOfRevenue)}, #aa5500` })).toBeFocused();
     });
 
     test("Chart settings › Entries: each colour starts as the chart draws it; a view's colour for a name not shown can be removed", async ({ page }) => {
         const chartEl = await mount(page, { type: "bar", colors: [{ name: "Gone", color: "#123456" }] });
         const report = page.locator("#color-report");
         await toolbar(report, "view-settings");
-        await expect(report.getByTestId("topic-state-series")).toContainText("3 of 3 shown");
+        await expect(report.getByTestId("topic-state-series")).toContainText(textOf("seriesShownOf", { shown: 3, count: 3 }));
         await report.getByTestId("topic-series").click();
         const level = report.getByTestId("level-series");
         // the palette's colours as the chart draws them
         const drawn = await inChart(chartEl, drawnColors);
         await expect(report.getByTestId("series-1-color-field")).toHaveValue(drawn.Services.toLowerCase());
         // the name no series has: under its own title, with Remove
-        await expect(level).toContainText("Colours of names not shown");
-        await level.getByRole("menuitem", { name: "Remove: Gone" }).click();
+        await expect(level).toContainText(TEXTS.colorsNotShown);
+        await level.getByRole("menuitem", { name: `${TEXTS.colorRemove}: Gone` }).click();
         await expect.poll(() => lastChart(page).then((c) => c?.colors)).toEqual([]);
     });
 
@@ -190,19 +194,19 @@ test.describe("chart extras (#54)", () => {
         await report.getByTestId("topic-series").click();
         const level = report.getByTestId("level-series");
         for (const [name, fill] of Object.entries(tiles)) {
-            const swatch = level.getByRole("menuitem", { name: new RegExp(`^Colour of ${name}, `) });
+            const swatch = level.getByRole("menuitem", { name: new RegExp(`^${RegExp.escape(colorOf(name))}, `) });
             await expect(swatch.locator(".pk-dot")).toHaveCSS("background-color", rgbOf(fill));
         }
         // the palette's tiles: the field starts from the colour drawn
-        await expect(level.getByRole("menuitem", { name: `Colour of East, ${tiles.East}` }).locator("xpath=following-sibling::input[1]")).toHaveValue(tiles.East);
+        await expect(level.getByRole("menuitem", { name: `${colorOf("East")}, ${tiles.East}` }).locator("xpath=following-sibling::input[1]")).toHaveValue(tiles.East);
         // North: the dot shows the tile (above), the field and the name keep the gold set
-        const north = level.getByRole("menuitem", { name: "Colour of North, #ffd700" });
+        const north = level.getByRole("menuitem", { name: `${colorOf("North")}, #ffd700` });
         await expect(north.locator("xpath=following-sibling::input[1]")).toHaveValue("#ffd700");
         // a hidden tile leaves the chart, and keeps its colour in the list, to be shown again
         await level.getByRole("menuitemcheckbox", { name: "East" }).click();
         await expect.poll(() => lastChart(page).then((c) => c?.hidden)).toEqual(["East"]);
         await settled(chartEl);
-        await expect(level.getByRole("menuitem", { name: `Colour of East, ${tiles.East}` }).locator(".pk-dot")).toHaveCSS("background-color", rgbOf(tiles.East));
+        await expect(level.getByRole("menuitem", { name: `${colorOf("East")}, ${tiles.East}` }).locator(".pk-dot")).toHaveCSS("background-color", rgbOf(tiles.East));
     });
 
     test("Display › Tooltip › Share in the tooltip: a bar's share of its category, a slice's share of the pie", async ({ page }) => {
@@ -217,7 +221,7 @@ test.describe("chart extras (#54)", () => {
         // a switch keeps its level; Escape goes back, then closes
         await expect(report.getByTestId("chart-tooltip-share")).toHaveAttribute("aria-checked", "true");
         await page.keyboard.press("Escape");
-        await expect(report.getByTestId("topic-state-tooltip")).toContainText("Share in the tooltip");
+        await expect(report.getByTestId("topic-state-tooltip")).toContainText(TEXTS.tooltipShare);
         await page.keyboard.press("Escape");
         await settled(chartEl);
         await page.mouse.move(5, 5);
@@ -227,7 +231,7 @@ test.describe("chart extras (#54)", () => {
         // a pie: North is 60 of 157
         chartEl = await mount(page, { type: "pie", tooltipShare: true });
         await hover(page, await pointOf(chartEl, sliceMiddle, { index: 1 }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["Sum of Revenue", "North 60 38.2%"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual([sumOfRevenue, "North 60 38.2%"]);
     });
 });
 
@@ -243,7 +247,7 @@ test("Chromium: Copy chart image leaves a PNG on the real clipboard", async ({ p
     const report = page.locator("#color-report");
     await toolbar(report, "export");
     await report.getByTestId("export-copy-chart").click();
-    await expect(report.locator(".pk-toasts")).toContainText("Chart copied as an image");
+    await expect(report.locator(".pk-toasts")).toContainText(TEXTS.toastChartCopied);
     const read = await page.evaluate(async () => {
         const [item] = await navigator.clipboard.read();
         const blob = await item.getType("image/png");

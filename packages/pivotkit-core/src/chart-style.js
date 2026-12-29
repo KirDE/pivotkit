@@ -410,6 +410,27 @@ function bottomLegend(option) {
     };
 }
 
+/** The column labels can slant. The rows show every name that has room for a line of text. */
+function heatmapAxes({ xAxis, yAxis }, width, height, fontSize, frame) {
+    const columns = columnLabelLayout(xAxis.data ?? [], width, fontSize);
+    return {
+        xAxis: { ...xAxis, axisLabel: { ...xAxis.axisLabel, ...columns } },
+        yAxis: yAxis ? { ...yAxis, axisLabel: { ...yAxis.axisLabel, interval: rowLabelInterval(yAxis.data?.length ?? 0, height, fontSize, frame) } } : yAxis
+    };
+}
+
+/**
+ * Each combo axis has half the width for its name. A narrow chart leaves the names to the
+ * legend and gives their line back to the plot on the decorated copy of the grid.
+ */
+function namedAxes(yAxis, width, fontSize, grid) {
+    if (!Array.isArray(yAxis) || yAxis.length !== 2 || !yAxis.every((a) => a?.type === "value" && a.name)) return null;
+    const narrow = width < LINE_VALUE_MIN_WIDTH;
+    if (narrow && typeof grid?.top === "number") grid.top -= fontSize + 10;
+    const maxWidth = Math.max(40, Math.floor((width - COMBO_AXES_ROOM) / 2) - 8);
+    return yAxis.map((a) => narrow ? { ...a, name: "" } : { ...a, nameTruncate: { maxWidth, ellipsis: "…" } });
+}
+
 /**
  * Mark styles on top of the core's option: rounded bar ends, 2 px lines, tooltips in the theme, built
  * as DOM nodes (chart-tooltip.js) so a strict Content-Security-Policy allows them.
@@ -510,32 +531,19 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     const valueKey = horizontalBars ? "xAxis" : "yAxis";
     const valueAxis = horizontalBars ? firstX : firstY;
     const points = grid ? pointLabels(series, { width, height, grid, fontSize, horizontal: horizontalBars, axis: valueAxis, pixelOf, legend: option.legend }) : null;
-    /** @type {Record<string, any>} */
-    const reach = {};
+    const heatmap = cellFrame && option.xAxis?.axisLabel;
+    const axes = heatmap ? heatmapAxes(option, width, height, fontSize, cellFrame) : { xAxis: option.xAxis, yAxis: option.yAxis };
     if (points) {
         series = points.series;
-        reach[valueKey] = { ...valueAxis, ...(points.dataMin !== undefined ? { dataMin: points.dataMin } : {}), ...(points.dataMax !== undefined ? { dataMax: points.dataMax } : {}) };
+        axes[valueKey] = { ...valueAxis, ...(points.dataMin !== undefined ? { dataMin: points.dataMin } : {}), ...(points.dataMax !== undefined ? { dataMax: points.dataMax } : {}) };
     }
-    // a heatmap names every column: slanted where they would overlap (columnLabelLayout)
-    const heatmap = cellFrame && option.xAxis?.axisLabel;
-    const xAxis = heatmap ? { ...option.xAxis, axisLabel: { ...option.xAxis.axisLabel, ...columnLabelLayout(option.xAxis.data ?? [], width, fontSize) } } : option.xAxis;
-    // and its rows: every name where a line fits each row, else every n-th (rowLabelInterval)
-    const yAxis = heatmap && option.yAxis ? { ...option.yAxis, axisLabel: { ...option.yAxis.axisLabel, interval: rowLabelInterval(option.yAxis.data?.length ?? 0, height, fontSize, cellFrame) } } : option.yAxis;
     // a long title ends in "…" within the chart's width (the PNG is drawn from the same option)
     const title = option.title ? { title: { ...option.title, textStyle: { ...option.title.textStyle, width: Math.max(40, width - 32), overflow: "truncate" } } } : {};
-    // bars, lines and areas: the category axis writes every label that fits (categoryLabelLayout), the
-    // group labels sit below (or left of) those labels
-    // two value axes (a combo) named above the plot: each name within half the chart, cut with "…";
-    // a narrow chart leaves the names out (the legend names the series in the same colours) and gives
-    // their line of room back to the plot
-    const named = Array.isArray(yAxis) && yAxis.length === 2 && yAxis.every((a) => a?.type === "value" && a.name);
-    const narrowCombo = named && width < LINE_VALUE_MIN_WIDTH;
-    if (narrowCombo && grid && typeof grid.top === "number") grid.top -= fontSize + 10;
-    const halves = named ? yAxis.map((/** @type {any} */ a) => (narrowCombo ? { ...a, name: "" } : { ...a, nameTruncate: { maxWidth: Math.max(40, Math.floor((width - COMBO_AXES_ROOM) / 2) - 8), ellipsis: "…" } })) : null;
-    let axes = { xAxis: reach.xAxis ?? xAxis, yAxis: halves ?? reach.yAxis ?? yAxis };
+    axes.yAxis = namedAxes(option.yAxis, width, fontSize, grid) ?? axes.yAxis;
     let axisEvery = 1;
     /** @type {object | null} the zoom slider (chart-zoom.js) */
     let slider = null;
+    // Bars, lines and areas: the group labels sit below the category labels, or to their left.
     const along = !heatmap && series.some((s) => s.type === "bar" || s.type === "line") ? (horizontalBars ? "yAxis" : firstX?.type === "category" ? "xAxis" : null) : null;
     if (along) {
         let list = Array.isArray(axes[along]) ? axes[along] : [axes[along]];
@@ -568,21 +576,21 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
         const slot = categorySlot(names.length, { width, height, horizontal: horizontalBars });
         const groupWidth = horizontalBars ? CATEGORY_LABEL_WIDTH : Math.max(24, Math.round(slot * (list[1]?.groupSize ?? 1)) - 8);
         const rest = list.slice(1).map((a) => (a.groups ? { ...a, offset, axisTick: { ...a.axisTick, length: offset }, axisLabel: { ...a.axisLabel, width: groupWidth, overflow: "truncate" } } : a));
-        axes = { ...axes, [along]: rest.length ? [main, ...rest] : main };
+        axes[along] = rest.length ? [main, ...rest] : main;
         if (range && grid) {
             // beyond a legend on that side; the plot gives the slider its room
-            const offset = horizontalBars ? (rightLegend && typeof option.grid?.right === "number" ? option.grid.right - 4 : 4) : option.legend && option.legend.bottom === 0 ? BOTTOM_LEGEND_ROOM : 4;
+            const offset = horizontalBars ? (rightLegend && typeof option.grid?.right === "number" ? option.grid.right - 4 : 4) : option.legend?.bottom === 0 ? BOTTOM_LEGEND_ROOM : 4;
             const color = (name) => (readColor ? (readColor(v(name)) ?? undefined) : v(name) || undefined);
             slider = zoomSlider({ beside: horizontalBars, axes: 1 + rest.length, range, offset, size: sliderSize, fontSize, colors: { line: color("--pk-border"), fill: color("--pk-accent-soft"), handle: color("--pk-accent"), text: color("--pk-muted") } });
             grid[horizontalBars ? "right" : "bottom"] += sliderSize + ZOOM_SLIDER.gap;
         }
         // horizontal bars: fewer ticks where the value axis's labels would run into each other
-        const value = horizontalBars && !Array.isArray(axes.xAxis) && axes.xAxis?.type === "value" ? axes.xAxis : null;
-        if (value && grid && typeof value.axisLabel?.formatter === "function") {
+        const value = axes.xAxis;
+        if (horizontalBars && grid && !Array.isArray(value) && value?.type === "value" && typeof value.axisLabel?.formatter === "function") {
             const beside = rest.length ? offset + CATEGORY_LABEL_WIDTH : longest + AXIS_LABEL_MARGIN;
             const plotWidth = width - grid.left - grid.right - beside;
             const splitNumber = valueAxisSplit(barExtent(series), { plotWidth, fontSize, format: value.axisLabel.formatter });
-            if (splitNumber) axes = { ...axes, xAxis: { ...value, splitNumber } };
+            if (splitNumber) axes.xAxis = { ...value, splitNumber };
         }
     }
     const visualMap = readColor && Array.isArray(option.visualMap?.inRange?.color) ? { visualMap: { ...option.visualMap, inRange: { ...option.visualMap.inRange, color: heatmapColors(option.visualMap.inRange.color, readColor) } } } : {};

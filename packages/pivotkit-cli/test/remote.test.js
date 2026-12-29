@@ -752,6 +752,33 @@ test("a remote draft's -o is checked as a local one's, before the server is aske
     }
 });
 
+test("render reads only a file warning's code and message, cleans both and refuses a broken header (#1685)", async () => {
+    let header;
+    const server = await fakeServer((req, res) => {
+        if (req.url.endsWith("/views/validate")) return json(res, { valid: true, findings: [] });
+        res.writeHead(200, { "content-type": "text/csv", "content-disposition": "attachment", "pivotkit-warnings": header });
+        res.end("Region,Sales\n");
+    });
+    try {
+        const cwd = workdir();
+        const args = ["render", "view.json", "--source", "sales", "-o", "out.csv", "--json"];
+        header = JSON.stringify([{ code: "other", message: `check ${TOKEN}`, severity: "info", path: RAW, suggestion: RAW }]);
+        const strict = await remote(server, [...args, "--strict"], { cwd });
+        assertClean(strict, server.url);
+        assert.equal(strict.code, 1);
+        assert.deepEqual(jsonOf(strict).findings, [{ code: "other", severity: "warning", message: "check …", path: "" }]);
+        for (header of ["[", "{}", "[null]", '[{"code":"cellsCut"}]', JSON.stringify([{ code: "other", message: "x".repeat(4096) }])]) {
+            const result = await remote(server, args, { cwd });
+            assertClean(result, server.url);
+            assert.equal(result.code, 2);
+            assert.equal(jsonOf(result).error.code, "NOT_PIVOTKIT");
+        }
+        assert.equal(existsSync(join(cwd, "out.csv")), false);
+    } finally {
+        await server.close();
+    }
+});
+
 test("render with a token that may not validate (auth.toolScopes): the file still comes, with a note", async () => {
     const server = await fakeServer((req, res) => {
         if (req.url.endsWith("/views/validate")) return problem(res, req, 403, "INSUFFICIENT_SCOPE", { detail: "validate_view needs the scopes reports:check" });
