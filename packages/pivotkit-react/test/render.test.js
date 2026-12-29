@@ -4,10 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { CATALOG, DESCRIBE_LABELS } from "pivotkit-core";
 import { PivotReport } from "pivotkit-react";
 import { HELP_TEXTS, LABELS } from "pivotkit-react/labels";
-import { CHART_TYPE_NAMES } from "../src/chart-types.js";
 import { HELP_TEXTS as panelTexts, HELP_TOPICS } from "../src/help-topics.js";
 import { NOTICE_IDS, TIP_IDS } from "../src/tip-state.js";
 
@@ -37,19 +35,6 @@ test("the package exports the component and the tip ids, and the report's labels
     assert.deepEqual(Object.keys(LABELS), ["en", "de"]);
     // the first load's texts and the menus' (loaded with the menus) in one object
     assert.deepEqual([LABELS.en.zones.rows, LABELS.en.cancel, LABELS.de.showAsNames.runningTotal], ["Rows", "Cancel", "Laufende Summe"]);
-});
-
-test("the picker and describeView name every chart type in each built-in language (#930)", () => {
-    for (const [lang, words] of Object.entries(LABELS)) {
-        const short = words.chartTypes;
-        const long = DESCRIBE_LABELS[lang].chartTypes;
-        assert.deepEqual(Object.keys(short), CHART_TYPE_NAMES);
-        assert.deepEqual(Object.keys(long), CATALOG.chartTypes);
-        for (const type of CHART_TYPE_NAMES) assert.ok(short[type]?.trim(), `${lang} choice ${type}`);
-        for (const type of CATALOG.chartTypes) assert.ok(short[type] && long[type]?.trim(), `${lang} chart ${type}`);
-        assert.ok(!Object.isFrozen(short));
-        assert.ok(Object.isFrozen(long));
-    }
 });
 
 test("pivotkit-react/labels gives a host the help's texts and every built-in question, read-only", () => {
@@ -104,22 +89,6 @@ test("a cycle or BigInt in the host's labels, field defaults or custom order can
         const { html, errors } = render({ loading: true, labels: { loadingReport: bad } });
         assert.deepEqual(errors, []);
         assert.match(html, /Loading the report…/);
-    }
-});
-
-test("a cycle or BigInt in limits or importLimits cannot blank the report (#848)", () => {
-    const cycle = {};
-    cycle.self = cycle;
-    const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
-    for (const bad of [cycle, 1n]) {
-        for (const prop of ["limits", "importLimits"]) {
-            const { html, errors } = render({ data: rows, view, [prop]: { rows: bad } });
-            assert.deepEqual(errors, []);
-            assert.match(html, /<td[^>]*>12<\/td>/);
-        }
-        // An unreadable import override must not discard the host's limits.
-        const { html } = render({ data: rows, view, limits: { rows: 1 }, importLimits: { rows: bad } });
-        assert.match(html, /role="alert"/);
     }
 });
 

@@ -6,10 +6,10 @@ import { checkInput } from "./check-input.js";
  * @param {import("../operations.js").Operation} op
  */
 export function defineOperation(op) {
-    const { input: schema, run } = op;
-    const checked = async (input, env) => {
-        checkInput(schema, input);
+    const run = op.run;
+    op.run = async (input, env) => {
+        checkInput(op.input, input);
         return run(input, env);
     };
-    return Object.freeze({ ...op, run: checked });
+    return Object.freeze(op);
 }
