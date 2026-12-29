@@ -6,6 +6,11 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- `render --numbers shown` counts values rounded to zero directly in the grid, so large CSV and
+  JSON exports use less time and memory ([#1691](https://github.com/eizedev/pivotkit/issues/1691)).
+
 ## [0.13.0] - 2026-12-28
 
 ### Changed

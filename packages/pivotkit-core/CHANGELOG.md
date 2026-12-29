@@ -8,6 +8,8 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ### Fixed
 
+- Reports can count values rounded to zero with the export's own rounding rules without
+  serializing the grid again ([#1691](https://github.com/eizedev/pivotkit/issues/1691)).
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
   JSON and CSV with `formulaGuard: false` keep them.
 - Cancel works between columns while the CSV and JSON readers find the types and convert the values.
