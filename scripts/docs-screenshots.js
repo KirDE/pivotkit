@@ -25,7 +25,6 @@ import { fileURLToPath } from "node:url";
 import { hideToasts, openPlayground, startPlayground } from "./docs-playground.js";
 import { REPORT_SHOTS, SHOTS } from "./docs-shots.js";
 import { SNAPSHOT_DAY } from "../tests/snapshot-day.js";
-import { screenshotPng } from "./screenshot-png.js";
 
 const out = fileURLToPath(new URL("../docs/assets/screenshots/", import.meta.url));
 const THEMES = ["light", "dark"];
@@ -60,7 +59,7 @@ async function reportShots(browser, only) {
         for (const theme of shot.light ? ["light"] : THEMES) {
             const page = await browser.newPage({ viewport: shot.size, deviceScaleFactor: 1, reducedMotion: "reduce", colorScheme: theme });
             await page.setContent(report.text);
-            const picture = await screenshotPng(await page.screenshot());
+            const picture = await page.screenshot();
             await page.close();
             for (const name of shot.light ? THEMES.map((t) => `${shot.name}-${t}.png`) : [`${shot.name}-${theme}.png`]) {
                 await writeFile(`${out}${name}`, picture);
@@ -88,8 +87,7 @@ try {
             await page.waitForTimeout(600);
             await chartSettled(page);
             const name = `${shot.name}-${theme}.png`;
-            const picture = await page.screenshot({ fullPage: Boolean(shot.fullPage) });
-            await writeFile(`${out}${name}`, await screenshotPng(picture));
+            await page.screenshot({ path: `${out}${name}`, fullPage: Boolean(shot.fullPage) });
             await page.close();
             console.log(name);
         }

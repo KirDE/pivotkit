@@ -36,16 +36,12 @@ One module is the only place for each of these:
 
 | Concern | Module |
 | --- | --- |
-| Sort target, current order and next order of a table header | `header-sort.js` |
 | Chart types | `chart-types.js` |
 | Tips | `tips.js` (`TIPS`) |
 | The help's questions | `help-topics.js` |
 | What Show me opens and marks | `help-show.js` |
 | Where Show me's card goes | `help-place.js` |
 | Menu topics, levels and search | `menu-topics.js` |
-| Chart settings topics | `chart-topics.js` |
-| Row folding choices in the Table and Chart settings | `menu-fold.js` |
-| Actions on a chart point | `point-actions.js` |
 | Toolbar overflow into "More" | `overflow.js` (`OVERFLOW_ORDER`, `MORE_GROUPS`) |
 | Tabs Table and Chart with their settings | `view-tabs.jsx` |
 | Explaining a setting (the "i") | `SettingInfo` in `section.jsx` |
@@ -60,7 +56,6 @@ One module is the only place for each of these:
 | Focus, Tab and Escape in a shadow root | `dom.js` |
 | Unique form field names | `useFormName` in `dom.js` |
 | Menu filters to core filters | `view-ops.js` (`ruleOp`, `opOf`, `pickFilter`) |
-| Filter level and its sections | `filter-level.jsx`, `filter-summary.jsx`, `quick-choices.jsx`, `filter-rules.jsx` |
 
 ## First load and lazy chunks
 
@@ -111,8 +106,7 @@ The first load holds only what the first render needs. Everything else loads on 
 Visual values come from `--pk-*` tokens. A host can then match its design without overriding selectors.
 
 - Colours, font weights, radii, font families, ring geometry, spacing and px sizes are tokens everywhere.
-- `src/styles.css` lists the parts in cascade order. `build.js` joins them into one sheet.
-- Literals live only in the token blocks in `src/styles/tokens.css` for `:where(.pk-root)` and its dark theme.
+- Literals live only in the token blocks of `styles.css`: `:where(.pk-root)` and its dark theme.
 - Spacing (padding, gaps, margins, offsets) takes a step of `--pk-space-*`, a multiple of one, or a
   step plus a hairline.
   A width, a height or a line other than a hairline takes a named size token.
@@ -164,7 +158,6 @@ Visual values come from `--pk-*` tokens. A host can then match its design withou
 ## Adding a language
 
 1. First-load texts in `src/labels-<lang>.js`, added in `deferred.js`, loaded in `deferred-late.js`.
-   The picker and a view's description take their chart names from pivotkit-core's `chart-type-names.js`.
 2. Menu texts in `src/menu-labels-<lang>.js`.
 3. Its loader in `MENU_TEXTS_OF` (`menu-texts.js`).
 4. The entry `"menu-texts-<lang>"` in `build.js`.
