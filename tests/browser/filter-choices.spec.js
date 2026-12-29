@@ -7,16 +7,27 @@
 // snapshots with plain JavaScript, relative to today as the browser sees it (the data are in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openRules, openZones, tableRows, test } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openRules, openZones, tableRows, test, textOf } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
-import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
+import { de as labelsDe } from "../../packages/pivotkit-react/src/labels-de.js";
 import { de } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 import { dayText } from "../../packages/pivotkit-react/src/names.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
 const nobel = load("nobel");
 const eol = load("endoflife");
-const n = (x) => x.toLocaleString("en-US");
+const en = { lang: "en", locale: "en-US" };
+const n = (x) => x.toLocaleString(en.locale);
+const operators = (labels) => ["equals", "notEquals", "contains", "notContains", "beginsWith", "notBeginsWith", "endsWith", "notEndsWith"].map((key) => labels.labelOps[key]);
+const keepBlanks = (rows, labels = TEXTS, lang = en) => fill(plural(labels.rulesBlanks, rows, lang), { rows: rows.toLocaleString(lang.locale) });
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const more = TEXTS.relativeMore;
+const beforeTen = plural(more.before.year, 10, en);
+const fromJune = fill(more.fromDate, { text: plural(more.last.month, 3, en), date: "Jun 30, 2024" });
+// Match the words and punctuation up to a date supplied by the browser.
+const beforeDate = (template, key, start = "") => new RegExp(`^${RegExp.escape(template.split(key)[0] + start)}`);
+const rangeFromJune = beforeDate(textOf("withRange", { text: fromJune }), "{range}");
 
 // "today" is the snapshot's day, so This year and Last N months mean the same in any year
 test.beforeEach(({ page }) => page.clock.setFixedTime(SNAPSHOT_DAY));
@@ -26,7 +37,7 @@ async function openView(page, data, view, lang = "en") {
     await expect(page.locator('[data-testid="pivot-table"]')).toBeVisible();
 }
 /** The table's rows without the grand total, as [label, count]. */
-const bodyRows = async (page) => (await tableRows(page)).filter((r) => r[0] !== "Grand Total").map((r) => [r[0], r[1]]);
+const bodyRows = async (page) => (await tableRows(page)).filter((r) => r[0] !== TEXTS.core.grandTotal).map((r) => [r[0], r[1]]);
 const badge = (page, zone, chip) => page.locator(`[data-zone="${zone}"] .pk-chip[data-chip="${chip}"] [data-testid="rule-badge"]`);
 /** Rows per value of a field, as the table writes the counts; null is the blank item. */
 const countBy = (rows, key) => {
@@ -57,27 +68,27 @@ test.describe("a rule on the name and the blank items (nobel, Country: 7 laureat
         await expect(menu.getByTestId("rules-blanks")).toHaveCount(0);
         await menu.getByTestId("rule-add-name").click();
         const op = menu.getByTestId("filter-condition-op");
-        await expect(op.locator("option")).toHaveText(["is", "is not", "contains", "does not contain", "begins with", "does not begin with", "ends with", "does not end with"]);
-        await op.selectOption({ label: "does not begin with" });
+        await expect(op.locator("option")).toHaveText(operators(TEXTS));
+        await op.selectOption({ label: TEXTS.labelOps.notBeginsWith });
         await menu.getByTestId("filter-condition-text").fill("united");
-        await expect(badge(page, "rows", "Country")).toHaveText("does not begin with “united”");
+        await expect(badge(page, "rows", "Country")).toHaveText(`${TEXTS.labelOps.notBeginsWith} ${textOf("quote", { text: "united" })}`);
         const notUnited = shown((c) => !c.startsWith("united"));
         await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted(notUnited));
-        await expect(menu.getByTestId("rule-result")).toHaveText(`Keeps ${notUnited.length} of ${countries.size} items`);
+        await expect(menu.getByTestId("rule-result")).toHaveText(textOf("ruleKeeps", { kept: n(notUnited.length), total: n(countries.size), noun: plural(TEXTS.nouns.item, countries.size, en) }));
         // the checkbox under the rules, with the blank item's rows; ticked, the table has the blank item too
         const keep = menu.getByTestId("rules-blanks");
-        await expect(keep.locator("..")).toHaveText(`Also keep items without a value (${blanks} rows)`);
+        await expect(keep.locator("..")).toHaveText(keepBlanks(blanks));
         await expect(keep).not.toBeChecked();
         await keep.click();
         await expect(keep).toBeChecked();
-        await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted([...notUnited, ["(blank)", n(blanks)]]));
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(`${notUnited.length + 1} of ${countries.size} items shown`);
+        await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted([...notUnited, [TEXTS.core.blank, n(blanks)]]));
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(textOf("summarySome", { shown: n(notUnited.length + 1), total: n(countries.size), noun: plural(TEXTS.nouns.item, countries.size, en) }));
         // a second rule keeps them as well: both rules apply, the blank item stays
         await menu.getByTestId("rule-add-name").click();
-        await menu.getByTestId("filter-condition-op").last().selectOption({ label: "does not end with" });
+        await menu.getByTestId("filter-condition-op").last().selectOption({ label: TEXTS.labelOps.notEndsWith });
         await menu.getByTestId("filter-condition-text").last().fill("LAND");
         const neither = shown((c) => !c.startsWith("united") && !c.endsWith("land"));
-        await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted([...neither, ["(blank)", n(blanks)]]));
+        await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted([...neither, [TEXTS.core.blank, n(blanks)]]));
         await expect(keep).toBeChecked();
         // off: neither rule keeps them
         await keep.click();
@@ -86,29 +97,29 @@ test.describe("a rule on the name and the blank items (nobel, Country: 7 laureat
         await menu.getByTestId("section-rules").focus();
         await page.keyboard.press("ControlOrMeta+z");
         await expect(keep).toBeChecked();
-        await expect.poll(async () => (await bodyRows(page)).some((r) => r[0] === "(blank)")).toBe(true);
+        await expect.poll(async () => (await bodyRows(page)).some((r) => r[0] === TEXTS.core.blank)).toBe(true);
     });
 
     test("a loaded view's “does not end with” is a rule the row edits, not one only removed", async ({ page }) => {
         await openView(page, "nobel", { version: 2, rows: ["Country"], values: [{ agg: "count" }], filters: [{ field: "Country", type: "text", op: "endsWith", value: "land", not: true, blanks: "include" }] });
-        await expect(badge(page, "rows", "Country")).toHaveText("does not end with “land”");
+        await expect(badge(page, "rows", "Country")).toHaveText(`${TEXTS.labelOps.notEndsWith} ${textOf("quote", { text: "land" })}`);
         await chipMenu(page, "Country", "filter");
         const menu = page.locator(".pk-chip-menu");
         await expect(menu.getByTestId("rule")).toHaveAttribute("data-kind", "name");
         await expect(menu.getByTestId("rule-fixed")).toHaveCount(0);
         await expect(menu.getByTestId("filter-condition-op")).toHaveValue("notEndsWith");
         await expect(menu.getByTestId("rules-blanks")).toBeChecked();
-        await menu.getByTestId("filter-condition-op").selectOption({ label: "ends with" });
-        await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted([...shown((c) => c.endsWith("land")), ["(blank)", n(blanks)]]));
+        await menu.getByTestId("filter-condition-op").selectOption({ label: TEXTS.labelOps.endsWith });
+        await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted([...shown((c) => c.endsWith("land")), [TEXTS.core.blank, n(blanks)]]));
     });
 
     test("in German: the words of the operators and of the checkbox", async ({ page }) => {
         await openView(page, "nobel", { version: 2, rows: ["Country"], values: [{ agg: "count" }], filters: [{ field: "Country", type: "text", op: "beginsWith", value: "united", not: true, blanks: "exclude" }] }, "de");
-        await expect(badge(page, "rows", "Country")).toHaveText("beginnt nicht mit „united“");
+        await expect(badge(page, "rows", "Country")).toHaveText(`${labelsDe.labelOps.notBeginsWith} ${fill(labelsDe.quote, { text: "united" })}`);
         await chipMenu(page, "Country", "filter");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("filter-condition-op").locator("option")).toHaveText(["ist", "ist nicht", "enthält", "enthält nicht", "beginnt mit", "beginnt nicht mit", "endet mit", "endet nicht mit"]);
-        await expect(menu.getByTestId("rules-blanks").locator("..")).toHaveText(`Auch Einträge ohne Wert behalten (${blanks} Zeilen)`);
+        await expect(menu.getByTestId("filter-condition-op").locator("option")).toHaveText(operators(labelsDe));
+        await expect(menu.getByTestId("rules-blanks").locator("..")).toHaveText(keepBlanks(blanks, de, { lang: "de", locale: "de-DE" }));
     });
 });
 
@@ -144,14 +155,14 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         expect(offered, "this year has EOL dates").toContain("year");
         const thisUnit = menu.getByTestId("quick-this-unit");
         if (offered.length > 1) {
-            await expect(thisUnit.locator("option")).toHaveText(offered.map((u) => `This ${u}`));
+            await expect(thisUnit.locator("option")).toHaveText(offered.map((u) => capital(more.this[u])));
         }
-        await expect(menu.getByTestId("quick-last-unit").locator("option")).toHaveText(["months", "quarters", "years"]);
+        await expect(menu.getByTestId("quick-last-unit").locator("option")).toHaveText(["month", "quarter", "year"].map((u) => more.last[u].other.split("{count}")[1].trim()));
         // This quarter: the months of this quarter that have data
         if (has.quarter && offered.length > 1) {
             await thisUnit.selectOption("quarter");
             await expect(menu.getByTestId("quick-this")).toBeChecked();
-            await expect(badge(page, "rows", EOL)).toHaveText(new RegExp(`^this quarter \\(Q${thisQ / 3 + 1} ${Y}`));
+            await expect(badge(page, "rows", EOL)).toHaveText(beforeDate(textOf("withRange", { text: more.this.quarter }), "{range}", `Q${thisQ / 3 + 1} ${Y}`));
             await expect.poll(() => bodyRows(page)).toEqual(monthsRows(monthAt(thisQ - M), monthAt(thisQ - M + 2)));
         }
         // Last 3 months, the current one left out: the three months before this one
@@ -159,13 +170,14 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         await menu.getByTestId("quick-last-count").fill("3");
         await expect(menu.getByTestId("quick-last")).toBeChecked();
         const current = menu.getByTestId("quick-last-current");
-        await expect(current.locator("..")).toHaveText(/^Include the current month/);
+        await expect(current.locator("..")).toHaveText(new RegExp(`^${RegExp.escape(TEXTS.quickCurrent.month)}`));
         await expect(current).toBeChecked();
         await expect.poll(() => bodyRows(page)).toEqual(monthsRows(monthAt(-2), monthAt(0)));
         await current.click();
         await expect(current).not.toBeChecked();
         await expect.poll(() => bodyRows(page)).toEqual(monthsRows(monthAt(-3), monthAt(-1)));
-        await expect(badge(page, "rows", EOL)).toHaveText(`last 3 months, current period excluded (${label(monthAt(-3))}–${label(monthAt(-1))})`);
+        const excluded = fill(more.withoutCurrent, { text: fill(TEXTS.relative.months, { count: 3 }) });
+        await expect(badge(page, "rows", EOL)).toHaveText(textOf("withRange", { text: excluded, range: `${label(monthAt(-3))}–${label(monthAt(-1))}` }));
         // More choices: Next 2 months, this one included
         await expect(menu.getByTestId("quick-next")).toHaveCount(0);
         await menu.getByTestId("quick-more").click();
@@ -180,14 +192,14 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         await menu.getByTestId("quick-before-unit").selectOption("year");
         await menu.getByTestId("quick-before-count").fill("10");
         const cut = `${Y - 9}-01-01`;
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText(`${n(rowsWhere((d) => d < cut))} of ${n(eol.length)} rows`);
-        await expect(badge(page, "rows", EOL)).toHaveText(`before the last 10 years (until Dec 31, ${Y - 10})`);
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(textOf("summaryRows", { rows: n(rowsWhere((d) => d < cut)), total: n(eol.length) }));
+        await expect(badge(page, "rows", EOL)).toHaveText(textOf("withRange", { text: beforeTen, range: fill(more.until, { to: `Dec 31, ${Y - 10}` }) }));
         // rolling: before the same day ten years ago, not before a whole year; no "current period" then
         await menu.getByTestId("quick-rolling").click();
         await expect(menu.getByTestId("quick-before-current")).toHaveCount(0);
         const tenYearsAgo = new Date(Date.UTC(Y - 10, M, now.getUTCDate())).toISOString().slice(0, 10);
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText(`${n(rowsWhere((d) => d <= tenYearsAgo))} of ${n(eol.length)} rows`);
-        await expect(badge(page, "rows", EOL)).toHaveText(/^before the last 10 years, rolling \(until /);
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(textOf("summaryRows", { rows: n(rowsWhere((d) => d <= tenYearsAgo)), total: n(eol.length) }));
+        await expect(badge(page, "rows", EOL)).toHaveText(beforeDate(textOf("withRange", { text: fill(more.rolling, { text: beforeTen }), range: more.until }), "{to}"));
         // the menu opened again: More choices open with the choice that is set, its settings kept
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
@@ -218,7 +230,7 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         await menu.getByTestId("quick-before").click();
         await menu.getByTestId("quick-before-unit").selectOption("year");
         await menu.getByTestId("quick-before-count").fill("10");
-        await expect(badge(page, "rows", EOL)).toHaveText(`before the last 10 years (until Dec 31, ${Y - 10})`);
+        await expect(badge(page, "rows", EOL)).toHaveText(textOf("withRange", { text: beforeTen, range: fill(more.until, { to: `Dec 31, ${Y - 10}` }) }));
         const body = menu.locator(".pk-level-body");
         await expect.poll(() => body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
         const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(undefined)))));
@@ -259,7 +271,10 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         await menu.getByTestId("quick-more").click();
         const anchor = menu.getByTestId("quick-anchor");
         const first = [...dated].sort()[0];
-        await expect(anchor.locator("option")).toHaveText([/^today \(/, /^the latest record \(/, `the first record (${new Date(`${first}T00:00Z`).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })})`, "a date…"]);
+        await expect(anchor.locator("option")).toHaveText([
+            beforeDate(TEXTS.anchorToday, "{date}"), beforeDate(TEXTS.anchorLatest, "{date}"),
+            textOf("anchorFirst", { date: new Date(`${first}T00:00Z`).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" }) }), TEXTS.anchorDate
+        ]);
         // a date of its own: Last 3 months to June 2024
         await anchor.selectOption("date");
         await menu.getByTestId("quick-anchor-date").fill("2024-06-30");
@@ -267,7 +282,7 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         await menu.getByTestId("quick-last-count").fill("3");
         await expect(menu.getByTestId("quick-last")).toBeChecked();
         await expect.poll(() => bodyRows(page)).toEqual(monthsRows("2024-04", "2024-06"));
-        await expect(badge(page, "rows", EOL)).toHaveText(/^last 3 months, counted from Jun 30, 2024 \(/);
+        await expect(badge(page, "rows", EOL)).toHaveText(rangeFromJune);
         // the reference stays where it was, among More choices, while it is used
         await expect(menu.getByTestId("quick-more-body").getByTestId("quick-anchor")).toHaveValue("date");
         // the first record: the three months up to its month
@@ -279,16 +294,17 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         await menu.getByTestId("quick-last-unit").selectOption("year");
         await openRules(menu);
         const keep = menu.getByTestId("rules-blanks");
-        await expect(keep.locator("..")).toHaveText(`Also keep items without a value (${n(blanks)} rows)`);
+        await expect(keep.locator("..")).toHaveText(keepBlanks(blanks));
         const lastTwo = [...perMonth].filter(([m]) => m >= `${Y - 1}-01` && m <= `${Y}-12`).length;
         await expect.poll(async () => (await bodyRows(page)).length).toBe(lastTwo);
         await keep.click();
-        await expect.poll(async () => (await bodyRows(page)).at(-1)).toEqual(["(blank)", n(blanks)]);
+        await expect.poll(async () => (await bodyRows(page)).at(-1)).toEqual([TEXTS.core.blank, n(blanks)]);
         await expect(menu.getByTestId("quick-last")).toBeChecked();
         // another count keeps the blanks: the choice is still the one with the blanks
         await menu.getByTestId("quick-last-count").fill("3");
-        await expect(badge(page, "rows", EOL)).toHaveText(new RegExp(`^last 3 years \\(${Y - 2}–${Y}\\)`));
-        await expect.poll(async () => (await bodyRows(page)).at(-1)).toEqual(["(blank)", n(blanks)]);
+        const threeYears = textOf("withRange", { text: fill(TEXTS.relative.years, { count: 3 }), range: `${Y - 2}–${Y}` });
+        await expect(badge(page, "rows", EOL)).toHaveText(new RegExp(`^${RegExp.escape(threeYears)}`));
+        await expect.poll(async () => (await bodyRows(page)).at(-1)).toEqual([TEXTS.core.blank, n(blanks)]);
         await expect(keep).toBeChecked();
     });
 
@@ -303,7 +319,7 @@ test.describe("a date's quick choices on dates past today (endoflife, EOL date b
         await chipMenu(page, MONTH, "filter");
         const menu = page.locator(".pk-chip-menu");
         await menu.getByTestId("quick-last").click();
-        await expect(menu.getByTestId("quick-last-current").locator("..")).toHaveText(`Include the current month (${label(monthAt(0))} has no data)`);
+        await expect(menu.getByTestId("quick-last-current").locator("..")).toHaveText(`${TEXTS.quickCurrent.month} (${fill(TEXTS.noData.one, { range: label(monthAt(0)) })})`);
         // the weather has no blank dates: no checkbox for them
         await openRules(menu);
         await expect(menu.getByTestId("rules-blanks")).toHaveCount(0);
@@ -327,13 +343,13 @@ test.describe("Top items with the items tied with the last one (nobel, Country b
         await menu.getByTestId("top-count").fill(String(cut));
         await expect.poll(async () => (await bodyRows(page)).length).toBe(cut);
         const ties = menu.getByTestId("top-ties");
-        await expect(ties.locator("..")).toHaveText("Also show items with the same value as the last one");
+        await expect(ties.locator("..")).toHaveText(TEXTS.topTies);
         // the items the top shows, under the checkbox: N, then N and those tied with the last one
-        await expect(menu.getByTestId("top-shown")).toHaveText(`${cut} items shown`);
+        await expect(menu.getByTestId("top-shown")).toHaveText(plural(TEXTS.topShown, cut, en));
         await ties.click();
         await expect(ties).toBeChecked();
         await expect.poll(async () => (await bodyRows(page)).map((r) => r[0]).sort()).toEqual(counts.slice(0, tied).map((c) => c[0]).sort());
-        await expect(menu.getByTestId("top-shown")).toHaveText(`${tied} items shown`);
+        await expect(menu.getByTestId("top-shown")).toHaveText(plural(TEXTS.topShown, tied, en));
         // another count keeps the ties
         await menu.getByTestId("top-count").fill(String(cut - 1));
         await expect.poll(async () => (await bodyRows(page)).length).toBe(counts.filter((c) => c[1] >= counts[cut - 2][1]).length);
@@ -362,18 +378,19 @@ test.describe("the review's findings on the quick choices (endoflife, EOL date b
             const box = await controls.nth(i).boundingBox();
             expect(box?.height, await controls.nth(i).getAttribute("data-testid")).toBeGreaterThanOrEqual(24);
         }
-        await expect(menu.getByTestId("quick-last-unit")).toHaveAccessibleName("Unit of “Last …”");
-        await expect(menu.getByTestId("quick-next-unit")).toHaveAccessibleName("Unit of “Next …”");
-        await expect(menu.getByTestId("quick-before-unit")).toHaveAccessibleName("Unit of “Before the last …”");
+        for (const direction of ["last", "next", "before"]) {
+            const choice = capital(more[direction].month.other.split("{count}")[0].trim());
+            await expect(menu.getByTestId(`quick-${direction}-unit`)).toHaveAccessibleName(textOf("quickUnitOf", { choice }));
+        }
         const thisUnit = menu.getByTestId("quick-this-unit");
         if (await thisUnit.count()) {
-            await expect(thisUnit).toHaveAccessibleName("Current period");
+            await expect(thisUnit).toHaveAccessibleName(TEXTS.quickThisUnit);
         }
     });
 
     test("a date being typed: the range keeps the last whole date, the field says so, and leaving it gives the date back", async ({ page }) => {
         await openView(page, "endoflife", view({ version: 2, filters: [{ field: EOL, type: "relative", unit: "month", count: 3, anchor: "2024-06-30", blanks: "exclude" }] }));
-        await expect(badge(page, "rows", EOL)).toHaveText(/^last 3 months, counted from Jun 30, 2024 \(/);
+        await expect(badge(page, "rows", EOL)).toHaveText(rangeFromJune);
         const before = await bodyRows(page);
         await chipMenu(page, EOL, "filter");
         const menu = page.locator(".pk-chip-menu");
@@ -381,9 +398,10 @@ test.describe("the review's findings on the quick choices (endoflife, EOL date b
         await expect(date).toHaveValue("2024-06-30");
         await date.fill("");
         await expect(date).toHaveAttribute("aria-invalid", "true");
-        await expect(menu.getByTestId("quick-anchor-date-hint")).toHaveText("Enter a whole date; the ranges still count from Jun 30, 2024.");
-        await expect(date).toHaveAccessibleDescription("Enter a whole date; the ranges still count from Jun 30, 2024.");
-        await expect(badge(page, "rows", EOL)).toHaveText(/^last 3 months, counted from Jun 30, 2024 \(/);
+        const hint = textOf("anchorDayIncomplete", { date: "Jun 30, 2024" });
+        await expect(menu.getByTestId("quick-anchor-date-hint")).toHaveText(hint);
+        await expect(date).toHaveAccessibleDescription(hint);
+        await expect(badge(page, "rows", EOL)).toHaveText(rangeFromJune);
         expect(await bodyRows(page)).toEqual(before);
         await date.blur();
         await expect(date).toHaveValue("2024-06-30");
@@ -429,10 +447,10 @@ test.describe("the review's findings on the quick choices (endoflife, EOL date b
         await expect(hidden).toBeVisible();
         expect(await hidden.evaluate((el, other) => Boolean(el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await menu.getByTestId("quick-anchor").elementHandle())).toBe(true);
         await menu.getByTestId("quick-last").click();
-        await expect(menu.getByTestId("quick-last-current").locator("..")).toContainText("has no data");
+        await expect(menu.getByTestId("quick-last-current").locator("..")).toContainText(fill(TEXTS.noData.one, { range: "" }).trim());
         const fix = menu.getByTestId("quick-last-from-latest");
         const latest = new Date(`${last}T00:00Z`).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
-        await expect(fix).toHaveText(`Count back from the latest record (${latest}) instead`);
+        await expect(fix).toHaveText(textOf("anchorUseLatest", { date: latest }));
         // it looks like the level's other buttons (a border, as "Compare"), a target's height at least
         await expectButtonLook(fix, menu.getByTestId("rule-add-total"));
         // reached by Tab from the checkbox above it, with a focus ring, and pressed with Enter
@@ -443,13 +461,15 @@ test.describe("the review's findings on the quick choices (endoflife, EOL date b
         await page.keyboard.press("Enter");
         await expect(menu.getByTestId("quick-anchor")).toHaveValue("latest");
         await expect(fix).toHaveCount(0);
-        await expect(menu.getByTestId("quick-last-current").locator("..")).toHaveText("Include the current month");
+        await expect(menu.getByTestId("quick-last-current").locator("..")).toHaveText(TEXTS.quickCurrent.month);
         // the last N months of the data, to the month of its latest record
         const count = Number(await menu.getByTestId("quick-last-count").inputValue());
         const rows = await bodyRows(page);
         expect(rows.length).toBe(count);
-        expect(rows.at(-1)?.[0]).toBe(new Date(`${last.slice(0, 7)}-01T00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }));
-        await expect(badge(page, "rows", MONTH)).toContainText("to ");
+        const end = new Date(`${last.slice(0, 7)}-01T00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+        expect(rows.at(-1)?.[0]).toBe(end);
+        const text = fill(count === 1 ? TEXTS.relative.month : TEXTS.relative.months, { count });
+        await expect(badge(page, "rows", MONTH)).toContainText(textOf("relativeTo", { text, end }));
     });
 
     test("at phone width and in the dark theme the button that counts back from the latest record wraps inside the menu and stays a button", async ({ page }) => {
