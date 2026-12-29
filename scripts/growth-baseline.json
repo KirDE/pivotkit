@@ -229,8 +229,6 @@
         "packages/pivotkit-server/src/log.js exports AUDIT_HASH_TEXT",
         "packages/pivotkit-server/src/log.js exports AUDIT_PLAIN_TEXT",
         "packages/pivotkit-server/src/log.js exports levelOfStatus",
-        "packages/pivotkit-server/src/openapi-source.js exports USAGE",
-        "packages/pivotkit-server/src/openapi-source.js exports cleanText",
         "packages/pivotkit-server/src/output.js exports fileSlug",
         "packages/pivotkit-server/src/present.js exports OUTPUT_MARK",
         "packages/pivotkit-server/src/present.js exports draftCap",

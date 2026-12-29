@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkConfig, validateOptions } from "pivotkit-server";
 import { REST_ROUTES } from "../src/rest/routes.js";
-import { sourceFromOpenApiCommand } from "../src/openapi-source.js";
+import { sourceFromOpenApiCommand } from "../src/openapi-command.js";
 import { call, factsOf, raw, rawExchange, restServer, TOKEN, untilReady, workspace, mcpInitialize } from "./helpers.js";
 import { localIssuer } from "./auth/local-issuer.js";
 
