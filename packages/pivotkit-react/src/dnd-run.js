@@ -14,12 +14,10 @@
 
 import { AutoScroller, DragDropManager, Draggable, Droppable, PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { collisionRank, nextTarget, targetOf } from "./dnd-collision.js";
+export { announcementsOf } from "./dnd-moves.js";
 
 /** Two data objects with the same values (a source's or a target's: plain values only). */
 const same = (a, b) => a === b || (a && b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
-
-/** The keys of a keyboard drag, by `KeyboardEvent.code`. */
-const KEYS = Object.freeze({ drop: ["Space", "Enter", "Tab"], cancel: ["Escape"], move: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] });
 
 /** A mouse or a pen drags after 5 px; a finger after 180 ms held within 8 px, so a swipe scrolls. */
 const pointer = PointerSensor.configure({
@@ -138,24 +136,24 @@ function keyboardDrag(manager, aim) {
         }
         source.element.scrollIntoView?.({ block: "nearest", inline: "nearest" });
         const box = source.element.getBoundingClientRect();
-        const controller = manager.actions.start({ event, source, coordinates: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
-        if (controller.signal.aborted) {
+        const { signal } = manager.actions.start({ event, source, coordinates: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
+        if (signal.aborted) {
             return;
         }
         const doc = source.element.ownerDocument;
-        const keys = (/** @type {KeyboardEvent} */ e) => {
-            const end = KEYS.drop.includes(e.code);
-            const cancel = KEYS.cancel.includes(e.code);
-            if (!end && !cancel && !KEYS.move.includes(e.code)) {
+        const keys = (/** @type {KeyboardEvent} */ event) => {
+            const { code } = event;
+            const move = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(code);
+            if (!move && !["Space", "Enter", "Tab", "Escape"].includes(code)) {
                 return;
             }
             // the keys of the drag drive the drag only, not the report's own keys (Undo, the table's arrows)
-            e.preventDefault();
-            e.stopPropagation();
-            if (end || cancel) {
-                manager.actions.stop({ event: e, canceled: cancel });
+            event.preventDefault();
+            event.stopPropagation();
+            if (move) {
+                step(code, event);
             } else {
-                step(e.code, e);
+                manager.actions.stop({ event, canceled: code === "Escape" });
             }
         };
         const view = doc.defaultView;
@@ -167,17 +165,7 @@ function keyboardDrag(manager, aim) {
          * Another app or window taking the focus keeps the drag: the focus is still on the grip.
          */
         const cancel = (/** @type {Event} */ e) => manager.actions.stop({ event: e, canceled: true });
-        const focusIn = () => {
-            // the focused element of the report's root: inside a shadow root its own, not the host
-            // (dom.js's activeIn, not imported: it would split dom.js out of the first load's chunk)
-            const at = /** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement;
-            return !doc.hasFocus() || (at !== null && root.contains(at));
-        };
         const abandon = (/** @type {Event} */ e) => {
-            if (e.type !== "focusout") {
-                cancel(e);
-                return;
-            }
             const to = /** @type {FocusEvent} */ (e).relatedTarget;
             if (to) {
                 if (!root.contains(/** @type {Node} */ (to))) {
@@ -188,7 +176,8 @@ function keyboardDrag(manager, aim) {
             // no element takes the focus: the page itself does (a click on an empty area), or another
             // window; which one shows once the focus has moved
             view?.setTimeout(() => {
-                if (!controller.signal.aborted && !focusIn()) {
+                const at = /** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement;
+                if (!signal.aborted && doc.hasFocus() && !root.contains(at)) {
                     cancel(e);
                 }
             });
@@ -198,19 +187,13 @@ function keyboardDrag(manager, aim) {
                 cancel(e);
             }
         };
-        doc.addEventListener("keydown", keys, true);
-        doc.addEventListener("pointerdown", pressed, true);
-        view?.addEventListener("resize", abandon);
-        doc.addEventListener("visibilitychange", abandon);
-        root.addEventListener("focusout", abandon);
-        // a drag that ends, also otherwise (the item went away), takes its listeners along
-        controller.signal.addEventListener("abort", () => {
-            doc.removeEventListener("keydown", keys, true);
-            doc.removeEventListener("pointerdown", pressed, true);
-            view?.removeEventListener("resize", abandon);
-            doc.removeEventListener("visibilitychange", abandon);
-            root.removeEventListener("focusout", abandon);
-        });
+        // A drag that ends, also when the item goes away, takes its listeners along.
+        const capture = { signal, capture: true };
+        doc.addEventListener("keydown", keys, capture);
+        doc.addEventListener("pointerdown", pressed, capture);
+        view?.addEventListener("resize", cancel, { signal });
+        doc.addEventListener("visibilitychange", cancel, { signal });
+        root.addEventListener("focusout", abandon, { signal });
     }
 
     return { startTarget, startKeyboard };

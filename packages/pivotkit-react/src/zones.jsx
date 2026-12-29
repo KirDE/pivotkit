@@ -416,6 +416,7 @@ function focusChip(root, name, index, departure, entries) {
     }
     const target = /** @type {HTMLElement} */ (chips[Math.min(index, chips.length - 1)] ?? zone);
     target.focus({ preventScroll: true });
+    if (root && root.scrollHeight > root.clientHeight) target.scrollIntoView({ block: "nearest" });
 }
 
 /**

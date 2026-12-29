@@ -6,6 +6,12 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, **Show table** folds the zones when a new report has too little room for a row.
+  Adding more fields keeps the chart and its tabs in reach
+  ([#1682](https://github.com/eizedev/pivotkit/issues/1682), [#1709](https://github.com/eizedev/pivotkit/issues/1709)).
+
 ## [0.20.0] - 2026-12-28
 
 ### Added

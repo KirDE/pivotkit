@@ -77,6 +77,9 @@ its menu has **Add to Values again**.
           to the list.
         - puts the focus on the new chip after a pick, so its menu is one Enter away
     - An empty report shows three first steps and up to three saved views to start from.
+      On a phone, if the zones leave too little room for the table as you add fields, click
+      **Show table** at the bottom of the report to fold them. To add more fields, click
+      **Fields in the report** to open the zones again.
     - The report groups a date as soon as you place it, by the span of its values:
         - up to 62 days: by day
         - up to two years: by month ("Jan 2025")
