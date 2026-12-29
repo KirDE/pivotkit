@@ -13,6 +13,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- When the report gets narrower or wider, the Table and Chart tabs check the room for their
+  icons again as the padding changes ([#1687](https://github.com/eizedev/pivotkit/issues/1687)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
