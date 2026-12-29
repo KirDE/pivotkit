@@ -19,6 +19,7 @@ async function workflow(client, dir) {
     const conflicts = { render_view: ["NO_OUTPUT"], create_link: ["NO_LINK"], draft_schedule: ["NOT_SCHEDULABLE", "NO_OUTPUT"] };
     for (const t of tools.tools) {
         assert.deepEqual(t.description.match(/\b(?:NO_LINK|NO_OUTPUT|NOT_SCHEDULABLE)\b/g) ?? [], conflicts[t.name] ?? [], t.name);
+        for (const code of conflicts[t.name] ?? []) assert.ok(t.description.includes(`Fails with ${code} when the `), t.name);
         assert.ok(t.outputSchema && t.inputSchema.type === "object", t.name);
         assert.equal(t.annotations.openWorldHint, false);
     }

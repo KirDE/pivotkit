@@ -13,7 +13,7 @@ export const CREATE_LINK = defineOperation({
     description: "Makes a link that opens the view (or a layout: a view by field names) in the source's report page, where the person sees the data with their own rights. Works only for sources whose list_sources entry says link: true. The view is checked first; a view with errors gets no link. Where the entry names linkParams, the link carries those params (such as a customer) in the page's query string, and create_link takes no others. access narrows who may open a live link: only the person who makes it (me), every signed-in person (signedIn) or a group of the sign-in (group). It is advisory, not a data boundary: where the server offers signedIn, the link without its access part opens for every signed-in person, and each reader still sees only what their own rights allow.",
     cli: null,
     http: { method: "POST", path: "/views/link" },
-    conflicts: Object.freeze({ NO_LINK: "The source has no report page or the request supplies the data" }),
+    conflicts: Object.freeze({ NO_LINK: "the source has no report page or the request supplies the data" }),
     needs: ["data", "link"],
     annotations: { readOnly: true, idempotent: true, writesFile: false },
     input: object(

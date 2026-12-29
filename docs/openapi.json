@@ -913,7 +913,7 @@
           },
           "409": {
             "$ref": "#/components/responses/Problem409",
-            "description": "The server cannot save the report file (NO_OUTPUT)."
+            "description": "Fails with NO_OUTPUT when the server cannot save the report file."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -1017,7 +1017,7 @@
           },
           "409": {
             "$ref": "#/components/responses/Problem409",
-            "description": "The source has no report page or the request supplies the data (NO_LINK)."
+            "description": "Fails with NO_LINK when the source has no report page or the request supplies the data."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -1145,7 +1145,7 @@
           },
           "409": {
             "$ref": "#/components/responses/Problem409",
-            "description": "The source cannot be scheduled (NOT_SCHEDULABLE). The server cannot save the schedule draft (NO_OUTPUT)."
+            "description": "Fails with NOT_SCHEDULABLE when the source cannot be scheduled. Fails with NO_OUTPUT when the server cannot save the schedule draft."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
