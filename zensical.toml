@@ -34,7 +34,6 @@ nav = [
     { "Values and formats" = "use/values.md" },
     { "Filters, top N and sorting" = "use/filters.md" },
     { "Charts" = "use/charts.md" },
-    { "Chart settings" = "use/chart-settings.md" },
     { "The rows behind a number" = "use/drill-down.md" },
     { "Views, saving and sharing" = "use/views.md" },
     { "Open a shared live report" = "use/open-a-shared-report.md" },
@@ -62,14 +61,12 @@ nav = [
       { "Charts" = "concepts/charts.md" },
       { "Sharing and keeping a view" = "concepts/sharing.md" },
       { "Locale, time zones, limits and errors" = "concepts/limits.md" },
-      { "Browser performance" = "concepts/performance.md" },
     ] },
   ] },
   { "Command line and reports in code" = [
     { "Getting started: command line" = "getting-started/cli.md" },
     { "Getting started: reports in code" = "getting-started/report.md" },
     { "pivotkit-cli" = "reference/cli.md" },
-    { "CLI views and layout flags" = "reference/cli-layout.md" },
     { "pivotkit-report" = "reference/report.md" },
     { "Print template" = "reference/print-template.md" },
     { "Your own corporate design" = "reference/corporate-design.md" },
@@ -101,7 +98,6 @@ nav = [
     { "Chart marks and labels" = "reference/core-chart.md" },
     { "Exporting data" = "reference/core-export.md" },
     { "pivotkit-react props" = "reference/react.md" },
-    { "pivotkit-react files, sources and exports" = "reference/react-files.md" },
     { "pivotkit-react layout and menus" = "reference/react-layout.md" },
     { "pivotkit-react help" = "reference/help.md" },
     { "pivotkit-element" = "reference/element.md" },
@@ -193,9 +189,6 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 "overview.md#what-pivotkit-does" = "index.md"
 "overview.md#for-the-people-who-use-a-report" = "index.md#for-the-people-who-build-reports"
 "overview.md#for-developers" = "index.md#for-developers"
-"concepts/limits.md#time-zones" = "concepts/dates.md#dates-and-time-zones"
-"concepts/limits.md#measured-in-the-browser" = "concepts/performance.md#measured-in-the-browser"
-"concepts/limits.md#more-than-a-million-rows" = "concepts/performance.md#more-than-a-million-rows"
 "guide.md" = "use/index.md"
 "guide.md#using-the-report" = "use/index.md"
 "guide.md#the-parts" = "use/fields.md#the-parts"
@@ -219,25 +212,6 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 "guide.md#keyboard-and-screen-readers" = "use/keyboard.md"
 "guide.md#in-german" = "use/layout.md#in-german"
 "reference/sources.md#views" = "reference/named-views.md#views"
-"reference/cli.md#a-view-from-the-datas-fields" = "reference/cli-layout.md#a-view-from-the-datas-fields"
-"reference/cli.md#suggest" = "reference/cli-layout.md#suggest"
-"reference/cli.md#layout-flags" = "reference/cli-layout.md#layout-flags"
-"reference/cli.md#map" = "reference/cli-layout.md#map"
-"reference/react.md#prop-source" = "reference/react-files.md#prop-source"
-"reference/react.md#prop-onsourceswitch" = "reference/react-files.md#prop-onsourceswitch"
-"reference/react.md#prop-schemaurl" = "reference/react-files.md#prop-schemaurl"
-"reference/react.md#prop-allowimport" = "reference/react-files.md#prop-allowimport"
-"reference/react.md#prop-importlimits" = "reference/react-files.md#prop-importlimits"
-"reference/react.md#prop-plugins" = "reference/react-files.md#prop-plugins"
-"reference/react.md#prop-importworker" = "reference/react-files.md#prop-importworker"
-"reference/react.md#prop-ondataload" = "reference/react-files.md#prop-ondataload"
-"reference/react.md#allowimport-remount" = "reference/react-files.md#allowimport-remount"
-"reference/react.md#prop-onexport" = "reference/react-files.md#prop-onexport"
-"reference/react.md#prop-exportdata" = "reference/react-files.md#prop-exportdata"
-"reference/react.md#prop-drilldownexport" = "reference/react-files.md#prop-drilldownexport"
-"use/charts.md#display-settings" = "use/chart-settings.md#display-settings"
-"use/charts.md#reference-lines" = "use/chart-settings.md#reference-lines"
-"use/charts.md#high-and-low-points" = "use/chart-settings.md#high-and-low-points"
 
 # llms.txt and llms-full.txt, so agents can read the docs: built from the pages on every build (never a
 # copy by hand), with a Markdown file next to each page. Every page belongs to one section below, else
