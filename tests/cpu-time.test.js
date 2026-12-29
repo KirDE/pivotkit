@@ -28,6 +28,21 @@ test("confirmation needs two passes and returns the first result", async (t) => 
     assert.equal(runs, 3);
 });
 
+test("each pair gets new inputs before either clock starts", async (t) => {
+    const ms = [1_493, 174, 999, 1_000, 126];
+    let prepared = 0;
+    const prepare = () => {
+        assert.equal(ms.length, [5, 3, 2][prepared++]);
+    };
+    t.mock.method(process, "cpuUsage", (start) => {
+        assert.ok(prepared > 0);
+        return { user: start ? ms.shift() * 1_000 : 0, system: 0 };
+    });
+    await costsAtMost(1_000, noop, noop, { confirm: true, prepare });
+    assert.equal(prepared, 3);
+    assert.deepEqual(ms, []);
+});
+
 test("a second miss fails even after a pass, including equality at both bounds", async (t) => {
     readings(t, 1_493, 174, 999, 1_000, 125);
     await assert.rejects(costsAtMost(1_000, noop, noop, { confirm: true }), /1000 ms of CPU, and 125/);
