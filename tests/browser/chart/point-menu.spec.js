@@ -2,7 +2,7 @@
 // then "Only …" and "Without …" for its category and its series. A filter is one step: the chip shows
 // it and Undo takes it back. A double click opens the rows at once. The keys work in the menu.
 import { TEXTS, expect, test, textOf } from "../fixtures.js";
-import { HARDWARE, NORTH, SOFTWARE, barMiddle, cellMiddle, hover, linePoint, mount, pointOf, sliceMiddle, tooltipOf } from "./report.js";
+import { HARDWARE, NORTH, SOFTWARE, barMiddle, cellMiddle, hover, inChart, linePoint, mount, pointOf, sliceMiddle, tooltipOf } from "./report.js";
 
 const onlyName = (item, field) => `${textOf("pointOnly", { item })} ${field}`;
 // textContent joins the two lines of each filter entry without the space in its accessible name.
@@ -14,6 +14,23 @@ const barFilters = [
 ];
 const menu = (page) => page.getByRole("menu");
 const lastView = (page) => page.evaluate(() => window.__views.at(-1));
+const slices = (chartEl) => inChart(chartEl, (chart) => chart.getOption().series[0].data.map((d) => d.name));
+
+// Small and large totals alternate. Merging the small ones moves the remaining slices (#1773).
+async function crowdedDonut(page) {
+    const rows = Array.from({ length: 20 }, (_, i) => ({ Region: "R" + String(i).padStart(2, "0"), Revenue: i % 2 === 0 ? i + 1 : 200 + i }));
+    const chartEl = await mount(page, { type: "donut", valueLabels: "percent", legend: "off", hidden: ["R03"] }, { rows, view: { cols: [] } });
+    const { names, members } = await inChart(chartEl, (chart) => {
+        const series = chart.getModel().getSeriesByIndex(0);
+        const data = series.getData();
+        return { names: Array.from({ length: data.count() }, (_, i) => data.getName(i)), members: series.getDataParams(data.count() - 1).data.members.map((m) => m.name) };
+    });
+    expect(members).toContain("R00");
+    expect([...names, ...members]).not.toContain("R03");
+    expect(names.at(-1)).toBe(TEXTS.core.otherSlices.replace("{count}", String(members.length)));
+    return { chartEl, names };
+}
+
 /** The categories the chart draws now, in order. */
 const categories = (chartEl) =>
     chartEl.evaluate(async (el) => {
@@ -187,6 +204,25 @@ test.describe("the menu at a clicked point of the chart", () => {
         await expect.poll(async () => (await lastView(page)).filters.map((f) => [f.field, f.type])).toEqual([["Category", "in"]]);
     });
 
+    test("a pie skips empty and non-positive totals but filters the month clicked (#1773)", async ({ page }) => {
+        const rows = [null, 0, -1, 20, 30].map((Revenue, i) => ({ Date: `2026-0${i + 1}-03`, Revenue }));
+        const chartEl = await mount(page, { type: "pie" }, { rows, view: { derived, rows: ["Month"], cols: [] } });
+        expect(await slices(chartEl)).toEqual(["Apr 2026", "May 2026"]);
+        const at = await pointOf(chartEl, sliceMiddle, { index: 0 });
+        await page.mouse.click(at.x, at.y);
+        await menu(page).getByRole("menuitem", { name: onlyName("Apr 2026", "Month") }).click();
+        await expect.poll(() => slices(chartEl)).toEqual(["Apr 2026"]);
+    });
+
+    test("after small slices merge, Only keeps the visible slice that was clicked (#1773)", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const { chartEl, names } = await crowdedDonut(page);
+        const at = await pointOf(chartEl, sliceMiddle, { index: 0 });
+        await page.mouse.click(at.x, at.y);
+        await menu(page).getByRole("menuitem", { name: onlyName(names[0], "Region") }).click();
+        await expect.poll(() => slices(chartEl)).toEqual([names[0]]);
+    });
+
     test("a slice adds up every column: Only and Without, no rows of its own", async ({ page }) => {
         const chartEl = await mount(page, { type: "pie" }, { view: { cols: [] } });
         const at = await pointOf(chartEl, sliceMiddle, { index: 0 });
@@ -201,6 +237,20 @@ test.describe("the menu at a clicked point of the chart", () => {
 
 test.describe("a touch screen", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: false });
+
+    test("Other keeps its tooltip and has no single category to filter (#1773)", async ({ page }) => {
+        await page.goto("pages/host.html");
+        const { chartEl, names } = await crowdedDonut(page);
+        const at = await pointOf(chartEl, sliceMiddle, { index: names.length - 1 });
+        await page.touchscreen.tap(at.x, at.y);
+        await expect.poll(() => tooltipOf(chartEl)).toContainEqual(expect.stringContaining(names.at(-1)));
+        await page.touchscreen.tap(at.x, at.y);
+        // The next tap can still reach a real slice and show its tooltip.
+        const first = await pointOf(chartEl, sliceMiddle, { index: 0 });
+        await page.touchscreen.tap(first.x, first.y);
+        await expect.poll(() => tooltipOf(chartEl)).toContainEqual(expect.stringContaining(names[0]));
+        await expect(menu(page)).toHaveCount(0);
+    });
 
     test("on a phone the menu is a sheet at the bottom, and its entries are big enough to tap", async ({ page }) => {
         await page.goto("pages/host.html");
