@@ -1,9 +1,10 @@
-// The topic Entries of Chart settings, and the format of a chart's lines.
+// Entries in Chart settings, their visibility in the legend and the format of a chart's lines.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computePivot, encode, normalize, toSeries } from "pivotkit-core";
 import { chartLines } from "../../src/chart-tooltip.js";
 import { chartTopics } from "../../src/menu-topics.js";
+import { hiddenAfter } from "../../src/view-ops.js";
 import { MENU } from "../helpers.js";
 import { keysMade, longTexts } from "../../../../tests/long-keys.js";
 
@@ -33,6 +34,16 @@ function counted(t, run) {
     restore();
     return { result, steps };
 }
+
+test("a legend click hides or shows an entry: the view's list after it", () => {
+    assert.deepEqual(hiddenAfter([], "North", false), ["North"]);
+    assert.deepEqual(hiddenAfter(["North", "South"], "North", true), ["South"]);
+    // twice the same: once in the list
+    assert.deepEqual(hiddenAfter(["North"], "North", false), ["North"]);
+    // a number entry: stored as "1.5" whatever the chart shows; either spelling goes (#1481)
+    assert.deepEqual(hiddenAfter(["2.5"], "1,5", false, "1.5"), ["2.5", "1.5"]);
+    assert.deepEqual(hiddenAfter(["1.5", "1,5", "2.5"], "1,5", true, "1.5"), ["2.5"]);
+});
 
 test("Entries shows each entry's switch and colour, and the colours of names the chart lacks", (t) => {
     const colors = [...others, ...names.slice(1).map((n) => n.toUpperCase()), names[1]].map((name, i) => ({ name, color: `#${String(i).padStart(6, "0")}` }));
