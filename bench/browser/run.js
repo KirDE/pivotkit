@@ -13,7 +13,7 @@
 //   npm run bench:browser -- --runs 3 --sizes 100000,250000 --browsers chromium --json out.json
 //   npm run bench:browser -- --views 0,2                         only these views, by their place in VIEWS
 //
-// Timings for the documentation (docs/concepts/limits.md, "Measured in the browser"): machines differ.
+// Timings for the documentation (docs/concepts/performance.md, "Measured in the browser"): machines differ.
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { arch, cpus, loadavg, platform, release, totalmem } from "node:os";

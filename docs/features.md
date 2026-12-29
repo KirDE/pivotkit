@@ -145,7 +145,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 
 - [Check the limits on files and calculations](concepts/limits.md#limits).
 - [How the engine counts work](concepts/limits.md).
-- [Browser measurements](concepts/limits.md#measured-in-the-browser) and [web component size](reference/element.md#bundle-size).
+- [Browser measurements](concepts/performance.md) and [web component size](reference/element.md#bundle-size).
 
 ## Packages and integrations { #embedding }
 

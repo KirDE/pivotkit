@@ -42,7 +42,7 @@ Each recipe names a task and the page with its worked example. The recipes cover
 | Set how a field is summarized and formatted, its order of items | [`fieldDefaults`](../getting-started/react.md#field-defaults) |
 | Columnar data: `{ columns, types, data }`; convert `{ columns, rows }` to `{ columns, data }` first | [FAQ](../faq.md#my-data-is-columnar-columns-rows-can-i-pass-it) |
 | Let people load a CSV, JSON or Excel file into the report | [`allowImport`](../reference/react.md#prop-allowimport), [plugins](../reference/plugins.md#pivotkit-xlsx), [what they see](../use/load-data.md) |
-| Dates a day off | [time zones](../concepts/limits.md#time-zones), [FAQ](../faq.md#my-dates-are-a-day-off) |
+| Dates a day off | [time zones](../concepts/dates.md#dates-and-time-zones), [FAQ](../faq.md#my-dates-are-a-day-off) |
 | Pivots on a server, without UI | [engine on a server](../getting-started/engine.md#on-a-server) |
 
 ## Look and language

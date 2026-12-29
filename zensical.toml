@@ -60,6 +60,7 @@ nav = [
       { "Charts" = "concepts/charts.md" },
       { "Sharing and keeping a view" = "concepts/sharing.md" },
       { "Locale, time zones, limits and errors" = "concepts/limits.md" },
+      { "Browser performance" = "concepts/performance.md" },
     ] },
   ] },
   { "Command line and reports in code" = [
