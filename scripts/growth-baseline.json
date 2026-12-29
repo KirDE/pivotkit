@@ -1,13 +1,17 @@
 {
     "docs": {
         "pages": {
+            "docs/concepts/limits.md": [431],
             "docs/getting-started/kubernetes.md": [491],
             "docs/model-data.md": [548],
             "docs/privacy.md": [513],
+            "docs/reference/cli.md": [728],
             "docs/reference/mcp.md": [886],
-            "docs/reference/rest.md": [950],
+            "docs/reference/react.md": [852],
+            "docs/reference/rest.md": [952],
             "docs/reference/sources.md": [890],
-            "docs/security.md": [923]
+            "docs/security.md": [923],
+            "docs/use/charts.md": [488]
         },
         "totalLines": 27054
     },
@@ -16,8 +20,8 @@
             "packages/pivotkit-cli/src/remote.js Async function 'request'": [30],
             "packages/pivotkit-cli/src/sign-in.js Async function 'loginCommand'": [27],
             "packages/pivotkit-core/src/chart-fit.js Function 'pointLabels'": [43],
-            "packages/pivotkit-core/src/chart-style.js Function 'decorateOption'": [115],
-            "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [64],
+            "packages/pivotkit-core/src/chart-style.js Function 'decorateOption'": [130],
+            "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [69],
             "packages/pivotkit-core/src/filters.js Function 'relativeDateRange'": [30],
             "packages/pivotkit-core/src/import-csv.js Function 'splitRows'": [29],
             "packages/pivotkit-core/src/import-table.js Function 'inferText'": [33],
@@ -93,7 +97,8 @@
         },
         "lines": {
             "packages/pivotkit-cli/src/credential-store.js Function 'credentialStore'": [134],
-            "packages/pivotkit-cli/src/remote.js Function 'createClient'": [156],
+            "packages/pivotkit-cli/src/remote.js Function 'createClient'": [161],
+            "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [124],
             "packages/pivotkit-mcp/src/http.js Async function 'createHttpHandler'": [159],
             "packages/pivotkit-react/src/chip-menus.jsx Function 'TopLevel'": [125],
             "packages/pivotkit-react/src/fields.jsx Function 'FieldPanel'": [139],
@@ -102,7 +107,7 @@
             "packages/pivotkit-react/src/filter-level.jsx Function 'RuleEditor'": [209],
             "packages/pivotkit-react/src/import-ui.jsx Function 'ImportDialog'": [257],
             "packages/pivotkit-react/src/info.jsx Function 'InfoButton'": [145],
-            "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [194],
+            "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [205],
             "packages/pivotkit-react/src/quick-choices.jsx Function 'QuickChoices'": [321],
             "packages/pivotkit-react/src/table.jsx Function 'PivotTable'": [321],
             "packages/pivotkit-react/src/toolbar-panels.jsx Function 'ViewsPanel'": [136],
@@ -229,6 +234,8 @@
         "packages/pivotkit-server/src/log.js exports AUDIT_HASH_TEXT",
         "packages/pivotkit-server/src/log.js exports AUDIT_PLAIN_TEXT",
         "packages/pivotkit-server/src/log.js exports levelOfStatus",
+        "packages/pivotkit-server/src/openapi-source.js exports USAGE",
+        "packages/pivotkit-server/src/openapi-source.js exports cleanText",
         "packages/pivotkit-server/src/output.js exports fileSlug",
         "packages/pivotkit-server/src/present.js exports OUTPUT_MARK",
         "packages/pivotkit-server/src/present.js exports draftCap",

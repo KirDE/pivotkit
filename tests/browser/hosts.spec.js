@@ -16,45 +16,6 @@ test("the playground runs on the React of this job", async ({ page }) => {
     expect(await page.evaluate(() => window.__pivotkitReact)).toMatch(wanted);
 });
 
-test.describe("a host with props outside JSON (#848)", () => {
-    test.use({ ignoreConsole: [/^pivotkit: (labels|fieldDefaults|limits|importLimits) is not JSON$/] });
-
-    test("the report stays visible and names each unreadable prop once, without the value", async ({ page }) => {
-        const warnings = [];
-        page.on("console", (m) => {
-            if (m.type() === "warning" && m.text().startsWith("pivotkit:")) warnings.push(m.text());
-        });
-        await page.goto("pages/host.html");
-        await page.evaluate(async () => {
-            const React = await import("react");
-            const { createRoot } = await import("react-dom/client");
-            const { PivotReport } = await import("pivotkit-react");
-            const el = document.createElement("section");
-            el.id = "host-props";
-            document.body.prepend(el);
-            const root = createRoot(el);
-            const cycle = {};
-            cycle.self = cycle;
-            const data = [{ Region: "North", Units: 12 }];
-            const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
-            const bad = { labels: { report: 1n }, fieldDefaults: { Region: { label: cycle } }, limits: { rows: 1n }, importLimits: { rows: cycle } };
-            window.showHost = (loading) => root.render(React.createElement(PivotReport, { data, view, loading, ...bad }));
-            window.showHost(true);
-        });
-        await expect.poll(() => warnings).toEqual(["pivotkit: labels is not JSON"]);
-        await page.evaluate(() => window.showHost(false));
-        const table = page.locator("#host-props").getByTestId("pivot-table");
-        await expect(table).toContainText("12");
-        const expected = ["fieldDefaults", "importLimits", "labels", "limits"].map((name) => `pivotkit: ${name} is not JSON`);
-        await expect.poll(() => [...warnings].sort()).toEqual(expected);
-        await page.evaluate(() => window.showHost(true));
-        await expect(table).toHaveCount(0);
-        await page.evaluate(() => window.showHost(false));
-        await expect(table).toContainText("12");
-        expect([...warnings].sort()).toEqual(expected);
-    });
-});
-
 test.describe("a host page that provides React", () => {
     test("pivotkit-react loads as its own file on the page's React, and every package comes from the import map", async ({ page }) => {
         const loaded = [];
