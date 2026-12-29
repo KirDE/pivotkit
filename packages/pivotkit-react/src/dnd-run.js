@@ -245,6 +245,16 @@ function focusAfterDrop(manager, grips, id, source, target) {
     }
 }
 
+/** Keep an item in sync without notifying the manager when its data is unchanged. */
+function update(item, data, disabled) {
+    if (!same(item.data, data)) {
+        item.data = data;
+    }
+    if (item.disabled !== disabled) {
+        item.disabled = disabled;
+    }
+}
+
 /**
  * The manager of one report's drag and drop.
  * @param {{ onStart: (id: string, data: any, box: DOMRect, keyboard: boolean) => void, onOver: (id: string | null, data: any) => void,
@@ -376,15 +386,7 @@ export function createDrag(on, grips = new Map()) {
         draggable: (id, element, data) => new Draggable({ id, element: element ?? undefined, data }, manager),
         /** A target: its element, its data (DropTarget's kind, zone, index, count). */
         droppable: (id, element, data) => new Droppable({ id, element: element ?? undefined, data, collisionDetector: /** @type {any} */ (detect) }, manager),
-        /** Keep an item in sync without notifying the manager when its data is unchanged. */
-        update(item, data, disabled) {
-            if (!same(item.data, data)) {
-                item.data = data;
-            }
-            if (item.disabled !== disabled) {
-                item.disabled = disabled;
-            }
-        },
+        update,
         /** Where the chips of `zone` stand, in their order: for the room they make (shiftsOf). */
         placesOf: (zone) =>
             [...manager.registry.draggables]
