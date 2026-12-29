@@ -249,7 +249,7 @@ async function renderRemote(positionals, values, ctx, client) {
                 throw e;
             }
             // a warning, so --strict stops: its warnings could not be checked
-            findings.push({ severity: "warning", code: "notValidated", path: "", message: "the view was not checked first: this token may not validate (auth.toolScopes); the server's errors still stop the file, its warnings are not known" });
+            findings.push({ severity: "warning", code: "notValidated", path: "", message: "the view was not checked first: this token may not validate (auth.toolScopes); the server's errors still stop the file, its view warnings are not known" });
         }
         what = given;
     }
@@ -259,8 +259,8 @@ async function renderRemote(positionals, values, ctx, client) {
         return { findings, extra: { ...extra, output: null }, note: nothingWritten(findings), noteIsError: true };
     }
     const answer = await client.file({ ...sourceOf(values), ...what, format, ...renderInputs(values) });
-    if ("viewErrors" in answer) {
-        findings.push(...answer.viewErrors);
+    findings.push(...("viewErrors" in answer ? answer.viewErrors : answer.findings));
+    if ("viewErrors" in answer || failing(findings, values)) {
         return { findings, extra: { ...extra, output: null }, note: nothingWritten(findings), noteIsError: true };
     }
     if (values.output) {

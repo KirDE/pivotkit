@@ -474,12 +474,12 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
     - A view with errors (422 `VIEW_HAS_ERRORS`) gives the server's findings and exit 1. `--json`
       has `summary: null`, since the file route gives none.
     - A token the operator lets render but not validate (`auth.toolScopes`) still gets the file,
-      with a warning `notValidated`. The server's errors stop the file, but its warnings are not
-      known, so `--strict` writes nothing.
-- **Findings and exit codes** follow the [usual rules](#exit-codes) for the server's findings about
-  the data. Two warnings about the file come only on local data, where they give exit 1 with `--strict`:
-  `shownZeros` (`--numbers shown` rounds a non-zero value to 0) and `cellsCut` (a text is longer than
-  an Excel cell holds). The server sends neither with the file.
+      with a warning `notValidated`. Since the CLI cannot check the view first, `--strict` writes nothing.
+- **Findings and exit codes** follow the [usual rules](#exit-codes). When the
+  [download](rest.md#downloads) reports a cut Excel cell (`cellsCut`), the CLI names the first such
+  cell. With `--strict` it exits 1 and writes no file. An older server or a view with a field below
+  `show` gives no such warning. Only a local run warns when `--numbers shown` rounds a non-zero value
+  to 0 (`shownZeros`).
 
 ### Sign in { #sign-in }
 
