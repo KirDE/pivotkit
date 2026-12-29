@@ -86,6 +86,9 @@ const strict = (object, path = "TEXTS") =>
 export const TEXTS = strict({ ...LABELS.en, ...menuEn });
 export const textOf = (key, values = {}) => fill(TEXTS[key], values);
 
+/** A value's default name. The test chooses the field and the aggregation. */
+export const valueName = (field, agg, { core } = TEXTS) => fill(core.valueName, { field, agg: core.aggregators[agg] });
+
 /** The chip texts of a zone, in order. */
 export async function chips(page, zone) {
     return page.locator(`[data-zone="${zone}"] .pk-chip`).evaluateAll((els) => els.map((e) => e.getAttribute("data-chip")));
