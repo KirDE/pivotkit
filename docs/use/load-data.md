@@ -213,8 +213,8 @@ next file.
     component) turns it on, pasting included. Excel needs the [pivotkit-xlsx plugin](../reference/plugins.md#pivotkit-xlsx)
     in `plugins`. `onDataLoad` (React) or the event `pivot-data-load` reports every change of the data
     shown and can refuse a file. A file comes back after a new mount of the report only with a
-    `storageKey`: see the [details](../reference/react.md#prop-allowimport). A file's limits are
-    [`importLimits`](../reference/react.md#prop-importlimits) over `limits`, so you can keep uploads
-    smaller than the host's data. See the [React props](../reference/react.md#prop-allowimport), the
+    `storageKey`: see the [details](../reference/react-files.md#prop-allowimport). A file's limits are
+    [`importLimits`](../reference/react-files.md#prop-importlimits) over `limits`, so you can keep uploads
+    smaller than the host's data. See the [React props](../reference/react-files.md#prop-allowimport), the
     [element reference](../reference/element.md#prop-allowimport) and
     [Loading files](../reference/import.md) for what the readers do.

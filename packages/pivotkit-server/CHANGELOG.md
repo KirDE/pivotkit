@@ -6,6 +6,11 @@ All notable changes to `pivotkit-server` are documented in this file. The format
 
 ## [Unreleased]
 
+### Fixed
+
+- Download names replace the direction characters U+206A to U+206F with underscores. Log lines leave them out
+  ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
+
 ## [0.14.0] - 2026-12-28
 
 ### Added

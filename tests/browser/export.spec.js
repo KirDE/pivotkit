@@ -3,7 +3,10 @@
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
 import { LIGHT_TOKENS } from "pivotkit-report";
-import { captureClipboard, chipMenu, copied, expect, inClick, test, toolbar } from "./fixtures.js";
+import { TEXTS, captureClipboard, chipMenu, copied, expect, inClick, test, textOf, toolbar } from "./fixtures.js";
+import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 test.describe("Export menu: copies", () => {
     test("Copy table puts the table as shown on the clipboard, tab-separated, with headers and totals", async ({ page }) => {
@@ -11,11 +14,11 @@ test.describe("Export menu: copies", () => {
         await page.goto("?data=tickets");
         await toolbar(page, "export");
         await page.getByTestId("export-copy-table").click();
-        await expect(page.locator(".pk-toasts")).toContainText("Table copied");
+        await expect(page.locator(".pk-toasts")).toContainText(TEXTS.toastTableCopied);
         expect(await inClick(page)).toBe(true);
         const lines = (await copied(page)).trimEnd().split("\r\n");
         expect(lines[0].split("\t")).toContain("P1 Critical");
-        expect(lines.at(-1)).toMatch(/^Grand Total\t.*\t4,000$/);
+        expect(lines.at(-1)).toMatch(new RegExp(`^${RegExp.escape(TEXTS.core.grandTotal)}\\t.*\\t4,000$`));
     });
 
     test("Copy data as JSON copies the numbers with their labels, not the view", async ({ page }) => {
@@ -23,11 +26,11 @@ test.describe("Export menu: copies", () => {
         await page.goto("?data=tickets");
         await toolbar(page, "export");
         await page.getByTestId("export-copy-json").click();
-        await expect(page.locator(".pk-toasts")).toContainText("Data copied as JSON");
+        await expect(page.locator(".pk-toasts")).toContainText(TEXTS.toastDataCopied);
         const json = JSON.parse(await copied(page));
         expect(json.rowHeaders).toEqual(["Team"]);
         expect(json.columns.at(-1)).toMatchObject({ total: 2 });
-        expect(json.rows.at(-1)).toMatchObject({ labels: ["Grand Total"], total: 2 });
+        expect(json.rows.at(-1)).toMatchObject({ labels: [TEXTS.core.grandTotal], total: 2 });
         expect(json.rows.at(-1).values.at(-1)).toBe(4000);
         expect(json).not.toHaveProperty("format");
     });
@@ -40,7 +43,7 @@ test.describe("Export menu: copies", () => {
         await page.goto("?data=tickets");
         await toolbar(page, "export");
         await page.getByTestId("export-copy-table").click();
-        await expect(page.locator(".pk-toasts")).toContainText("This page does not allow copying. Download a file instead.");
+        await expect(page.locator(".pk-toasts")).toContainText(TEXTS.toastCopyBlocked);
     });
 });
 
@@ -65,7 +68,7 @@ test.describe("drill-down panel", () => {
         await expect(panel.locator(".pk-drill-path")).not.toBeEmpty();
         await expect(panel.getByTestId("drill-count")).toContainText(/\d/);
         await expect(panel.locator("tbody tr").first()).toBeVisible();
-        await expect(panel.getByRole("button", { name: "Close" })).toBeFocused();
+        await expect(panel.getByRole("button", { name: TEXTS.close })).toBeFocused();
     });
     test("Enlarge fills the report, Escape brings it back with the focus kept, then closes", async ({ page }) => {
         await page.goto("?data=tickets");
@@ -76,13 +79,13 @@ test.describe("drill-down panel", () => {
         const small = await panel.boundingBox();
         expect(small.width).toBeLessThan(root.width * 0.8);
         const enlarge = page.getByTestId("drill-enlarge");
-        await expect(enlarge).toHaveText("Enlarge");
+        await expect(enlarge).toHaveText(TEXTS.enlarge);
         // by keyboard (Safari does not focus a clicked button)
         await enlarge.focus();
         await page.keyboard.press("Enter");
         await expect(enlarge).toHaveAttribute("data-pk-on", "");
         await expect(enlarge).not.toHaveAttribute("aria-pressed");
-        await expect(enlarge).toHaveText("Reduce");
+        await expect(enlarge).toHaveText(TEXTS.reduce);
         // the report's inner width (inside its border)
         const inner = await page.locator(".pk-root").evaluate((el) => el.clientWidth);
         await expect.poll(async () => Math.round((await panel.boundingBox()).width)).toBe(inner);
@@ -96,7 +99,7 @@ test.describe("drill-down panel", () => {
         await expect(panel).toBeHidden();
         // not part of the view: a new panel opens at its size
         await page.locator('[data-testid="pivot-table"] td.pk-clickable').first().click();
-        await expect(page.getByTestId("drill-enlarge")).toHaveText("Enlarge");
+        await expect(page.getByTestId("drill-enlarge")).toHaveText(TEXTS.enlarge);
     });
 
     test("a long text wraps inside its column instead of widening it", async ({ page }) => {
@@ -119,7 +122,8 @@ test.describe("drill-down panel", () => {
         const panel = page.getByTestId("drill-panel");
         await panel.getByTestId("drill-export").click();
         await page.getByTestId("drill-copy").click();
-        await expect(page.locator(".pk-toasts")).toContainText(`Copied ${count} rows`);
+        const rowCount = plural(TEXTS.drillCount, count, { lang: "en", locale: "en-US" });
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("drillCopied", { rows: rowCount }));
         expect(await inClick(page)).toBe(true);
         const lines = (await copied(page)).trimEnd().split("\r\n");
         expect(lines).toHaveLength(count + 1);
@@ -145,7 +149,7 @@ test.describe("drill-down panel", () => {
         expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
         const files = unzipSync(new Uint8Array(await readFile(await xlsx.path())));
         expect(strFromU8(files["xl/worksheets/sheet1.xml"])).toContain('state="frozen"');
-        await expect(page.locator(".pk-toasts")).toContainText(`(${count} rows)`);
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("drillExported", { file: "Service Desk – P1 Critical.xlsx", rows: rowCount }));
     });
 
     test("with more rows than the panel shows, every export holds those and says so", async ({ page }) => {
@@ -154,11 +158,12 @@ test.describe("drill-down panel", () => {
         // the grand total: all 4,000 tickets, the panel shows the first 1,000
         await page.locator('[data-testid="pivot-table"] td.pk-clickable').last().click();
         const panel = page.getByTestId("drill-panel");
-        await expect(page.getByTestId("drill-count")).toHaveText("Showing the first 1,000 of 4,000 rows");
+        const part = { shown: "1,000", count: "4,000" };
+        await expect(page.getByTestId("drill-count")).toHaveText(textOf("drillShown", part));
         await panel.getByTestId("drill-export").click();
-        await expect(page.getByTestId("drill-export-note")).toHaveText("Holds the first 1,000 of 4,000 rows, as shown here.");
+        await expect(page.getByTestId("drill-export-note")).toHaveText(textOf("drillExportNote", part));
         await page.getByTestId("drill-copy").click();
-        await expect(page.locator(".pk-toasts")).toContainText("Copied 1,000 of 4,000 rows");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("drillCopied", { rows: textOf("drillPart", part) }));
         expect((await copied(page)).trimEnd().split("\r\n")).toHaveLength(1001);
     });
 
@@ -167,15 +172,18 @@ test.describe("drill-down panel", () => {
         await page.goto("?data=tickets&lang=de");
         await page.locator('[data-testid="pivot-table"] td.pk-clickable').last().click();
         const panel = page.getByTestId("drill-panel");
-        await expect(panel.getByTestId("drill-enlarge")).toHaveText("Vergrößern");
+        await expect(panel.getByTestId("drill-enlarge")).toHaveText(de.enlarge);
         await panel.getByTestId("drill-export").click();
-        await expect(page.getByTestId("drill-json")).toHaveText("Als JSON kopieren");
+        await expect(page.getByTestId("drill-json")).toHaveText(menuDe.drillJson);
         await page.getByTestId("drill-json").click();
-        await expect(page.locator(".pk-toasts")).toContainText("1.000 von 4.000 Zeilen als JSON kopiert");
+        const rows = fill(menuDe.drillPart, { shown: "1.000", count: "4.000" });
+        await expect(page.locator(".pk-toasts")).toContainText(fill(menuDe.drillCopiedJson, { rows }));
     });
 });
 
 test.describe("what a copy says, and the Export menu's groups", () => {
+    // Both explanations must tell people how the columns paste into a spreadsheet.
+    const columnsHint = "tab-separated, pastes into Excel or Google Sheets as columns";
     test("a copy from the drill-down is said on top of the panel, in plain words", async ({ page }) => {
         await captureClipboard(page);
         await page.goto("?data=tickets");
@@ -183,7 +191,7 @@ test.describe("what a copy says, and the Export menu's groups", () => {
         await page.getByTestId("drill-panel").getByTestId("drill-export").click();
         await page.getByTestId("drill-copy").click();
         const toast = page.locator(".pk-toast").last();
-        await expect(toast).toContainText("tab-separated, pastes into Excel or Google Sheets as columns");
+        await expect(toast).toContainText(columnsHint);
         // seen, not hidden behind the open panel
         const shown = await toast.evaluate((el) => {
             const r = el.getBoundingClientRect();
@@ -197,9 +205,9 @@ test.describe("what a copy says, and the Export menu's groups", () => {
         await page.goto("?data=tickets");
         await toolbar(page, "export");
         await page.getByTestId("setting-info-copyTable").focus();
-        await expect(page.locator(".pk-info-pop")).toContainText("tab-separated, pastes into Excel or Google Sheets as columns");
-        await expect(page.getByRole("group", { name: "Download" })).toBeVisible();
-        await expect(page.getByRole("group", { name: "Copy" })).toBeVisible();
+        await expect(page.locator(".pk-info-pop")).toContainText(columnsHint);
+        await expect(page.getByRole("group", { name: TEXTS.exportDownload })).toBeVisible();
+        await expect(page.getByRole("group", { name: TEXTS.exportCopy })).toBeVisible();
         // nothing folds: no title is a button
         await expect(page.locator(".pk-popover button.pk-section-title, .pk-popover [data-section]")).toHaveCount(0);
         await expect(page.getByTestId("export-xlsx")).toBeVisible();
@@ -211,6 +219,8 @@ test.describe("what a copy says, and the Export menu's groups", () => {
 // corporate theme carries over; a dark report exports the light theme's colours (a workbook is
 // light with black text)
 test.describe("Excel export: a colour scale in the theme's colours", () => {
+    const sumOfRevenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+
     /** The colour scale's colours in the downloaded workbook, as #rrggbb, low to high. */
     async function exportedScale(page) {
         await page.keyboard.press("Escape");
@@ -240,7 +250,7 @@ test.describe("Excel export: a colour scale in the theme's colours", () => {
         });
 
     async function scaleRevenue(page) {
-        await chipMenu(page, "Sum of Revenue");
+        await chipMenu(page, sumOfRevenue);
         await page.locator(".pk-chip-menu").getByTestId("cond-colorScale").click();
         await expect(page.locator(".pk-td.pk-has-scale").first()).toBeVisible();
     }
@@ -268,7 +278,7 @@ test.describe("Excel export: a colour scale in the theme's colours", () => {
         expect(await exportedScale(page)).toEqual(["#0000ff", "#ffffff", "#cc0000"]);
         // data bars in the theme's colour: the report's --pk-chart-1
         await page.addStyleTag({ content: ".pk-root { --pk-chart-1: #6b2fa0; }" });
-        await chipMenu(page, "Sum of Revenue");
+        await chipMenu(page, sumOfRevenue);
         await page.locator(".pk-chip-menu").getByTestId("cond-dataBar").click();
         await expect(page.locator(".pk-td.pk-has-bar").first()).toBeVisible();
         await page.keyboard.press("Escape");
