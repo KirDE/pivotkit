@@ -6,20 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
-### Added
-
-- Help can show where to search the field list. The chart answer explains when the chart appears
-  ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
-- Help shows how to move a field to another zone or remove it. Both guides stop at the command
-  in the field's menu ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
-
 ### Changed
 
 - When a number can use either decimal mark, the import note says where to change it if the
   choice is under the column name (`dataImport.markInHeader`)
   ([#1693](https://github.com/eizedev/pivotkit/issues/1693)).
-- Type the first few letters of an entry to reach it in **Start over**, field menus and chart point
-  menus. Matching follows the report's language. Repeat the first letter to cycle through matches ([#843](https://github.com/eizedev/pivotkit/issues/843)).
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 
@@ -27,37 +18,6 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 - Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
   ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
-- Running `npm pack` again after a source change leaves out the old JavaScript chunks from the
-  previous build ([#1821](https://github.com/eizedev/pivotkit/issues/1821)).
-- A cycle or BigInt in `limits` or `importLimits` no longer blanks the report. The report ignores
-  the override it cannot read. A console warning names the prop once, also for `labels` and
-  `fieldDefaults` ([#848](https://github.com/eizedev/pivotkit/issues/848)).
-- In a medium report the field list leaves enough room for “Responsibilities” beside its zone
-  mark at 16 px in Arial ([#1724](https://github.com/eizedev/pivotkit/issues/1724)).
-- A description shown on hover or focus in the field list, a zone or a chip stays above the
-  page's fixed bars in browsers with the Popover API
-  ([#223](https://github.com/eizedev/pivotkit/issues/223)).
-- When the report gets narrower or wider, the Table and Chart tabs check the room for their
-  icons again as the padding changes ([#1687](https://github.com/eizedev/pivotkit/issues/1687)).
-- Leaving the page while drag and drop loads no longer warns that the file failed to load.
-  A failed load on the current page still gives a warning
-  ([#1760](https://github.com/eizedev/pivotkit/issues/1760)).
-
-- Dropping a chip on the field list now focuses the neighbouring chip's menu button or the empty
-  zone, just like removing it with **×**. Focus follows a chip moved to another zone even when the
-  application returns the view later ([#1402](https://github.com/eizedev/pivotkit/issues/1402)).
-- In Filter, the count outside a quick date range no longer includes dates left out only by a saved
-  blank rule ([#1716](https://github.com/eizedev/pivotkit/issues/1716)).
-- **Add to Filters** keeps an untouched selection and any name rules beyond the one in the dialog
-  ([#1838](https://github.com/eizedev/pivotkit/issues/1838),
-  [#1839](https://github.com/eizedev/pivotkit/issues/1839)).
-- On a pie or donut, a slice filters the category you clicked even when the chart skips empty or
-  non-positive totals or groups small slices. **Other** keeps its tooltip and has no filter menu
-  ([#1773](https://github.com/eizedev/pivotkit/issues/1773)).
-- The chart menu leaves out **Only** and **Without** for a field with more items than the host allows.
-  A click with no menu entries no longer stops tooltips from showing
-  ([#1834](https://github.com/eizedev/pivotkit/issues/1834),
-  [#1835](https://github.com/eizedev/pivotkit/issues/1835)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
