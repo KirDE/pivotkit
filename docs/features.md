@@ -108,7 +108,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 - [Render a report in Node](getting-started/report.md) with [pivotkit-report](reference/report.md).
 - [Design a print template](reference/print-template.md) and [apply a corporate design](reference/corporate-design.md).
 - [Run the first command](getting-started/cli.md) or [look up a command and its options](reference/cli.md).
-- [Suggest a view from a file](reference/cli.md#a-view-from-the-datas-fields) or [work with a server](reference/cli.md#with-a-server).
+- [Suggest a view from a file](reference/cli-layout.md) or [work with a server](reference/cli.md#with-a-server).
 
 ## REST service and container { #rest }
 

@@ -66,6 +66,7 @@ nav = [
     { "Getting started: command line" = "getting-started/cli.md" },
     { "Getting started: reports in code" = "getting-started/report.md" },
     { "pivotkit-cli" = "reference/cli.md" },
+    { "CLI views and layout flags" = "reference/cli-layout.md" },
     { "pivotkit-report" = "reference/report.md" },
     { "Print template" = "reference/print-template.md" },
     { "Your own corporate design" = "reference/corporate-design.md" },
@@ -193,6 +194,10 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 "guide.md#small-screens" = "use/layout.md#small-screens"
 "guide.md#keyboard-and-screen-readers" = "use/keyboard.md"
 "guide.md#in-german" = "use/layout.md#in-german"
+"reference/cli.md#a-view-from-the-datas-fields" = "reference/cli-layout.md#a-view-from-the-datas-fields"
+"reference/cli.md#suggest" = "reference/cli-layout.md#suggest"
+"reference/cli.md#layout-flags" = "reference/cli-layout.md#layout-flags"
+"reference/cli.md#map" = "reference/cli-layout.md#map"
 
 # llms.txt and llms-full.txt, so agents can read the docs: built from the pages on every build (never a
 # copy by hand), with a Markdown file next to each page. Every page belongs to one section below, else
