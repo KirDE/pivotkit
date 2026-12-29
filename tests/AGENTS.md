@@ -116,7 +116,7 @@ shows each file's line and branch percentages, grouped by package. Both outputs 
 ## Browser benchmark
 
 - `bench/browser/` drives the report by real clicks in three engines. It has no pass or fail.
-- Its numbers go into `docs/concepts/limits.md` with the machine and the date they were taken on.
+- Its numbers go into `docs/concepts/performance.md` with the machine and the date they were taken on.
 
 ## Repository checks
 
