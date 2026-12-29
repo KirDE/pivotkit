@@ -8,7 +8,7 @@ import { ITEM_LENGTH } from "./limits.js";
 import { SHOW_AS } from "./show-as.js";
 import { textKey } from "./text-key.js";
 import { canonicalTimeZone } from "./time.js";
-import { canonicalLocale, finite, get, isPlainObject, quoted, shown } from "./util.js";
+import { canonicalLocale, cut, finite, get, isPlainObject, quoted, shown } from "./util.js";
 import {
     AXES, CHART_AXIS_LABELS, CHART_GROUP_LABELS, CHART_LABEL_POSITIONS, CHART_LEGENDS, CHART_TOOLTIPS,
     CHART_TYPES, CHART_VALUE_LABELS, CHART_ZOOMS, COLOR, COLOR_SCALE_MAX, DISPLAY_MODES, SORT_BY, SORT_ORDERS, VIEW_KEYS
@@ -499,7 +499,7 @@ function fieldLabelsSection(raw, view, ctx) {
     /** the path of each field's name in the view, for its warnings */
     const pathOf = new Map();
     for (const key of keys.slice(0, ctx.limits.columns)) {
-        const path = `fieldLabels.${key.slice(0, 100)}`;
+        const path = `fieldLabels.${cut(key, 100)}`;
         const f = ctx.resolve(key);
         if (!f) {
             ctx.unknownField(path, key);

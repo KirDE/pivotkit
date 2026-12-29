@@ -7,7 +7,9 @@
 // their fills, a chip's controls 3:1 on its fill: measured as the browser draws them, light and dark, wide and narrow,
 // in English and German.
 import { encodeViewLink } from "pivotkit-core/link";
-import { expect, pinFont, test, tokenColor, weatherLongName } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { expect, pinFont, test, TEXTS, textOf, tokenColor, weatherLongName } from "./fixtures.js";
 import { installContrast } from "./contrast.js";
 
 const count = { field: "Ticket", agg: "count" };
@@ -19,11 +21,11 @@ const LAYOUTS = [
     { name: "one field on each axis, two values", view: { rows: ["Team"], cols: ["Priority"], values: [count, lead], sort } },
     { name: "two fields on each axis, two values", view: { rows: ["Team", "Category"], cols: ["Priority", "Channel"], values: [count, lead], sort } }
 ];
-const VALUE_NAMES = { en: ["Count of Ticket", "Average of Lead hours"], de: ["Anzahl von Ticket", "Durchschnitt von Lead hours"] };
-const CORNER = {
-    en: "Rows: Team, Category; Columns: Priority, Channel",
-    de: "Zeilen: Team, Category; Spalten: Priority, Channel"
-};
+const valueNames = ({ core }) => [count, lead].map(({ field, agg }) => fill(core.valueName, { field, agg: core.aggregators[agg] }));
+const VALUE_NAMES = { en: valueNames(TEXTS), de: valueNames(de) };
+const [ticketCount] = VALUE_NAMES.en;
+const corner = ({ zones }) => `${zones.rows}: Team, Category; ${zones.cols}: Priority, Channel`;
+const CORNER = { en: corner(TEXTS), de: corner(de) };
 
 /** The playground with a view, in a theme and a language. */
 async function open(page, view, { theme = "light", lang = "en", data = "tickets" } = {}) {
@@ -143,7 +145,7 @@ test.describe("the table's header names its fields by zone (#920)", () => {
         await expect(table.getByRole("rowheader", { name: "Channel", exact: true })).toHaveAttribute("scope", "row");
         await expect(table.getByRole("columnheader", { name: "Team", exact: true })).toHaveAttribute("scope", "col");
         await expect(table.getByRole("columnheader", { name: "Category", exact: true })).toHaveAttribute("scope", "col");
-        await expect(table.getByRole("columnheader", { name: "Count of Ticket", exact: true })).toHaveAttribute("scope", "col");
+        await expect(table.getByRole("columnheader", { name: ticketCount, exact: true })).toHaveAttribute("scope", "col");
         await expect(table.getByRole("columnheader", { name: "Chat", exact: true }).first()).toHaveAttribute("scope", "col");
         // the empty corner is no header: it names the axes in words of its own
         await expect(table.locator("thead td.pk-blank")).toHaveCount(1);
@@ -162,26 +164,27 @@ test.describe("the table's header names its fields by zone (#920)", () => {
             return { columns: columns.map((th) => th.textContent.trim()), rows: rows.map((th) => th.textContent.trim()) };
         });
         expect(heard.rows).toEqual(["Service Desk", "Access"]);
-        expect(heard.columns).toContain("Count of Ticket");
-        expect(heard.columns).toEqual(expect.arrayContaining(["P1 Critical", "Chat", "Count of Ticket"]));
+        expect(heard.columns).toContain(ticketCount);
+        expect(heard.columns).toEqual(expect.arrayContaining(["P1 Critical", "Chat", ticketCount]));
     });
 
     test("the sort mark: behind the name, on the sorted headers the sorted chip's mark in the sort colour; up and down in grey on every other header that sorts", async ({ page }) => {
         await open(page, LAYOUTS[0].view);
         const table = page.getByTestId("pivot-table");
         // Team, sorted by the value: the value's name and Team's own name show it (#1219)
-        await expect(table.locator("thead .pk-th-sort.pk-sorted")).toHaveText(["Team", "Count of Ticket"]);
+        await expect(table.locator("thead .pk-th-sort.pk-sorted")).toHaveText(["Team", ticketCount]);
         const field = table.locator("thead .pk-th-sort.pk-sorted", { hasText: "Team" });
         await expect(field.locator(".pk-th-arrow")).toHaveCSS("color", await tokenColor(page, "--pk-sort-arrow"));
-        const sorted = table.locator("thead .pk-th-sort.pk-sorted", { hasText: "Count of Ticket" });
+        const sorted = table.locator("thead .pk-th-sort.pk-sorted", { hasText: ticketCount });
         // the order in words is the button's description, not its name: the name heads every cell below
-        await expect(sorted).toHaveAccessibleName("Count of Ticket");
+        await expect(sorted).toHaveAccessibleName(ticketCount);
         // its order, then what the next click does: the same text as the tooltip
-        await expect(sorted).toHaveAccessibleDescription("Sorted: largest Count of Ticket first. Click: smallest Count of Ticket first");
-        await expect(sorted).toHaveAttribute("title", "Sorted: largest Count of Ticket first. Click: smallest Count of Ticket first");
+        const hint = textOf("headerSortedHint", { order: textOf("stateValueDesc", { value: ticketCount }), next: textOf("stateValueAsc", { value: ticketCount }) });
+        await expect(sorted).toHaveAccessibleDescription(hint);
+        await expect(sorted).toHaveAttribute("title", hint);
         // a reader that skips aria-description still hears the order from the header cell itself
         const cellOf = (text) => table.locator("thead th", { has: page.locator(".pk-th-sort.pk-sorted", { hasText: text }) });
-        await expect(cellOf("Count of Ticket")).toHaveAttribute("aria-sort", "descending");
+        await expect(cellOf(ticketCount)).toHaveAttribute("aria-sort", "descending");
         await expect(cellOf("Team")).toHaveAttribute("aria-sort", "other");
         const arrow = sorted.locator(".pk-th-arrow");
         await expect(arrow).toBeVisible();
@@ -284,7 +287,7 @@ test.describe("the table's header names its fields by zone (#920)", () => {
             ["A to Z", [{ field: "Team", by: "label", order: "asc" }], ["Team"]],
             ["Z to A", [{ field: "Team", by: "label", order: "desc" }], ["Team"]],
             // by a value: on Team's name and on the value's name (#1219)
-            ["by a value", [{ field: "Team", by: "value", order: "desc" }], ["Team", "Count of Ticket"]],
+            ["by a value", [{ field: "Team", by: "value", order: "desc" }], ["Team", ticketCount]],
             // a custom order, as listed and reversed: a list beside the arrow of its direction, on both
             ["custom", [{ field: "Team", by: "custom", items: ["Server", "Network"] }], ["Team"]],
             ["custom reversed", [{ field: "Team", by: "custom", order: "desc", items: ["Server", "Network"] }], ["Team"]]
@@ -315,9 +318,9 @@ test.describe("the table's header names its fields by zone (#920)", () => {
         expect(glyphs.get("by a value")).not.toBe(glyphs.get("Z to A"));
         expect(glyphs.get("custom reversed")).not.toBe(glyphs.get("custom"));
         // the custom order says so to a screen reader, on the chip, on the header cell and on its button
-        await expect(page.getByTestId("chip-menu-Team")).toHaveAccessibleName(/sorted custom order, reversed/);
+        await expect(page.getByTestId("chip-menu-Team")).toHaveAccessibleName(new RegExp(RegExp.escape(textOf("stateSorted", { order: TEXTS.stateCustomDesc }))));
         await expect(table.locator("thead th", { has: page.locator(".pk-th-sort") }).filter({ hasText: "Team" })).toHaveAttribute("aria-sort", "other");
-        await expect(sorted).toHaveAccessibleDescription("Sorted: custom order, reversed. Click: A to Z");
+        await expect(sorted).toHaveAccessibleDescription(textOf("headerSortedHint", { order: TEXTS.stateCustomDesc, next: TEXTS.sortLabelAsc }));
     });
 
     test("a zone's fill is one colour in the field area, the field list and the table; a filter's chip and the type icons stay neutral", async ({ page }) => {
@@ -355,7 +358,7 @@ test.describe("the table's header names its fields by zone (#920)", () => {
                 await page.getByTestId("zone-section").locator(".pk-section-fold").click();
             }
             if (width < 640) {
-                await page.getByRole("button", { name: "Fields", exact: true }).first().click();
+                await page.getByRole("button", { name: TEXTS.showFields, exact: true }).first().click();
             }
             await expect(page.locator(".pk-field .pk-type-string").first()).toBeVisible();
             const sizes = await page.evaluate(() => {
@@ -418,7 +421,10 @@ test.describe("the table's header names its fields by zone (#920)", () => {
         await expect(page.locator('[data-testid="pivot-table"] thead th').first()).toBeVisible();
         await expect.poll(async () => (await names())[0].lines).toBeLessThanOrEqual(2);
         const start = await names();
-        expect(start.map((n) => n.text)).toEqual(["Date by month of year · 2023–2025 combined", "City", "Average of Mean °C"]);
+        const date = textOf("derivedName", { field: "Date", unit: TEXTS.unitInName.month });
+        const years = textOf("dateYearsCombined", { years: "2023–2025" });
+        const mean = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Mean °C" });
+        expect(start.map((n) => n.text)).toEqual([`${date} · ${years}`, "City", mean]);
         besideAll(start, "start view, 1440 px");
 
         // every place a name stands: column fields, five row fields in the corner and a long value name

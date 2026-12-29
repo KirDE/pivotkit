@@ -74,13 +74,26 @@ function percentCode(decimals, locale, scaled) {
     return codeFromIntl(numberFormat(locale, { style: "percent" }), 0.5, `#,##0${fraction(decimals)}`, scaled);
 }
 
+// Read Intl's digits for the scale and padding only. The unit and separators stay in the
+// original locale. One digit can take two UTF-16 code units.
+function latinDigits(text, locale) {
+    if (/^\d*$/.test(text)) return text;
+    const digits = codes.getOrSet(`digits|${locale}`, () =>
+        Array.from(numberFormat(locale, { useGrouping: false }).format(9876543210)).reverse());
+    return Array.from(text, (c) => {
+        const i = digits.indexOf(c);
+        return i < 0 ? c : i;
+    }).join("");
+}
+
 function compactCode(v, locale) {
     if (!Number.isFinite(v) || v === 0) {
         return "#,##0";
     }
     const parts = numberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).formatToParts(Math.abs(v));
-    const integer = parts.filter((p) => p.type === "integer").map((p) => p.value).join("");
-    const decimals = parts.filter((p) => p.type === "fraction").map((p) => p.value).join("");
+    const digits = (type) => latinDigits(parts.filter((p) => p.type === type).map((p) => p.value).join(""), locale);
+    const integer = digits("integer");
+    const decimals = digits("fraction");
     const shown = Number(`${integer}.${decimals || 0}`);
     const exponent = shown > 0 ? Math.round(Math.log10(Math.abs(v) / shown)) : 0;
     if (exponent < 0 || exponent % 3 !== 0) {
@@ -99,15 +112,16 @@ function dateCode(kind, locale) {
     const parts = dateTimeFormat(locale, DATE_STYLES[kind]).formatToParts(new Date(Date.UTC(2026, 0, 5, 3, 4)));
     return parts
         .map((p) => {
+            const two = Array.from(p.value).length === 2;
             switch (p.type) {
                 case "year":
-                    return p.value.length === 2 ? "yy" : "yyyy";
+                    return two ? "yy" : "yyyy";
                 case "month":
-                    return /^\d+$/.test(p.value) ? (p.value.length === 2 ? "mm" : "m") : "mmm";
+                    return /^\d+$/.test(latinDigits(p.value, locale)) ? (two ? "mm" : "m") : "mmm";
                 case "day":
-                    return p.value.length === 2 ? "dd" : "d";
+                    return two ? "dd" : "d";
                 case "hour":
-                    return p.value.length === 2 ? "hh" : "h";
+                    return two ? "hh" : "h";
                 case "minute":
                     return "mm";
                 case "second":

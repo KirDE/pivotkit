@@ -81,7 +81,7 @@ On an upgrade, a page that is still open keeps the old `index.js` and loads the 
 | `label` | `label` | `string` | `labels.report` | The name of the report's region landmark. Give each report on a page its own (`label="Tickets"`). |
 | `drillDown` | `drill-down` | `boolean` | `true` | The panel with the rows behind a clicked value. `drill-down="false"` turns it off. The chart's menu keeps **Show the rows**: it sends `pivot-cell-click`. |
 | `exportData` | `export-data` | `boolean \| { columns?: string[] }` | `false` | Export source data and enable drill-down exports. [More](#prop-exportdata) |
-| `drillDownExport` | `drill-down-export` | `boolean` | `false` | The drill-down's copy and download while `export-data` is off, with every column (`<pivot-report drill-down-export>`). As the React prop [`drillDownExport`](react.md#prop-drilldownexport). |
+| `drillDownExport` | `drill-down-export` | `boolean` | `false` | The drill-down's copy and download while `export-data` is off, with every column (`<pivot-report drill-down-export>`). As the React prop [`drillDownExport`](react-files.md#prop-drilldownexport). |
 | `unchangedCsv` | `unchanged-csv` | `boolean` | `true` | The menus' **CSV, unchanged** next to **CSV for Excel**. `unchanged-csv="false"` leaves it out, and so does any other value but `""` and `"true"`. The property is off for anything but `true` and `undefined`, `null` too. As the React prop [`unchangedCsv`](react.md#props). |
 | `drillDownLimit` | `drill-down-limit` | `number` | `1000` | Rows passed to the panel and to `pivot-cell-click`. The panel's exports hold these rows and say when there are more ("1,000 of 4,212 rows"). |
 | `tips` | `tips` | `string` | `"on"` | The tips above the result: `"on"`, `"off"` (none, and no switch in More) or the tip ids allowed, comma-separated (`tips="top,cells"`). The ids are in the [React reference](react.md#tips). |
@@ -108,7 +108,7 @@ On an upgrade, a page that is still open keeps the old `index.js` and loads the 
 | `loading` | `loading` (boolean) | `boolean` | `false` | The page is loading the data: the skeleton before the first data, the result covered on later loads. |
 | `loadingIndicator` | `loading-indicator` | `"none"` or `false` |  | Replace or hide the loading shapes. [More](#prop-loading) |
 | `allowImport` | `allow-import` (boolean) | `boolean` | `false` | People may load a file into the report in the browser: a **Data** button, a file dropped or cells pasted onto the report, a preview first. Nothing is uploaded. [More](#prop-allowimport) |
-| `importLimits` |  | `Partial<Limits>` | `limits` | The limits of a file loaded with `allow-import`, merged key by key over `limits`. The page's data keeps `limits`. As the [`importLimits`](react.md#prop-importlimits) prop. |
+| `importLimits` |  | `Partial<Limits>` | `limits` | The limits of a file loaded with `allow-import`, merged key by key over `limits`. The page's data keeps `limits`. As the [`importLimits`](react-files.md#prop-importlimits) prop. |
 | `plugins` |  | `ReaderPlugin[]` |  | Reader plugins for more formats with `allow-import`: [pivotkit-xlsx](plugins.md#pivotkit-xlsx) for Excel. CSV, TSV, text and JSON are built in. |
 | `importWorkerUrl` |  | `string \| URL \| null` | `null`: next to the element's code | Serve the import worker at a custom path on the same origin. [More](#the-import-worker) |
 | `serverUrl` | `server-url` | `string` |  | The pivotkit-server the report reads its rows from, in place of `data`, with `server-source` and `getToken`. The page names it; a link never does. [More](live-rows.md#element) |
@@ -179,7 +179,7 @@ column type. A number field without `agg`, `format` and `drillFormat` can be an
 The CSV or JSON file (such as `pivot-data.csv`) includes every row and column, even filtered
 rows and unused columns. See [Security](../security.md#source-data).
 Limit columns with `export-data='{"columns":["Region","Revenue"]}'` or the `exportData` property,
-as in [React](react.md#prop-exportdata). The limit also applies to drill-down copy and download.
+as in [React](react-files.md#prop-exportdata). The limit also applies to drill-down copy and download.
 An unreadable attribute disables the option and logs one console warning.
 
 ### `loadingIndicator` { #prop-loading }
@@ -235,7 +235,7 @@ with its view and its undo steps. This also works when it happens twice in a row
 this in the page's memory only, as the React prop does.
 
 The behaviour is described in [Load your own data](../use/load-data.md) and for the React prop
-[`allowImport`](react.md#prop-allowimport).
+[`allowImport`](react-files.md#prop-allowimport).
 
 ```html
 <pivot-report allow-import source-id="sales" source-name="Sales"></pivot-report>
@@ -369,7 +369,7 @@ This section describes in full the events whose line in the table ends in "More"
 `detail`: `{ kind, fileName, blob, text, rows, formulaGuard }`.
 
 Sent for every exported file before its download, and for every copy of the report's data before it
-goes on the clipboard ([not for a copied view](react.md#prop-onexport)). `kind` is one of these:
+goes on the clipboard ([not for a copied view](react-files.md#prop-onexport)). `kind` is one of these:
 
 - `"xlsx"`, `"csv"`, `"html"`, `"png"`, `"svg"`
 - `"json"`: the view file of "Download view"

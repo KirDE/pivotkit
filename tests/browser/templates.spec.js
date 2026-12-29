@@ -1,7 +1,9 @@
 // Templates: the Views menu's two groups (shared views and the user's own), the browser store
 // (templateStore="browser"), "Publish as shared view", the templates of an OpenAPI document
 // (x-pivotkit-views) in the playground, and the same in the web component.
-import { expect, openSaveAs, test, toolbar } from "./fixtures.js";
+import { expect, openSaveAs, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 /** The names of the entries of a group of the Views menu ("sharedViews" or "myViews"), in order. */
 const group = (scope, id) => scope.getByTestId(`topic-${id}`).locator('[data-pk-item^="entry:"]').allInnerTexts();
@@ -10,28 +12,28 @@ test.describe("the playground's Views menu", () => {
     test("shared views and my views: the i says who changes shared views, the browser store keeps mine", async ({ page }) => {
         await page.goto("?data=tickets");
         await toolbar(page, "views");
-        await expect(page.getByTestId("topic-title-sharedViews")).toHaveText("Shared views");
-        await expect(page.getByTestId("topic-title-myViews")).toHaveText("My views");
+        await expect(page.getByTestId("topic-title-sharedViews")).toHaveText(TEXTS.sharedViews);
+        await expect(page.getByTestId("topic-title-myViews")).toHaveText(TEXTS.myViews);
         expect(await group(page, "sharedViews")).toEqual(["Tickets per team and priority", "Median lead time by month", "Open work per team (chart)"]);
         // a shared view nobody here may change: no delete, no publish; the i explains it
         await expect(page.locator('[data-testid="topic-sharedViews"] [data-testid^="delete-view-"]')).toHaveCount(0);
         await expect(page.locator('[data-testid="topic-sharedViews"] [data-testid^="publish-view-"]')).toHaveCount(0);
         // (for the pointer; a screen reader reads its text with the entry, the arrow keys stay on the entries)
         const info = page.locator('[data-testid="topic-sharedViews"] [data-testid="setting-info-sharedView"]').first();
-        await expect(page.getByTestId("saved-view-Tickets per team and priority")).toHaveAccessibleDescription("Only admins can change shared views.");
+        await expect(page.getByTestId("saved-view-Tickets per team and priority")).toHaveAccessibleDescription(TEXTS.settingInfo.sharedView);
         await info.hover();
-        await expect(page.locator(".pk-info-pop")).toContainText("Only admins can change shared views.");
+        await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.settingInfo.sharedView);
         // no view of mine yet: one line, which says where they are kept
-        await expect(page.getByTestId("store-note")).toHaveText("None yet. Saved views stay in this browser only.");
+        await expect(page.getByTestId("store-note")).toHaveText(TEXTS.noViewsStore);
 
         await openSaveAs(page);
         await page.getByTestId("saved-view-name").fill("Mine");
         await page.getByTestId("saved-view-name").press("Enter");
-        await expect(page.locator(".pk-toasts")).toContainText("View “Mine” saved");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
         await toolbar(page, "views");
         expect(await group(page, "myViews")).toEqual(["Mine"]);
         // with views of mine, the whole note under them
-        await expect(page.getByTestId("store-note")).toHaveText("Kept in this browser only: not on other devices, and gone when the site's data is cleared.");
+        await expect(page.getByTestId("store-note")).toHaveText(TEXTS.storeNote);
         // in localStorage under the report's storageKey, as view files naming their data
         const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pivotkit:views:playground") ?? "null"));
         expect(stored).toEqual([expect.objectContaining({ format: "pivotkit-view", name: "Mine", source: { id: "tickets" } })]);
@@ -51,12 +53,12 @@ test.describe("the playground's Views menu", () => {
 
         // delete asks in place; Cancel puts the focus back on the entry
         await page.getByTestId("delete-view-Mine").click();
-        await expect(page.getByText("Delete “Mine”?")).toBeVisible();
-        await page.getByRole("button", { name: "Cancel" }).click();
+        await expect(page.getByText(textOf("deleteConfirm", { name: "Mine" }))).toBeVisible();
+        await page.getByRole("button", { name: TEXTS.cancel }).click();
         await expect(page.getByTestId("saved-view-Mine")).toBeFocused();
         await page.getByTestId("delete-view-Mine").click();
         await page.getByTestId("confirm-delete").click();
-        await expect(page.locator(".pk-toasts")).toContainText("View “Mine” deleted");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastDeleted", { name: "Mine" }));
         expect(await group(page, "myViews")).toEqual([]);
         expect(await page.evaluate(() => localStorage.getItem("pivotkit:views:playground"))).toBeNull();
     });
@@ -69,11 +71,11 @@ test.describe("the playground's Views menu", () => {
         await page.getByTestId("saved-view-name").press("Enter");
         await toolbar(page, "views");
         await expect(page.getByTestId("saved-view-For the team")).toBeVisible();
-        await page.getByRole("menuitem", { name: "Publish For the team as a shared view" }).click();
-        await expect(page.getByText("Publish “For the team” as a shared view? Everyone who uses this report sees it.")).toBeVisible();
+        await page.getByRole("menuitem", { name: textOf("publishView", { name: "For the team" }) }).click();
+        await expect(page.getByText(textOf("publishConfirm", { name: "For the team" }))).toBeVisible();
         await expect(page.getByTestId("confirm-publish")).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.locator(".pk-toasts")).toContainText("View “For the team” published");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastPublished", { name: "For the team" }));
         // the host's new shared entry: deletable (the playground's user is its admin), no i
         await expect.poll(() => group(page, "sharedViews")).toContain("For the team");
         // the entry's row: the entry with its actions next to it
@@ -84,7 +86,7 @@ test.describe("the playground's Views menu", () => {
         await expect(page.locator('[data-testid="topic-myViews"]').getByTestId("saved-view-For the team")).toBeFocused();
         await shared.getByTestId("delete-view-For the team").click();
         await page.getByTestId("confirm-delete").click();
-        await expect(page.locator(".pk-toasts")).toContainText("View “For the team” deleted");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastDeleted", { name: "For the team" }));
         await expect.poll(() => group(page, "sharedViews")).not.toContain("For the team");
         expect(await group(page, "myViews")).toEqual(["For the team"]);
     });
@@ -95,7 +97,7 @@ test.describe("the playground's Views menu", () => {
         const names = await group(page, "sharedViews");
         expect(names.slice(-2)).toEqual(["Long-term support cycles per category", "Release cycles per year (chart)"]);
         await page.getByTestId("saved-view-Long-term support cycles per category").click();
-        await expect(page.locator(".pk-toasts")).toContainText("View “Long-term support cycles per category” loaded");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastLoaded", { name: "Long-term support cycles per category" }));
         await expect(page.locator('[data-zone="cols"] .pk-chip[data-chip="LTS"]')).toHaveCount(1);
     });
 
@@ -103,14 +105,14 @@ test.describe("the playground's Views menu", () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto("?data=tickets&lang=de");
         await toolbar(page, "views");
-        await expect(page.getByTestId("topic-title-sharedViews")).toHaveText("Gemeinsame Ansichten");
-        await expect(page.getByTestId("topic-title-myViews")).toHaveText("Meine Ansichten");
+        await expect(page.getByTestId("topic-title-sharedViews")).toHaveText(de.sharedViews);
+        await expect(page.getByTestId("topic-title-myViews")).toHaveText(de.myViews);
         await openSaveAs(page);
         await page.getByTestId("saved-view-name").fill("Meins");
         await page.getByTestId("saved-view-name").press("Enter");
-        await expect(page.locator(".pk-toasts")).toContainText("Ansicht „Meins“ gespeichert");
+        await expect(page.locator(".pk-toasts")).toContainText(fill(de.toastSaved, { name: "Meins" }));
         await toolbar(page, "views");
-        const publish = page.getByRole("menuitem", { name: "Meins als gemeinsame Ansicht veröffentlichen" });
+        const publish = page.getByRole("menuitem", { name: fill(de.publishView, { name: "Meins" }) });
         await publish.scrollIntoViewIfNeeded();
         const box = await publish.boundingBox();
         // inside the window, and big enough to tap
@@ -133,12 +135,12 @@ test("web component: templates from view files, the browser store, publish and d
     await openSaveAs(report);
     await report.getByTestId("saved-view-name").fill("Mine");
     await report.getByTestId("saved-view-name").press("Enter");
-    await expect(report.locator(".pk-toasts")).toContainText("View “Mine” saved");
+    await expect(report.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pivotkit:views:views-page"))[0].name)).toBe("Mine");
     await toolbar(report, "views");
     await report.getByTestId("publish-view-Mine").click();
     await report.getByTestId("confirm-publish").click();
-    await expect(report.locator(".pk-toasts")).toContainText("View “Mine” published");
+    await expect(report.locator(".pk-toasts")).toContainText(textOf("toastPublished", { name: "Mine" }));
     await expect.poll(() => group(report, "sharedViews")).toEqual(["From a view file", "Team view", "Mine"]);
     await report.locator('[data-testid="topic-sharedViews"]').getByTestId("delete-view-Team view").click();
     await report.getByTestId("confirm-delete").click();

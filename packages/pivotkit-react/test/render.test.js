@@ -92,6 +92,22 @@ test("a cycle or BigInt in the host's labels, field defaults or custom order can
     }
 });
 
+test("a cycle or BigInt in limits or importLimits cannot blank the report (#848)", () => {
+    const cycle = {};
+    cycle.self = cycle;
+    const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
+    for (const bad of [cycle, 1n]) {
+        for (const prop of ["limits", "importLimits"]) {
+            const { html, errors } = render({ data: rows, view, [prop]: { rows: bad } });
+            assert.deepEqual(errors, []);
+            assert.match(html, /<td[^>]*>12<\/td>/);
+        }
+        // An unreadable import override must not discard the host's limits.
+        const { html } = render({ data: rows, view, limits: { rows: 1 }, importLimits: { rows: bad } });
+        assert.match(html, /role="alert"/);
+    }
+});
+
 test("a view that makes too many cells shows the limit message instead of throwing", () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ A: `a${i}`, B: `b${i}`, V: i }));
     const { html } = render({ data: many, view: { rows: ["A"], cols: ["B"], values: [{ field: "V", agg: "sum" }] }, limits: { cells: 100 } });

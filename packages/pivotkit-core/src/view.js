@@ -17,7 +17,7 @@ import { resolveLimits } from "./limits.js";
 import { migrate1 } from "./migrate-1.js";
 import { textKey } from "./text-key.js";
 import { foldText } from "./text-match.js";
-import { get, isPlainObject, optionsOf, quoted, shown } from "./util.js";
+import { cut, get, isPlainObject, optionsOf, quoted, shown } from "./util.js";
 import { issueList, issueOf } from "./view-issues.js";
 import { OPTIONAL_KEYS, VIEW_KEYS, VIEW_VERSION, emptyView } from "./view-shape.js";
 import { SECTIONS } from "./view-sections.js";
@@ -235,7 +235,7 @@ function context(schema, limits, add, strict, itemHints, suggest) {
             }
             for (const key of Object.keys(obj)) {
                 if (!allowed.includes(key)) {
-                    ctx.warn(`${path}.${key.slice(0, 100)}`, "unknown key", "unknownKey", { value: shown(key), ...suggest(key, allowed) });
+                    ctx.warn(`${path}.${cut(key, 100)}`, "unknown key", "unknownKey", { value: shown(key), ...suggest(key, allowed) });
                 }
             }
         },
@@ -359,7 +359,7 @@ function check(input, schema, options, strict) {
     const suggest = suggestions();
     for (const key of Object.keys(raw)) {
         if (!Object.hasOwn(view, key) && !OPTIONAL_KEYS.includes(key)) {
-            issues.add(issueOf(key.slice(0, 100), "unknown key", "unknownKey", { value: shown(key), ...(Object.hasOwn(KEY_SYNONYMS, key.toLowerCase()) ? { suggestion: KEY_SYNONYMS[key.toLowerCase()] } : suggest(key, VIEW_KEYS.view)) }));
+            issues.add(issueOf(cut(key, 100), "unknown key", "unknownKey", { value: shown(key), ...(Object.hasOwn(KEY_SYNONYMS, key.toLowerCase()) ? { suggestion: KEY_SYNONYMS[key.toLowerCase()] } : suggest(key, VIEW_KEYS.view)) }));
         }
     }
     const ctx = context(schema, limits, issues.add, strict, itemHintsOf(options), suggest);
