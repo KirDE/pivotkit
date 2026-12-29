@@ -10,7 +10,7 @@ import { chromium, firefox, webkit } from "@playwright/test";
 import { LIMITS } from "pivotkit-core";
 import { tempDir } from "../../tests/temp-dir.js";
 import { workbook } from "../../packages/pivotkit-xlsx/test/import-workbook.js";
-import { watchBrowser } from "./browser-rss.js";
+import { memoryReserve, watchBrowser } from "./browser-rss.js";
 
 const engines = { chromium, firefox, webkit };
 const dir = tempDir("xlsx-preview");
@@ -23,17 +23,18 @@ if (sizes.some((n) => !Number.isInteger(n) || n < 1 || n > 300) || names.some((n
 
 // Keep extra headroom for the full series. The small smoke run needs only one browser and a few MB of files.
 const large = sizes.some((n) => n >= 50);
-const reserve = (large ? 10 : 1) * GiB;
+const { start, keep } = memoryReserve(large, process.env.PIVOTKIT_BENCH_FREE_MIB);
 
 function check() {
-    if (freemem() < reserve) throw new Error("Low available memory. Stopping the benchmark.");
+    if (freemem() < keep) throw new Error("Available memory fell below the benchmark reserve");
 }
 
 function room() {
     const disk = statfsSync(dir);
     const space = (large ? 3 : 1) * GiB;
-    if (disk.bavail * disk.bsize < space || freemem() < reserve + space) {
-        throw new Error("Not enough free disk space or memory for the next run");
+    if (disk.bavail * disk.bsize < space) throw new Error("Not enough free disk space for the next run");
+    if (freemem() < start) {
+        throw new Error(`The next run needs ${start / 1024 ** 2} MiB free. Check memory pressure before changing PIVOTKIT_BENCH_FREE_MIB.`);
     }
 }
 
@@ -98,7 +99,7 @@ async function measure(name, file, spec) {
     let minFree = freemem();
     const guard = setInterval(() => {
         minFree = Math.min(minFree, freemem());
-        if (!low && minFree < reserve) {
+        if (!low && minFree < keep) {
             low = true;
             void server.kill();
         }

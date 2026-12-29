@@ -147,6 +147,12 @@ What it reads and refuses:
     node bench/browser/xlsx.js 50,100,200,300
     ```
 
+    The quick check (`node bench/browser/xlsx.js 2 chromium`) needs 2 GiB free to start and
+    stops below 1 GiB. On macOS, Node can leave reclaimable memory out of the free count.
+    If Activity Monitor shows low memory pressure, try
+    `PIVOTKIT_BENCH_FREE_MIB=256 node bench/browser/xlsx.js 2 chromium`. This reserves 256 MiB
+    during the run and requires twice that to start. The disk and workbook limits stay the same.
+
 ## Find plugins
 
 - Official plugins: the table above, and `pivotkit-*` packages of the repository.

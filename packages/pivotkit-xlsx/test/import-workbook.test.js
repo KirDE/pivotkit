@@ -7,6 +7,17 @@ import { strFromU8, unzipSync } from "fflate";
 import { read } from "pivotkit-xlsx/reader";
 import { tempDir } from "../../../tests/temp-dir.js";
 import { workbook } from "./import-workbook.js";
+import { memoryReserve } from "../../../bench/browser/browser-rss.js";
+
+test("the preview benchmark keeps a memory reserve during the run, including with an override", () => {
+    const GiB = 1024 ** 3;
+    assert.deepEqual(memoryReserve(false), { start: 2 * GiB, keep: GiB });
+    assert.deepEqual(memoryReserve(true), { start: 13 * GiB, keep: 10 * GiB });
+    assert.deepEqual(memoryReserve(false, "256"), { start: GiB / 2, keep: GiB / 4 });
+    for (const value of ["", "0", "-1", "1.5", "NaN", "1GiB", "999999999999"]) {
+        assert.throws(() => memoryReserve(true, value), /PIVOTKIT_BENCH_FREE_MIB/);
+    }
+});
 
 test("the browser benchmark colours each cell, freezes the header and filters the same rows", async () => {
     const dir = tempDir("xlsx-pair");

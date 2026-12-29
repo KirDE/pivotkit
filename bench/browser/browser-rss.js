@@ -4,6 +4,19 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
 
+/** Free bytes to keep before starting and while running. macOS can reclaim memory that freemem omits. */
+export function memoryReserve(large, freeMiB) {
+    const MiB = 1024 ** 2;
+    if (freeMiB === undefined) {
+        return { start: (large ? 13 : 2) * 1024 * MiB, keep: (large ? 10 : 1) * 1024 * MiB };
+    }
+    const keep = Number(freeMiB) * MiB;
+    if (!/^[1-9]\d*$/.test(freeMiB) || !Number.isSafeInteger(2 * keep)) {
+        throw new Error("PIVOTKIT_BENCH_FREE_MIB must be a positive number of whole MiB");
+    }
+    return { start: 2 * keep, keep };
+}
+
 // Keep one sampler alive, to avoid starting PowerShell for every sample. Ask only for numeric
 // process ids, parent ids and working set sizes. ps reports KiB, Windows reports bytes.
 const WINDOWS = `
