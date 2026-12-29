@@ -15,7 +15,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 - [Open a CSV, TSV, JSON or Excel file](use/load-data.md) or [paste cells](use/load-data.md#paste-cells).
 - [Check column types, change sheets or restore the original data](use/load-data.md#after-loading).
 - [How the reader recognises headers, dates, numbers and identifiers](reference/import.md).
-- [Pass data to the engine](reference/core.md#data), [allow imports](reference/react.md#prop-allowimport) or [add the Excel reader](reference/plugins.md#pivotkit-xlsx).
+- [Pass data to the engine](reference/core.md#data), [allow imports](reference/react-files.md#prop-allowimport) or [add the Excel reader](reference/plugins.md#pivotkit-xlsx).
 
 ## The field list and the zones { #zones-and-fields }
 
@@ -64,7 +64,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 
 - [Choose a chart and adjust its display](use/charts.md).
 - [Zoom and hide series](use/charts.md#zoom-and-series) or [group small slices](use/charts.md#many-slices).
-- [Add a target, average or trend](use/charts.md#reference-lines) and [mark high and low points](use/charts.md#high-and-low-points).
+- [Add a target, average or trend](use/chart-settings.md#reference-lines) and [mark high and low points](use/chart-settings.md#high-and-low-points).
 - [Chart settings and series colours in a view](concepts/charts.md).
 
 ## Views, saving and sharing { #saved-views }
@@ -101,14 +101,14 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 - [Export to Excel, CSV or HTML, print or save as PDF](use/export.md).
 - [Copy the table or its data as JSON, or save the chart as PNG or SVG](use/export.md#what-each-one-holds).
 - [Choose CSV for Excel or unchanged CSV](use/export.md#csv-for-excel-or-unchanged).
-- [Download source rows](use/export.md#the-table-or-the-rows-behind-it) or [configure data exports](reference/react.md#prop-exportdata).
+- [Download source rows](use/export.md#the-table-or-the-rows-behind-it) or [configure data exports](reference/react-files.md#prop-exportdata).
 
 ## Reports without a browser and the command line { #reports-without-a-browser }
 
 - [Render a report in Node](getting-started/report.md) with [pivotkit-report](reference/report.md).
 - [Design a print template](reference/print-template.md) and [apply a corporate design](reference/corporate-design.md).
 - [Run the first command](getting-started/cli.md) or [look up a command and its options](reference/cli.md).
-- [Suggest a view from a file](reference/cli.md#a-view-from-the-datas-fields) or [work with a server](reference/cli.md#with-a-server).
+- [Suggest a view from a file](reference/cli-layout.md) or [work with a server](reference/cli.md#with-a-server).
 
 ## REST service and container { #rest }
 
@@ -118,7 +118,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 - [Use signed tokens](reference/tokens.md#signed-tokens) or [tokens from another system](reference/tokens.md#external-issuers).
 - [Configure multiple issuers](reference/sign-in.md#issuers) or [sign in from the command line](reference/sign-in.md#sign-in-cli).
 - [Set access profiles](reference/rest.md#profiles) and [protect the REST service](security.md#rest).
-- [Connect data sources](reference/sources.md) and [offer saved views](reference/sources.md#views).
+- [Connect data sources](reference/sources.md) and [offer saved views](reference/named-views.md#views).
 - [Read an HTTP API](reference/sources.md#http) or [start from OpenAPI](reference/sources.md#openapi).
 - [Send rows to live reports](reference/records.md#records) and [offer parameter choices](reference/sources.md#http-options).
 - [Set live link access](reference/records.md#records-access) and [name groups](reference/records.md#records-group-titles).
@@ -145,7 +145,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 
 - [Check the limits on files and calculations](concepts/limits.md#limits).
 - [How the engine counts work](concepts/limits.md).
-- [Browser measurements](concepts/limits.md#measured-in-the-browser) and [web component size](reference/element.md#bundle-size).
+- [Browser measurements](concepts/performance.md) and [web component size](reference/element.md#bundle-size).
 
 ## Packages and integrations { #embedding }
 

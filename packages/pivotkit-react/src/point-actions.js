@@ -31,7 +31,8 @@ export function pointActions(view, point, encoded, labels, locale, { showRows = 
         // A group can be folded, so the path can end before the last field.
         const field = fields[path.length - 1];
         const info = itemsOf(encoded, field, { view, locale, labels: labels.core, limits });
-        if (!info) {
+        // Both picks exclude values from the full list. An unseen item would stay in the chart.
+        if (!info || info.truncated) {
             return;
         }
         const all = info.items.map((i) => i.value);

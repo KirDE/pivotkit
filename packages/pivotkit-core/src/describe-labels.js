@@ -4,6 +4,7 @@
  * summary with the words of its language; the MCP server and the CLI keep English.
  */
 
+import { ENGLISH_CHART_TYPES, GERMAN_CHART_TYPES } from "./chart-type-names.js";
 import { PivotkitError } from "./errors.js";
 import { GROUPING_NAMES, PLURAL_CATEGORIES } from "./labels.js";
 import { REPORT_LABELS } from "./report-labels.js";
@@ -267,7 +268,7 @@ export const DESCRIBE_LABELS = Object.freeze({
         filterList: "; ",
         chart: "as a {type}",
         both: "as a table and a {type}",
-        chartTypes: Object.freeze({ auto: "chart", bar: "bar chart", line: "line chart", area: "area chart", pie: "pie chart", donut: "donut chart", heatmap: "heatmap chart", combo: "combo chart", treemap: "treemap chart" }),
+        chartTypes: Object.freeze(ENGLISH_CHART_TYPES),
         invalid: Object.freeze({ one: "(invalid: {count} error, the parts they name are left out)", other: "(invalid: {count} errors, the parts they name are left out)" })
     }),
     de: Object.freeze({
@@ -330,7 +331,7 @@ export const DESCRIBE_LABELS = Object.freeze({
         filterList: "; und ",
         chart: "als {type}",
         both: "als Tabelle und {type}",
-        chartTypes: Object.freeze({ auto: "Diagramm", bar: "Balkendiagramm", line: "Liniendiagramm", area: "Flächendiagramm", pie: "Kreisdiagramm", donut: "Ringdiagramm", heatmap: "Heatmap", combo: "Balken- und Liniendiagramm", treemap: "Treemap" }),
+        chartTypes: Object.freeze(GERMAN_CHART_TYPES),
         invalid: Object.freeze({ one: "(ungültig: {count} Fehler, betroffene Teile fehlen)", other: "(ungültig: {count} Fehler, betroffene Teile fehlen)" })
     })
 });

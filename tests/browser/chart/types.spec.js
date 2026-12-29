@@ -2,7 +2,7 @@
 // bars, the others as lines on an axis of their own) and a treemap (a tile per category, its label in white,
 // the tile darkened where it needs it, fill-labels.spec.js). The drawn marks come from the chart's own model.
 import { installContrast } from "../contrast.js";
-import { expect, test } from "../fixtures.js";
+import { TEXTS, expect, test } from "../fixtures.js";
 import { mountReport } from "./report.js";
 
 /** Revenue and units of five regions: two values of very different sizes. */
@@ -50,8 +50,8 @@ test("Chart settings offers bars and lines; with one value it is greyed out and 
     await report.getByTestId("view-settings").click();
     const combo = report.getByTestId("chart-combo");
     await expect(combo).toBeDisabled();
-    await expect(combo).toContainText("Bars and lines");
-    await expect(combo).toContainText("Needs two values.");
+    await expect(combo).toContainText(TEXTS.chartTypes.combo);
+    await expect(combo).toContainText(TEXTS.chartNeedsValues);
     await expect(report.getByTestId("chart-treemap")).toBeEnabled();
     report = await mount(page, { values: TWO, chart: { type: "bar" } });
     await report.getByTestId("view-settings").click();
@@ -63,7 +63,7 @@ test("Chart settings offers bars and lines; with one value it is greyed out and 
     ]);
     expect((await drawnSeries(report))[0].axes).toBe(2);
     // the text for screen readers names the type
-    await expect(report.getByTestId("chart-summary")).toContainText("Bars and lines");
+    await expect(report.getByTestId("chart-summary")).toContainText(TEXTS.chartTypes.combo);
 });
 
 for (const [width, theme] of [
@@ -88,6 +88,6 @@ for (const [width, theme] of [
             expect(ratio, `${t.name}: ${ink} on ${t.fill}`).toBeGreaterThanOrEqual(4.5);
         }
         // no tip about pies: a treemap holds many parts
-        await expect(report.getByText("A pie works for")).toHaveCount(0);
+        await expect(report.getByTestId("tip-pieSlices")).toHaveCount(0);
     });
 }

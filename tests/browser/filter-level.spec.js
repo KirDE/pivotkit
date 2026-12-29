@@ -5,8 +5,13 @@
 // result without its reason, items ticked yet "left out", a native select over the menu.
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, chipMenu, expect, tableRows, test } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, tableRows, test, textOf } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
+import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
+import { de as firstDe } from "../../packages/pivotkit-react/src/labels-de.js";
+import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
+
+const de = { ...firstDe, ...menuDe };
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
 const weather = load("weather");
@@ -15,10 +20,11 @@ const dates = weather.map((r) => r.Date).sort();
 const [firstDay, lastDay] = [dates[0], dates[dates.length - 1]];
 const lastYear = Number(lastDay.slice(0, 4));
 const thisYear = SNAPSHOT_DAY.getUTCFullYear();
+const yearsN = thisYear - lastYear + 1;
 
 // "today" is the snapshot's day, so This year and Last N months mean the same in any year
 test.beforeEach(({ page }) => page.clock.setFixedTime(SNAPSHOT_DAY));
-const day = (iso) => new Date(`${iso}T00:00Z`).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+const day = (iso, locale = "en-US") => new Date(`${iso}T00:00Z`).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
 const n = (x) => x.toLocaleString("en-US");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** The average of Mean °C per month of the year over the given years, as the Grand Total column shows it. */
@@ -26,6 +32,23 @@ const avgByMonth = (years) => MONTHS.map((_m, i) => {
     const rows = weather.filter((r) => years.includes(Number(r.Date.slice(0, 4))) && Number(r.Date.slice(5, 7)) === i + 1);
     return rows.reduce((a, r) => a + r["Mean °C"], 0) / rows.length;
 });
+
+const average = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Mean °C" });
+const weatherDates = `${day(firstDay)} – ${day(lastDay)}`;
+const allMonths = textOf("summaryAll", { total: 12, noun: TEXTS.nouns.month.other });
+const someMonths = (shown, total = 12) => textOf("summarySome", { shown, total, noun: TEXTS.nouns.month.other });
+const combined = (years) => textOf("yearsAll", { years });
+const only2025 = textOf("yearsOne", { year: 2025 });
+const from = (value) => fill(TEXTS.compareShort[">="], { value });
+const twoYears = fill(TEXTS.compareShort.between, { from: 2024, to: 2025 });
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const lastChoice = (unit, count) => capital(plural(TEXTS.relativeMore.last[unit], count, { lang: "en", locale: "en-US" }));
+// The unit picker shows the words after the count in each plural choice.
+const units = (t) => ["month", "quarter", "year"].map((unit) => t.relativeMore.last[unit].other.split("{count}")[1].trim());
+const hiddenYear = (t, locale) => fill(t.quickHidden.one, { choices: `${capital(t.relativeMore.this.year)} (${thisYear})`, latest: day(lastDay, locale) });
+// Last N years includes 2025, followed by one or more years without weather records.
+const missingYears = (t) => fill(plural(t.noData, yearsN - 1, { lang: t.lang, locale: t.lang }), { range: yearsN === 2 ? "2026" : `2026–${thisYear}` });
+const yearsShare = (t) => fill(t.withShare, { text: fill(t.relative.years, { count: yearsN }), range: "2025", missing: missingYears(t) });
 
 const CYCLIC = "Date by month of year";
 const MONTH = "Date by month";
@@ -39,7 +62,7 @@ async function openView(page, data, view, lang = "en") {
     await expect(page.locator('[data-testid="pivot-table"]')).toBeVisible();
 }
 /** The data rows of the table (without the grand total). */
-const bodyRows = async (page) => (await tableRows(page)).filter((r) => r[0] !== "Grand Total");
+const bodyRows = async (page) => (await tableRows(page)).filter((r) => r[0] !== TEXTS.core.grandTotal);
 const badge = (page, chip) => page.locator(`[data-zone="rows"] .pk-chip[data-chip="${chip}"] [data-testid="rule-badge"]`);
 
 test.describe("the Filter level on data that end before today (weather, to Dec 31, 2025)", () => {
@@ -58,9 +81,9 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         const years = menu.getByTestId("years-combined").locator("button");
         await expect(years).toHaveText([/^2023/, /^2024/, /^2025/]);
         await expect(menu.getByTestId("year-2023")).toHaveAttribute("aria-pressed", "true");
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("All 12 months shown");
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText("Every item is picked, no rules.");
-        await expect(menu.getByTestId("filter-summary-meta")).toHaveText(`${n(weather.length)} of ${n(weather.length)} rows · data ${day(firstDay)} – ${day(lastDay)} · 2023–2025 combined`);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(allMonths);
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(TEXTS.summaryOk);
+        await expect(menu.getByTestId("filter-summary-meta")).toHaveText([textOf("summaryRows", { rows: n(weather.length), total: n(weather.length) }), textOf("summaryData", { range: weatherDates }), combined("2023–2025")].join(" · "));
         await expect(menu.getByTestId("filter-reset")).toBeDisabled();
         // the Grand Total of January over all three years
         const grand = async (month) => Number((await bodyRows(page)).find((r) => r[0] === month)?.at(-1));
@@ -68,27 +91,27 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         // 2023 off: the table still has twelve months, their totals over 2024 and 2025 only
         await menu.getByTestId("year-2023").click();
         await expect(menu.getByTestId("year-2023")).toHaveAttribute("aria-pressed", "false");
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText("2024–2025 combined");
-        await expect(badge(page, CYCLIC)).toHaveText("2024 to 2025");
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(combined("2024–2025"));
+        await expect(badge(page, CYCLIC)).toHaveText(twoYears);
         await expect.poll(async () => (await bodyRows(page)).length).toBe(12);
         expect(await grand("Jan")).toBeCloseTo(avgByMonth([2024, 2025])[0], 1);
         // the years are no rule of their own: Rules says none, the choice stands among them as a line to read
-        await expect(menu.getByTestId("section-rules")).toContainText("No rules");
+        await expect(menu.getByTestId("section-rules")).toContainText(TEXTS.rulesNoneState);
         await expect(menu.getByTestId("section-rules")).toHaveAttribute("aria-expanded", "true");
         await expect(menu.getByTestId("section-picks")).toHaveAttribute("aria-expanded", "false");
-        await expect(menu.getByTestId("rule-quick")).toContainText("Quick choice: 2024–2025 combined");
+        await expect(menu.getByTestId("rule-quick")).toContainText(textOf("quickLine", { text: combined("2024–2025") }));
         // one year left: it cannot go, and the table shows it alone
         await menu.getByTestId("year-2024").click();
         await expect(menu.getByTestId("year-2025")).toBeDisabled();
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText("2025 only");
-        await expect(menu.getByTestId("fsection-years")).toContainText("The table shows 2025 only.");
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(only2025);
+        await expect(menu.getByTestId("fsection-years")).toContainText(textOf("yearsCombinedOne", { year: 2025 }));
         await expect(badge(page, CYCLIC)).toHaveText("2025");
         expect(await grand("Jan 2025")).toBeCloseTo(avgByMonth([2025])[0], 1);
         // Reset filter: all years again
         await menu.getByTestId("filter-reset").click();
         await expect(menu.getByTestId("year-2023")).toHaveAttribute("aria-pressed", "true");
         await expect(badge(page, CYCLIC)).toHaveCount(0);
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText("2023–2025 combined");
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(combined("2023–2025"));
     });
 
     test("a date along the time line: only choices with data, the ones without named, the data's share said everywhere, the reference date", async ({ page }) => {
@@ -97,63 +120,68 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         const menu = page.locator(".pk-chip-menu");
         // "This year" (or this quarter, this month) would show nothing: not offered, said why; the counted choices start where the data end
         await expect(menu.getByTestId("quick-this")).toHaveCount(0);
-        await expect(menu.getByTestId("quick-hidden")).toHaveText(`This year (${thisYear}) is not offered: the data end ${day(lastDay)}.`);
-        const yearsN = thisYear - lastYear + 1;
+        await expect(menu.getByTestId("quick-hidden")).toHaveText(hiddenYear(TEXTS, "en-US"));
         // the months from December of the data's last year to this one
         const monthsN = Math.max(2, (thisYear - lastYear) * 12 + SNAPSHOT_DAY.getUTCMonth() - 10);
         // by month: months first (no unit finer than the grouping), the count the smallest that reaches December 2025
         const unit = menu.getByTestId("quick-last-unit");
-        await expect(unit.locator("option")).toHaveText(["months", "quarters", "years"]);
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(`Last ${monthsN} months`);
+        await expect(unit.locator("option")).toHaveText(units(TEXTS));
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(lastChoice("month", monthsN));
         const lastRow = menu.locator(".pk-quick-row", { has: page.getByTestId("quick-last") });
         await expect(lastRow).toContainText("Dec 2025 (");
-        await expect(lastRow).toContainText(`${n(weather.filter((r) => r.Date.startsWith("2025-12")).length)} rows`);
+        await expect(lastRow).toContainText(textOf("quickRows", { rows: n(weather.filter((r) => r.Date.startsWith("2025-12")).length) }));
         // the reference date shows, since the latest record lies before this month
         const anchor = menu.getByTestId("quick-anchor");
-        await expect(anchor.locator("option")).toHaveText([/^today \(/, `the latest record (${day(lastDay)})`, `the first record (${day(firstDay)})`, "a date…"]);
+        await expect(anchor.locator("option")).toHaveText([
+            textOf("anchorToday", { date: day(SNAPSHOT_DAY.toISOString().slice(0, 10)) }),
+            textOf("anchorLatest", { date: day(lastDay) }),
+            textOf("anchorFirst", { date: day(firstDay) }),
+            TEXTS.anchorDate
+        ]);
         await expect(anchor).toHaveValue("today");
         // years, then the count: Last N years from today, the months of 2025 only, said with the data's share on the row, the chip and in the summary
         await unit.selectOption("year");
         await menu.getByTestId("quick-last-count").fill(String(yearsN));
         const rows2025 = weather.filter((r) => r.Date.startsWith("2025")).length;
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(`Last ${yearsN} years`);
-        await expect(lastRow).toContainText(`2025 (${yearsN === 2 ? "2026" : `2026–${thisYear}`} ${yearsN === 2 ? "has" : "have"} no data)`);
-        await expect(lastRow).toContainText(`${n(rows2025)} rows`);
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(lastChoice("year", yearsN));
+        await expect(lastRow).toContainText(`2025 (${missingYears(TEXTS)})`);
+        await expect(lastRow).toContainText(textOf("quickRows", { rows: n(rows2025) }));
         await expect(menu.getByTestId("quick-last")).toBeChecked();
-        const share = `last ${yearsN} years (2025; ${yearsN === 2 ? "2026 has" : `2026–${thisYear} have`} no data)`;
+        const share = yearsShare(TEXTS);
         await expect(badge(page, MONTH)).toHaveText(share);
         await expect.poll(async () => (await bodyRows(page)).map((r) => r[0])).toEqual(MONTHS.map((m) => `${m} 2025`));
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("12 of 36 months shown");
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText(`24 outside ${share}`);
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText(`${n(rows2025)} of ${n(weather.length)} rows`);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(someMonths(12, 36));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(textOf("summaryQuick", { count: 24, quick: share }));
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(textOf("summaryRows", { rows: n(rows2025), total: n(weather.length) }));
         // a quick choice is no rule: Rules says none, but opens with the choice as a line to read; Pick items folds
-        await expect(menu.getByTestId("section-rules")).toContainText("No rules");
+        await expect(menu.getByTestId("section-rules")).toContainText(TEXTS.rulesNoneState);
         await expect(menu.getByTestId("section-rules")).toHaveAttribute("aria-expanded", "true");
         await expect(menu.getByTestId("section-picks")).toHaveAttribute("aria-expanded", "false");
-        await expect(menu.getByTestId("rule-quick")).toHaveText(`Quick choice: ${share}change it above`);
+        await expect(menu.getByTestId("rule-quick")).toHaveText(textOf("quickLine", { text: share }) + TEXTS.changeAbove);
         // the months left out keep their ticks in a folded group at the end, not among the others
         await menu.getByTestId("section-picks").click();
         await expect(menu.locator(".pk-values > .pk-value")).toHaveCount(12);
-        await expect(menu.getByTestId("tail-toggle")).toHaveText("Left out by the rules (24) – their ticks apply again once they go");
+        await expect(menu.getByTestId("tail-toggle")).toHaveText(fill(TEXTS.tailOut.other, { count: 24 }));
         await expect(menu.getByTestId("tail-list")).toHaveCount(0);
         await menu.getByTestId("tail-toggle").click();
         await expect(menu.getByTestId("tail-list").locator("input:checked")).toHaveCount(24);
         await expect(menu.locator(".pk-filter-level")).not.toContainText("left out by a rule");
         // counted back from the latest record: the same two years are 2024 and 2025, and This year (2025) is offered
         await anchor.selectOption("latest");
-        await expect(badge(page, MONTH)).toHaveText(`last ${yearsN} years to 2025`);
+        await expect(badge(page, MONTH)).toHaveText(textOf("relativeTo", { text: fill(TEXTS.relative.years, { count: yearsN }), end: 2025 }));
         await expect.poll(async () => (await bodyRows(page)).length).toBe(yearsN === 2 ? 24 : 36);
         await expect(menu.getByTestId("quick-this")).toBeVisible();
         await expect(menu.getByTestId("quick-hidden")).toHaveCount(0);
         // back to months: the count reaches the data, so it stays
         await unit.selectOption("month");
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(`Last ${yearsN} months`);
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(lastChoice("month", yearsN));
         await menu.getByTestId("quick-last-count").fill("12");
-        await expect(badge(page, MONTH)).toHaveText("last 12 months to Dec 2025");
+        const lastMonths = textOf("relativeTo", { text: fill(TEXTS.relative.months, { count: 12 }), end: "Dec 2025" });
+        await expect(badge(page, MONTH)).toHaveText(lastMonths);
         await expect.poll(async () => (await bodyRows(page)).map((r) => r[0])).toEqual(MONTHS.map((m) => `${m} 2025`));
         // the first level says the same words
         await menu.getByTestId("level-back").click();
-        await expect(menu.getByTestId("topic-state-filter")).toHaveText("● last 12 months to Dec 2025");
+        await expect(menu.getByTestId("topic-state-filter")).toHaveText(`● ${lastMonths}`);
     });
 
     test("a rule on the total that nothing meets: the summary and the rule's line say so with the nearest totals; the i explains the Grand Total", async ({ page }) => {
@@ -162,33 +190,34 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         const totals = (await bodyRows(page)).map((r) => [r[0], r.at(-1)]);
         const byValue = [...totals].sort((a, b) => Number(a[1]) - Number(b[1]));
         const [low, high] = [byValue[0], byValue[byValue.length - 1]];
-        const spread = `the totals go from ${low[1]} (${low[0]}) to ${high[1]} (${high[0]})`;
+        const spread = textOf("totalSpread", { low: low[1], lowItem: low[0], high: high[1], highItem: high[0] });
         await chipMenu(page, CYCLIC, "filter");
         const menu = page.locator(".pk-chip-menu");
         // the rules are folded without one: open them, add a rule on the total
         await expect(menu.getByTestId("section-rules")).toHaveAttribute("aria-expanded", "false");
         await menu.getByTestId("section-rules").click();
         await menu.getByTestId("rule-add-total").click();
-        await expect(menu.getByTestId("rule-result")).toHaveText("Applies once it is complete.");
+        await expect(menu.getByTestId("rule-result")).toHaveText(TEXTS.ruleIncomplete);
         await menu.getByTestId("value-filter-number").fill("25");
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("Nothing shown");
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(TEXTS.summaryNone);
         await expect(menu.getByTestId("filter-summary")).toHaveClass(/pk-summary-empty/);
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText(`No month has a total Average of Mean °C that is greater than 25 – ${spread}.`);
-        await expect(menu.getByTestId("rule-result")).toHaveText(`Keeps 0 of 12 months – ${spread}.`);
+        const rule = textOf("totalWords", { measure: average, op: TEXTS.valueOps[">"], number: 25 });
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(textOf("emptyTotal", { noun: TEXTS.nouns.month.one, rule, spread }));
+        await expect(menu.getByTestId("rule-result")).toHaveText(textOf("ruleKeepsNone", { total: 12, noun: TEXTS.nouns.month.other, spread }));
         await expect(menu.getByTestId("rule-result")).toHaveClass(/pk-rule-result-empty/);
         await expect.poll(async () => (await bodyRows(page)).length).toBe(0);
         // the rule is one: a dot and its count on the header
-        await expect(menu.getByTestId("section-rules")).toContainText("1 rule");
+        await expect(menu.getByTestId("section-rules")).toContainText(fill(TEXTS.rulesState.one, { count: 1 }));
         // the i: the total is the month's Grand Total over all cities and the data's dates
         await menu.getByTestId("rule-info").click();
         const info = menu.getByTestId("rule-info-text");
         await expect(info).toContainText("The total is the month’s Grand Total");
-        await expect(info).toContainText(`all 14 City items and the dates ${day(firstDay)} – ${day(lastDay)}`);
+        await expect(info).toContainText([textOf("scopeItems", { count: 14, field: "City" }), textOf("scopeDates", { range: weatherDates })].join(TEXTS.listAnd));
         await expect(info).toContainText("not a single cell");
         // the other way round every month stays
         await menu.getByTestId("value-filter-op").selectOption("<");
-        await expect(menu.getByTestId("rule-result")).toHaveText("Keeps 12 of 12 months");
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("All 12 months shown");
+        await expect(menu.getByTestId("rule-result")).toHaveText(textOf("ruleKeeps", { kept: 12, total: 12, noun: TEXTS.nouns.month.other }));
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(allMonths);
         await expect.poll(async () => (await bodyRows(page)).length).toBe(12);
         // Remove beside Rules takes it off; the rules fold, the items open
         await menu.getByTestId("filter-remove-rules").click();
@@ -306,19 +335,18 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         await openView(page, "weather", monthly(), "de");
         await chipMenu(page, MONTH, "filter");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("Alle 36 Monate gezeigt");
-        await expect(menu.getByTestId("quick-hidden")).toHaveText(`Dieses Jahr (${thisYear}) wird nicht angeboten: die Daten enden am ${new Date(`${lastDay}T00:00Z`).toLocaleDateString("de-DE", { dateStyle: "medium", timeZone: "UTC" })}.`);
-        await expect(menu.getByTestId("fsection-quick")).toContainText("Gezählt ab");
-        const yearsN = thisYear - lastYear + 1;
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(fill(de.summaryAll, { total: 36, noun: de.nouns.month.other }));
+        await expect(menu.getByTestId("quick-hidden")).toHaveText(hiddenYear(de, "de-DE"));
+        await expect(menu.getByTestId("fsection-quick")).toContainText(de.anchorLabel);
         await menu.getByTestId("quick-last-unit").selectOption("year");
-        await expect(menu.getByTestId("quick-last-unit").locator("option")).toHaveText(["Monate", "Quartale", "Jahre"]);
+        await expect(menu.getByTestId("quick-last-unit").locator("option")).toHaveText(units(de));
         await menu.getByTestId("quick-last-count").fill(String(yearsN));
-        const share = `letzte ${yearsN} Jahre (2025; ${yearsN === 2 ? "2026 hat" : `2026–${thisYear} haben`} keine Daten)`;
+        const share = yearsShare(de);
         await expect(badge(page, MONTH)).toHaveText(share);
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("12 der 36 Monate gezeigt");
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText(`24 außerhalb von ${share}`);
-        await expect(menu.getByTestId("rule-quick")).toContainText(`Schnellauswahl: ${share}`);
-        await expect(menu.getByTestId("section-rules")).toContainText("Keine Regeln");
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(fill(de.summarySome, { shown: 12, total: 36, noun: de.nouns.month.other }));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(fill(de.summaryQuick, { count: 24, quick: share }));
+        await expect(menu.getByTestId("rule-quick")).toContainText(fill(de.quickLine, { text: share }));
+        await expect(menu.getByTestId("section-rules")).toContainText(de.rulesNoneState);
     });
 });
 
@@ -343,12 +371,12 @@ test.describe("the Filter level on data that reach today (endoflife)", () => {
         await expect(menu.getByTestId("quick-more-body").getByTestId("quick-anchor")).toHaveValue("today");
         await menu.getByTestId("quick-more").click();
         // the smallest count that reaches the latest record would be one year, which This year is already: two
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName("Last 2 years");
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText(`data ${day(released[0])} – ${day(released[released.length - 1])}`);
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(lastChoice("year", 2));
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(textOf("summaryData", { range: `${day(released[0])} – ${day(released[released.length - 1])}` }));
         await menu.getByTestId("quick-this").check();
-        await expect(badge(page, YEAR)).toHaveText(`this year (${thisYear})`);
+        await expect(badge(page, YEAR)).toHaveText(textOf("withRange", { text: TEXTS.relativeMore.this.year, range: thisYear }));
         const years = new Set(released.map((d) => d.slice(0, 4))).size;
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText(`1 of ${years} years shown`);
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(textOf("summarySome", { shown: 1, total: years, noun: TEXTS.nouns.year.other }));
     });
 
     test("a grouping with hundreds of items: its rule picks the item from a searchable list, never a native select", async ({ page }) => {
@@ -366,28 +394,28 @@ test.describe("the Filter level on data that reach today (endoflife)", () => {
         const search = page.getByTestId("picker-search");
         await expect(search).toBeFocused();
         await expect(page.getByTestId("picker-list")).toBeInViewport();
-        await expect(page.getByTestId("picker-count")).toHaveText(`${n(months.length)} of ${n(months.length)} match`);
+        await expect(page.getByTestId("picker-count")).toHaveText(textOf("pickerMatch", { count: n(months.length), total: n(months.length) }));
         await search.fill("2024");
         const in2024 = months.filter((m) => m.startsWith("2024"));
-        await expect(page.getByTestId("picker-count")).toHaveText(`${in2024.length} of ${n(months.length)} match`);
+        await expect(page.getByTestId("picker-count")).toHaveText(textOf("pickerMatch", { count: in2024.length, total: n(months.length) }));
         await expect(page.getByTestId("picker-option")).toHaveCount(in2024.length);
         await expect(page.getByTestId("picker-option").first()).toHaveText(/^Jan 2024/);
         // the arrow keys and Enter: the second match applies, the chip says it, the table starts there
         await search.press("ArrowDown");
         await search.press("Enter");
         await expect(page.getByTestId("picker-list")).toHaveCount(0);
-        await expect(badge(page, MONTHLY)).toHaveText("from Feb 2024");
+        await expect(badge(page, MONTHLY)).toHaveText(from("Feb 2024"));
         await expect(value).toHaveText("Feb 2024");
         await expect.poll(async () => (await bodyRows(page))[0]?.[0]).toBe("Feb 2024");
         await expect.poll(async () => (await bodyRows(page)).length).toBe(months.filter((m) => m >= "2024-02").length);
-        await expect(menu.getByTestId("rule-result")).toHaveText(`Keeps ${months.filter((m) => m >= "2024-02").length} of ${months.length} months`);
+        await expect(menu.getByTestId("rule-result")).toHaveText(textOf("ruleKeeps", { kept: months.filter((m) => m >= "2024-02").length, total: months.length, noun: TEXTS.nouns.month.other }));
         // Escape closes the list and leaves the rule as it is, the focus back on the button
         await value.click();
         await expect(search).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(page.getByTestId("picker-list")).toHaveCount(0);
         await expect(value).toBeFocused();
-        await expect(badge(page, MONTHLY)).toHaveText("from Feb 2024");
+        await expect(badge(page, MONTHLY)).toHaveText(from("Feb 2024"));
     });
 
     // the level checks a moment after its first rule came (a timer) whether the focus went with a
@@ -410,7 +438,8 @@ test.describe("the Filter level on data that reach today (endoflife)", () => {
         await page.clock.resume();
         await expect(search).toBeFocused();
         await expect(page.getByTestId("picker-list")).toBeVisible();
-        await expect(badge(page, MONTHLY)).toHaveText(/^from /);
+        const firstMonth = new Date(`${months[0]}-01T00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+        await expect(badge(page, MONTHLY)).toHaveText(from(firstMonth));
     });
 });
 
@@ -427,25 +456,27 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         await openView(page, "weather", cyclic({ filters: [rule(">=", 4), rule("<=", 11)] }));
         await chipMenu(page, CYCLIC, "filter");
         const menu = menuOf(page);
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("8 of 12 months shown");
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText("4 left out by the rules");
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(someMonths(8));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(fill(TEXTS.summaryRules.other, { items: 4 }));
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
         // one rule, three months out: the form of "rule" follows the rules, the number the months
         await openView(page, "weather", cyclic({ filters: [rule(">=", 4)] }));
         await chipMenu(page, CYCLIC, "filter");
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("9 of 12 months shown");
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText("3 left out by the rule");
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(someMonths(9));
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(fill(TEXTS.summaryRules.one, { items: 3 }));
         // a rule on the total reads "items whose total Average of Mean °C is ..."
         await menu.getByTestId("rule-add-total").click();
-        await expect(menu.locator('[data-kind="total"]')).toContainText(/items whose total\s*Average of Mean °C/);
+        const whose = textOf("ruleWhose", { field: CYCLIC });
+        expect(whose).toContain("total");
+        await expect(menu.locator('[data-kind="total"]')).toContainText(new RegExp(`${RegExp.escape(whose)}\\s*${RegExp.escape(average)}`));
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
         // only Years combined: neither "the rules keep them all" nor "no rules" for the same state
         await openView(page, "weather", cyclic({ filters: [wholeYear(2025)] }));
         await chipMenu(page, CYCLIC, "filter");
-        await expect(menu.getByTestId("section-rules")).toContainText("No rules");
-        await expect(menu.getByTestId("filter-summary-why")).toHaveText("Every item is picked; 2025 only.");
+        await expect(menu.getByTestId("section-rules")).toContainText(TEXTS.rulesNoneState);
+        await expect(menu.getByTestId("filter-summary-why")).toHaveText(textOf("summaryQuickOnly", { quick: only2025 }));
     });
 
     test("Years combined and a comparison rule live side by side: a year toggled keeps the rule, the rule shows once", async ({ page }) => {
@@ -454,20 +485,20 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         const menu = menuOf(page);
         await expect(menu.getByTestId("year-2025")).toHaveAttribute("aria-pressed", "true");
         await expect(menu.getByTestId("year-2023")).toHaveAttribute("aria-pressed", "false");
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText("2025 only");
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(only2025);
         await expect(menu.getByTestId("rule")).toHaveCount(1);
         await expect(menu.getByTestId("rule-item-op")).toHaveValue(">=");
-        await expect(menu.getByTestId("filter-summary-head")).toHaveText("7 of 12 months shown");
+        await expect(menu.getByTestId("filter-summary-head")).toHaveText(someMonths(7));
         // toggling a year keeps "is from Jun"
         await menu.getByTestId("year-2024").click();
         await expect(menu.getByTestId("year-2024")).toHaveAttribute("aria-pressed", "true");
         await expect(menu.getByTestId("rule")).toHaveCount(1);
         await expect(menu.getByTestId("rule-item-op")).toHaveValue(">=");
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText("2024–2025 combined");
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(combined("2024–2025"));
         await expect.poll(async () => (await bodyRows(page)).length).toBe(7);
         await menu.getByTestId("year-2024").click();
         await expect(menu.getByTestId("rule")).toHaveCount(1);
-        await expect(menu.getByTestId("filter-summary-meta")).toContainText("2025 only");
+        await expect(menu.getByTestId("filter-summary-meta")).toContainText(only2025);
     });
 
     test("text actions are quiet buttons: no underline, padding, a hover background; muted when disabled", async ({ page }) => {
@@ -500,20 +531,22 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         const menu = menuOf(page);
         await menu.getByTestId("quick-last-count").fill("1");
         await expect(menu.getByTestId("quick-last")).toBeChecked();
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName("Last 1 month");
-        await expect(badge(page, MONTH)).toHaveText(/^last 1 month /);
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(lastChoice("month", 1));
+        const oneMonth = fill(TEXTS.relative.month, { count: 1 });
+        await expect(badge(page, MONTH)).toHaveText(new RegExp(`^${RegExp.escape(oneMonth)} `));
         await page.keyboard.press("Escape");
         // the search: a hit for "Last 3 years" says what the chip will say after it
         await openView(page, "weather", monthly());
         await chipMenu(page, MONTH);
         const search = menu.getByTestId("menu-search");
-        await search.fill("last 3 years");
-        const hit = menu.getByTestId("menu-search-hits").locator('[role^="menuitem"]', { hasText: "Last 3 years" }).first();
+        const threeYears = fill(TEXTS.relative.years, { count: 3 });
+        await search.fill(threeYears);
+        const hit = menu.getByTestId("menu-search-hits").locator('[role^="menuitem"]', { hasText: capital(threeYears) }).first();
         const hitText = (await hit.innerText()).replace(/\s+/g, " ");
         await hit.click();
         const chip = (await badge(page, MONTH).innerText()).replace(/\s+/g, " ");
-        expect(chip).toMatch(/^last 3 years \(/);
-        expect(hitText).toContain(chip.charAt(0).toUpperCase() + chip.slice(1));
+        expect(chip).toMatch(new RegExp(`^${RegExp.escape(threeYears)} \\(`));
+        expect(hitText).toContain(capital(chip));
     });
 
     test("the quick choices describe each radio (aria-describedby), the months and years as well as All", async ({ page }) => {
@@ -528,7 +561,7 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
                 const ref = el.getAttribute("aria-describedby");
                 return ref ? (el.getRootNode().getElementById(ref)?.textContent ?? "") : null;
             });
-            expect(text, id).toMatch(/rows/);
+            expect(text, id).toMatch(new RegExp(TEXTS.quickRows.split("{rows}").map(RegExp.escape).join("[0-9,]+")));
         }
         await expect(menu.getByTestId("quick-last")).toHaveAttribute("aria-describedby", /.+/);
         await expect(menu.getByTestId("quick-before")).toHaveAttribute("aria-describedby", /.+/);
@@ -597,7 +630,8 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         await menu.getByTestId("section-rules").click();
         await menu.getByTestId("rule-add-total").click();
         await menu.getByTestId("value-filter-number").fill("0");
-        await expect(menu.getByTestId("rule-result")).toContainText("Keeps");
+        const keeps = textOf("ruleKeeps", { total: 36, noun: TEXTS.nouns.month.other });
+        await expect(menu.getByTestId("rule-result")).toHaveText(new RegExp(`^${keeps.split("{kept}").map(RegExp.escape).join("\\d+")}$`));
         await menu.getByTestId("rule-remove").click();
         await expect(menu.getByTestId("rule")).toHaveCount(0);
         await expect.poll(async () => (await focusedId(page)) !== "BODY").toBe(true);
@@ -658,9 +692,10 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         const picked = { derived: [{ name: SHORT, field: "Date", by: "month" }], rows: [SHORT], cols: ["City"], values: [{ field: "Mean °C", agg: "average" }], filters: [{ ...wholeYear(2025), field: SHORT }, { field: SHORT, type: "exclude", items: [1, 2] }] };
         await openView(page, "weather", picked);
         let parts = await chipParts(page, SHORT);
-        expect(parts.badges).toEqual([{ text: "10 of 12", whole: true }, { text: "2025", whole: true }]);
+        const pickedCount = textOf("filterSummary", { shown: 10, total: 12 });
+        expect(parts.badges).toEqual([{ text: pickedCount, whole: true }, { text: "2025", whole: true }]);
         expect(parts.name).toMatchObject({ text: SHORT, whole: true });
-        expect(parts.title).toBe(`${SHORT}, filtered 10 of 12, 2025`);
+        expect(parts.title).toBe(`${SHORT}, ${TEXTS.stateFiltered} ${pickedCount}, 2025`);
         await titleIsName(page, SHORT, parts.title);
         // the other badges on a chip: a comparison with "+1" and a value condition, Top N and the sort,
         // and a value shown as a share with a format
@@ -681,22 +716,23 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         // in a half of the zones' grid next to the field list (#605): the name whole, the title says it all
         parts = await chipParts(page, SHORT);
         expect(parts.name).toMatchObject({ text: SHORT, whole: true });
-        expect(parts.title).toBe(`${SHORT}, 2025, from Jun, Average of Mean °C > 10`);
+        const condition = fill(TEXTS.valueConditions.compare, { value: average, op: ">", number: 10 });
+        expect(parts.title).toBe(`${SHORT}, 2025, ${from("Jun")}, ${condition}`);
         await titleIsName(page, SHORT, parts.title);
         // a wider report gives the halves the room: every badge and name whole
         await page.setViewportSize({ width: 1920, height: 1000 });
-        await expect.poll(async () => (await chipParts(page, SHORT)).badges).toEqual([{ text: "2025 +1", whole: true }, { text: "Average of Mean °C > 10", whole: true }]);
+        await expect.poll(async () => (await chipParts(page, SHORT)).badges).toEqual([{ text: "2025 +1", whole: true }, { text: condition, whole: true }]);
         parts = await chipParts(page, "City");
-        expect(parts.badges).toEqual([{ text: "Top 5", whole: true }]);
-        expect(parts.title).toBe("City, Top 5, sorted Z to A");
+        const top = textOf("topBadge", { count: 5 });
+        expect(parts.badges).toEqual([{ text: top, whole: true }]);
+        expect(parts.title).toBe(`City, ${top}, ${textOf("stateSorted", { order: TEXTS.sortLabelDesc })}`);
         await titleIsName(page, "City", parts.title);
-        const share = "% of grand total of Mean °C";
+        const share = fill(TEXTS.core.showAsName, { showAs: TEXTS.core.showAs.percentOfGrandTotal, value: "Mean °C" });
         parts = await chipParts(page, share);
         expect(parts).toMatchObject({ badges: [], name: { text: share, whole: true }, title: share });
         await titleIsName(page, share, share);
         // a quick choice next to the filter count (a time line, the months of its last year, one month
         // unticked): long words, so the field list folds to its rail for the zones' room
-        const yearsN = thisYear - lastYear + 1;
         await openView(page, "weather", {
             derived: [{ name: SHORT, field: "Date", by: "yearMonth" }],
             rows: [SHORT],
@@ -706,7 +742,7 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         await page.getByTestId("collapse-fields").click();
         await expect(page.getByTestId("field-rail")).toBeVisible();
         parts = await chipParts(page, SHORT);
-        expect(parts.badges).toEqual([{ text: "35 of 36", whole: true }, { text: `last ${yearsN} years (2025; ${yearsN === 2 ? "2026 has" : `2026–${thisYear} have`} no data)`, whole: true }]);
+        expect(parts.badges).toEqual([{ text: textOf("filterSummary", { shown: 35, total: 36 }), whole: true }, { text: yearsShare(TEXTS), whole: true }]);
         await titleIsName(page, SHORT, parts.title);
         // a phone: a single year can fit the badge even at its floor in some fonts (#810).
         // Two years make it give way to the name. The title still gives the whole rule.
@@ -714,11 +750,11 @@ test.describe("the Filter level: findings of the hands-on test (weather)", () =>
         await openView(page, "weather", cyclic({ filters: [rule("between", "2024-01-01", { value2: "2025-12-31" }), { field: CYCLIC, type: "exclude", items: [1, 2] }] }));
         if (!(await page.getByTestId(`chip-menu-${CYCLIC}`).isVisible())) await page.getByTestId("layout-summary").click();
         parts = await chipParts(page, CYCLIC);
-        expect(parts.badges[0]).toEqual({ text: "10 of 12", whole: true });
+        expect(parts.badges[0]).toEqual({ text: pickedCount, whole: true });
         expect(parts.cut).toEqual([{ whole: false, overflow: "ellipsis" }]);
         expect(parts.name.ems).toBeGreaterThan(5);
         expect(parts.name.overflow).toBe("ellipsis");
-        expect(parts.title).toBe(`${CYCLIC} · 2024–2025 combined, filtered 10 of 12, 2024 to 2025`);
+        expect(parts.title).toBe(`${CYCLIC} · ${textOf("dateYearsCombined", { years: "2024–2025" })}, ${TEXTS.stateFiltered} ${pickedCount}, ${twoYears}`);
         await titleIsName(page, CYCLIC, parts.title);
     });
 });

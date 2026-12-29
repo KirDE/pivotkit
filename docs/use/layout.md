@@ -237,7 +237,7 @@ their first level stays short:
     Share this view. Save as…, Open view file… and the questions before a delete or a publish open
     levels of their own. See [views](views.md#the-views-menu). In **Chart settings**, below the chart
     types, Value labels, Legend, Title, Axis, Tooltip, Entries and Layout are rows that open levels. See
-    [charts](charts.md#display-settings). In **More**, **Help**, **Start over**, **Data** and **Views**
+    [charts](chart-settings.md#display-settings). In **More**, **Help**, **Start over**, **Data** and **Views**
     are rows that open a level. In **Export**, **CSV**, **Chart** and **All rows** are. The drill-down's
     Export menu and **Start over** in the toolbar are flat lists. No menu folds.
 

@@ -3,8 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
-import { options } from "../build.js";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDir } from "../../../tests/temp-dir.js";
+import { buildOnce, options } from "../build.js";
 
 /** The names in code font between the heading "Bundlers and import maps" and the next one, without files and prose. */
 function documentedImports() {
@@ -13,6 +15,22 @@ function documentedImports() {
     const names = [...section.matchAll(/`([^`\s]+)`/g)].map((m) => m[1]);
     return new Set(names.filter((name) => /^(@[a-z-]+\/)?[a-z][a-z-]*(\/[a-z-]+)?$/.test(name) && !/^dist\//.test(name)));
 }
+
+test("the one-off build leaves only the current chunks for npm pack", async () => {
+    const dir = tempDir("react");
+    const chunks = join(dir, "dist", "chunks");
+    mkdirSync(chunks, { recursive: true });
+    writeFileSync(join(chunks, "chunk-OLD12345.js"), "export const previous = true;");
+    writeFileSync(join(chunks, "notes.js"), "export const keep = true;");
+    await buildOnce(dir);
+    const names = readdirSync(chunks);
+    assert.ok(!names.includes("chunk-OLD12345.js"));
+    assert.ok(names.includes("notes.js"));
+    const entry = readFileSync(join(dir, "dist", "menu-texts-de.js"), "utf8");
+    const imports = [...entry.matchAll(/"\.\/chunks\/([^"]+)"/g)];
+    assert.ok(imports.length > 0);
+    for (const [, name] of imports) assert.ok(names.includes(name), name);
+});
 
 test("every bare import of a file in dist/ is in the documented list, and the list names no other", async () => {
     // from a build of its own: dist/ may still hold chunks of an earlier one
