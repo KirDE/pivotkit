@@ -6,6 +6,11 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Added
+
+- `pivotkit sources` lists each source's named views by name and title and the parameter names a
+  link can carry. `--json` already includes both ([#725](https://github.com/eizedev/pivotkit/issues/725)).
+
 ## [0.13.0] - 2026-12-28
 
 ### Changed
