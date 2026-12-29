@@ -166,7 +166,15 @@ test("a view file: its name is the title, its description is shown; a view's own
 test("the details: source, the rows the filters keep of the data's, the filters in words and the generated time from now", async () => {
     const view = { ...BY_REGION, filters: [{ field: "Region", type: "in", items: ["North", "South"] }] };
     const r = await render(view, SALES, { format: "html", source: "sales.csv", ...FIXED });
-    assert.match(r.text, /<dl class="pk-report-details"><dt>Source<\/dt><dd>sales\.csv<\/dd><dt>Rows<\/dt><dd>6 of 8<\/dd><dt>Filters<\/dt><dd>Region is one of &quot;North&quot;, &quot;South&quot; \(blanks dropped\)<\/dd><dt>Generated<\/dt><dd>Nov 13, 2026, 10:00\s?AM<\/dd><\/dl>/);
+    assert.match(r.text, /<dl class="pk-report-details"><dt>Source<\/dt><dd>sales\.csv<\/dd><dt>Rows<\/dt><dd>6 of 8<\/dd><dt>Filters<\/dt><dd>Region is one of &quot;North&quot;, &quot;South&quot; \(blanks dropped\)<\/dd><dt>Generated<\/dt><dd>Nov 13, 2026, 10:00\s?AM UTC<\/dd><\/dl>/);
+});
+
+test("a print template names the time zone of {{generated}} through the repeated hour", async () => {
+    const template = "<!doctype html><html><head><title>{{title}}</title></head><body><p>{{generated}}</p>{{table}}</body></html>";
+    for (const [now, zone] of [["2026-11-01T05:30:00Z", "EDT"], ["2026-11-01T06:30:00Z", "EST"]]) {
+        const r = await render(BY_REGION, SALES, { format: "html", ...FIXED, template, now, timeZone: "America/New_York" });
+        assert.ok(r.text.includes(`<p>Nov 1, 2026, 1:30 AM ${zone}</p>`));
+    }
 });
 
 test("a German report: German words around the table, the locale's numbers and CSV separator", async () => {

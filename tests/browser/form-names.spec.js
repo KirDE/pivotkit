@@ -2,7 +2,7 @@
 // level of the chip menus, Options, Views and Export, and the filter from the field list; two reports
 // on one page share no name (pivotkit-react in one React root, and two web components, each a root
 // of its own).
-import { expect, openZones, test, toolbar } from "./fixtures.js";
+import { expect, openZones, test, toolbar, valueName } from "./fixtures.js";
 import { NAV_PAGES, everyTopic, formFields } from "./host-nav.js";
 
 test.describe("form fields have names of their own per report (#115)", () => {
@@ -18,10 +18,10 @@ test.describe("form fields have names of their own per report (#115)", () => {
                 await openZones(report);
                 // a second value: a top N and a rule on the total then choose the value they go by (a select)
                 await report.locator('.pk-field[data-field="Memory GB"] .pk-field-name').click();
-                await expect(report.getByTestId("chip-menu-Sum of Memory GB")).toBeVisible();
+                await expect(report.getByTestId(`chip-menu-${valueName("Memory GB", "sum")}`)).toBeVisible();
                 seen.push(...(await formFields(report)));
                 await everyTopic(page, report, () => report.getByTestId("chip-menu-Environment").click(), seen);
-                await everyTopic(page, report, () => report.getByTestId("chip-menu-Sum of Cost").click(), seen);
+                await everyTopic(page, report, () => report.getByTestId(`chip-menu-${valueName("Cost", "sum")}`).click(), seen);
                 for (const menu of ["view-settings", "more", "views", "export"]) {
                     await everyTopic(page, report, () => toolbar(report, menu), seen);
                 }

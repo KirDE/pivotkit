@@ -78,14 +78,15 @@ function shift(unit, ms, n) {
     }
     const months = n * (unit === "month" ? 1 : unit === "quarter" ? 3 : 12);
     const d = new Date(ms);
-    const time = ms - at(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-    const first = at(d.getUTCFullYear(), d.getUTCMonth() + months, 1);
-    if (Number.isNaN(first)) {
-        return NaN;
+    // Shift the actual day. At the edges of the Date range the target month may have
+    // no representable first or last day (#1795). A shorter month rolls into the next
+    // one, in which case day zero takes us back to the last day of the month we want.
+    const day = d.getUTCDate();
+    d.setUTCMonth(d.getUTCMonth() + months);
+    if (d.getUTCDate() < day) {
+        d.setUTCDate(0);
     }
-    const f = new Date(first);
-    const last = new Date(at(f.getUTCFullYear(), f.getUTCMonth() + 1, 0)).getUTCDate();
-    return at(f.getUTCFullYear(), f.getUTCMonth(), Math.min(d.getUTCDate(), last)) + time;
+    return d.getTime();
 }
 
 /**
