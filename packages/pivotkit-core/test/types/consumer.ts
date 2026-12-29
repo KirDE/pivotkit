@@ -51,7 +51,7 @@ void latest;
 
 // loading a file: the built-in readers and a reader plugin; the table is encode's columnar input
 // a reader's table builder: its options are typed
-const builder = createTable({ file: "a.csv", limits: LIMITS, locale: "en-US", hints: { decimal: "," } });
+const builder = createTable({ file: "a.csv", limits: LIMITS, locale: "en-US", hints: { decimal: "," }, decimal: { Sales: "." } });
 builder.row(["a"]);
 const builtTable: ImportTable = builder.finish();
 void builtTable;
@@ -66,6 +66,10 @@ export async function load(file: File): Promise<number> {
     const table: ImportTable = await readFile(file, { plugins: [plugin, ...BUILT_IN_READERS], limits: { fileBytes: 1_000_000 }, signal: new AbortController().signal, onProgress: (p) => void p.phase, types: { Zip: "string" } });
     const again: ImportTable = retype(table, ["string", "number"]);
     // the decimal mark of number columns, by name or by position
+    await readFile(file, { decimal: { Sales: "," } });
+    await readFile(file, { decimal: [null, ".", undefined] });
+    // @ts-expect-error a column takes "." or ","
+    await readFile(file, { decimal: [";"] });
     const comma: ImportTable = retype(table, {}, { decimal: { Sales: "," } });
     const byPosition: ImportTable = retype(table, ["number"], { decimal: [","] });
     void comma;
