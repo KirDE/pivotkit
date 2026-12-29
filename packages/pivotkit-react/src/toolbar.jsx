@@ -89,38 +89,50 @@ function measuredRoom(el, texts, drawn) {
             measuring = null;
         }
     }
-
-    const item = (id) => el.querySelector(`[data-testid="${id}"]`);
-    const undo = item("undo");
-    const menu = item("export");
-    const help = item("help");
+    const undo = el.querySelector("[data-testid='undo']");
+    const menu = el.querySelector("[data-testid='export']");
     const textOf = (node) => node?.querySelector(".pk-btn-text");
-    const label = textOf(menu);
-    const undoLabel = textOf(undo);
-    if (!measuring || !label || !undo || (!undoLabel && drawn.text === undefined)) {
+    // Undo with its icon alone: what it has around its text as measured before, while it showed it
+    if (!measuring || !undo || !menu || !textOf(menu) || (!textOf(undo) && drawn.text === undefined)) {
         return null;
     }
-    const width = (node) => node.getBoundingClientRect().width;
-    if (help && !textOf(help)) {
-        drawn.alone = width(help);
+    const view = doc.defaultView;
+    if (!view) {
+        return null;
     }
-    const own = getComputedStyle(undo);
-    if (undoLabel) {
-        drawn.text = width(undo) - width(undoLabel);
+    const font = fontOf(view.getComputedStyle(/** @type {Element} */ (textOf(menu))));
+    const ctx = measuring;
+    const measure = (text) => {
+        ctx.font = font;
+        return ctx.measureText(text).width;
+    };
+    const w = (node) => node.getBoundingClientRect().width;
+    const tw = (node) => (node ? node.getBoundingClientRect().width : 0);
+    const own = view.getComputedStyle(undo);
+    // the help's button showing its "?" alone: measured as it is, and kept for when it shows its text
+    const help = el.querySelector("[data-testid='help']");
+    if (help && !textOf(help)) {
+        drawn.alone = help.getBoundingClientRect().width;
+    }
+    if (textOf(undo)) {
+        drawn.text = w(undo) - tw(textOf(undo));
+        // a button with its icon alone: without the room between icon and text
         drawn.icon = drawn.text - (parseFloat(own.columnGap) || 0);
     } else {
-        drawn.bare = width(undo);
+        drawn.bare = w(undo);
     }
-    const ctx = measuring;
-    ctx.font = fontOf(getComputedStyle(label));
-    return toolbarRoom(texts, (text) => ctx.measureText(text).width, {
-        ...drawn,
+    const chrome = {
         text: /** @type {number} */ (drawn.text),
-        menu: width(menu) - width(label),
+        menu: w(menu) - tw(textOf(menu)),
+        // at least its least width
+        icon: drawn.icon,
         least: parseFloat(own.minWidth) || 0,
-        // allow a pixel per button for rounding
-        gap: (parseFloat(getComputedStyle(el).columnGap) || 0) + 1
-    });
+        alone: drawn.alone,
+        bare: drawn.bare,
+        // one more px per part: text widths are fractional, the buttons round them
+        gap: (parseFloat(view.getComputedStyle(el).columnGap) || 0) + 1
+    };
+    return toolbarRoom(texts, measure, chrome);
 }
 
 /**
@@ -164,30 +176,48 @@ function overflowsOneLine(el) {
  */
 function useOverflow(ref, key, narrow, present, texts, help) {
     const [decided, setDecided] = useState(/** @type {ReturnType<typeof toolbarFit>} */ ({ hidden: [], short: false, bare: false }));
-    // A step measured on an earlier decision or with other buttons never carries over.
-    const [steps, setSteps] = useState({ decided, key, extra: 0 });
-    const extra = steps.decided === decided && steps.key === key ? steps.extra : 0;
+    // a new decision, each one counted: what was measured on the layout before it does not carry over
+    const [measure, setMeasure] = useState(0);
+    // how many more steps than decided, because the toolbar still does not fit: the help's button
+    // short first, then those shown, in the order. They count only for the decision they were
+    // measured at, so a step measured in the same commit as a new decision never adds to it.
+    const [steps, setSteps] = useState({ at: 0, extra: 0 });
+    const extra = steps.at === measure ? steps.extra : 0;
+    // nothing left to move and one line still too narrow: two lines
     const [wrap, setWrap] = useState(false);
+    const [lastKey, setLastKey] = useState(key);
+    const latest = useRef({ texts, present, help });
+    // a decision that waits for an open menu to close
+    const waiting = useRef(false);
     // the buttons as last drawn (measuredRoom)
     const drawn = useRef(/** @type {Drawn} */ ({}));
+    // before the effect below, which reads it
+    useIsoLayoutEffect(() => {
+        latest.current = { texts, present, help };
+    });
     const isOpen = (/** @type {HTMLElement} */ el) => Boolean(el.querySelector('[aria-expanded="true"]'));
+    if (key !== lastKey) {
+        setLastKey(key);
+        setMeasure((m) => m + 1);
+    }
     useIsoLayoutEffect(() => {
         const el = ref.current;
         if (!el || typeof ResizeObserver !== "function") {
             return undefined;
         }
-        let waiting = false;
         let width = -1;
         const decide = () => {
             if (isOpen(el)) {
-                waiting = true;
+                waiting.current = true;
                 return;
             }
-            waiting = false;
+            waiting.current = false;
             const em = parseFloat(getComputedStyle(el).fontSize) || 14;
-            const room = measuredRoom(el, texts, drawn.current) ?? TOOLBAR_ROOM;
+            const { texts: now, present: own, help: withHelp } = latest.current;
+            const room = measuredRoom(el, now, drawn.current) ?? TOOLBAR_ROOM;
             const named = nameRoom(el);
-            setDecided(toolbarFit(room === TOOLBAR_ROOM ? (width - named) / em : width - named, narrow, present, room, help));
+            setDecided(toolbarFit(room === TOOLBAR_ROOM ? (width - named) / em : width - named, narrow, own, room, withHelp));
+            setMeasure((m) => m + 1);
         };
         const ro = new ResizeObserver(([entry]) => {
             // the width only: the toolbar's own height changes when it wraps, and must not start over
@@ -202,7 +232,7 @@ function useOverflow(ref, key, narrow, present, texts, help) {
         decide();
         ro.observe(el);
         // a menu of the toolbar closed: what waited for it is decided now
-        const mo = typeof MutationObserver === "function" ? new MutationObserver(() => waiting && decide()) : null;
+        const mo = typeof MutationObserver === "function" ? new MutationObserver(() => waiting.current && decide()) : null;
         mo?.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-expanded"] });
         // a web font that arrives later draws the texts wider or narrower
         let live = true;
@@ -228,11 +258,11 @@ function useOverflow(ref, key, narrow, present, texts, help) {
         }
         const over = overflowsOneLine(el);
         if (over && extra < stepCount) {
-            setSteps({ decided, key, extra: extra + 1 });
+            setSteps({ at: measure, extra: extra + 1 });
         } else {
             setWrap(over);
         }
-    }, [ref, extra, decided, key, stepCount]);
+    }, [ref, extra, measure, key, stepCount]);
     return {
         hidden: order.filter((id) => decided.hidden.includes(id) || more.includes(id)),
         short: decided.short || (shortStep > 0 && extra > 0),
@@ -266,6 +296,27 @@ function ViewName({ view, labels, mark, onOpen, focus }) {
             {view.changed ? mark("view-changed") : null}
         </button>
     );
+}
+
+/**
+ * What changes the room the toolbar's parts take without changing its width (useOverflow's `key`):
+ * one named part per input.
+ * @param {{ labels: any, size: string, present: string[], help: { inToolbar: boolean }, loadedView: { changed: boolean } | null | undefined, data: { loaded?: boolean } | null | undefined }} parts
+ */
+function roomKeyOf({ labels, size, present, help, loadedView, data }) {
+    return JSON.stringify({
+        lang: labels.lang,
+        texts: [labels.undo, labels.more, labels.helpButton],
+        size,
+        present,
+        helpInToolbar: help.inToolbar,
+        // the name of a loaded view keeps at least 4em
+        name: Boolean(loadedView),
+        // a mark widens More: unsaved changes while Views is in More, a file's data while Data is. Both
+        // flags count, as whether their button is in More is what this key decides again
+        changed: Boolean(loadedView?.changed),
+        loaded: Boolean(data?.loaded)
+    });
 }
 
 /**
@@ -313,14 +364,21 @@ function useOpenViews(request, inMore, buttons) {
             }
         }
     };
-    // Use the current buttons once per request, after they have taken their places.
-    const previous = useRef(request);
-    useEffect(() => {
-        if (request !== previous.current) {
-            previous.current = request;
-            if (request > 0) open();
-        }
+    const [seenRequest, setSeenRequest] = useState(request);
+    const [openFor, setOpenFor] = useState(0);
+    if (request !== seenRequest) {
+        setSeenRequest(request);
+        setOpenFor(request);
+    }
+    const latest = useRef(open);
+    useIsoLayoutEffect(() => {
+        latest.current = open;
     });
+    useEffect(() => {
+        if (openFor > 0) {
+            latest.current();
+        }
+    }, [openFor]);
     return {
         open,
         moreAt: () => moreAt.current,
@@ -387,37 +445,74 @@ export function Toolbar(props) {
     // the dot while a file's data is shown (dot() below), with its words for a screen reader
     const loadedMark = (testId) => (data?.loaded ? dot(testId, labels.dataLoaded) : null);
     const startOver = startOverMenu({ labels, canReset, startEmpty, empty, onReset, onNew });
-    // Rows shown in More when the corresponding buttons move there.
-    /** @type {Record<string, import("./menu-topics.js").MovedButton>} */
+    /**
+     * Every action that can move into "More", defined once: its button in the toolbar, and its row in
+     * More (menu-topics.js: MovedButton), whose level shows the same menu as the button. `place` is the
+     * group of the toolbar it stands in.
+     * @type {Record<string, { place: "history" | "end", button: () => React.ReactNode, more: import("./menu-topics.js").MovedButton }>}
+     */
     const actions = {
-        startOver: { id: "startOver", title: labels.startOver, icon: "reset", testId: "more-start-over", kind: "menu", choices: startOver.choices, state: (l) => (canReset ? null : l.atStartView), words: true },
+        startOver: {
+            place: "history",
+            button: () => (
+                <MenuButton key="startOver" label={labels.startOver} icon="reset" text={labels.startOver} testId="start-over" arrowOpens off={startOver.off}>
+                    {(close) =>
+                        startOver.choices.map((c) => (
+                            <Option key={c.id} inMenu icon={c.icon} hint={c.note} disabled={c.disabled} reason={c.reason} onSelect={() => { close(); c.run?.(); }} testId={c.testId}>
+                                {c.text}
+                            </Option>
+                        ))
+                    }
+                </MenuButton>
+            ),
+            // nothing to reset: the row says so
+            more: { id: "startOver", title: labels.startOver, icon: "reset", testId: "more-start-over", kind: "menu", choices: startOver.choices, state: (l) => (canReset ? null : l.atStartView), words: true }
+        },
         ...(data
             ? {
                   data: {
-                      id: "data",
-                      title: labels.data,
-                      icon: "file",
-                      testId: "more-data",
-                      kind: /** @type {const} */ ("panel"),
-                      panel: panels.data,
-                      // the data shown: its name and rows, the mark while it is a file's
-                      state: (l) => [data.name, plural(l.rowsCount, data.rows, { lang: l.lang, locale: data.locale })].filter(Boolean).join(" · "),
-                      changed: data.loaded,
-                      changedWord: (l) => l.dataLoaded
+                      place: /** @type {const} */ ("end"),
+                      button: () => (
+                          <MenuButton key="data" label={labels.data} icon="file" text={labels.data} role="dialog" align="end" testId="data" mark={loadedMark("data-loaded")}>
+                              {panels.data}
+                          </MenuButton>
+                      ),
+                      more: {
+                          id: "data",
+                          title: labels.data,
+                          icon: "file",
+                          testId: "more-data",
+                          kind: /** @type {const} */ ("panel"),
+                          panel: panels.data,
+                          // the data shown: its name and rows, the mark while it is a file's
+                          state: (l) => [data.name, plural(l.rowsCount, data.rows, { lang: l.lang, locale: data.locale })].filter(Boolean).join(" · "),
+                          changed: data.loaded,
+                          changedWord: (l) => l.dataLoaded
+                      }
                   }
               }
             : {}),
-        views: { id: "views", title: labels.views, icon: "bookmark", testId: "more-views", kind: "nested", panel: panels.views, state: (l) => loadedView?.name ?? l.noViewLoaded, words: !loadedView, changed: Boolean(loadedView?.changed), changedWord: (l) => l.unsavedChanges }
+        views: {
+            place: "end",
+            button: () => (
+                <MenuButton key="views" label={labels.views} icon="bookmark" text={labels.views} role="dialog" align="end" testId="views" buttonRef={viewsButton}>
+                    {panels.views}
+                </MenuButton>
+            ),
+            // the view loaded, the mark while it has unsaved changes
+            more: { id: "views", title: labels.views, icon: "bookmark", testId: "more-views", kind: "nested", panel: panels.views, state: (l) => loadedView?.name ?? l.noViewLoaded, words: !loadedView, changed: Boolean(loadedView?.changed), changedWord: (l) => l.unsavedChanges }
+        }
     };
-    const present = Object.keys(actions);
+    // the order of the table is the order in the toolbar
+    const ORDER = Object.keys(actions);
+    // the entries of OVERFLOW_ORDER this toolbar has (no Data button without allowImport: its place costs nothing)
+    const present = OVERFLOW_ORDER.filter((id) => ORDER.includes(id));
     const help = props.help;
-    // The room the parts need can change without a resize. Include every label measured and
-    // both marks that can widen More, and reserve room for a loaded view's name.
-    const key = JSON.stringify([labels.lang, texts, size, present, help.inToolbar, Boolean(loadedView), loadedView?.changed, data?.loaded]);
-    const fit = useOverflow(bar, key, size === "narrow", present, texts, help.inToolbar);
+    const fit = useOverflow(bar, roomKeyOf({ labels, size, present, help, loadedView, data }), size === "narrow", present, texts, help.inToolbar);
     const hidden = new Set(fit.hidden);
     const helpCtx = { props, bar, more, hidden, mod };
     const opening = useOpenViews(props.viewsRequest ?? 0, hidden.has("views"), { more, views: viewsButton });
+    const buttons = (place) => ORDER.filter((id) => actions[id].place === place && !hidden.has(id)).map((id) => actions[id].button());
     // a dot with its words for a screen reader: unsaved changes (after the name, and on "More" while
     // Views is in there), a file's data shown (on Data, and on "More" while Data is in there)
     const dot = (testId, text) => (
@@ -427,9 +522,11 @@ export function Toolbar(props) {
     );
     const changedMark = (testId) => dot(testId, labels.unsavedChanges);
     const nameAt = useViewNameAt(loadedView, { labels, mark: changedMark, onOpen: opening.open });
+    const end = buttons("end");
+    const at = hidden.has("views") ? end.length : end.length - 1;
     const wrap = fit.wrap;
     // More, below Help: a row for each button that moved, in the groups of MORE_GROUPS, a rule above each
-    const moved = MORE_GROUPS.flatMap((group) => group.filter((id) => hidden.has(id)).map((id, at) => ({ ...actions[id], rule: at === 0 })));
+    const moved = MORE_GROUPS.flatMap((group) => group.flatMap((id) => (hidden.has(id) && actions[id] ? [actions[id].more] : [])).map((m, at) => ({ ...m, rule: at === 0 })));
     return (
         <div className={`pk-toolbar${wrap ? " pk-wrap" : ""}`} role="toolbar" aria-label={labels.toolbar} ref={bar} data-overflow={hidden.size}>
             {size === "narrow" ? (
@@ -443,29 +540,11 @@ export function Toolbar(props) {
                 <TextButton icon="undo" label={labels.undo} onClick={onUndo} disabled={!canUndo} testId="undo" shortcut={`${mod}Z`} keys={`${aria}Z`} bare={fit.bare} />
                 <TextButton icon="redo" label={labels.redo} onClick={onRedo} disabled={!canRedo} testId="redo" shortcut={`${mod}⇧Z`} keys={`${aria}Shift+Z`} bare={fit.bare} />
             </span>
-            {hidden.has("startOver") ? null : (
-                <MenuButton key="startOver" label={labels.startOver} icon="reset" text={labels.startOver} testId="start-over" arrowOpens off={startOver.off}>
-                    {(close) =>
-                        startOver.choices.map((c) => (
-                            <Option key={c.id} inMenu icon={c.icon} hint={c.note} disabled={c.disabled} reason={c.reason} onSelect={() => { close(); c.run?.(); }} testId={c.testId}>
-                                {c.text}
-                            </Option>
-                        ))
-                    }
-                </MenuButton>
-            )}
+            {buttons("history")}
             <span className="pk-grow" />
-            {data && !hidden.has("data") ? (
-                <MenuButton key="data" label={labels.data} icon="file" text={labels.data} role="dialog" align="end" testId="data" mark={loadedMark("data-loaded")}>
-                    {panels.data}
-                </MenuButton>
-            ) : null}
+            {end.slice(0, at)}
             {wrap ? null : nameAt("name-line")}
-            {hidden.has("views") ? null : (
-                <MenuButton key="views" label={labels.views} icon="bookmark" text={labels.views} role="dialog" align="end" testId="views" buttonRef={viewsButton}>
-                    {panels.views}
-                </MenuButton>
-            )}
+            {end.slice(at)}
             {/* a dialog that holds a menu in levels, as More; it loads with the menus */}
             <MenuButton label={labels.exportLabel} icon="download" text={labels.exportLabel} role="dialog" align="end" testId="export">
                 {(close) => <MenuPanel name="ExportPanel" loadingText={labels.loadingMenu} props={{ labels, onExport, chartState, display: props.display ?? view.display, empty, dataExport: props.dataExport, prepare: props.prepareExport, close }} />}

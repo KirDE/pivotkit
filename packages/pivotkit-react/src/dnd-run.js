@@ -14,7 +14,10 @@
 
 import { AutoScroller, DragDropManager, Draggable, Droppable, PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { collisionRank, nextTarget } from "./dnd-collision.js";
-import { targetOf } from "./dnd-moves.js";
+import { announcementsOf, targetOf } from "./dnd-moves.js";
+
+// The report installs its event handlers with these once the library is here.
+export { announcementsOf, targetOf };
 
 /** The keys of a keyboard drag, by `KeyboardEvent.code`. */
 const KEYS = Object.freeze({ drop: ["Space", "Enter", "Tab"], cancel: ["Escape"], move: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] });

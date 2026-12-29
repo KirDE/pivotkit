@@ -19,7 +19,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { unstable_batchedUpdates } from "react-dom";
-import { announcementsOf, shiftsOf, targetOf } from "./dnd-moves.js";
+import { shiftsOf } from "./dnd-shifts.js";
 import { activeIn } from "./dom.js";
 import { useIsoLayoutEffect } from "./iso.js";
 import { lazy } from "./lazy.js";
@@ -164,7 +164,7 @@ function pressOf(event) {
  * dnd-run.js): a keyboard drag while its grip still has the focus, a press while the pointer is
  * still down.
  * @param {Map<string, HTMLElement>} grips
- * @param {(manager: () => Drag | null) => DragEvents} events  what the manager's events do
+ * @param {(manager: () => Drag | null, moves: typeof import("./dnd-moves.js")) => DragEvents} events  what the manager's events do
  */
 function useDragLibrary(grips, events) {
     const [drag, setDrag] = useState(/** @type {Drag | null} */ (null));
@@ -196,7 +196,7 @@ function useDragLibrary(grips, events) {
         library.load().then(
             (m) => {
                 if (live) {
-                    manager = m.createDrag(events(() => manager), grips);
+                    manager = m.createDrag(events(() => manager, m), grips);
                     setDrag(manager);
                 }
             },
@@ -271,9 +271,9 @@ export function PivotDnd({ labels, onDrop, onDragStart, renderOverlay, children 
         props.current = { labels, onDrop, onDragStart };
     });
 
-    /** What the manager's events do to the report. @type {(manager: () => Drag | null) => DragEvents} */
+    /** What the manager's events do to the report. @type {(manager: () => Drag | null, moves: typeof import("./dnd-moves.js")) => DragEvents} */
     const events = useCallback(
-        (manager) => ({
+        (manager, { announcementsOf, targetOf }) => ({
             onStart: (id, source, box, keyboard) => {
                 current.current = { id, source };
                 const places = source?.kind === "chip" ? (manager()?.placesOf(source.zone) ?? []) : [];
