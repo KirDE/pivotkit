@@ -3,8 +3,12 @@
 // Real pointer clicks and keys; both sizes the design was made for.
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { TEXTS, expect, pinFont, test, textOf, toolbar, twoFrames, watchConsole } from "./fixtures.js";
+
+const revenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+const salesLayout = `${TEXTS.zones.rows}: Region, Country · ${TEXTS.zones.cols}: Category · ${TEXTS.zones.values}: ${revenue}`;
 
 /** The test id of the element with the focus, through shadow roots. */
 const focused = (page) =>
@@ -19,18 +23,18 @@ test("the tabs: a click shows the view, the settings button follows it; the arro
     await page.locator('[data-testid="pivot-table"]').waitFor();
     const table = page.getByTestId("show-table");
     const chart = page.getByTestId("show-chart");
-    await expect(page.getByRole("tablist", { name: "View" })).toBeVisible();
+    await expect(page.getByRole("tablist", { name: TEXTS.view })).toBeVisible();
     await expect(table).toHaveAttribute("role", "tab");
     await expect(table).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("view-settings")).toHaveText(/Table settings/);
+    await expect(page.getByTestId("view-settings")).toHaveText(new RegExp(RegExp.escape(TEXTS.tableSettings)));
     // the result is the tab panel, named by the tab shown
     const panel = page.getByRole("tabpanel");
-    await expect(panel).toHaveAccessibleName("Table");
+    await expect(panel).toHaveAccessibleName(TEXTS.table);
     await chart.click();
     await expect(chart).toHaveAttribute("aria-selected", "true");
     await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
-    await expect(page.getByTestId("view-settings")).toHaveText(/Chart settings/);
-    await expect(panel).toHaveAccessibleName("Chart");
+    await expect(page.getByTestId("view-settings")).toHaveText(new RegExp(RegExp.escape(TEXTS.chartSettings)));
+    await expect(panel).toHaveAccessibleName(TEXTS.chart);
     // one Tab stop: the tab shown; the right arrow moves the focus only (manual activation)
     await expect(chart).toHaveAttribute("tabindex", "0");
     await expect(table).toHaveAttribute("tabindex", "-1");
@@ -73,7 +77,7 @@ test("Table settings: the totals, then Expand all and Collapse all, which says w
     await page.getByTestId("view-settings").click();
     const menu = page.locator(".pk-popover");
     await expect(menu.getByTestId("topic-totals")).toBeVisible();
-    await expect(menu.getByTestId("collapse-all")).toContainText("Show Region only");
+    await expect(menu.getByTestId("collapse-all")).toContainText(textOf("chartShowOnly", { field: "Region" }));
     // a switch applies and the menu stays open
     const subtotals = menu.getByTestId("total-rowSubtotals");
     await expect(subtotals).toHaveAttribute("aria-checked", "true");
@@ -89,12 +93,12 @@ test("Table settings: the totals, then Expand all and Collapse all, which says w
     await page.locator('[data-testid="pivot-chart"] canvas').waitFor();
     await page.getByTestId("view-settings").click();
     await expect(menu.getByTestId("chart-bar")).toBeVisible();
-    await expect(menu.getByRole("group", { name: /^Chart type: / })).toBeVisible();
+    await expect(menu.getByRole("group", { name: new RegExp(`^${RegExp.escape(textOf("chartTypeIs", { type: "" }))}`) })).toBeVisible();
     await menu.getByTestId("topic-layout").click();
-    await expect(menu.getByTestId("level-title")).toHaveText("Chart settings › Layout");
+    await expect(menu.getByTestId("level-title")).toHaveText(`${TEXTS.chartSettings} › ${TEXTS.chartLayout}`);
     const each = menu.getByTestId("chart-show-each");
-    await expect(each).toHaveText(/Show each Country/);
-    await expect(menu.getByTestId("chart-show-only")).toHaveText(/Show Region only/);
+    await expect(each).toHaveText(new RegExp(RegExp.escape(textOf("chartShowEach", { field: "Country" }))));
+    await expect(menu.getByTestId("chart-show-only")).toHaveText(new RegExp(RegExp.escape(textOf("chartShowOnly", { field: "Region" }))));
     // everything is collapsed already: Show Region only says why it does nothing
     await expect(menu.getByTestId("chart-show-only")).toHaveAttribute("aria-disabled", "true");
     await each.click();
@@ -120,10 +124,10 @@ test("one field in Rows: both fold choices are off with the reason, in the chart
     await toolbar(page, "chart-settings");
     const menu = page.locator(".pk-popover");
     await menu.getByTestId("topic-layout").click();
-    for (const [id, text] of [["chart-show-each", "Show details"], ["chart-show-only", "Show group totals only"]]) {
+    for (const [id, text] of [["chart-show-each", TEXTS.chartShowDetails], ["chart-show-only", TEXTS.chartShowTotals]]) {
         await expect(menu.getByTestId(id)).toContainText(text);
         await expect(menu.getByTestId(id)).toHaveAttribute("aria-disabled", "true");
-        await expect(menu.getByTestId(`${id}-reason`)).toHaveText("Needs two or more fields in Rows.");
+        await expect(menu.getByTestId(`${id}-reason`)).toHaveText(TEXTS.collapseNeedsRows);
     }
 });
 
@@ -161,7 +165,7 @@ test("Help (help={false}): a level with the tips' switches and the keyboard shor
     await page.keyboard.press("ArrowDown");
     await expect(page.getByTestId("more-help")).toBeFocused();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByTestId("level-title")).toHaveText("More › Help");
+    await expect(page.getByTestId("level-title")).toHaveText(`${TEXTS.more} › ${TEXTS.help}`);
     const tips = page.getByTestId("show-tips");
     await expect(tips).toBeFocused();
     await expect(tips).toHaveAttribute("aria-checked", "true");
@@ -171,8 +175,8 @@ test("Help (help={false}): a level with the tips' switches and the keyboard shor
     await expect(tips).toBeFocused();
     await page.keyboard.press("Enter");
     await page.getByTestId("shortcuts").click();
-    await expect(page.getByTestId("level-title")).toHaveText("More › Help › Keyboard shortcuts");
-    await expect(page.getByTestId("level-shortcuts").getByTestId("shortcuts")).toContainText("Undo");
+    await expect(page.getByTestId("level-title")).toHaveText(`${TEXTS.more} › ${TEXTS.help} › ${TEXTS.shortcutsTitle}`);
+    await expect(page.getByTestId("level-shortcuts").getByTestId("shortcuts")).toContainText(TEXTS.undo);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("shortcuts")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -188,7 +192,7 @@ test("a narrow report: Start over and Views below Help in More; Settings, Enlarg
     await page.locator('[data-testid="pivot-table"]').waitFor();
     // the icon only, the whole name for a screen reader and as a tooltip (#580 review); where the
     // buttons stand beside the tabs or above them: the tests of #706 below
-    for (const [id, name] of [["view-settings", "Table settings"], ["enlarge", "Enlarge"], ["swap", "Swap rows and columns"]]) {
+    for (const [id, name] of [["view-settings", TEXTS.tableSettings], ["enlarge", TEXTS.enlarge], ["swap", TEXTS.swap]]) {
         await expect(page.getByTestId(id)).toHaveAccessibleName(name);
         await expect(page.getByTestId(id)).toHaveAttribute("title", name);
         // the icon only: no text takes room
@@ -299,22 +303,22 @@ for (const [lang, width, size] of [["de", 1000, "medium"], ["de", 1100, "wide"]]
         const settings = page.getByTestId("view-settings");
         // the short form: the icon only, the whole name kept for a screen reader and as a tooltip
         await expect(settings).toHaveText("");
-        await expect(settings).toHaveAccessibleName("Tabelleneinstellungen");
-        await expect(settings).toHaveAttribute("title", "Tabelleneinstellungen");
-        await expect(page.getByTestId("enlarge")).toHaveAttribute("title", "Vergrößern");
+        await expect(settings).toHaveAccessibleName(de.tableSettings);
+        await expect(settings).toHaveAttribute("title", de.tableSettings);
+        await expect(page.getByTestId("enlarge")).toHaveAttribute("title", de.enlarge);
         const [tab, box] = await Promise.all([page.getByTestId("show-table").boundingBox(), settings.boundingBox()]);
         expect(box.y + box.height).toBeGreaterThan(tab.y + 1);
         expect(box.x).toBeGreaterThan(tab.x + tab.width);
         // another tab changes what the row holds: measured anew, still whole and short
         await page.getByTestId("show-chart").click();
-        await expect(settings).toHaveAccessibleName("Diagrammeinstellungen");
+        await expect(settings).toHaveAccessibleName(de.chartSettings);
         await expect(settings).toHaveText("");
         await twoFrames(page);
         expect(await rowFaults(page)).toEqual([]);
         await page.getByTestId("show-table").click();
         // the field list folded gives the room back: the whole names again
         await page.getByTestId("collapse-fields").click();
-        await expect(settings).toHaveText(/Tabelleneinstellungen/);
+        await expect(settings).toHaveText(new RegExp(RegExp.escape(de.tableSettings)));
         expect(await rowFaults(page)).toEqual([]);
     });
 }
@@ -408,23 +412,22 @@ test("the section: one row; the fold button names the section and, folded, says 
     await page.locator('[data-testid="pivot-table"]').waitFor();
     const fold = page.getByTestId("layout-summary");
     const sub = page.getByTestId("zones-sub");
-    await expect(fold).toHaveAccessibleName("Fields in the report");
+    await expect(fold).toHaveAccessibleName(TEXTS.zonesTitle);
     await expect(fold).toHaveAttribute("aria-expanded", "true");
     // open: no summary and no hint line
     await expect(sub).toHaveCount(0);
-    await expect(page.locator(".pk-zone-section").getByText("Drag fields into Filters, Columns, Rows and Values, or use Add in each one.")).toBeHidden();
+    await expect(page.locator(".pk-zone-section").getByText(TEXTS.zonesHint)).toBeHidden();
     // the hint is in the section's "i", the zones' own button
     const info = page.getByTestId("zones-info");
-    await expect(info).toHaveAccessibleName("About Fields in the report");
+    await expect(info).toHaveAccessibleName(textOf("aboutSetting", { setting: TEXTS.zonesTitle }));
     await info.hover();
-    await expect(page.locator(".pk-info-pop")).toContainText("Drag fields into Filters, Columns, Rows and Values, or use Add in each one.");
+    await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.zonesHint);
     await fold.click();
     await expect(fold).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator(".pk-zone")).toHaveCount(0);
-    const summary = "Rows: Region, Country · Columns: Category · Values: Sum of Revenue";
-    await expect(fold).toHaveAccessibleDescription(summary);
-    await expect(fold).toHaveAttribute("title", summary);
-    await expect(sub).toHaveText(summary);
+    await expect(fold).toHaveAccessibleDescription(salesLayout);
+    await expect(fold).toHaveAttribute("title", salesLayout);
+    await expect(sub).toHaveText(salesLayout);
     expect(await fold.evaluate((el) => getComputedStyle(el).cursor)).toBe("pointer");
     // one row: chevron, heading, i, the summary and Swap share a line
     const row = await page.locator(".pk-section-row").evaluate((el) => {
@@ -442,7 +445,7 @@ test("the section: one row; the fold button names the section and, folded, says 
     const swap = page.getByTestId("swap");
     await swap.focus();
     await page.keyboard.press("Enter");
-    await expect(fold).toHaveAccessibleDescription("Rows: Category · Columns: Region, Country · Values: Sum of Revenue");
+    await expect(fold).toHaveAccessibleDescription(`${TEXTS.zones.rows}: Category · ${TEXTS.zones.cols}: Region, Country · ${TEXTS.zones.values}: ${revenue}`);
     await expect(swap).toBeFocused();
     // the keys: Enter opens it, the focus stays; Tab goes to the i, Swap, then the first zone's "i"
     await fold.focus();
@@ -473,15 +476,14 @@ test("a narrow report: the same single row, the count of fields in place of a cu
     await page.locator('[data-testid="pivot-table"]').waitFor();
     const fold = page.getByTestId("layout-summary");
     await expect(fold).toHaveAttribute("aria-expanded", "false");
-    const summary = "Rows: Region, Country · Columns: Category · Values: Sum of Revenue";
     const sub = page.getByTestId("zones-sub");
     // what shows: the count, whole, on one line
     await expect(page.getByTestId("zones-count")).toHaveText(TEXTS.layoutCount.other.replace("{count}", "4"));
     const line = await sub.evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollWidth > el.clientWidth }));
     expect(line).toEqual({ lines: 1, cut: false });
     // the whole summary stays the button's description and title
-    await expect(fold).toHaveAccessibleDescription(summary);
-    await expect(fold).toHaveAttribute("title", summary);
+    await expect(fold).toHaveAccessibleDescription(salesLayout);
+    await expect(fold).toHaveAttribute("title", salesLayout);
     const [f, s, row] = await Promise.all([fold.boundingBox(), page.getByTestId("swap").boundingBox(), page.locator(".pk-section-row").boundingBox()]);
     expect(s.x).toBeGreaterThan(f.x + f.width - 1);
     expect(s.x + s.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
@@ -592,7 +594,7 @@ plain("labels the report no longer shows are ignored, with one warning that name
     await expect.poll(() => warnings.join("\n")).toContain("labels.layout is no longer shown and is ignored; set labels.zonesTitle instead");
     await expect.poll(() => warnings.join("\n")).toContain("labels.options is no longer shown and is ignored; set labels.tableSettings instead");
     // the report shows its own texts
-    await expect(report.getByTestId("layout-summary")).toHaveAccessibleName("Fields in the report");
+    await expect(report.getByTestId("layout-summary")).toHaveAccessibleName(TEXTS.zonesTitle);
     // the same labels again: no second warning
     await page.evaluate(() => {
         document.getElementById("sales").labels = { layout: "Felder", options: "Optionen" };
@@ -626,7 +628,7 @@ test("Chart settings at 1440 x 900: Layout is reached by End and shows in the wi
     // whole but for a fraction of a pixel at the edge of the menu's scrolling list
     await expect(layout).toBeInViewport({ ratio: 0.95 });
     // its row says how the groups show
-    await expect(layout).toContainText("Each Country");
+    await expect(layout).toContainText(textOf("chartFoldEach", { field: "Country" }));
     await page.keyboard.press("Enter");
     await expect(menu.getByTestId("chart-show-each")).toBeVisible();
 });

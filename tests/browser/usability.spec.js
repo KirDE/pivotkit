@@ -1,6 +1,12 @@
 // What a business user sees: words instead of bare icons, notes that explain, charts that stay
 // readable. Every test here fails without its fix.
-import { chipMenu, chips, expect, openLevel, openZones, tableRows, test, toolbar, untilStable } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { TEXTS, chipMenu, chips, expect, openLevel, openZones, tableRows, test, textOf, toolbar, untilStable } from "./fixtures.js";
+
+const revenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+const ticketCount = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.count, field: "Ticket" });
+const ticketLayout = `${TEXTS.zones.rows}: Team · ${TEXTS.zones.cols}: Priority · ${TEXTS.zones.values}: ${ticketCount}`;
 
 test("narrow: on a small tablet (one line) and on a phone (two lines) every toolbar button keeps its text; the rest is in a labelled More menu", async ({ page }) => {
     for (const width of [640, 390]) {
@@ -16,18 +22,18 @@ test("narrow: on a small tablet (one line) and on a phone (two lines) every tool
         expect(lines, `${width}: lines`).toBe(width < 500 ? 2 : 1);
         const help = page.getByTestId("help");
         if (!(await help.textContent()).trim()) {
-            await expect(help).toHaveAccessibleName("How do I…?");
-            await expect(help).toHaveAttribute("title", "How do I…?");
+            await expect(help).toHaveAccessibleName(TEXTS.helpButton);
+            await expect(help).toHaveAttribute("title", TEXTS.helpButton);
         }
         // Redo stays next to Undo
-        for (const name of ["Undo", "Redo", "Export", "More"]) {
+        for (const name of [TEXTS.undo, TEXTS.redo, TEXTS.exportLabel, TEXTS.more]) {
             expect(texts.some((t) => t.startsWith(name)), `${width}: ${name}`).toBe(true);
         }
         // Table and Chart keep their text on their tabs
-        await expect(page.getByRole("tab", { name: "Table" })).toHaveText("Table");
-        await expect(page.getByRole("tab", { name: "Chart" })).toHaveText("Chart");
+        await expect(page.getByRole("tab", { name: TEXTS.table })).toHaveText(TEXTS.table);
+        await expect(page.getByRole("tab", { name: TEXTS.chart })).toHaveText(TEXTS.chart);
         await page.getByTestId("more").click();
-        await expect(page.getByRole("menuitem", { name: "How do I…?" })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: TEXTS.helpButton })).toBeVisible();
         await page.keyboard.press("Escape");
     }
 });
@@ -42,14 +48,14 @@ test("wide German toolbar fits on one line", async ({ page }) => {
 test("a chart with many series says so and swaps rows and columns", async ({ page }) => {
     await page.goto("?data=sales&empty");
     await page.getByTestId("field-menu-Category").click();
-    await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
     await page.getByTestId("field-menu-Country").click();
-    await page.getByRole("menuitem", { name: "Add to Columns" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.cols }) }).click();
     await page.locator('.pk-field[data-field="Revenue"] .pk-field-name').click();
     await page.getByTestId("show-chart").click();
     const hint = page.locator('[data-tip="chartSeries"]');
-    await expect(hint).toContainText("series are hard to tell apart");
-    await hint.getByRole("button", { name: "Swap rows and columns" }).click();
+    await expect(hint).toContainText(new RegExp(TEXTS.tips.chartSeries.split("{count}").map(RegExp.escape).join("\\d+")));
+    await hint.getByRole("button", { name: TEXTS.tipActions.swap }).click();
     await expect.poll(() => chips(page, "rows")).toEqual(["Country"]);
     await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
     await expect(page.locator('[data-tip="chartSeries"]')).toHaveCount(0);
@@ -58,32 +64,32 @@ test("a chart with many series says so and swaps rows and columns", async ({ pag
 test("lines with the dates on Columns get a hint to swap", async ({ page }) => {
     await page.goto("?data=tickets&empty");
     await page.getByTestId("field-menu-Team").click();
-    await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
     await page.getByTestId("field-menu-Created").click();
-    await page.getByRole("menuitem", { name: "Add to Columns" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.cols }) }).click();
     await page.locator('.pk-field[data-field="Lead hours"] .pk-field-name').click();
     await toolbar(page, "chart-settings");
     await page.getByTestId("chart-line").click();
     await expect(page.locator('[data-tip="chartDates"]')).toBeVisible();
-    await page.locator('[data-tip="chartDates"]').getByRole("button", { name: "Swap rows and columns" }).click();
-    await expect.poll(() => chips(page, "rows")).toEqual(["Created by month"]);
+    await page.locator('[data-tip="chartDates"]').getByRole("button", { name: TEXTS.tipActions.swap }).click();
+    await expect.poll(() => chips(page, "rows")).toEqual([textOf("derivedName", { field: "Created", unit: TEXTS.unitInName.yearMonth })]);
 });
 
 test("a chart draws 50 categories at most and says so", async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto("?data=tickets&rows=100000&empty");
     await page.getByTestId("field-menu-Ticket").click();
-    await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+    await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
     await page.locator('.pk-field[data-field="Lead hours"] .pk-field-name').click();
     await page.getByTestId("show-chart").click();
-    await expect(page.locator('[data-tip="chartCapped"]')).toHaveText("Showing the first 50 of 100,000 categories. Add a filter or Top N to choose them.");
+    await expect(page.locator('[data-tip="chartCapped"]')).toHaveText(fill(TEXTS.tips.chartCapped, { shown: 50, total: "100,000" }));
 });
 
 test("top N: its own badge on the chip and a note that totals cover the shown items only", async ({ page }) => {
     await page.goto("?data=sales");
     await chipMenu(page, "Country");
     // nothing set: Off on the row; the level opens with the focus on Off, the count only with Top N…
-    await expect(page.getByTestId("topic-state-top")).toHaveText("Off");
+    await expect(page.getByTestId("topic-state-top")).toHaveText(TEXTS.off);
     await openLevel(page, "top");
     await expect(page.getByTestId("top-off")).toBeFocused();
     await expect(page.getByTestId("top-count")).toHaveCount(0);
@@ -92,10 +98,10 @@ test("top N: its own badge on the chip and a note that totals cover the shown it
     // Enter applies the count now; the level stays open
     await page.getByTestId("top-count").press("Enter");
     await expect(page.getByTestId("top-count")).toBeFocused();
-    await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Country"] [data-testid="top-badge"]')).toHaveText("Top 2");
+    await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Country"] [data-testid="top-badge"]')).toHaveText(textOf("topBadge", { count: 2 }));
     // Escape goes back: the row says it; the level shows it again
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("topic-state-top")).toHaveText("● Top 2 by Sum of Revenue");
+    await expect(page.getByTestId("topic-state-top")).toHaveText(`● ${textOf("topBadge", { count: 2 })} ${textOf("by", { value: revenue })}`);
     await expect(page.getByTestId("topic-top")).toBeFocused();
     await openLevel(page, "top");
     await expect(page.getByTestId("top-own")).toBeChecked();
@@ -103,7 +109,7 @@ test("top N: its own badge on the chip and a note that totals cover the shown it
     await page.getByTestId("top-off").check();
     await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Country"] [data-testid="top-badge"]')).toHaveCount(0);
     await page.getByTestId("undo").click();
-    await expect(page.getByTestId("tip-top")).toHaveText("Country shows the top 2 only: totals and percentages cover these items, not all of them.");
+    await expect(page.getByTestId("tip-top")).toHaveText(fill(TEXTS.tips.top, { field: "Country", count: 2 }));
 });
 
 test("a chip on a phone keeps its badges whole and a few characters of the field's name", async ({ page }) => {
@@ -137,13 +143,13 @@ test("a chip on a phone keeps its badges whole and a few characters of the field
 
 test("Rows without Values: a note says what to do; one value column is not stretched", async ({ page }) => {
     await page.goto("?data=sales");
-    await page.getByRole("button", { name: "Remove Sum of Revenue" }).click();
-    await expect(page.getByTestId("tip-values")).toContainText("Add a number to Values");
-    await page.getByRole("button", { name: "Remove Category" }).click();
+    await page.getByRole("button", { name: textOf("removeField", { field: revenue }) }).click();
+    await expect(page.getByTestId("tip-values")).toContainText(TEXTS.tips.values);
+    await page.getByRole("button", { name: textOf("removeField", { field: "Category" }) }).click();
     await page.keyboard.press("ControlOrMeta+z");
     await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(() => chips(page, "values")).toEqual(["Sum of Revenue"]);
-    await page.getByRole("button", { name: "Remove Category" }).click();
+    await expect.poll(() => chips(page, "values")).toEqual([revenue]);
+    await page.getByRole("button", { name: textOf("removeField", { field: "Category" }) }).click();
     const wrap = await page.getByTestId("pivot-table").boundingBox();
     const table = await page.locator(".pk-table").boundingBox();
     expect(table.width).toBeLessThan(wrap.width * 0.8);
@@ -154,7 +160,7 @@ test("a filtered field says how many of its values are shown", async ({ page }) 
     await chipMenu(page, "Region", "filter");
     const total = await page.locator(".pk-value").count();
     await page.locator(".pk-value", { hasText: "West" }).locator("input").uncheck();
-    await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-badge-text')).toHaveText(`${total - 1} of ${total}`);
+    await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-badge-text')).toHaveText(textOf("filterSummary", { shown: total - 1, total }));
 });
 
 test("text from the data is never markup: table, filter list, drill-down and chart summary", async ({ page }) => {
@@ -240,7 +246,7 @@ test("a half-width report (650 px) stacks its zones; nothing in them is cut, in 
             return r.right > row.right + 0.5 || (!iconOnly && text.scrollWidth > text.clientWidth + 1);
         });
         expect(swapCut, lang).toBe(false);
-        await expect(page.getByTestId("swap")).toHaveAccessibleName(lang === "de" ? "Zeilen und Spalten tauschen" : "Swap rows and columns");
+        await expect(page.getByTestId("swap")).toHaveAccessibleName(lang === "de" ? de.swap : TEXTS.swap);
     }
 });
 
@@ -250,8 +256,8 @@ test("on a phone, the swap button is an icon with its name and a tooltip at the 
     // a phone's stacked zones may need more than the box: opened by hand
     await openZones(page);
     const swap = page.getByTestId("swap");
-    await expect(swap).toHaveAccessibleName("Zeilen und Spalten tauschen");
-    await expect(swap).toHaveAttribute("title", "Zeilen und Spalten tauschen");
+    await expect(swap).toHaveAccessibleName(de.swap);
+    await expect(swap).toHaveAttribute("title", de.swap);
     const box = await swap.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(24);
     expect(box.height).toBeGreaterThanOrEqual(24);
@@ -265,7 +271,7 @@ test("a low report (520 px) folds its zones under their heading; the heading row
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("?data=tickets&height=520");
     const line = page.getByTestId("layout-summary");
-    await expect(page.getByTestId("zones-sub")).toHaveText(/Rows: Team · Columns: Priority · Values: Count of Ticket/);
+    await expect(page.getByTestId("zones-sub")).toHaveText(new RegExp(RegExp.escape(ticketLayout)));
     await expect(line).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator(".pk-zone")).toHaveCount(0);
     // more of the table in view than with the zones open (compared below)
@@ -295,7 +301,7 @@ test("a low report (520 px) folds its zones under their heading; the heading row
     await expect(page.locator('[data-zone="filters"] .pk-chip[data-chip="Channel"]')).toBeVisible();
     await page.mouse.move(5, 5, { steps: 4 });
     await expect(line).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("zones-sub")).toHaveText(/Filters: Channel/);
+    await expect(page.getByTestId("zones-sub")).toHaveText(new RegExp(RegExp.escape(`${TEXTS.zones.filters}: Channel`)));
     // the heading row opens them; it stays, so the focus stays on it (from the keyboard: WebKit does
     // not focus a button on a click)
     await line.focus();
@@ -449,14 +455,14 @@ test("Enlarge lets the result fill the report; Escape or the button brings the z
     const enlarge = page.getByTestId("enlarge");
     // a name that changes with the state: no toggle (aria-pressed), the highlight shows it
     await expect(enlarge).not.toHaveAttribute("aria-pressed");
-    await expect(enlarge).toHaveText("Enlarge");
+    await expect(enlarge).toHaveText(TEXTS.enlarge);
     await enlarge.click();
     await expect(enlarge).toHaveAttribute("data-pk-on", "");
     // the button says what a click does now
-    await expect(enlarge).toHaveText("Reduce");
+    await expect(enlarge).toHaveText(TEXTS.reduce);
     await expect(page.locator(".pk-zones")).toBeHidden();
     await expect(page.locator(".pk-panel-slot")).toBeHidden();
-    await expect(page.getByTestId("enlarged-fields")).toHaveText("Rows: Team · Columns: Priority · Values: Count of Ticket");
+    await expect(page.getByTestId("enlarged-fields")).toHaveText(ticketLayout);
     expect((await result.boundingBox()).height).toBeGreaterThan(before + 100);
     // Escape closes an open menu of the report first; the result stays enlarged
     await toolbar(page, "table-settings");
