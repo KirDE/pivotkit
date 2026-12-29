@@ -37,8 +37,8 @@ export const quoted = (value) => (typeof value === "string" ? JSON.stringify(val
 /** The number, or null for anything that is not a finite number. */
 export const finite = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
-/** The text is already clean. Only a surrogate left by the cut can now match HIDDEN. */
-const cut = (text, max) => text.slice(0, max).replace(HIDDEN, "");
+/** At most max UTF-16 units, without a lone surrogate at the cut. */
+export const cut = (text, max) => text.slice(0, max).replace(/\p{Surrogate}$/u, "");
 
 /**
  * A value from a view as an issue's params show it: a text as it is, anything else as JSON, at most
@@ -249,7 +249,8 @@ export function resolveCollation(viewLocale, { locale, collationLocale }) {
 // eslint-disable-next-line no-control-regex
 export const CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
 export const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/g;
-const OTHER_HIDDEN = /[\u00ad\u180e\u200b\u2060-\u2064\ufeff\u{E0000}-\u{E007F}]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/u;
+// In Unicode mode a pair matches as one code point, so only lone surrogates match \p{Surrogate}.
+const OTHER_HIDDEN = /[\u00ad\u180e\u200b\u2060-\u2064\ufeff\u{E0000}-\u{E007F}\p{Surrogate}]/u;
 export const HIDDEN = new RegExp(`${BIDI_CONTROLS.source}|${OTHER_HIDDEN.source}`, "gu");
 // controls, tabs and line breaks: one space for a run of them
 const SPACED = new RegExp(`(?:${CONTROLS.source}|[\\t\\r\\n\\u2028\\u2029])+`, "gu");

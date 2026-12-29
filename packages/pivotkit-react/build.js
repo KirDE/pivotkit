@@ -8,7 +8,8 @@
 import * as esbuild from "esbuild";
 import { isMain } from "../../scripts/is-main.js";
 import { siteUrl } from "../../scripts/site-url.js";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile, unlink } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const pkg = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
@@ -32,6 +33,14 @@ const deferredFile = {
     name: "deferred-file",
     setup(build) {
         build.onResolve({ filter: /^\.\/deferred\.js$/ }, (args) => (args.kind === "import-statement" && /PivotReport\.jsx$/.test(args.importer) ? { path: "./deferred.js", external: true } : undefined));
+        // A host's import map has no pivotkit-core/internal. Bundle the picker names with their
+        // language. A suffix per file lets esbuild drop the other languages and the long names.
+        build.onResolve({ filter: /^pivotkit-core\/internal$/ }, ({ importer }) => {
+            const file = basename(importer);
+            if (/^labels(?:-[\w-]+)?\.js$/.test(file)) {
+                return { path: fileURLToPath(new URL("../pivotkit-core/src/chart-type-names.js", import.meta.url)), suffix: `?${file}` };
+            }
+        });
     }
 };
 
@@ -67,12 +76,26 @@ export const options = {
     logLevel: "warning"
 };
 
+/** The one-off build used by npm pack. Keep the shared build options and watch mode independent. */
+export async function buildOnce(dir = options.absWorkingDir) {
+    const outdir = join(dir, options.outdir);
+    const { metafile } = await esbuild.build({ ...options, outdir, metafile: true });
+    // The package ships all of dist/. A changed chunk gets a new name, leaving the old one behind.
+    const written = new Set(Object.keys(metafile.outputs).map((file) => basename(file)));
+    const chunks = join(outdir, "chunks");
+    for (const file of await readdir(chunks, { withFileTypes: true })) {
+        if (file.isFile() && /-[A-Z0-9]{8}\.js$/.test(file.name) && !written.has(file.name)) {
+            await unlink(join(chunks, file.name));
+        }
+    }
+}
+
 if (isMain(import.meta.url)) {
     if (process.argv.includes("--watch")) {
         const ctx = await esbuild.context(options);
         await ctx.watch();
         console.log("watching src/ for pivotkit-react");
     } else {
-        await esbuild.build(options);
+        await buildOnce();
     }
 }

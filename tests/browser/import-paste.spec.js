@@ -7,7 +7,7 @@
 //
 // A paste is a ClipboardEvent whose DataTransfer holds what Excel and Google Sheets put on the
 // clipboard: the cells as tab-separated text/plain and as a text/html table.
-import { chips, expect, test, textOf, toolbar } from "./fixtures.js";
+import { animationsSettled, chips, expect, test, textOf, toolbar } from "./fixtures.js";
 import { dataMenu, fieldNames, pasteKey, pasteOn } from "./import-helpers.js";
 import { en as importEn } from "../../packages/pivotkit-react/src/import-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
@@ -38,7 +38,7 @@ test("cells pasted on the report open the preview as pasted data; Load data repl
     // a date and German numbers, in a report in English: the tab keeps "1,5" one value
     expect(p.types).toEqual(["string", "date", "number"]);
     expect(p.rows).toEqual([["Nord", "2026-11-10", "1,234.5"], ["Süd", "2026-11-11", "1.5"]]);
-    await expect(dialog.getByTestId("import-notes").locator("li[data-code='SEPARATOR']")).toContainText("tabs");
+    await expect(dialog.getByTestId("import-notes").locator("li[data-code='SEPARATOR']")).toHaveText(fill(importEn.notes.SEPARATOR, { name: importEn.separatorNames["\t"] }));
     await expect(dialog.getByTestId("import-apply")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
@@ -155,10 +155,16 @@ test("by keyboard alone: Data, Paste data…, the field, Show preview, Load data
     const keys = await pasteKey(page);
     await expect(option.locator(".pk-option-keys")).toHaveText(keys);
     await expect(option).toHaveAccessibleName(importEn.pasteData);
-    const [text, key] = [await option.locator(".pk-option-text").boundingBox(), await option.locator(".pk-option-keys").boundingBox()];
-    const box = await option.boundingBox();
-    expect(key.x).toBeGreaterThan(text.x + text.width);
-    expect(Math.abs(key.x + key.width - (box.x + box.width))).toBeLessThan(16);
+    // The menu follows its button. Read all three boxes together so a move
+    // between frames cannot look like space to the right of the shortcut (#1405).
+    await animationsSettled(page);
+    const { textRight, keyLeft, rightGap } = await option.evaluate((el) => {
+        const text = el.querySelector(".pk-option-text").getBoundingClientRect();
+        const key = el.querySelector(".pk-option-keys").getBoundingClientRect();
+        return { textRight: text.right, keyLeft: key.left, rightGap: Math.abs(el.getBoundingClientRect().right - key.right) };
+    });
+    expect(keyLeft).toBeGreaterThan(textRight);
+    expect(rightGap).toBeLessThan(16);
     await page.keyboard.press("Enter");
     const field = page.getByTestId("paste-text");
     await expect(field).toBeFocused();

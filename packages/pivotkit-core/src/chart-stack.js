@@ -21,14 +21,19 @@ export function percentShares(series, hidden = []) {
     const isHidden = hiddenTest(hidden);
     const shown = series.filter((s) => !isHidden(s.name));
     const length = series.reduce((n, s) => Math.max(n, s.data.length), 0);
-    const sizes = Array.from({ length }, (_, i) => shown.reduce((sum, s) => sum + Math.abs(s.data[i] ?? 0), 0));
     let negative = false;
+    const sizes = Array.from({ length }, (_, i) =>
+        shown.reduce((sum, s) => {
+            const value = s.data[i] ?? 0;
+            negative ||= value < 0;
+            return sum + Math.abs(value);
+        }, 0)
+    );
     const data = series.map((s) =>
         s.data.map((v, i) => {
             if (v === null || sizes[i] === 0) {
                 return null;
             }
-            negative ||= v < 0;
             return { value: (v / sizes[i]) * 100, raw: v };
         })
     );

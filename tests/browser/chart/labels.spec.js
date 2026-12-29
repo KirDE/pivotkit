@@ -2,7 +2,7 @@
 // that needs the room: long category names (#228), a donut's outside labels (#229), long values at the
 // end of horizontal bars (#230) and a heatmap with many rows (#231). Each test reads what ECharts drew:
 // the text's boxes inside the chart, whole (no "…"), not on top of each other.
-import { expect, reviewShot, test, untilStable } from "../fixtures.js";
+import { expect, pinFont, reviewShot, test, untilStable } from "../fixtures.js";
 import { ZOOM_SLIDER } from "../../../packages/pivotkit-core/src/chart-zoom.js";
 
 /** Countries with long names and their population (2024, rounded), as the countries example has them. */
@@ -58,6 +58,7 @@ async function mount(page, { width, theme, data, view, height }) {
     // no animation: the screenshots show the chart drawn
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("pages/host.html");
+    await pinFont(page);
     await page.evaluate(async ({ theme, data, view, height }) => {
         const React = await import("react");
         const { createRoot } = await import("react-dom/client");
@@ -173,9 +174,7 @@ function expectReadable(d, label, whole = (t) => !t.rotated) {
     expect(overlaps, `${label}: texts on top of each other`).toEqual([]);
 }
 
-/** The phone's report is lower: its chart about 330 x 220 px, as in a 390 px window. */
-// the report's height for a chart of 279 px at 390 px and 286 px at 1440 px: the sizes these labels
-// are measured at (the zones' section and the tabs take 12 or 13 px more folded, 62 open)
+/** Fixed report heights for the phone and desktop. The assertions use the chart's measured box. */
 const HEIGHT = { 390: 532, 1440: 702 };
 
 for (const theme of ["light", "dark"]) {

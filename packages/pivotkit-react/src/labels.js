@@ -9,6 +9,7 @@
  */
 
 import { ENGLISH_REPORT_LABELS, GROUPING_NAMES, PLURAL_CATEGORIES, PivotkitError, ROW_COUNT_TEXTS, pluralForm } from "pivotkit-core";
+import { ENGLISH_CHART_CHOICES } from "pivotkit-core/internal";
 
 /**
  * First-load texts a language may leave out; the report then uses another one.
@@ -94,7 +95,7 @@ export const en = {
     view: "View",
     chartType: "Chart type",
     chartTypeIs: "Chart type: {type}",
-    chartTypes: { auto: "Automatic", bar: "Bars", stacked: "Stacked bars", horizontal: "Horizontal bars", line: "Lines", area: "Area", pie: "Pie", donut: "Donut", heatmap: "Heatmap", combo: "Bars and lines", treemap: "Treemap" },
+    chartTypes: ENGLISH_CHART_CHOICES,
     undo: "Undo",
     redo: "Redo",
     // Start over: the toolbar's menu of Reset and New (or their entries in More), each with what it

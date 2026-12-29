@@ -43,6 +43,7 @@ One module is the only place for each of these:
 | What Show me opens and marks | `help-show.js` |
 | Where Show me's card goes | `help-place.js` |
 | Menu topics, levels and search | `menu-topics.js` |
+| Actions on a chart point | `point-actions.js` |
 | Toolbar overflow into "More" | `overflow.js` (`OVERFLOW_ORDER`, `MORE_GROUPS`) |
 | Tabs Table and Chart with their settings | `view-tabs.jsx` |
 | Explaining a setting (the "i") | `SettingInfo` in `section.jsx` |
@@ -159,6 +160,7 @@ Visual values come from `--pk-*` tokens. A host can then match its design withou
 ## Adding a language
 
 1. First-load texts in `src/labels-<lang>.js`, added in `deferred.js`, loaded in `deferred-late.js`.
+   The picker and a view's description take their chart names from pivotkit-core's `chart-type-names.js`.
 2. Menu texts in `src/menu-labels-<lang>.js`.
 3. Its loader in `MENU_TEXTS_OF` (`menu-texts.js`).
 4. The entry `"menu-texts-<lang>"` in `build.js`.
