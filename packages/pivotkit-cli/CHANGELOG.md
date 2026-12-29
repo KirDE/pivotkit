@@ -6,6 +6,12 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `render --url` warns when the server reports a cell cut to Excel's limit (`cellsCut`).
+  With `--strict` it exits 1 and writes no file
+  ([#1685](https://github.com/eizedev/pivotkit/issues/1685)).
+
 ## [0.13.0] - 2026-12-28
 
 ### Changed

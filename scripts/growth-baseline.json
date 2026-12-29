@@ -11,12 +11,12 @@
             "docs/reference/core.md": [682],
             "docs/reference/mcp.md": [886],
             "docs/reference/react.md": [852],
-            "docs/reference/rest.md": [952],
+            "docs/reference/rest.md": [950],
             "docs/reference/sources.md": [981],
             "docs/security.md": [923],
             "docs/use/charts.md": [488]
         },
-        "totalLines": 27090
+        "totalLines": 27081
     },
     "functions": {
         "complexity": {
@@ -100,7 +100,7 @@
         },
         "lines": {
             "packages/pivotkit-cli/src/credential-store.js Function 'credentialStore'": [134],
-            "packages/pivotkit-cli/src/remote.js Function 'createClient'": [161],
+            "packages/pivotkit-cli/src/remote.js Function 'createClient'": [156],
             "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [124],
             "packages/pivotkit-mcp/src/http.js Async function 'createHttpHandler'": [159],
             "packages/pivotkit-react/src/chip-menus.jsx Function 'TopLevel'": [125],

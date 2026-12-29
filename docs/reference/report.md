@@ -315,6 +315,9 @@ the file, `{ numbers, maxCells }`, with a count of the values `"shown"` writes a
 not 0. pivotkit-server sets it from the caller's policy and leaves it out of
 the schemas its callers see.
 
+When Excel cells are cut, `render_view` returns the count as `cellsCut` beside the file. A front end
+with an exposure policy may pass the count on only when that policy allows the `cellsCut` finding.
+
 `findingOf` turns a pivotkit-core issue into a finding, cleaned and cut at 200 characters.
 `exampleViews(fields)` builds views from a data set's fields.
 

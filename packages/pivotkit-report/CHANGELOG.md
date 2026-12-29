@@ -6,6 +6,11 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ## [Unreleased]
 
+### Added
+
+- `render_view` returns the number of cut Excel cells alongside the file as `cellsCut`
+  ([#1685](https://github.com/eizedev/pivotkit/issues/1685)).
+
 ### Fixed
 
 - HTML and SVG leave out the direction characters U+206A to U+206F, as pivotkit-core's exports do.
