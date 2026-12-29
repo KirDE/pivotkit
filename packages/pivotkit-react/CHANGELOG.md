@@ -8,6 +8,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Changed
 
+- When a number can use either decimal mark, the import note says where to change it if the
+  choice is under the column name (`dataImport.markInHeader`)
+  ([#1693](https://github.com/eizedev/pivotkit/issues/1693)).
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 
