@@ -432,6 +432,8 @@ test("a file name cut at 80 characters never splits a character; the download st
         assert.deepEqual([sent.status, sent.level, sent.outcome, sent.msg], [200, "info", "ok", "file sent"]);
         const quoted = await call(`${server.api}/views/render/file`, { body: { source: "sales", view: BY_REGION, format: "csv", name: "it's (a) *test*" } });
         assert.match(quoted.headers.get("content-disposition"), /filename\*=UTF-8''it%27s%20%28a%29%20_test_\.csv$/);
+        const marked = await call(`${server.api}/views/render/file`, { body: { source: "sales", view: BY_REGION, format: "csv", name: "Q\u206a\u206b\u206c\u206d\u206e\u206f1" } });
+        assert.equal(marked.headers.get("content-disposition"), `attachment; filename="Q______1.csv"; filename*=UTF-8''Q______1.csv`);
     } finally {
         await server.close();
     }

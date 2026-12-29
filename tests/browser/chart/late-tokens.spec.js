@@ -2,7 +2,7 @@
 // stylesheet that loads late, a <style> added later or written into (a CSS-in-JS library), in the page
 // and in a shadow root, and a class or style attribute set above the report (#956). The chart draws
 // again in the new tokens, as a fresh render with them draws it.
-import { expect, test } from "../fixtures.js";
+import { TEXTS, expect, test } from "../fixtures.js";
 import { chartOf, inChart, mountReport, ROWS, VIEW } from "./report.js";
 
 /** A host's colours: the first series and the chart's text. */
@@ -112,7 +112,7 @@ test("an element holding a stylesheet removed after the first draw: the chart dr
 
 test("inside a shadow root: a <style> added there, then its text changed, draws the chart again each time", async ({ page }) => {
     await page.goto("pages/shadow.html");
-    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.getByRole("tab", { name: TEXTS.chart }).click();
     const palette = async () => (await page.evaluate(() => window.__chartOption()))?.palette?.[0] ?? null;
     await expect.poll(palette).not.toBeNull();
     expect(await palette()).not.toBe("#8a2be2");
@@ -193,7 +193,7 @@ test("a host's variable set in the style attribute of an element above the repor
 
 test("inside a shadow root: a class set on its host draws the chart again", async ({ page }) => {
     await page.goto("pages/shadow.html");
-    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.getByRole("tab", { name: TEXTS.chart }).click();
     const palette = async () => (await page.evaluate(() => window.__chartOption()))?.palette?.[0] ?? null;
     await expect.poll(palette).not.toBeNull();
     expect(await palette()).not.toBe("#8a2be2");

@@ -100,6 +100,12 @@ test("cells with an Excel error are empty, with a note", async () => {
     assert.equal(t.notes.find((n) => n.code === "ERROR_CELLS").params.count, 2);
 });
 
+test("readFile can pick a column's decimal mark for text without changing Excel numbers", async () => {
+    const bytes = makeXlsx({ sheets: [{ name: "S", rows: [["Name", "Amount"], ["a", "1,234"], ["b", 2.5]] }] });
+    const table = await readFile(fileOf(bytes), { plugins: [xlsxReader], locale: "en-US", types: { Amount: "number" }, decimal: { amount: "," } });
+    assert.deepEqual(table.data[1], [1.234, 2.5]);
+});
+
 test("a number in a text cell that both notations read reads in the locale's: 1,234 and 1.500 are German in a German locale", async () => {
     const bytes = makeXlsx({ sheets: [{ name: "S", rows: [["Name", "Amount"], ["a", "1,234"], ["b", "2,5"]] }] });
     const de = await read(fileOf(bytes), { locale: "de-DE" });

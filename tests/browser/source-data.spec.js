@@ -7,8 +7,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { de } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 import { removeTempDirs, tempDir } from "../temp-dir.js";
-import { expect, tableRows, test, toolbar, watchConsole } from "./fixtures.js";
+import { expect, tableRows, test, TEXTS, textOf, toolbar, watchConsole } from "./fixtures.js";
 import { fieldNames, fileOf, pickThroughMenu } from "./import-helpers.js";
 
 const CLI = fileURLToPath(new URL("../../packages/pivotkit-cli/bin/pivotkit.js", import.meta.url));
@@ -30,29 +31,29 @@ test.describe("Export → Source data", () => {
         await page.goto("?data=sales&empty");
         await toolbar(page, "export");
         const groups = await exportGroups(page);
-        expect(groups.map((g) => g.title)).toEqual(["Download", "Copy", "Source data"]);
-        await expect(page.getByTestId("topic-data")).toContainText("All rowsCSV, JSON");
+        expect(groups.map((g) => g.title)).toEqual([TEXTS.exportDownload, TEXTS.exportCopy, TEXTS.exportDataGroup]);
+        await expect(page.getByTestId("topic-data")).toContainText(`${TEXTS.exportAllRows}CSV, JSON`);
         // no field placed: the table's exports are off, the rows are there
         await expect(page.getByTestId("topic-csv")).toBeDisabled();
         await page.getByTestId("topic-data").click();
-        await expect(page.getByTestId("level-title")).toHaveText("Export › Source data");
+        await expect(page.getByTestId("level-title")).toHaveText(textOf("levelTitle", { name: TEXTS.exportLabel, topic: TEXTS.exportDataGroup }));
         expect((await exportGroups(page))[0].items).toEqual(["export-data-csv", "export-data-csv-unchanged", "export-data-json"]);
-        await expect(page.getByTestId("export-data-csv")).toContainText("All rows as CSV for Excel (.csv)");
-        await expect(page.getByTestId("export-data-csv-unchanged")).toContainText("All rows as CSV, unchanged (.csv)");
+        await expect(page.getByTestId("export-data-csv")).toContainText(TEXTS.exportDataCsvForExcel);
+        await expect(page.getByTestId("export-data-csv-unchanged")).toContainText(TEXTS.exportDataCsvUnchanged);
         await expect(page.getByTestId("export-data-csv")).toBeEnabled();
         await page.getByTestId("setting-info-exportDataCsv").click();
-        await expect(page.locator(".pk-info-pop")).toContainText("before grouping, filters and totals");
+        await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.settingInfo.exportDataCsv);
     });
 
     test("German: Quelldaten, Alle Zeilen als CSV", async ({ page }) => {
         await page.goto("?data=sales&lang=de");
         await toolbar(page, "export");
-        expect((await exportGroups(page)).at(-1).title).toBe("Quelldaten");
+        expect((await exportGroups(page)).at(-1).title).toBe(de.exportDataGroup);
         await page.getByTestId("topic-csv").click();
-        await expect(page.getByTestId("export-csv")).toContainText("CSV für Excel (.csv)");
+        await expect(page.getByTestId("export-csv")).toContainText(de.exportCsvForExcel);
         await page.keyboard.press("Escape");
         await page.getByTestId("topic-data").click();
-        await expect(page.getByTestId("export-data-csv")).toContainText("Alle Zeilen als CSV für Excel (.csv)");
+        await expect(page.getByTestId("export-data-csv")).toContainText(de.exportDataCsvForExcel);
     });
 
     test("All rows as CSV and as JSON: every row, the fields' own names, values not formatted, the report's filters not applied", async ({ page }) => {
@@ -62,7 +63,7 @@ test.describe("Export → Source data", () => {
         await page.getByTestId("topic-data").click();
         const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-data-csv").click()]);
         expect(csv.suggestedFilename()).toBe("pivotkit-tickets-data.csv");
-        await expect(page.locator(".pk-toasts")).toContainText("Exported pivotkit-tickets-data.csv");
+        await expect(page.locator(".pk-toasts")).toContainText(textOf("toastExported", { file: "pivotkit-tickets-data.csv" }));
         const lines = (await readFile(await csv.path(), "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
         expect(lines[0]).toBe("Ticket,Team,Priority,Status,Category,Channel,Created,Lead hours,SLA met,Reopened");
         expect(lines).toHaveLength(2001);
@@ -115,8 +116,8 @@ test.describe("Export → Source data", () => {
             await expect(page.getByTestId(id)).toBeDisabled();
         }
         // the table's entries wait for a field, the source data for rows: a field would not turn them on
-        await expect(page.getByTestId("topic-csv")).toContainText("Add a field first.");
-        await expect(page.getByTestId("topic-data")).toContainText("The data has no rows yet.");
+        await expect(page.getByTestId("topic-csv")).toContainText(TEXTS.exportNeedsField);
+        await expect(page.getByTestId("topic-data")).toContainText(TEXTS.exportNeedsRows);
         await page.keyboard.press("Escape");
         // a file with rows: Source data is on, the table's exports wait for a field
         await pickThroughMenu(page, page, fileOf("tickets.csv", "text/csv", "Id,Team,Hours\n1,Network,2\n2,Server,3\n"));
@@ -124,7 +125,7 @@ test.describe("Export → Source data", () => {
         await expect.poll(() => fieldNames(page)).toEqual(["Id", "Team", "Hours"]);
         await toolbar(page, "export");
         await expect(page.getByTestId("topic-csv")).toBeDisabled();
-        await expect(page.getByTestId("topic-data")).not.toContainText("The data has no rows yet.");
+        await expect(page.getByTestId("topic-data")).not.toContainText(TEXTS.exportNeedsRows);
         await page.getByTestId("topic-data").click();
         for (const id of ["export-data-csv", "export-data-json"]) {
             await expect(page.getByTestId(id)).toBeEnabled();
@@ -137,6 +138,6 @@ test.describe("Export → Source data", () => {
         await toolbar(page, "export");
         await expect(page.getByTestId("topic-csv")).toBeEnabled();
         await expect(page.getByTestId("topic-data")).toBeDisabled();
-        await expect(page.getByTestId("topic-data")).toContainText("The data has no rows yet.");
+        await expect(page.getByTestId("topic-data")).toContainText(TEXTS.exportNeedsRows);
     });
 });
