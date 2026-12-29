@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import * as esbuild from "esbuild";
 import { chromium, firefox, webkit } from "@playwright/test";
+import { en, fill } from "../../packages/pivotkit-react/src/labels.js";
 import { options as packageOptions } from "../../packages/pivotkit-react/build.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -140,6 +141,14 @@ async function heap(cdp) {
     return h.usedSize + (h.backingStorageSize ?? 0) + (h.embedderHeapUsedSize ?? 0);
 }
 
+/** The sales view starts with every row. After taking out West the status line gives both counts. */
+function checkRows(result, actual, total, shown) {
+    const filtered = shown !== undefined;
+    const texts = filtered ? en.rowsFiltered : en.rowsCount;
+    const expected = fill(total === 1 ? texts.one : texts.other, { count: total.toLocaleString("en-US"), shown: shown?.toLocaleString("en-US") });
+    if (actual !== expected) result.wrong = `${filtered ? "after the filter:" : "row count"} "${actual}", expected "${expected}"`;
+}
+
 /** One run: a new page, the data generated, the view rendered, then the person's steps. */
 async function run(browser, engine, url, name, n) {
     const { dataset, view, interact } = VIEWS[name];
@@ -163,9 +172,7 @@ async function run(browser, engine, url, name, n) {
         const rendered = await heap(cdp);
         if (cdp) result.heap = { dataMB: (withData - empty) / 1e6, reportMB: (rendered - withData) / 1e6, totalMB: rendered / 1e6 };
         // the table shows every row of the data set: a check that the result is the one asked for
-        if (!result.render.error && dataset === "sales" && result.render.rowCount !== `${n.toLocaleString("en-US")} rows`) {
-            result.wrong = `row count "${result.render.rowCount}", expected ${n} rows`;
-        }
+        if (!result.render.error && dataset === "sales") checkRows(result, result.render.rowCount, n);
         if (interact && !result.render.error) result.steps = await steps(page, n, result);
     } catch (error) {
         result.failed = crashed ? "the page crashed" : String(error?.message ?? error).split("\n")[0];
@@ -190,9 +197,7 @@ async function steps(page, n, result) {
     const west = page.locator(".pk-value", { hasText: "West" });
     const count = Number((await west.locator(".pk-count").textContent()).replace(/,/g, ""));
     out["take a value out of a filter"] = await step(page, "changed", () => west.locator("input").uncheck());
-    if (out["take a value out of a filter"].rowCount !== `${(n - count).toLocaleString("en-US")} rows`) {
-        result.wrong = `after the filter: "${out["take a value out of a filter"].rowCount}", expected ${n - count} rows`;
-    }
+    checkRows(result, out["take a value out of a filter"].rowCount, n, n - count);
     await page.keyboard.press("Escape");
     await page.getByTestId("field-menu-Channel").click();
     out["add a field"] = await step(page, "changed", () => page.getByRole("menuitem", { name: "Add to Rows" }).click());
