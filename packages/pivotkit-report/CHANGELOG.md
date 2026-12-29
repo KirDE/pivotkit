@@ -8,8 +8,8 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ### Fixed
 
-- In a chart with grouped bars, labels of high and low points use the drawn bar positions, as on
-  screen ([#954](https://github.com/eizedev/pivotkit/issues/954)).
+- SVG charts use the text widths from ECharts to fit the labels of reference lines and high and
+  low points when the renderer provides `Model` ([#955](https://github.com/eizedev/pivotkit/issues/955)).
 - HTML and SVG leave out the direction characters U+206A to U+206F, as pivotkit-core's exports do.
 
 ## [0.13.0] - 2026-12-28
