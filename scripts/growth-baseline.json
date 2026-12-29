@@ -102,7 +102,7 @@
             "packages/pivotkit-react/src/filter-level.jsx Function 'RuleEditor'": [209],
             "packages/pivotkit-react/src/import-ui.jsx Function 'ImportDialog'": [257],
             "packages/pivotkit-react/src/info.jsx Function 'InfoButton'": [145],
-            "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [205],
+            "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [194],
             "packages/pivotkit-react/src/quick-choices.jsx Function 'QuickChoices'": [321],
             "packages/pivotkit-react/src/table.jsx Function 'PivotTable'": [321],
             "packages/pivotkit-react/src/toolbar-panels.jsx Function 'ViewsPanel'": [136],
