@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- Help can show where to search the field list. The chart answer explains when the chart appears
+  ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
+
 ### Changed
 
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of

@@ -33,7 +33,7 @@ test("the questions in six groups, the twelve asked most marked first, every tex
     assert.deepEqual(HELP_TOPICS.filter((t) => t.top).map((t) => t.id), FIRST);
     assert.ok(FIRST.length <= HELP_LIST);
     // the questions added with the list's level "All questions" (#919)
-    assert.deepEqual(HELP_TOPICS.filter((t) => !t.top).map((t) => t.id), ["filter-rule", "number-ranges", "subtotals", "grand-totals", "expand-collapse", "swap", "chart-type", "value-labels", "legend", "chart-title", "reference-line", "chart-image", "summarize", "number-format", "highlight", "rename", "export-csv", "print", "undo", "start-over", "full-screen"]);
+    assert.deepEqual(HELP_TOPICS.filter((t) => !t.top).map((t) => t.id), ["find-field", "filter-rule", "number-ranges", "subtotals", "grand-totals", "expand-collapse", "swap", "chart-type", "value-labels", "legend", "chart-title", "reference-line", "chart-image", "summarize", "number-format", "highlight", "rename", "export-csv", "print", "undo", "start-over", "full-screen"]);
     // offered only where the report does so, or where its data has a field of that type
     assert.deepEqual(HELP_TOPICS.filter((t) => t.needs).map((t) => [t.id, t.needs]), [["date-range", "date"], ["group-dates", "date"], ["number-ranges", "number"], ["drill-down", "drillDown"], ["share", "share"], ["load-data", "import"], ["full-screen", "fullScreen"]]);
     assert.equal(new Set(HELP_TOPICS.map((t) => t.id)).size, HELP_TOPICS.length, "topic ids are unique");
@@ -138,6 +138,14 @@ test("Show me's steps: a field's chip, the entry of its menu, to the last one th
     assert.equal(showPlan("add-field", state(empty, { fields: ['Say "hi"'] })).steps[0].select, '[data-testid="field-menu-Say \\"hi\\""]');
     // a line break, which a CSV header can hold, as CSS escapes it
     assert.equal(showPlan("add-field", state(empty, { fields: ["Two\nlines"] })).steps[0].select, '[data-testid="field-menu-Two\\a lines"]');
+});
+
+test("Show me leads to the field search, opening the drawer or rail first (#1174)", () => {
+    const plan = (fieldsHidden) => short(showPlan("find-field", state({}, { features: { ...FEATURES, fieldsHidden } })));
+    const search = ['[data-testid="field-search"]', "keep"];
+    assert.deepEqual(plan(false), [search]);
+    assert.deepEqual(plan("drawer"), [['[data-pk-opener="fields"]', "prep"], search]);
+    assert.deepEqual(plan("rail"), [['[data-testid="expand-fields"]', "prep"], search]);
 });
 
 test("a field the question needs that is in the data, not in Rows or Columns: the answer names it, Show me adds it first", () => {
@@ -537,7 +545,7 @@ test("the list: the twelve asked most in their groups, every question under All 
     assert.deepEqual(builtIns.sections.flatMap((s) => ids(s.topics)), FIRST);
     assert.equal(builtIns.more, true);
     // All questions: every one, in its group, in the groups' order
-    assert.deepEqual(helpSections(HELP_TOPICS).map((s) => [s.key, s.topics.length]), [["fields", 1], ["filter", 7], ["table", 5], ["chart", 7], ["values", 5], ["export", 8]]);
+    assert.deepEqual(helpSections(HELP_TOPICS).map((s) => [s.key, s.topics.length]), [["fields", 2], ["filter", 7], ["table", 5], ["chart", 7], ["values", 5], ["export", 8]]);
     // the host's own first: they take the list's first places, in their groups
     const mine = Array.from({ length: 3 }, (_, i) => own({ id: `q${i}`, question: `Own question ${i}?`, group: i === 1 ? "filter" : undefined }));
     const topics = helpTopicsOf({ own: mine });
@@ -557,6 +565,8 @@ test("the list: the twelve asked most in their groups, every question under All 
     assert.deepEqual([picked.sections.flatMap((s) => ids(s.topics)), picked.more], [["legend", "print", "undo"], false]);
     // the search: every question, not only those listed first, by its words or by more words (N1 of the review)
     const found = (query, lang = "en") => helpList(topics, query, lang).sections.flatMap((s) => ids(s.topics));
+    assert.deepEqual(found("search fields"), ["find-field"]);
+    assert.deepEqual(found("Feldliste suchen", "de"), ["find-field"]);
     assert.deepEqual(found("pdf"), ["print"]);
     assert.deepEqual(found("undo"), ["undo"]);
     assert.deepEqual(found("csv"), ["export-csv", "load-data"]);
