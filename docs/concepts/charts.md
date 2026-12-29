@@ -145,7 +145,7 @@ shows. A fixed colour per name keeps it the same in every chart.
 document.querySelector("pivot-report").colorMap = { Failed: "#e3000f", Success: "#287233" };
 ```
 
-### Reference lines
+## Reference lines
 
 `chart.referenceLines` switches on an average and a linear trend, and sets a target:
 
@@ -166,30 +166,9 @@ document.querySelector("pivot-report").colorMap = { Failed: "#e3000f", Success: 
   far from its line is left out.
 - A trend over the categories' order, when a category has no date, is one straight segment.
 
-Two functions decide which chart draws which line. The chart, the menu and the report's SVG use
-them:
-
-- `referenceLineRules(view, chart, data)` in pivotkit-core's main entry decides by the view alone.
-- `referenceLineChecks(result, { chart, series })` in `pivotkit-core/chart` adds what depends on the
-  numbers, and gives `notes` that say why a line is off.
-
-| Chart | Average | Trend | Target |
-| --- | --- | --- | --- |
-| Pie, donut, heatmap, bars and lines, treemap | no | no | no |
-| Bars, lines, areas side by side | per series | per series, along a time line | yes, in one unit |
-| Stacked, every value adds up | of the stack's total | of the stack's total, along a time line | yes, in one unit |
-| Stacked, a part below zero | no | no | yes, in one unit |
-| Stacked, a value does not add up, or stacked to 100 % | no | no | no |
-
-- "Adds up" is `valueAddsUp(value)` in pivotkit-core's main entry, the same rule as the tooltip's total.
-- "Along a time line" means every field on Rows is a date or a grouping of one along the time line.
-  A sort by a value or by hand takes that order away.
-- "In one unit" means one format, and no count beside a field's values.
-- A series hidden in the legend (`chart.hidden`) has no lines and is no part of a stack's total.
-- A setting that does not apply stays in the view and draws again where it applies.
-
-The notes are `"noTotal"`, `"percentStack"`, `"negative"`, `"noTime"`, `"byIndex"` (a category
-without a date, so the trend counts the categories' order) and `"mixedUnits"`.
+The chart, its menu and the report's SVG follow the same
+[rules for reference lines and extremes](../reference/core-chart.md#reference-line-rules).
+A setting that does not apply stays in the view and draws again where it applies.
 
 A trend fits a straight line over the categories' real time: years, quarters, months, ISO weeks or
 days, from each category's key. It is drawn from category to category, so it bends where the axis
@@ -198,7 +177,7 @@ leaves a gap out. An average is the unweighted mean of the plotted points, also 
 A series' lines take its colour. The lines of no series, a target and a stack's total, take
 `--pk-chart-reference`.
 
-#### High and low points
+### High and low points
 
 `extremes: true` in `chart.referenceLines` marks each series' highest and lowest value:
 
