@@ -149,6 +149,43 @@ test("pivotkit --url without a token: render's refusal names the server's policy
     }
 });
 
+test("pivotkit render --url: a cut Excel cell warns as locally and --strict leaves the file and stdout alone (#1685)", async () => {
+    const orders = Array.from({ length: 400 }, (_, i) => `${"ORD-".repeat(25)}${i}`);
+    const dir = workspace({ "orders.csv": ["Order", ...orders].join("\n") });
+    const server = await restServer({ sources: { orders: { file: "data/orders.csv", policy: { default: "show", results: true } } }, baseDir: dir });
+    try {
+        const who = { cwd: dir, token: undefined };
+        const layout = ["--values", "listUnique:Order"];
+        const local = await pivotkit(["render", "data/orders.csv", ...layout, "-o", "local.xlsx", "--json"], who);
+        assert.equal(local.code, 0, local.stderr);
+        const warning = JSON.parse(local.stdout).findings.find((f) => f.code === "cellsCut");
+        assert.ok(warning);
+        const remote = ["render", ...layout, "--url", server.api, "--source", "orders"];
+        const file = join(dir, "list.xlsx");
+        writeFileSync(file, "previous report");
+        const strict = await pivotkit([...remote, "-o", "list.xlsx", "--strict", "--json"], who);
+        assert.equal(strict.code, 1, strict.stderr);
+        const failed = JSON.parse(strict.stdout);
+        assert.equal(failed.output, null);
+        assert.deepEqual(failed.findings, [warning]);
+        assert.equal(readFileSync(file, "utf8"), "previous report");
+        const pipe = await pivotkit([...remote, "-f", "xlsx", "--strict"], who);
+        assert.equal(pipe.code, 1, pipe.stderr);
+        assert.equal(pipe.stdout, "");
+        assert.match(pipe.stderr, /warning cellsCut/);
+        const json = await pivotkit([...remote, "-o", "list.xlsx", "--json"], who);
+        assert.equal(json.code, 0, json.stderr);
+        assert.deepEqual(JSON.parse(json.stdout).findings, [warning]);
+        assert.equal(readFileSync(file).subarray(0, 2).toString("latin1"), "PK");
+        const normal = await pivotkit([...remote, "-f", "xlsx"], who);
+        assert.equal(normal.code, 0, normal.stderr);
+        assert.ok(normal.stderr.includes(`warning cellsCut: ${warning.message}`), normal.stderr);
+        assert.equal(normal.stdout.slice(0, 2), "PK");
+    } finally {
+        await server.close();
+    }
+});
+
 test("pivotkit render --numbers shown --flat-header: the same csv from a local file and from the server's source (#553)", async () => {
     const csv = "Region,Channel,Sales\nNorth,Web,0.1\nNorth,Web,0.2\nNorth,Shop,1.23456\nSouth,Web,2.5\n";
     const dir = workspace({ "t.csv": csv });

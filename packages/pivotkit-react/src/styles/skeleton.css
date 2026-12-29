@@ -1,0 +1,125 @@
+/* ---- skeleton (skeleton.jsx) ---- */
+
+.pk-skeleton {
+    flex: 1;
+    min-height: 0;
+    padding: var(--pk-space-6);
+    overflow: hidden;
+}
+
+.pk-skeleton-full {
+    display: flex;
+    height: 100%;
+    padding: 0;
+}
+
+/* a host's loadingIndicator in the shapes' place: centred in the report or the result */
+.pk-skeleton-own {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pk-skel-layout {
+    min-width: 0;
+}
+
+.pk-skel-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-5);
+    padding: var(--pk-space-8) var(--pk-space-7);
+    border-right: 1px solid var(--pk-border);
+    background: var(--pk-surface-2);
+}
+
+/* narrow: the field list is a drawer (closed), the toolbar wraps, as in the report */
+.pk-root[data-pk-size="narrow"] .pk-skel-panel {
+    display: none;
+}
+
+.pk-root[data-pk-size="narrow"] .pk-skel-toolbar {
+    flex-wrap: wrap;
+}
+
+.pk-skel-main {
+    container: pk-main / inline-size;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--pk-space-6);
+    min-width: 0;
+    padding: var(--pk-space-6);
+}
+
+.pk-skel-toolbar,
+.pk-skel-row {
+    display: flex;
+    gap: var(--pk-space-4);
+    align-items: center;
+}
+
+.pk-skel-grow {
+    flex: 1;
+}
+
+.pk-skel-table {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-5);
+    padding-top: var(--pk-space-2);
+}
+
+.pk-skel {
+    display: block;
+    border-radius: var(--pk-radius-sm);
+    background: linear-gradient(90deg, var(--pk-surface-3) 0%, var(--pk-surface-2) 50%, var(--pk-surface-3) 100%);
+    background-size: 200% 100%;
+    animation: pk-shimmer calc(var(--pk-duration) * 8) ease-in-out infinite;
+}
+
+.pk-skel-title {
+    width: 40%;
+    height: 1.2em;
+}
+
+.pk-skel-field {
+    height: 1.9em;
+}
+
+.pk-skel-btn {
+    width: 5.5em;
+    height: 2.2em;
+}
+
+.pk-skel-wide {
+    width: 9em;
+}
+
+.pk-skel-zone {
+    height: calc(var(--pk-chip-h) + 2 * var(--pk-shelf-pad-block));
+    border-radius: var(--pk-radius);
+}
+
+/* the zones folded: the section's one line with its block padding and its two rules */
+.pk-skel-fold {
+    height: calc(var(--pk-target) + 2 * var(--pk-section-space) + 2 * 1px);
+}
+
+.pk-skel-cell {
+    flex: 1;
+    height: 1.6em;
+}
+
+.pk-skel-head {
+    flex: 1.6;
+}
+
+@keyframes pk-shimmer {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: -100% 0;
+    }
+}

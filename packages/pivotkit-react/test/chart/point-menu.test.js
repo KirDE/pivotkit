@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encode, normalize } from "pivotkit-core";
 import "../../src/deferred.js";
-import { pointActions } from "../../src/menu-ops.js";
+import { pointActions } from "../../src/point-actions.js";
 import { filtersOf, selectedItems } from "../../src/view-ops.js";
 import { MENU } from "../helpers.js";
 
@@ -32,6 +32,13 @@ test("a bar's menu: Show the rows, then Only and Without its category, then its 
     assert.deepEqual(actions.map((a) => a.field), [undefined, "Region", "Region", "Category", "Category"]);
 });
 
+test("Only filters the last field in the point's path, also when a group is folded", () => {
+    const nested = normalize({ rows: ["Region", "Category"], values: view.values, display: "chart" }, data).view;
+    const only = (rowPath) => pointActions(nested, { ...point, rowPath, colPath: [] }, data, en, "en-US").find((a) => a.id === "only-row").change().view;
+    assert.deepEqual(selectedItems(only(["East"]), "Region", ["East", "North", "West"]), ["East"]);
+    assert.deepEqual(selectedItems(only(["East", "Hardware"]), "Category", ["Hardware", "Software"]), ["Hardware"]);
+});
+
 test("Only keeps the one item, Without leaves it out of what is picked; each says what it did", () => {
     const actions = pointActions(view, point, data, en, "en-US");
     const only = actions.find((a) => a.id === "only-row").change();
@@ -54,6 +61,18 @@ test("a slice of a pie, or a chart without columns: no series entries; the last 
     const onlyEast = pointActions(rowsOnly, { rowPath: ["East"], colPath: [], valueIndex: 0, value: 8 }, data, en, "en-US").find((a) => a.id === "only-row").change().view;
     assert.deepEqual(pointActions(onlyEast, { rowPath: ["East"], colPath: [], valueIndex: 0, value: 8 }, data, en, "en-US").map((a) => a.id), ["rows"]);
     assert.equal(filtersOf(onlyEast, "Region", ["in"]).length, 1);
+});
+
+test("a point offers filters only for fields whose full list fits the item limit", () => {
+    // Three regions, two categories. East is listed, West is beyond the cut.
+    const options = { limits: { items: 2 } };
+    for (const region of ["East", "West"]) {
+        const actions = pointActions(view, { ...point, rowPath: [region] }, data, en, "en-US", options);
+        assert.deepEqual(actions.map((a) => a.id), ["rows", "only-col", "without-col"]);
+        const picked = actions.find((a) => a.id === "only-col").change().view;
+        assert.deepEqual(selectedItems(picked, "Category", ["Hardware", "Software"]), ["Hardware"]);
+        assert.deepEqual(filtersOf(picked, "Region", ["in"]), []);
+    }
 });
 
 test("no rows to show (drillDown off, no onCellClick): no Show the rows, the filters stay (#705)", () => {

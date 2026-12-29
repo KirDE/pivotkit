@@ -1,7 +1,7 @@
-import { defineOperation } from "./definition.js";
 import { object } from "./schemas.js";
 
-export const LIST_SOURCES = defineOperation({
+/** @type {import("../operations.js").Operation} */
+export const LIST_SOURCES = {
     name: "list_sources",
     title: "List data sources",
     description: "Lists the data sources you may use: their ids, titles and whether a link or a schedule works for them. Call it first; then describe_source on the one the user means. A source that lists params needs its required ones in every call that names it.",
@@ -37,4 +37,4 @@ export const LIST_SOURCES = defineOperation({
         ["sources"]
     ),
     run: async (_input, env) => ({ result: { sources: env.sources ? await env.sources() : [] } })
-});
+};

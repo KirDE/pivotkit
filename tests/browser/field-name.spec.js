@@ -3,7 +3,7 @@
 // names and finds the field by either; the × gives the field its name back; Undo takes it back.
 import { readFile } from "node:fs/promises";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chipMenu, expect, test } from "./fixtures.js";
+import { chipMenu, expect, test, TEXTS } from "./fixtures.js";
 
 const VIEW = { rows: ["Region"], cols: ["Channel"], filters: [{ field: "Category", type: "in", items: [], not: true }], values: [{ field: "Revenue", agg: "sum" }] };
 const open = (page, view = VIEW) => page.goto(`?data=sales&lang=en&empty#pivot-playground=${encodeViewLink(view)}`);
@@ -41,7 +41,7 @@ test("Name renames a field in Rows: chip, header, field list and link; × and Un
     await expect(page.locator(".pk-table thead th.pk-corner", { hasText: "Sales area" })).toBeVisible();
     // × gives the field its name back at once
     await chipMenu(page, "Sales area", "name");
-    await page.locator(".pk-chip-menu").getByRole("button", { name: "Use the field's name" }).click();
+    await page.locator(".pk-chip-menu").getByRole("button", { name: TEXTS.fieldNameReset }).click();
     await expect(page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"]')).toBeVisible();
     await page.keyboard.press("Escape");
     // Undo brings the name back
