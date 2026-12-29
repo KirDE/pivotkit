@@ -163,7 +163,7 @@ test("in More: Help first, then a letter jumps to the next entry that starts wit
     ]) {
         await page.keyboard.press(label[0].toLowerCase());
         await expect(page.getByTestId(id)).toBeFocused();
-        // longer than the menu takes letters for one word (600 ms, levels.jsx)
+        // longer than the menu takes letters for one word (600 ms, menu-keys.js)
         await page.clock.fastForward(700);
     }
     // the help opens its own dialog (#919)
