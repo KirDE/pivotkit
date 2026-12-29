@@ -123,6 +123,32 @@ test("a newer format version or view version is refused, never read as an older 
     }
 });
 
+test("a view file quotes long format versions briefly, including newer ones (#904)", () => {
+    for (const [digit, failed] of [["x", "notView"], ["9", "newerFormat"]]) {
+        const read = fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: digit.repeat(900_000), view });
+        assert.equal(read.failed, failed);
+        assert.ok(read.issues[0].message.length < 150);
+        assert.ok(read.issues[0].message.startsWith(`format version "${digit.repeat(99)}…"`));
+    }
+});
+
+test("the path of an invalid source parameter keeps whole characters (#904)", () => {
+    const prefix = "x".repeat(99);
+    const source = { params: { [prefix + "😀!"]: 123 } };
+    const read = fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: VIEW_FILE_VERSION, source, view });
+    assert.equal(read.issues[0].path, `source.params.${prefix}`);
+});
+
+test("a view file quotes a long field type briefly and still uses string (#904)", () => {
+    const prefix = "x".repeat(98);
+    const source = { fields: [{ name: "Region", type: prefix + "😀" + "x".repeat(900_000) }] };
+    const read = fromViewFile({ format: VIEW_FILE_FORMAT, formatVersion: VIEW_FILE_VERSION, source, view });
+    assert.equal(read.failed, null);
+    assert.ok(read.issues[0].message.length < 150);
+    assert.deepEqual(read.issues, [{ path: "source.fields[0].type", message: `unknown type "${prefix}…"` }]);
+    assert.deepEqual(read.source.fields, [{ name: "Region", type: "string" }]);
+});
+
 test("what cannot be a view says why; nothing throws", () => {
     assert.equal(fromViewFile("").failed, "empty");
     assert.equal(fromViewFile("   ").failed, "empty");

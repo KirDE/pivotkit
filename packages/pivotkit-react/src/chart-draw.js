@@ -14,7 +14,7 @@ import { colorMapFor } from "./chart-colors.js";
 import { chartStyle, drawOption } from "./chart-decorate.js";
 import { chartKeeper, shownOf, zoomKeyProps } from "./chart-legend.js";
 import { tokenWatcher } from "./chart-tokens.js";
-import { chartLines } from "./chart-tooltip.js";
+import { chartLines, rawOf } from "./chart-tooltip.js";
 
 /** How long a tap's tooltip waits for the second tap that opens its menu, in ms. */
 const TAP_WAIT = 10_000;
@@ -74,18 +74,19 @@ function pointOf(p, s) {
     if (!s || kind === "treemap") {
         return null;
     }
-    if (kind === "pie") {
-        const path = s.categoryPaths[p.dataIndex];
-        return path ? { rowPath: path, colPath: [], valueIndex: s.series[0]?.valueIndex ?? 0, value: p.value, slice: true, rowLabel: s.categories[p.dataIndex] } : null;
-    }
-    const seriesEntry = kind === "heatmap" ? s.series.filter((/** @type {any} */ x) => x.valueIndex === s.series[0]?.valueIndex)[p.value?.[0]] : s.series[p.seriesIndex];
-    const row = kind === "heatmap" ? p.value?.[1] : p.dataIndex;
-    if (!seriesEntry || !s.categoryPaths[row]) {
+    // The synthetic "Other" has no single category and keeps just its tooltip (#1773).
+    const slice = kind === "pie";
+    const cell = kind === "heatmap";
+    const row = slice ? p.data?.rowIndex : cell ? p.value?.[1] : p.dataIndex;
+    const seriesEntry = cell ? s.series.filter((/** @type {any} */ x) => x.valueIndex === s.series[0].valueIndex)[p.value?.[0]] : s.series[p.seriesIndex];
+    const rowPath = s.categoryPaths[row];
+    if (!seriesEntry || !rowPath) {
         return null;
     }
+    const colPath = slice ? [] : seriesEntry.colPath;
     // a 100 % stack's part draws its share: the rows go with its value
-    const value = kind === "heatmap" ? p.value[2] : typeof p.data?.raw === "number" ? p.data.raw : p.value;
-    return { rowPath: s.categoryPaths[row], colPath: seriesEntry.colPath, valueIndex: seriesEntry.valueIndex, value, rowLabel: s.categories[row], colLabel: seriesEntry.colPath.length ? seriesEntry.name : undefined };
+    const value = cell ? p.value[2] : rawOf(p);
+    return { rowPath, colPath, valueIndex: seriesEntry.valueIndex, value, slice, rowLabel: s.categories[row], colLabel: colPath.length ? seriesEntry.name : undefined };
 }
 
 /**
@@ -118,50 +119,41 @@ export function startChart(el, refs, on) {
     const { latest, hover, tapped, touched, waiting, anchor } = refs;
     const instance = init(el, null, { renderer: "canvas" });
     latest.current.onInstance(instance);
-    /** The anchor of the point's menu, moved to where the event hit (#53). */
-    const placeAnchor = (/** @type {any} */ p) => {
-        const at = anchor.current;
-        if (at && typeof p.event?.offsetX === "number") {
-            at.style.left = `${p.event.offsetX}px`;
-            at.style.top = `${p.event.offsetY}px`;
-        }
-        return at;
-    };
-    // a double click goes straight to the rows; a slice has none of its own
-    instance.on("dblclick", (/** @type {any} */ p) => {
+    // A double click goes straight to the rows. A slice has none of its own.
+    const hit = (/** @type {any} */ p) => {
+        const direct = p.type === "dblclick";
         clearTimeout(waiting.current);
         const point = pointOf(p, latest.current.series);
-        if (point && !point.slice) {
-            instance.dispatchAction({ type: "hideTip" });
-            latest.current.onPoint({ ...point, direct: true, anchor: placeAnchor(p) });
-        }
-    });
-    instance.on("click", (/** @type {any} */ p) => {
-        const point = pointOf(p, latest.current.series);
-        if (!point) {
+        const last = tapped.current;
+        tapped.current = null;
+        if (!point || (direct && point.slice)) {
             return;
         }
         // a touch has no pointer that rests on an element: the first tap on an element shows
         // its tooltip, a second tap on it opens its menu
         const element = `${p.seriesIndex}:${p.dataIndex}`;
-        const last = tapped.current;
-        if (touched.current && (last?.element !== element || Date.now() - last.at > TAP_WAIT)) {
+        if (!direct && touched.current && (last?.element !== element || Date.now() - last.at > TAP_WAIT)) {
             tapped.current = { element, at: Date.now() };
             return;
         }
-        tapped.current = null;
-        // the menu opens at the point: the tooltip would stay over it
+        // Move the menu's anchor to where the event hit and clear its tooltip (#53).
         const open = () => {
+            const at = anchor.current;
+            if (at && typeof p.event?.offsetX === "number") {
+                at.style.left = `${p.event.offsetX}px`;
+                at.style.top = `${p.event.offsetY}px`;
+            }
             instance.dispatchAction({ type: "hideTip" });
-            latest.current.onPoint({ ...point, anchor: placeAnchor(p), home: el });
+            latest.current.onPoint({ ...point, direct, anchor: at, home: el });
         };
-        clearTimeout(waiting.current);
-        if (touched.current) {
+        if (direct || touched.current) {
             open();
         } else {
             waiting.current = setTimeout(open, DOUBLE_WAIT);
         }
-    });
+    };
+    instance.on("click", hit);
+    instance.on("dblclick", hit);
     const keeper = chartKeeper(instance, { categories: () => latest.current.series?.categories, onLegend: (/** @type {any} */ change) => latest.current.onLegend?.({ ...change, stored: storedName({ type: latest.current.type }, latest.current.series, change.name) }), redraw: on.redraw, onWindow: (/** @type {any} */ control) => on.onWindow(control ? { ...control, props: zoomKeyProps } : null) });
     followPointer(instance, hover, () => latest.current.menuOpen);
     instance.on("globalout", () => {
@@ -229,13 +221,22 @@ export function drawChart(instance, root, chart, refs) {
     // the tokens with the lengths the chart reads in px resolved (the title's size, the marks' corners)
     const style = chartStyle(root);
     // the series of the summary and the hints, not computed a second time
-    const colors = colorMapFor(colorMap, themeName);
-    const option = toEChartsOption(result, { theme: chartThemeFrom(style), locale, labels: labels.core, maxCategories: chart.maxCategories, ...(series ? { series } : {}), ...(drawAs ? { chart: drawAs } : {}), ...(colors ? { colorMap: colors } : {}) });
+    const option = toEChartsOption(result, { theme: chartThemeFrom(style), locale, labels: labels.core, maxCategories: chart.maxCategories, series, chart: drawAs ?? undefined, colorMap: colorMapFor(colorMap, themeName) });
+    // categoryTotals keeps only positive totals. Carry the original category through the later
+    // merge of small slices, even when two categories have the same label (#1773).
+    const entries = series?.series ?? [];
+    const pie = option.series[0];
+    if (pie?.type === "pie" && entries.length) {
+        let next = 0;
+        series.totals[entries[0].valueIndex].forEach((value, row) => {
+            if (value > 0) pie.data[next++].rowIndex = row;
+        });
+    }
     // a new option draws new marks: the element under the pointer is reported again when it moves
     refs.hover.current = null;
     refs.tapped.current = null;
     // each series' value: a stack's total only where the values add up (chart-tooltip.js valueAddsUp)
-    const values = (series?.series ?? []).map((/** @type {any} */ x) => result.view.values[x.valueIndex]);
+    const values = entries.map((/** @type {any} */ x) => result.view.values[x.valueIndex]);
     // the reference lines (chart-tooltip.js chartLines): the tooltip names them, the text
     // alternative says them, and the Display menu learns which ones the drawn chart can draw
     const lines = series ? chartLines(result, { series, chart: drawAs, labels, locale }) : null;
