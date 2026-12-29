@@ -39,8 +39,8 @@ report: the report itself, field list included, is at least 1,024 pixels wide.
 | **Automatic** | What fits the data, as described below. It is the default until you pick a type. |
 | Bars, stacked bars, horizontal bars | A bar per category and series. |
 | Lines, area | A line per series. Area fills the space below the line. |
-| Pie | A whole circle, one slice per row. |
-| Donut | A ring, one slice per row. |
+| Pie | A whole circle, one slice per row with a positive total. |
+| Donut | A ring, one slice per row with a positive total. |
 | Heatmap | A grid of rows and columns, coloured by value. |
 | Bars and lines | The first value as bars, every other value as a line on an axis of its own. See [bars and lines](#bars-and-lines). |
 | Treemap | A tile per row, its size the row's total. See [treemap](#treemap). |
@@ -222,8 +222,8 @@ Click a bar, a point, a slice or a heatmap cell, and a small menu opens at it:
 - A filter from the menu is the field's pick, as in its [filter](filters.md). The field's chip shows
   it, and **Undo** takes it back. A text rule or a top N on the field stays as it is.
 - The menu offers no entry that would leave nothing to show.
-- A double click opens the rows at once. A slice has no rows of its own, so a double click on it does
-  nothing. A treemap's tile opens no menu.
+- A double click opens the rows at once. On a slice it does nothing as a slice has no rows of its own.
+- The [grey Other slice](#many-slices) and treemap tiles show a tooltip but open no menu.
 - The arrow keys move through the menu, Enter picks an entry, and Escape closes it.
 - On a phone, the first tap shows the tooltip and the second opens the menu at the bottom.
 - Without a mouse, use the table: Enter on a value opens its rows. A field's chip menu has its

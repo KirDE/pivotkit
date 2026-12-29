@@ -22,6 +22,7 @@ import { unstable_batchedUpdates } from "react-dom";
 import { announcementsOf, shiftsOf, targetOf } from "./dnd-moves.js";
 import { activeIn } from "./dom.js";
 import { useIsoLayoutEffect } from "./iso.js";
+import { messageOf } from "./labels.js";
 import { lazy } from "./lazy.js";
 import { warnOnce } from "./warn-once.js";
 
@@ -112,16 +113,24 @@ function Overlay({ shown, moveRef, onGone, children }) {
     );
 }
 
+/** Listen on one target until the caller stops all these events together. */
+function listen(target, types, handler, capture = false) {
+    for (const type of types) target.addEventListener(type, handler, capture);
+    return () => {
+        for (const type of types) target.removeEventListener(type, handler, capture);
+    };
+}
+
 /** The events on an item that load dnd-run.js: a pointer over it, a press on it, the focus on it. */
 const WAKE_EVENTS = Object.freeze(["pointerover", "pointerdown", "focusin"]);
 
 /**
- * @typedef {{ again: () => void }} Press
- *   a press on an item before dnd-run.js was there: again() gives it to the drag, if the pointer is still down
+ * @typedef {() => void} Press
+ *   a press on an item before dnd-run.js was there: the function gives it to the drag, if the pointer is still down
  */
 
 /**
- * A press, kept until the pointer goes up: again() sends a press like it (the event as the new one's
+ * A press, kept until the pointer goes up: the function sends a press like it (the event as the new one's
  * init: its pointer, buttons and place) to where it was, which the drag's pointer sensor takes as its
  * start, so a drag that began before the library carries on.
  * @param {PointerEvent} event
@@ -137,18 +146,14 @@ function pressOf(event) {
             return;
         }
         down = false;
-        doc.removeEventListener("pointerup", up, true);
-        doc.removeEventListener("pointercancel", up, true);
+        stop();
     };
-    doc.addEventListener("pointerup", up, true);
-    doc.addEventListener("pointercancel", up, true);
-    return {
-        again: () => {
-            const still = down && target.isConnected;
-            up(event);
-            if (still) {
-                target.dispatchEvent(new PointerEvent("pointerdown", event));
-            }
+    const stop = listen(doc, ["pointerup", "pointercancel"], up, true);
+    return () => {
+        const still = down && target.isConnected;
+        up(event);
+        if (still) {
+            target.dispatchEvent(new PointerEvent("pointerdown", event));
         }
     };
 }
@@ -193,29 +198,52 @@ function useDragLibrary(grips, events) {
         }
         let manager = /** @type {Drag | null} */ (null);
         let live = true;
+        // Navigation can cancel the import before pagehide (#1760). Watch only while it is pending.
+        let leaving = /** @type {BeforeUnloadEvent | undefined} */ (undefined);
+        const stop = listen(window, ["beforeunload"], (/** @type {BeforeUnloadEvent} */ event) => {
+            leaving = event;
+        });
         library.load().then(
             (m) => {
+                stop();
                 if (live) {
                     manager = m.createDrag(events(() => manager), grips);
                     setDrag(manager);
                 }
             },
             (error) => {
-                warnOnce(`pivotkit: drag and drop did not load, fields move through their menus only: ${error instanceof Error ? error.message : String(error)}`);
+                stop();
+                if (!live) {
+                    return;
+                }
+                // A host can ask the reader to stay. Keep the warning if the page may still be in use.
+                if (!leaving?.isTrusted || leaving.defaultPrevented || leaving.returnValue) {
+                    // A field can wake under the pointer after beforeunload. In WebKit pagehide
+                    // then follows the rejection before the next paint. Cancel the warning there
+                    // so it does not appear when the user returns from the back-forward cache.
+                    let hidden = false;
+                    const done = listen(window, ["pagehide"], () => {
+                        hidden = true;
+                        done();
+                    });
+                    requestAnimationFrame(() => {
+                        done();
+                        if (!hidden) warnOnce(`pivotkit: drag and drop did not load, fields move through their menus only: ${messageOf(error)}`);
+                    });
+                }
                 // the next press or focus on an item tries again, after a pause that doubles with each
                 // failure (2 s up to a minute), so a missing file is not asked for on every move
                 const count = failed.current.count + 1;
                 failed.current = { count, after: Date.now() + Math.min(60_000, 1000 * 2 ** count) };
-                if (live) {
-                    // nothing carries on (lazy.js forgets a failed import; WebKit keeps a failed file a chunk
-                    // imports until the page reloads)
-                    pending.current = null;
-                    pressed.current = null;
-                    setWanted(false);
-                }
+                // nothing carries on (lazy.js forgets a failed import; WebKit keeps a failed file a chunk
+                // imports until the page reloads)
+                pending.current = null;
+                pressed.current = null;
+                setWanted(false);
             }
         );
         return () => {
+            stop();
             live = false;
             manager?.destroy();
         };
@@ -232,9 +260,9 @@ function useDragLibrary(grips, events) {
         queueMicrotask(() => {
             const grip = id ? grips.get(id) : null;
             if (id && grip && activeIn(grip) === grip) {
-                drag.startKeyboard(id, new KeyboardEvent("keydown", { code: "Space" }));
+                drag.startKeyboard(id);
             }
-            press?.again();
+            press?.();
         });
     }, [drag, grips]);
 
@@ -342,9 +370,6 @@ export function PivotDnd({ labels, onDrop, onDragStart, renderOverlay, children 
     );
 }
 
-/** Two data objects with the same values (a source's or a target's: plain values only). */
-const same = (a, b) => a === b || (Boolean(a) && Boolean(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
-
 /**
  * One item or target of the drag's manager while dnd-run.js is there: created with its id, given its
  * element and data as they change.
@@ -365,14 +390,7 @@ function useEntity(kind, id, data, disabled = false) {
         if (drag || kind !== "draggable" || !el) {
             return undefined;
         }
-        for (const type of WAKE_EVENTS) {
-            el.addEventListener(type, wake);
-        }
-        return () => {
-            for (const type of WAKE_EVENTS) {
-                el.removeEventListener(type, wake);
-            }
-        };
+        return listen(el, WAKE_EVENTS, wake);
     }, [drag, kind, wake]);
     // in the commit that brings the manager, not after it: React 19 may run passive effects later,
     // and a Space on a grip in between found no item to drag and was lost
@@ -389,11 +407,8 @@ function useEntity(kind, id, data, disabled = false) {
     }, [drag, kind, id]);
     useEffect(() => {
         const e = entity.current;
-        if (e && !same(e.data, data)) {
-            e.data = data;
-        }
-        if (e && e.disabled !== disabled) {
-            e.disabled = disabled;
+        if (e) {
+            drag?.update(e, data, disabled);
         }
     });
     return useCallback((element) => {
