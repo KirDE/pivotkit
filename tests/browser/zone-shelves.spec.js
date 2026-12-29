@@ -299,6 +299,27 @@ test.describe("+ Add at the edges", () => {
     });
 });
 
+test("the first announcement's timer cannot clear the second (#854)", async ({ page }) => {
+    await page.clock.install();
+    await open(page);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    const delay = 100; // SAY_AFTER in use-said.js
+    const lifetime = 8000; // SAY_FOR, from the pick
+    const status = page.getByTestId("zones-status");
+    await (await addMenu(page, "rows")).getByTestId("add-pick-Product").click();
+    await page.clock.fastForward(lifetime / 2);
+    await expect(status).toContainText("Product");
+    await (await addMenu(page, "rows")).getByTestId("add-pick-Channel").click();
+    await expect(status).toBeEmpty();
+    // Let the new words appear before crossing the first timer, so the two callbacks cannot run together.
+    await page.clock.fastForward(delay);
+    await expect(status).toContainText("Channel");
+    await page.clock.fastForward(lifetime - delay - 1);
+    await expect(status).toContainText("Channel");
+    await page.clock.fastForward(1);
+    await expect(status).toBeEmpty();
+});
+
 test("the same words twice: the status line says them each time", async ({ page }) => {
     await open(page);
     // every text the status line shows, as it changes
