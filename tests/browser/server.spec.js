@@ -3,7 +3,15 @@
 // answers the server's rows route; tests/browser-path.test.js runs the same network code against a
 // real pivotkit-server. The states, the banner above rows already shown, the line over a slow
 // skeleton, and Copy link keeping the parameters.
-import { captureClipboard, expect, test, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de, en } from "../../packages/pivotkit-react/src/server-labels.js";
+import { captureClipboard, expect, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+
+const REFUSED_SUPPORT = fill(en.support, { code: "NOT_ALLOWED", id: "q3Zr8mT0aXw" });
+const NO_ANSWER = new RegExp(en.supportNoAnswer.split("{host}").map(RegExp.escape).join(/127\.0\.0\.1:\d+/.source));
+// The clock can have a locale-specific suffix after the minutes.
+const shownAt = (text) => new RegExp(RegExp.escape(text.split("{time}")[0]) + /\d{1,2}:\d{2}/.source);
+const countdownEnd = (t, seconds) => new RegExp(`${RegExp.escape(fill(t.busy.textAuto, { seconds }))}$`);
 
 const ROUTE = "**/pk-test-server/api/v1/sources/records";
 const ROWS = { columns: ["Region", "Sales"], types: ["string", "number"], rowCount: 3, data: [["North", "South", "West"], [10, 20, 7]], requestId: "Ab3_xY9-k2Q" };
@@ -42,8 +50,8 @@ test("a refusal shows a message in place of the report, with the server's code a
     await page.route(ROUTE, (route) => route.fulfill(json(403, { code: "NOT_ALLOWED", requestId: "q3Zr8mT0aXw" })));
     await page.goto("pages/element-server.html");
     await expect(state(page)).toHaveAttribute("data-state", "refused");
-    await expect(state(page)).toContainText("No access to this data");
-    await expect(state(page)).toContainText("For IT support: NOT_ALLOWED, request q3Zr8mT0aXw");
+    await expect(state(page)).toContainText(en.refused.title);
+    await expect(state(page)).toContainText(REFUSED_SUPPORT);
     await expect(live(page).getByTestId("pivot-table")).toHaveCount(0);
     expect(await states(page)).toEqual(["loading", "refused"]);
 });
@@ -52,8 +60,8 @@ test("too large names the server's limit in the report's language", async ({ pag
     await page.route(ROUTE, (route) => route.fulfill(json(413, { code: "LIMIT_EXCEEDED", maxRows: 50000, requestId: "q3Zr8mT0aXw" })));
     await page.goto("pages/element-server.html?lang=de");
     await expect(state(page)).toHaveAttribute("data-state", "large");
-    await expect(state(page)).toContainText("Zu viele Daten für einen Bericht");
-    await expect(state(page)).toContainText("mehr als 50.000 Zeilen");
+    await expect(state(page)).toContainText(de.large.title);
+    await expect(state(page)).toContainText(fill(de.large.text, { limit: "50.000" }));
 });
 
 test("a 401 asks getToken() once more; when it gives nothing, the sign-in ended and the page is reloaded", async ({ page }) => {
@@ -61,7 +69,7 @@ test("a 401 asks getToken() once more; when it gives nothing, the sign-in ended 
     await page.route(ROUTE, (route) => (calls++, route.fulfill(json(401, { code: "INVALID_TOKEN", expired: true }))));
     await page.goto("pages/element-server.html?token=none");
     await expect(state(page)).toHaveAttribute("data-state", "expired");
-    await expect(state(page)).toContainText("Your sign-in has ended");
+    await expect(state(page)).toContainText(en.expired.title);
     expect(calls).toBe(0);
     await Promise.all([page.waitForEvent("load"), live(page).getByTestId("server-reload").click()]);
 });
@@ -71,7 +79,7 @@ test("no answer: Try again reads once more and shows the rows", async ({ page })
     await page.route(ROUTE, (route) => (down ? route.abort("connectionrefused") : route.fulfill(json(200, ROWS))));
     await page.goto("pages/element-server.html");
     await expect(state(page)).toHaveAttribute("data-state", "unreachable");
-    await expect(state(page)).toContainText(/For IT support: no answer from 127\.0\.0\.1:\d+/);
+    await expect(state(page)).toContainText(NO_ANSWER);
     down = false;
     await live(page).getByTestId("server-retry").click();
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
@@ -103,10 +111,10 @@ test("Try again keeps the message: Loading again… takes the button's place and
     await state(page).getByTestId("server-retry").click();
     // the message stays; the line says it reads again, and has the focus
     const again = state(page).getByTestId("server-retrying");
-    await expect(again).toHaveText("Loading again…");
+    await expect(again).toHaveText(en.unreachable.retrying);
     await expect(again).toHaveAttribute("role", "status");
     await expect(again).toBeFocused();
-    await expect(state(page)).toContainText("The report server cannot be reached");
+    await expect(state(page)).toContainText(en.unreachable.title);
     await expect(state(page).getByTestId("server-retry")).toHaveCount(0);
     // no answer again: the message stays, and the focus goes back to Try again
     asked.release("down");
@@ -173,7 +181,7 @@ for (const inside of [false, true]) {
         await page.clock.runFor(5000);
         const again = state(page).getByTestId("server-retrying");
         await expect(again).toBeVisible();
-        await expect(state(page)).toContainText("The report server is busy");
+        await expect(state(page)).toContainText(en.busy.title);
         if (inside) {
             await expect(again).toBeFocused();
         } else {
@@ -196,9 +204,9 @@ test("busy: the retry countdown is hidden while the automatic try or Try again r
     await page.clock.install();
     const asked = await answerQueue(page, [busy(5), "hold", busy(5), "hold"]);
     await page.goto("pages/element-server.html");
-    await expect(state(page).getByTestId("server-countdown")).toHaveText("Many reports are loading at the moment. Trying again in 5 s.");
+    await expect(state(page).getByTestId("server-countdown")).toHaveText(fill(en.busy.textAuto, { seconds: 5 }));
     await page.clock.runFor(5000);
-    await expect(state(page).getByTestId("server-retrying")).toHaveText("Loading again…");
+    await expect(state(page).getByTestId("server-retrying")).toHaveText(en.unreachable.retrying);
     await expect(state(page).getByTestId("server-countdown")).toHaveCount(0);
     await expect(state(page).locator(".pk-sr")).toHaveCount(0);
     await expect(state(page)).not.toContainText("Trying again in");
@@ -208,9 +216,9 @@ test("busy: the retry countdown is hidden while the automatic try or Try again r
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
     await live(page).evaluate((el) => /** @type {any} */ (el).refresh());
     const banner = live(page).getByTestId("server-banner");
-    await expect(banner.getByTestId("server-countdown")).toHaveText(/Trying again in 5 s\.$/);
+    await expect(banner.getByTestId("server-countdown")).toHaveText(countdownEnd(en, 5));
     await banner.getByTestId("server-retry").click();
-    await expect(banner.getByTestId("server-retrying")).toHaveText("Loading again…");
+    await expect(banner.getByTestId("server-retrying")).toHaveText(en.unreachable.retrying);
     await expect(banner.getByTestId("server-countdown")).toHaveCount(0);
     await expect(banner.locator(".pk-sr")).toHaveCount(0);
     asked.release(json(200, ROWS));
@@ -226,7 +234,7 @@ test("rows already shown: a failed refresh() keeps them, and a banner says from 
     await live(page).evaluate((el) => /** @type {any} */ (el).refresh());
     const banner = live(page).getByTestId("server-banner");
     await expect(banner).toHaveAttribute("data-state", "unreachable");
-    await expect(banner).toContainText(/still shows the data from \d{1,2}:\d{2}/);
+    await expect(banner).toContainText(shownAt(en.unreachableData.text));
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
     expect((await page.evaluate(() => /** @type {any} */ (window).__states)).at(-1)).toMatchObject({ state: "unreachable", shown: true });
 });
@@ -237,7 +245,7 @@ test("a slow load says so over the skeleton after a few seconds", async ({ page 
     await page.route(ROUTE, (route) => new Promise((done) => (answer = () => done(route.fulfill(json(200, ROWS))))));
     await page.goto("pages/element-server.html");
     await expect(live(page).getByTestId("server-slow")).toBeVisible({ timeout: 6000 });
-    await expect(live(page).getByTestId("server-slow")).toContainText("Loading the report…");
+    await expect(live(page).getByTestId("server-slow")).toContainText(en.loading.title);
     answer();
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
     await expect(live(page).getByTestId("server-slow")).toHaveCount(0);
@@ -248,9 +256,9 @@ test("Copy link keeps the parameters the report read and the link's access level
     await page.route(ROUTE, (route) => route.fulfill(json(200, ROWS)));
     await page.goto("pages/element-server.html?customer=acme&pk-access=abc.def&other=x");
     await toolbar(live(page), "views");
-    await expect(live(page).getByText("The link keeps customer: acme.")).toBeVisible();
+    await expect(live(page).getByText(textOf("shareKeeps", { params: "customer: acme" }))).toBeVisible();
     await live(page).getByTestId("copy-link").click();
-    await expect(live(page).locator(".pk-toasts")).toContainText("Link copied, with customer: acme");
+    await expect(live(page).locator(".pk-toasts")).toContainText(textOf("toastLinkCopiedWith", { params: "customer: acme" }));
     const link = new URL(await page.evaluate(() => /** @type {any} */ (window).__copied));
     expect([...link.searchParams]).toEqual([["customer", "acme"], ["pk-access", "abc.def"]]);
 });
@@ -261,9 +269,9 @@ test("the server's title names a parameter in the share note and the toast, as t
     await page.route(ROUTE, (route) => route.fulfill(json(200, { ...ROWS, paramTitles: { customer: title } })));
     await page.goto("pages/element-server.html?customer=4711&pk-access=abc.def");
     await toolbar(live(page), "views");
-    await expect(live(page).getByText(`The link keeps ${title}: 4711.`)).toBeVisible();
+    await expect(live(page).getByText(textOf("shareKeeps", { params: `${title}: 4711` }))).toBeVisible();
     await live(page).getByTestId("copy-link").click();
-    await expect(live(page).locator(".pk-toasts")).toContainText(`Link copied, with ${title}: 4711`);
+    await expect(live(page).locator(".pk-toasts")).toContainText(textOf("toastLinkCopiedWith", { params: `${title}: 4711` }));
     const link = new URL(await page.evaluate(() => /** @type {any} */ (window).__copied));
     expect([...link.searchParams]).toEqual([["customer", "4711"], ["pk-access", "abc.def"]]);
     expect(await page.evaluate(() => /** @type {any} */ (window).pwned)).toBeUndefined();
@@ -274,8 +282,8 @@ test("the link's access level shuts this account out: its own message, without t
     await page.route(ROUTE, (route) => (calls++, route.fulfill(json(200, ROWS))));
     await page.goto("pages/element-server.html?pk-access=abc.def&token=link");
     await expect(state(page)).toHaveAttribute("data-state", "linkRefused");
-    await expect(state(page)).toContainText("This link is not shared with this account");
-    await expect(state(page)).toContainText("For IT support: NOT_ALLOWED, request q3Zr8mT0aXw");
+    await expect(state(page)).toContainText(en.linkRefused.title);
+    await expect(state(page)).toContainText(REFUSED_SUPPORT);
     expect(calls).toBe(0);
     expect(await page.evaluate(() => /** @type {any} */ (window).__asked)).toEqual([{ source: "sales", params: {}, access: "abc.def" }]);
 });
@@ -289,7 +297,7 @@ test("the sign-in ends while rows are shown: a banner to reload the page, the ro
     await live(page).evaluate((el) => /** @type {any} */ (el).refresh());
     const banner = live(page).getByTestId("server-banner");
     await expect(banner).toHaveAttribute("data-state", "expired");
-    await expect(banner).toContainText(/because your sign-in has ended\. The report still shows the data from \d{1,2}:\d{2}/);
+    await expect(banner).toContainText(shownAt(en.expiredData.text));
     await expect(banner.getByTestId("server-reload")).toBeVisible();
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
 });
@@ -298,17 +306,17 @@ test("a link that no longer works, a request that does not fit, and a sign-in st
     await page.route(ROUTE, (route) => route.fulfill(json(400, { code: "INVALID_INPUT", requestId: "q3Zr8mT0aXw" })));
     await page.goto("pages/element-server.html?pk-access=abc.def&token=invalid");
     await expect(state(page)).toHaveAttribute("data-state", "linkInvalid");
-    await expect(state(page)).toContainText("Ask the person who shared it for a new link");
+    await expect(state(page)).toContainText(en.linkInvalid.text);
     await page.goto("pages/element-server.html");
     await expect(state(page)).toHaveAttribute("data-state", "unfit");
-    await expect(state(page)).toContainText("The link does not fit this report");
+    await expect(state(page)).toContainText(en.unfit.title);
     await page.goto("pages/element-server.html?token=fail");
     await expect(state(page)).toHaveAttribute("data-state", "signIn");
     await expect(state(page)).not.toContainText("For IT support");
     await expect(live(page).getByTestId("server-reload")).toBeVisible();
     await page.goto("pages/element-server.html?token=large&lang=de");
     await expect(state(page)).toHaveAttribute("data-state", "signInLarge");
-    await expect(state(page)).toContainText("Für den IT-Support: LIMIT_EXCEEDED, Anfrage q3Zr8mT0aXw");
+    await expect(state(page)).toContainText(fill(de.support, { code: "LIMIT_EXCEEDED", id: "q3Zr8mT0aXw" }));
 });
 
 /** A busy answer with the server's wait in seconds. */
@@ -330,23 +338,23 @@ test("busy: the report counts down the server's wait and reads again on its own,
     await page.goto("pages/element-server.html");
     await expect(state(page)).toHaveAttribute("data-state", "busy");
     const countdown = state(page).getByTestId("server-countdown");
-    await expect(countdown).toHaveText("Many reports are loading at the moment. Trying again in 10 s.");
+    await expect(countdown).toHaveText(fill(en.busy.textAuto, { seconds: 10 }));
     // a screen reader hears the wait once, not every second
     await expect(countdown).toHaveAttribute("aria-hidden", "true");
-    await expect(state(page).locator(".pk-sr")).toHaveText("Many reports are loading at the moment. The report tries again in 10 seconds.");
+    await expect(state(page).locator(".pk-sr")).toHaveText(fill(en.busy.saidAuto.other, { seconds: 10 }));
     await expect(state(page).getByTestId("server-retry")).toBeVisible();
     await page.clock.runFor(3000);
-    await expect(countdown).toHaveText(/Trying again in 7 s\.$/);
+    await expect(countdown).toHaveText(countdownEnd(en, 7));
     await page.clock.runFor(7000);
     // the second busy answer: no more automatic tries, and the report asks for Try again, with the server's wait (#1041)
-    await expect(state(page)).toContainText("Many reports are loading at the moment. Choose “Try again” in 10 seconds.");
+    await expect(state(page)).toContainText(fill(en.busy.stoppedAfter.other, { action: en.unreachable.action, seconds: 10 }));
     await expect(countdown).toHaveCount(0);
     expect(calls).toBe(2);
     await page.clock.runFor("02:00");
     expect(calls).toBe(2);
     // Try again: one more read, and one more automatic try after it
     await state(page).getByTestId("server-retry").click();
-    await expect(countdown).toHaveText(/Trying again in 10 s\.$/);
+    await expect(countdown).toHaveText(countdownEnd(en, 10));
     expect(calls).toBe(3);
     await page.clock.runFor(10_000);
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
@@ -362,10 +370,10 @@ test("busy: the wait shown, said and kept is the server's plus its random share 
     await page.route(ROUTE, (route) => route.fulfill(answers[calls++]));
     await page.goto("pages/element-server.html");
     const countdown = state(page).getByTestId("server-countdown");
-    await expect(countdown).toHaveText("Many reports are loading at the moment. Trying again in 11 s.");
-    await expect(state(page).locator(".pk-sr")).toHaveText("Many reports are loading at the moment. The report tries again in 11 seconds.");
+    await expect(countdown).toHaveText(fill(en.busy.textAuto, { seconds: 11 }));
+    await expect(state(page).locator(".pk-sr")).toHaveText(fill(en.busy.saidAuto.other, { seconds: 11 }));
     await page.clock.runFor(10_000);
-    await expect(countdown).toHaveText(/Trying again in 1 s\.$/);
+    await expect(countdown).toHaveText(countdownEnd(en, 1));
     expect(calls).toBe(1);
     await page.clock.runFor(1000);
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
@@ -383,7 +391,7 @@ test("busy over rows already shown: the banner counts down and the report reads 
     await live(page).evaluate((el) => /** @type {any} */ (el).refresh());
     const banner = live(page).getByTestId("server-banner");
     await expect(banner).toHaveAttribute("data-state", "busy");
-    await expect(banner.getByTestId("server-countdown")).toHaveText(/Trying again in 5 s\.$/);
+    await expect(banner.getByTestId("server-countdown")).toHaveText(countdownEnd(en, 5));
     await expect(live(page).getByTestId("pivot-table")).toContainText("37");
     await page.clock.runFor(5000);
     await expect(live(page).getByTestId("pivot-table")).toContainText("38");
@@ -396,10 +404,10 @@ test("busy for one second: one second, not 1 seconds, shown, said and after the 
     let calls = 0;
     await page.route(ROUTE, (route) => (calls++, route.fulfill(busy(1))));
     await page.goto("pages/element-server.html");
-    await expect(state(page).getByTestId("server-countdown")).toHaveText("Many reports are loading at the moment. Trying again in 1 s.");
-    await expect(state(page).locator(".pk-sr")).toHaveText("Many reports are loading at the moment. The report tries again in 1 second.");
+    await expect(state(page).getByTestId("server-countdown")).toHaveText(fill(en.busy.textAuto, { seconds: 1 }));
+    await expect(state(page).locator(".pk-sr")).toHaveText(fill(en.busy.saidAuto.one, { seconds: 1 }));
     await page.clock.runFor(1000);
-    await expect(state(page)).toContainText("Many reports are loading at the moment. Choose “Try again” in 1 second. If it keeps happening, tell your IT support.");
+    await expect(state(page)).toContainText(fill(en.busy.stoppedAfter.one, { action: en.unreachable.action, seconds: 1 }));
     await page.clock.runFor("01:00");
     expect(calls).toBe(2);
 });
@@ -414,9 +422,9 @@ test("busy over rows already shown, again after the automatic try and with no wa
     await expect(live(page).getByTestId("pivot-table")).toContainText("37");
     await live(page).evaluate((el) => /** @type {any} */ (el).refresh());
     const banner = live(page).getByTestId("server-banner");
-    await expect(banner.getByTestId("server-countdown")).toHaveText(/Neuer Versuch in 5 s\.$/);
+    await expect(banner.getByTestId("server-countdown")).toHaveText(countdownEnd(de, 5));
     await page.clock.runFor(5000);
-    await expect(banner).toContainText("Gerade laden viele Berichte. In einem Moment „Erneut versuchen“ wählen.");
+    await expect(banner).toContainText(fill(de.busy.stopped, { action: de.unreachable.action }));
     await expect(banner.getByTestId("server-countdown")).toHaveCount(0);
     await expect(live(page).getByTestId("pivot-table")).toContainText("37");
     expect(calls).toBe(3);
@@ -428,15 +436,15 @@ test("busy with a wait over a minute, or none given: no automatic try, the wait 
     await page.route(ROUTE, (route) => (calls++, route.fulfill(busy(120))));
     await page.goto("pages/element-server.html?lang=de");
     await expect(state(page)).toHaveAttribute("data-state", "busy");
-    await expect(state(page)).toContainText("In 120 Sekunden erneut versuchen");
+    await expect(state(page)).toContainText(fill(de.busy.textAfter.other, { seconds: 120 }));
     // it never tried on its own, so it does not ask for the button as after a stop
-    await expect(state(page)).not.toContainText("„Erneut versuchen“ wählen");
+    await expect(state(page)).not.toContainText(`„${de.unreachable.action}“ wählen`);
     await page.clock.runFor("05:00");
     expect(calls).toBe(1);
     await page.unroute(ROUTE);
     await page.route(ROUTE, (route) => (calls++, route.fulfill(json(503, { code: "BUSY" }))));
     await state(page).getByTestId("server-retry").click();
-    await expect(state(page)).toContainText("In einem Moment erneut versuchen");
+    await expect(state(page)).toContainText(de.busy.text);
     await page.clock.runFor("05:00");
     expect(calls).toBe(2);
 });
@@ -463,10 +471,10 @@ test.describe("the server's code does not load", () => {
         await page.route(ROUTE, (route) => route.fulfill(json(200, ROWS)));
         await page.goto("pages/element-server.html");
         await expect(state(page)).toHaveAttribute("data-state", "unreachable");
-        await expect(state(page)).toContainText("This menu could not be loaded.");
+        await expect(state(page)).toContainText(TEXTS.menuFailed);
         expect(await states(page)).toEqual(["loading", "unreachable"]);
         blocked = false;
-        await state(page).getByRole("button", { name: "Try again" }).click();
+        await state(page).getByRole("button", { name: TEXTS.tryAgain }).click();
         await expect(live(page).getByTestId("pivot-table")).toContainText("North");
         await expect(state(page)).toHaveCount(0);
         expect(await states(page)).toEqual(["loading", "unreachable", "loading", "ready"]);

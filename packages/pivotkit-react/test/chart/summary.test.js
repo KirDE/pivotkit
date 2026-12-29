@@ -4,14 +4,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computePivot, encode, toSeries } from "pivotkit-core";
 import { extremePoints, referenceLines } from "pivotkit-core/chart";
+import { shownOnly } from "../../src/chart-legend.js";
 import { chartSummary } from "../../src/chart-summary.js";
 import { linesSummary, pointsSummary } from "../../src/chart-tooltip.js";
 import { LABELS } from "../../src/labels.js";
 // the German first-load texts: pivotkit-react adds them as it loads (deferred.js)
 import "../../src/deferred.js";
-import { MONTH, MONTHLY, linePivot } from "./fixtures.js";
+import { MONTH, MONTHLY, categorySales, linePivot } from "./fixtures.js";
 
 const en = LABELS.en;
+const { SALES, VIEW } = categorySales();
 
 test("the chart's text alternative names type, values, counts and extremes", () => {
     const rows = [{ R: "North", P: "A", V: 5 }, { R: "South", P: "A", V: 9 }, { R: "South", P: "B", V: 1 }];
@@ -21,6 +23,21 @@ test("the chart's text alternative names type, values, counts and extremes", () 
     assert.equal(text, "Bars: Sum of V by R. 2 categories, 2 series. Highest 9 at South / A; lowest 1 at South / B. Switch to Table to read every value.");
     const de = chartSummary(s, { type: "line", rows: ["R"], valueNames: ["Summe von V"], labels: LABELS.de, locale: "de-DE" });
     assert.match(de, /^Linien: Summe von V nach R\. 2 Kategorien, 2 Reihen\./);
+});
+
+test("the chart's text alternative counts the series and slices shown; a 100 % stack says it shows shares", async () => {
+    const s = toSeries(computePivot(SALES, VIEW));
+    const all = chartSummary(s, { type: "stacked", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US" });
+    assert.match(all, /2 categories, 3 series\. Highest 30 at North \/ Software/);
+    // Software hidden: two series, its 30 no longer the highest
+    const shown = chartSummary(shownOnly(s, ["Software"], false), { type: "stacked", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US" });
+    assert.match(shown, /2 categories, 2 series\. Highest 20 at North \/ Hardware/);
+    // a pie's hidden slice leaves its category out
+    const pie = chartSummary(shownOnly(s, ["North"], true), { type: "pie", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US" });
+    assert.match(pie, /1 category, 3 series\./);
+    assert.doesNotMatch(pie, /North/);
+    const shares = chartSummary(s, { type: "stacked", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US", shares: true });
+    assert.match(shares, /3 series\. Shown as shares of each stack\. Highest/);
 });
 
 test("the chart's text alternative names the reference lines with their values", () => {

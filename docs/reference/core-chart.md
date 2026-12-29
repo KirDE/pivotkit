@@ -47,10 +47,33 @@ the order a chart draws them: the averages, the trends, the target. Each line ha
 has `kind` (`"max"` or `"min"`), `series` (`null` for a stack's total), `index` (its category),
 `value` and `format(value)`. A series whose values are all the same has none.
 
-`referenceLineChecks(result, { chart, series })` gives `{ average, trend, target, extremes, notes }`:
-`referenceLineRules` with what depends on the numbers. A stack with a part below zero has no
-average, no trend and no high and low points. A target over values in different units is off. `notes` says why, as codes: `"noTotal"`,
-`"percentStack"`, `"negative"`, `"noTime"`, `"byIndex"` and `"mixedUnits"`.
+### Which lines and points can the chart draw? { #reference-line-rules }
+
+[`referenceLineRules(view, chart, data)`](core.md#referencelinerulesview-chart-data) checks the view.
+`referenceLineChecks(result, { chart, series })` also checks the plotted values and returns
+`{ average, trend, target, extremes, notes }`. High and low points follow the rules for the average.
+
+| Chart | Average and extremes | Trend | Target |
+| --- | --- | --- | --- |
+| Pie, donut, heatmap, combo (bars and lines) or treemap | No | No | No |
+| Bars, lines or areas side by side | Per series | Per series along a time line | Yes, in one unit |
+| Stacked to 100 % or stacked with a value that does not add up | No | No | No |
+| Other stacks with a part below zero | No | No | Yes, in one unit |
+| All other stacks | Of the stack's total | Of the stack's total along a time line | Yes, in one unit |
+
+A series hidden in the legend (`chart.hidden`) has no lines and contributes nothing to a stack's
+total. The codes in `notes` explain which rules applied.
+
+| Code | Meaning |
+| --- | --- |
+| `noTotal` | A value in the stack does not add up. `valueAddsUp(value)` checks this, just as it does for the tooltip's total. |
+| `percentStack` | The chart stacks the values to 100 %. |
+| `negative` | A visible part of the stack is below zero. |
+| `noTime` | A trend needs at least one field on Rows. Every row field must be a date or a grouping along the time line. Sorting by a value or by hand breaks that order. |
+| `byIndex` | A category has no date. The trend uses the categories' order at equal intervals. |
+| `mixedUnits` | A target needs one format across the series shown. It cannot mix counts with a field's values. |
+
+### Totals and names
 
 | Name | What |
 | --- | --- |

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computePivot, encode, formatter, isFormat, toGrid } from "../src/index.js";
+import { CATALOG, computePivot, encode, formatter, isFormat, toGrid } from "../src/index.js";
 import { parseFormat } from "../src/format.js";
 
 test("known formats with locale", () => {
@@ -57,4 +57,60 @@ test("the automatic format has the same decimals in a whole value column", () =>
     assert.deepEqual(texts([{ k: "a", v: 3 }, { k: "b", v: 1.5 }], "max"), ["3.0", "1.5"]);
     assert.deepEqual(texts([{ k: "a", v: 3 }, { k: "b", v: 12 }], "sum"), ["3", "12"], "whole numbers stay whole");
     assert.deepEqual(texts([{ k: "a", v: 3 }, { k: "a", v: 4 }, { k: "b", v: 12 }], "average"), ["3.50", "12.00"]);
+});
+
+test("the public list names the formats the parser accepts", () => {
+    const formats = ["number", "integer", "currency", "percent", "percent100", "compact", "bytes", "duration", "date", "datetime", "time", "text"];
+    assert.deepEqual(CATALOG.formats, formats);
+    for (const name of formats) {
+        assert.deepEqual(parseFormat(name), { name, arg: undefined, decimals: undefined });
+    }
+    for (const bad of ["not-a-number", "text:1", "integer:0", "currency:ZZZ", "number:01a", "percent:a1", "percent100:001"]) {
+        assert.equal(parseFormat(bad), null, bad);
+    }
+    assert.throws(() => formatter("text", 3), { code: "INVALID_OPTION", message: /formatter/ });
+});
+
+test("bytes change unit at 1024, stop at PB and keep the sign of a negative amount", () => {
+    const bytes = formatter("bytes", { locale: "en-US" });
+    assert.equal(bytes(1023), "1,023 B");
+    assert.equal(bytes(-1024), "-1 KB");
+    assert.equal(bytes(1024 ** 2), "1 MB");
+    assert.equal(bytes(1024 ** 3), "1 GB");
+    assert.equal(bytes(1024 ** 4), "1 TB");
+    assert.equal(bytes(1024 ** 5), "1 PB");
+    assert.equal(bytes(1024 ** 6), "1,024 PB");
+    assert.equal(bytes(Infinity), "");
+});
+
+test("durations round fractions of a second and show at most two successive units", () => {
+    const seconds = formatter("duration", { locale: "en-US" });
+    assert.equal(seconds(-0.049), "0 s");
+    assert.equal(seconds(-0.05), "-0.1 s");
+    assert.equal(seconds(0.05), "0.1 s");
+    assert.equal(seconds(60), "1 min");
+    assert.equal(seconds(-61), "-1 min 1 s");
+    assert.equal(seconds(3600), "1 h");
+    assert.equal(seconds(86400 + 3661), "1 d 1 h");
+    assert.equal(seconds(NaN), "");
+    assert.equal(formatter("duration:ms", { locale: "de-DE" })(1500), "1,5 s");
+});
+
+test("compact, text and empty values keep their own representation", () => {
+    const en = { locale: "en-US" };
+    assert.equal(formatter("compact", en)(1_250_000), "1.3M");
+    assert.equal(formatter("text", en)("001.50"), "001.50");
+    assert.equal(formatter("text", en)(1234), "1234");
+    assert.equal(formatter("number", en)(""), "");
+    assert.equal(formatter("number", en)("001.50"), "1.5");
+    assert.equal(formatter("bytes", en)(null), "");
+});
+
+test("time and datetime show the wall clock in UTC", () => {
+    const en = { locale: "en-GB" };
+    const moment = Date.UTC(2026, 2, 4, 17, 8, 59);
+    assert.equal(formatter("time", en)(moment), "17:08");
+    assert.equal(formatter("datetime", en)(moment), "4 Mar 2026, 17:08");
+    assert.equal(formatter("time", en)("n/a"), "n/a");
+    assert.equal(formatter("date", en)(null), "");
 });

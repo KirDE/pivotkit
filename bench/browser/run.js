@@ -17,12 +17,13 @@
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { arch, cpus, loadavg, platform, release, totalmem } from "node:os";
-import { extname, join, normalize } from "node:path";
+import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import * as esbuild from "esbuild";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { options as packageOptions } from "../../packages/pivotkit-react/build.js";
+import { filePath } from "./file-path.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const out = join(here, "dist");
@@ -110,7 +111,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 /** A file server for dist/ on a free port of 127.0.0.1. */
 async function serve() {
     const server = createServer(async (req, res) => {
-        const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)).replace(/^\/+/, "") || "index.html";
+        const path = filePath(req.url ?? "/");
         if (path.startsWith("..")) {
             res.writeHead(404).end();
             return;
