@@ -41,7 +41,7 @@ Each recipe names a task and the page with its worked example. The recipes cover
 | Take labels and descriptions from a JSON Schema or OpenAPI document | [`fieldDefaultsFromSchema`](../concepts/fields.md#from-a-json-schema-or-an-openapi-document) |
 | Set how a field is summarized and formatted, its order of items | [`fieldDefaults`](../getting-started/react.md#field-defaults) |
 | Columnar data: `{ columns, types, data }`; convert `{ columns, rows }` to `{ columns, data }` first | [FAQ](../faq.md#my-data-is-columnar-columns-rows-can-i-pass-it) |
-| Let people load a CSV, JSON or Excel file into the report | [`allowImport`](../reference/react.md#prop-allowimport), [plugins](../reference/plugins.md#pivotkit-xlsx), [what they see](../use/load-data.md) |
+| Let people load a CSV, JSON or Excel file into the report | [`allowImport`](../reference/react-files.md#prop-allowimport), [plugins](../reference/plugins.md#pivotkit-xlsx), [what they see](../use/load-data.md) |
 | Dates a day off | [time zones](../concepts/limits.md#time-zones), [FAQ](../faq.md#my-dates-are-a-day-off) |
 | Pivots on a server, without UI | [engine on a server](../getting-started/engine.md#on-a-server) |
 
@@ -54,11 +54,11 @@ Each recipe names a task and the page with its worked example. The recipes cover
 | The same colour for a category in every chart, such as red for "Failed" | [`colorMap`](../concepts/charts.md#fixed-colours) |
 | Adjust the chart beyond its menus, such as font sizes or axis names | [`chartOptions`](../concepts/charts.md#chartoptions-for-developers) |
 | A taller report on phones | [web component](../getting-started/web-component.md#a-taller-report-on-phones), [layout](../reference/react-layout.md#layout) |
-| Keep, log or block every export and copy | [`onExport`](../reference/react.md#prop-onexport) |
-| Let users download the rows behind the report, so the command line can render the same report | [`exportData`](../reference/react.md#prop-exportdata) |
-| Let users copy or download the rows behind a value, without Source data | [`drillDownExport`](../reference/react.md#prop-drilldownexport) |
+| Keep, log or block every export and copy | [`onExport`](../reference/react-files.md#prop-onexport) |
+| Let users download the rows behind the report, so the command line can render the same report | [`exportData`](../reference/react-files.md#prop-exportdata) |
+| Let users copy or download the rows behind a value, without Source data | [`drillDownExport`](../reference/react-files.md#prop-drilldownexport) |
 | Offer only the CSV that is safe to open in Excel | [`unchangedCsv`](../reference/react.md#props) set to `false` |
-| Keep the rows from being taken home | leave [`exportData`](../reference/react.md#prop-exportdata) and [`drillDownExport`](../reference/react.md#prop-drilldownexport) off, set [`drillDown`](../reference/react.md#props) to `false`, send only permitted rows. See [Security](../security.md#source-data). |
+| Keep the rows from being taken home | leave [`exportData`](../reference/react-files.md#prop-exportdata) and [`drillDownExport`](../reference/react-files.md#prop-drilldownexport) off, set [`drillDown`](../reference/react.md#props) to `false`, send only permitted rows. See [Security](../security.md#source-data). |
 
 ## Pages and hosts
 

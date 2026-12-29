@@ -15,7 +15,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 - [Open a CSV, TSV, JSON or Excel file](use/load-data.md) or [paste cells](use/load-data.md#paste-cells).
 - [Check column types, change sheets or restore the original data](use/load-data.md#after-loading).
 - [How the reader recognises headers, dates, numbers and identifiers](reference/import.md).
-- [Pass data to the engine](reference/core.md#data), [allow imports](reference/react.md#prop-allowimport) or [add the Excel reader](reference/plugins.md#pivotkit-xlsx).
+- [Pass data to the engine](reference/core.md#data), [allow imports](reference/react-files.md#prop-allowimport) or [add the Excel reader](reference/plugins.md#pivotkit-xlsx).
 
 ## The field list and the zones { #zones-and-fields }
 
@@ -101,7 +101,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 - [Export to Excel, CSV or HTML, print or save as PDF](use/export.md).
 - [Copy the table or its data as JSON, or save the chart as PNG or SVG](use/export.md#what-each-one-holds).
 - [Choose CSV for Excel or unchanged CSV](use/export.md#csv-for-excel-or-unchanged).
-- [Download source rows](use/export.md#the-table-or-the-rows-behind-it) or [configure data exports](reference/react.md#prop-exportdata).
+- [Download source rows](use/export.md#the-table-or-the-rows-behind-it) or [configure data exports](reference/react-files.md#prop-exportdata).
 
 ## Reports without a browser and the command line { #reports-without-a-browser }
 

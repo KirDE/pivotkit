@@ -95,6 +95,7 @@ nav = [
     { "Views and layouts" = "reference/core-views.md" },
     { "Chart marks and labels" = "reference/core-chart.md" },
     { "pivotkit-react props" = "reference/react.md" },
+    { "pivotkit-react files, sources and exports" = "reference/react-files.md" },
     { "pivotkit-react layout and menus" = "reference/react-layout.md" },
     { "pivotkit-react help" = "reference/help.md" },
     { "pivotkit-element" = "reference/element.md" },
@@ -193,6 +194,18 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 "guide.md#small-screens" = "use/layout.md#small-screens"
 "guide.md#keyboard-and-screen-readers" = "use/keyboard.md"
 "guide.md#in-german" = "use/layout.md#in-german"
+"reference/react.md#prop-source" = "reference/react-files.md#prop-source"
+"reference/react.md#prop-onsourceswitch" = "reference/react-files.md#prop-onsourceswitch"
+"reference/react.md#prop-schemaurl" = "reference/react-files.md#prop-schemaurl"
+"reference/react.md#prop-allowimport" = "reference/react-files.md#prop-allowimport"
+"reference/react.md#prop-importlimits" = "reference/react-files.md#prop-importlimits"
+"reference/react.md#prop-plugins" = "reference/react-files.md#prop-plugins"
+"reference/react.md#prop-importworker" = "reference/react-files.md#prop-importworker"
+"reference/react.md#prop-ondataload" = "reference/react-files.md#prop-ondataload"
+"reference/react.md#allowimport-remount" = "reference/react-files.md#allowimport-remount"
+"reference/react.md#prop-onexport" = "reference/react-files.md#prop-onexport"
+"reference/react.md#prop-exportdata" = "reference/react-files.md#prop-exportdata"
+"reference/react.md#prop-drilldownexport" = "reference/react-files.md#prop-drilldownexport"
 
 # llms.txt and llms-full.txt, so agents can read the docs: built from the pages on every build (never a
 # copy by hand), with a Markdown file next to each page. Every page belongs to one section below, else
