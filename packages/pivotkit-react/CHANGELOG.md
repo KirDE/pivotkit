@@ -25,6 +25,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   field cannot show it. The field no longer reports an input error. New text: `anchorDayHidden`
   ([#358](https://github.com/eizedev/pivotkit/issues/358),
   [#1592](https://github.com/eizedev/pivotkit/pull/1592), thanks @KirDE).
+- When a chip menu finishes loading after it opens, the first option gets the focus. The field
+  description no longer opens over the choices ([#1776](https://github.com/eizedev/pivotkit/issues/1776)).
 
 ## [0.20.0] - 2026-12-28
 
