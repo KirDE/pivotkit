@@ -106,7 +106,8 @@ The first load holds only what the first render needs. Everything else loads on 
 Visual values come from `--pk-*` tokens. A host can then match its design without overriding selectors.
 
 - Colours, font weights, radii, font families, ring geometry, spacing and px sizes are tokens everywhere.
-- Literals live only in the token blocks of `styles.css`: `:where(.pk-root)` and its dark theme.
+- `src/styles.css` lists the parts in cascade order. `build.js` joins them into one sheet.
+- Literals live only in the token blocks in `src/styles/tokens.css` for `:where(.pk-root)` and its dark theme.
 - Spacing (padding, gaps, margins, offsets) takes a step of `--pk-space-*`, a multiple of one, or a
   step plus a hairline.
   A width, a height or a line other than a hairline takes a named size token.

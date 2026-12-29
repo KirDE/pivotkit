@@ -1,0 +1,107 @@
+/* drill-down */
+
+.pk-drill {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--pk-drill-w), 92%);
+    border-left: 1px solid var(--pk-border);
+    background: var(--pk-surface-raised);
+    box-shadow: var(--pk-shadow-lg);
+    animation: pk-slide-in calc(var(--pk-duration) * 1.4) var(--pk-ease);
+}
+
+.pk-drill-scrim {
+    background: var(--pk-scrim-light);
+}
+
+/* Enlarge: the panel fills the report */
+.pk-drill.pk-drill-big {
+    left: 0;
+    width: 100%;
+    border-left: 0;
+}
+
+.pk-drill-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--pk-space-4) 1em;
+    padding: var(--pk-space-8) var(--pk-space-8) var(--pk-space-6);
+    border-bottom: 1px solid var(--pk-border);
+}
+
+.pk-drill-heading {
+    flex: 1 1 14em;
+    min-width: 0;
+}
+
+.pk-drill-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pk-space-3);
+    margin-left: auto;
+}
+
+.pk-drill-head h2 {
+    font-size: 1.07em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-drill-path {
+    margin-top: var(--pk-space-1) !important;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-drill-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.pk-drill-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 100%;
+    font-size: var(--pk-small);
+    font-variant-numeric: tabular-nums;
+}
+
+.pk-drill-table th,
+.pk-drill-table td {
+    padding: 0.5em 0.9em;
+    border-bottom: 1px solid var(--pk-grid);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.pk-drill-table th {
+    position: sticky;
+    top: 0;
+    background: var(--pk-surface-2);
+    color: var(--pk-muted);
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-drill-table .pk-num {
+    text-align: right;
+}
+
+/* a long text wraps: its column is as wide as the content needs, up to this width */
+.pk-drill-text {
+    min-width: 10em;
+    max-width: 22em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.pk-drill-big .pk-drill-text {
+    max-width: 40em;
+}

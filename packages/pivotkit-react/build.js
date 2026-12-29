@@ -8,6 +8,7 @@
 import * as esbuild from "esbuild";
 import { isMain } from "../../scripts/is-main.js";
 import { siteUrl } from "../../scripts/site-url.js";
+import { readFileSync } from "node:fs";
 import { readdir, readFile, unlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +34,28 @@ const deferredFile = {
     name: "deferred-file",
     setup(build) {
         build.onResolve({ filter: /^\.\/deferred\.js$/ }, (args) => (args.kind === "import-statement" && /PivotReport\.jsx$/.test(args.importer) ? { path: "./deferred.js", external: true } : undefined));
+    }
+};
+
+/**
+ * Keep the cascade in src/styles.css. Give esbuild one source so dist/styles.css keeps its single
+ * source comment and the same bytes. The theme checks read the same rules before compilation.
+ */
+export function readStyles() {
+    const entry = new URL("./src/styles.css", import.meta.url);
+    const watchFiles = [];
+    const contents = readFileSync(entry, "utf8").trimEnd().replace(/^@import "(\.\/styles\/[^"]+)";$/gm, (_, name) => {
+        const file = fileURLToPath(new URL(name, entry));
+        watchFiles.push(file);
+        return readFileSync(file, "utf8");
+    });
+    return { contents, watchFiles };
+}
+
+const styles = {
+    name: "styles",
+    setup(build) {
+        build.onLoad({ filter: /[\\/]src[\\/]styles\.css$/ }, () => ({ ...readStyles(), loader: "css" }));
     }
 };
 
@@ -64,7 +87,7 @@ export const options = {
     // the version for the view files' `generator` (src/version.js), from package.json; the docs site
     // the help links to by default (help-panel.jsx), from zensical.toml
     define: { __PIVOTKIT_REACT_VERSION__: JSON.stringify(pkg.version), __PIVOTKIT_DOCS__: JSON.stringify(siteUrl()) },
-    plugins: [echartsFile, deferredFile],
+    plugins: [echartsFile, deferredFile, styles],
     logLevel: "warning"
 };
 

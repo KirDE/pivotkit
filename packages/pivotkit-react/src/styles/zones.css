@@ -1,0 +1,466 @@
+/* ---- zones and chips ---- */
+
+/* the shelves in a grid: one column on a main area below 640 px, two equal halves from there (Filters
+   and Columns on top, Rows and Values below). A half is at least --pk-shelf-min, or the grid keeps one
+   column; at least 50% less the gap, so never three. The track sizes ignore the chips, so a chip never
+   widens its cell and the drop targets stay put. The skeleton's places take the same grid
+   (.pk-skel-main is a pk-main container too). */
+:is(.pk-zones, .pk-skel-zones) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pk-shelf-gap);
+}
+
+@container pk-main (width >= 640px) {
+    :is(.pk-zones, .pk-skel-zones) {
+        grid-template-columns: repeat(auto-fit, minmax(max(var(--pk-shelf-min), calc(50% - var(--pk-shelf-gap))), 1fr));
+    }
+}
+
+/* the section of the zones: a rule above and below it, its heading row (the fold button, Swap beside
+   it), and the zones open in a tinted panel indented to the heading's text: the shelves stand on it
+   in the report's surface, so an empty shelf reads as a place without an outline */
+.pk-zone-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-section-space);
+    padding-block: var(--pk-section-space);
+    border-block: 1px solid var(--pk-section-rule);
+}
+
+/* one line in every state and size: the fold button, the "i", the folded summary, Swap */
+.pk-section-row {
+    container: pk-section-row / inline-size;
+    display: flex;
+    align-items: center;
+    gap: var(--pk-space-3);
+    min-width: 0;
+}
+
+/* the chevron and the heading; no background of its own; the chevron centred in the indent, so the
+   heading starts where the open panel does */
+.pk-section-fold {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: var(--pk-target);
+    padding: 0 var(--pk-space-3) 0 0;
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: none;
+    color: var(--pk-text);
+    font: inherit;
+    text-align: start;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pk-section-chevron {
+    flex: none;
+    width: var(--pk-section-chevron);
+    height: var(--pk-section-chevron);
+    margin-inline: calc((var(--pk-section-indent) - var(--pk-section-chevron)) / 2);
+    color: var(--pk-muted);
+    transition: transform var(--pk-duration);
+}
+
+.pk-section-fold[aria-expanded="true"] .pk-section-chevron {
+    transform: rotate(90deg);
+}
+
+.pk-section-heading {
+    font-size: var(--pk-section-title-size);
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-section-info {
+    flex: none;
+}
+
+/* folded: what is placed, after the heading in the same line; where the list of fields would be cut,
+   a count in its place (use-fits.js); the empty sentence is cut with "…" */
+.pk-section-sub {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pk-zones-summary-zone {
+    color: var(--pk-text);
+    font-weight: var(--pk-weight-medium);
+}
+
+.pk-zone-section .pk-zones {
+    margin-left: var(--pk-section-indent);
+    padding: var(--pk-section-pad);
+    border-radius: var(--pk-radius);
+    background: var(--pk-section-bg);
+}
+
+.pk-zone-section .pk-zone {
+    background: var(--pk-surface);
+}
+
+/* a phone: the panel gives the indent and half its side padding to the chips, so a chip keeps its
+   badges whole and some of its name next to them */
+@container pk-main (width < 400px) {
+    .pk-zone-section .pk-zones {
+        margin-left: 0;
+        padding-inline: calc(var(--pk-section-pad) / 2);
+    }
+}
+
+/* a shelf: its head (title, "i", "+ Add") at its left, its chips beside it, wrapping inside its cell;
+   a cell too narrow for that puts the head above the chips (below). A frame at rest; during a
+   drag the same frame turns dashed, so nothing moves. */
+.pk-zone {
+    container: pk-zone / inline-size;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    /* a cell its row's neighbour makes higher keeps its lines at its top */
+    align-content: flex-start;
+    align-items: flex-start;
+    gap: var(--pk-chip-gap);
+    min-width: 0;
+    padding: var(--pk-shelf-pad-block) var(--pk-shelf-pad);
+    border: var(--pk-stroke) solid var(--pk-zone-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface-2);
+    transition: background var(--pk-duration), border-color var(--pk-duration), box-shadow var(--pk-duration);
+}
+
+.pk-zone.pk-dropping {
+    border-style: dashed;
+    border-color: var(--pk-drop-border);
+}
+
+/* while a chip moves inside its zone, the others make room (dnd.jsx) */
+.pk-zone.pk-dropping .pk-chip {
+    transition-property: box-shadow, border-color, opacity, transform;
+}
+
+.pk-zone.pk-over {
+    border-style: solid;
+    border-color: var(--pk-accent);
+    background: var(--pk-drop);
+    box-shadow: 0 0 0 var(--pk-glow-width) var(--pk-accent-soft);
+}
+
+.pk-flash {
+    animation: pk-flash calc(var(--pk-duration) * 3.3) var(--pk-ease);
+}
+
+.pk-zone-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5em;
+    min-width: 0;
+    min-height: var(--pk-chip-h);
+}
+
+/* "+ Add": right after the title and its "i", --pk-add-gap from them */
+.pk-zone-add {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25em;
+    min-height: var(--pk-target);
+    margin-inline-start: calc(var(--pk-add-gap) - 0.5em);
+    padding: 0 0.45em 0 0.3em;
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: none;
+    color: var(--pk-accent);
+    font: inherit;
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-strong);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--pk-duration);
+}
+
+.pk-zone-add:hover,
+.pk-zone-add[aria-expanded="true"] {
+    background: var(--pk-add-hover);
+}
+
+.pk-zone-add .pk-caret {
+    display: none;
+}
+
+/* Swap rows and columns, at the end of the section's heading row: works folded too */
+.pk-btn.pk-swap {
+    flex: none;
+    min-width: var(--pk-target);
+    color: var(--pk-accent);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-strong);
+    white-space: nowrap;
+}
+
+/* a heading row with no room for its text (a phone, a narrow column next to the field list): its icon
+   only, with its name for assistive technology and as a tooltip (title) */
+@container pk-section-row (width < 36em) {
+    .pk-swap .pk-btn-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+}
+
+.pk-btn.pk-swap:disabled {
+    color: var(--pk-muted);
+}
+
+.pk-zone-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-strong);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+/* a zone's colour: its title's icon, its chips' fill, its fields' names in the table and its mark in
+   the field list (--pk-zone is set here, per zone, not by a host: a host sets --pk-zone-rows ...) */
+:is(.pk-zone-rows, .pk-chip-rows, .pk-badge-rows, .pk-th-zone-rows) {
+    --pk-zone: var(--pk-zone-rows);
+}
+
+:is(.pk-zone-cols, .pk-chip-cols, .pk-badge-cols, .pk-th-zone-cols) {
+    --pk-zone: var(--pk-zone-columns);
+}
+
+:is(.pk-zone-values, .pk-chip-values, .pk-badge-values, .pk-th-zone-values) {
+    --pk-zone: var(--pk-zone-values);
+}
+
+:is(.pk-zone-filters, .pk-chip-filters, .pk-badge-filters) {
+    --pk-zone: var(--pk-zone-filters);
+}
+
+.pk-zone-title .pk-icon {
+    color: var(--pk-zone);
+}
+
+/* the fill: opaque, the same colour wherever the zone shows (over a chip's own background).
+   --pk-zone-fill is internal, not a theme token: set the zone's colour, --pk-zone-tint and
+   --pk-zone-tint-base instead */
+.pk-root .pk-zone-fill {
+    --pk-zone-fill: color-mix(in srgb, var(--pk-zone) var(--pk-zone-tint), var(--pk-zone-tint-base));
+    background: var(--pk-zone-fill);
+}
+
+/* a browser without color-mix(): one neutral fill for every zone; the icons keep the zone's colour */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+    .pk-root .pk-zone-fill {
+        --pk-zone-fill: var(--pk-surface-3);
+    }
+}
+
+.pk-chips {
+    display: flex;
+    /* beside the head, never below it by its own width: only the head's full width moves it down */
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pk-chip-gap);
+    min-width: 0;
+    min-height: var(--pk-chip-h);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pk-zone-hint {
+    align-self: center;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+.pk-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pk-space-2);
+    max-width: 100%;
+    height: var(--pk-chip-h);
+    padding: 0 var(--pk-space-1) 0 calc(var(--pk-space-1) * 1.5);
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    box-shadow: var(--pk-shadow-sm);
+    cursor: grab;
+    touch-action: manipulation;
+    animation: pk-pop var(--pk-duration) var(--pk-ease);
+    transition: box-shadow var(--pk-duration), border-color var(--pk-duration), opacity var(--pk-duration);
+}
+
+.pk-chip:hover {
+    border-color: var(--pk-border-strong);
+    box-shadow: var(--pk-shadow);
+}
+
+.pk-chip.pk-dragging {
+    opacity: 0.35;
+}
+
+/* a chip of Rows, Columns or Values: its zone's fill, no frame of its own (a filter's chip stays
+   neutral); its frame shows on hover */
+.pk-chip.pk-zone-fill:not(:hover) {
+    border-color: transparent;
+}
+
+/* the controls on a chip: one colour that keeps 3:1 on every zone's fill */
+.pk-chip .pk-handle {
+    height: var(--pk-target);
+    border-radius: var(--pk-radius-mark);
+    color: var(--pk-control-icon);
+    opacity: 1;
+}
+
+.pk-chip .pk-type {
+    width: 1.4em;
+    height: 1.4em;
+    border-radius: var(--pk-radius-mark);
+}
+
+.pk-chip-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-width: 0;
+    height: 1.8em;
+    padding: 0 0.35em 0 0.3em;
+    border: 0;
+    border-radius: var(--pk-radius-mark);
+    background: transparent;
+    cursor: pointer;
+    font-weight: var(--pk-weight-strong);
+    white-space: nowrap;
+}
+
+.pk-chip-label .pk-caret {
+    color: var(--pk-control-icon);
+    opacity: 1;
+}
+
+.pk-chip-label:hover,
+.pk-chip-label[aria-expanded="true"] {
+    background: var(--pk-surface-3);
+}
+
+.pk-chip-label .pk-btn-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* The field's name and its badges share the label's room as siblings of one flex line. With room
+   for all, every one is whole. Short of room (a narrow report), a badge in words (a rule, a value
+   condition) gives way first: its flex-shrink is far larger than the name's, so it shortens to its
+   floor and ends in "…" before the name gets shorter; then the name ends in "…". The whole text of
+   both is in the chip's title and its accessible name. A badge with a number ("3 of 4", "Top 10")
+   never shrinks: "Top 10" cut to "Top 1" reads as a wrong value. No part has a floor above its
+   content, and no part a ceiling: a floor wider than the text (a short name held at 6em) widened
+   that part and pushed the badges out of the label's clip with no "…" ("2025" showed as "2("). */
+.pk-chip-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pk-chip-label .pk-chip-badge {
+    flex: none;
+}
+
+/* a chip in Filters, "Year: 2025": the name gives way before what the chip keeps (zones.jsx KeptName),
+   down to its first letter and the "…" */
+.pk-chip-label .pk-chip-name-yields {
+    flex-shrink: 1000;
+    min-width: 1.6em;
+}
+
+.pk-chip-kept {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pk-chip-label .pk-chip-kept-whole {
+    flex: none;
+}
+
+.pk-chip-label .pk-badge-condition {
+    /* the floor keeps a character or two and the "…"; a text shorter than the floor sits in the
+       middle of its pill */
+    flex: 0 1000 auto;
+    justify-content: center;
+    min-width: 3em;
+}
+
+.pk-chip-badge {
+    color: var(--pk-accent);
+}
+
+.pk-dot {
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    background: var(--pk-accent);
+}
+
+.pk-chip-x {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: max(var(--pk-target), 1.7em);
+    height: max(var(--pk-target), 1.7em);
+    padding: 0;
+    border: 0;
+    border-radius: var(--pk-radius-mark);
+    background: transparent;
+    color: var(--pk-control-icon);
+    cursor: pointer;
+    transition: background var(--pk-duration), color var(--pk-duration);
+}
+
+.pk-chip-x:hover {
+    background: color-mix(in srgb, var(--pk-danger) 14%, transparent);
+    color: var(--pk-danger);
+}
+
+/* the dragged item, above everything of the report; dnd.jsx places and moves it */
+.pk-drag-overlay {
+    position: fixed;
+    z-index: 1000;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.pk-overlay {
+    padding-right: 0.9em;
+    border-color: var(--pk-accent);
+    box-shadow: var(--pk-shadow-lg);
+    cursor: grabbing;
+    transform: rotate(-2deg);
+    font-weight: var(--pk-weight-strong);
+    animation: none;
+}
