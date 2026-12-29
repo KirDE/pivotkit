@@ -496,29 +496,27 @@ curl -s -o report.xlsx -H "Authorization: Bearer $ETL_TOKEN" \
 
 ## Downloads { #downloads }
 
-`POST /views/render/file` takes the input of `/views/render` and answers with the file itself, as an
-attachment.
+`POST /views/render/file` takes the input of `/views/render`. It logs each download and saves no file.
 
-- Only a caller whose policy has `results: true` may use it. That can be a profile's, a source's or
-  the server's policy. Over [data the caller sends](#data), `data: true` is enough.
-- This holds whatever fields the view uses. An answer that depended on the view's fields would
-  itself tell what they hold.
-- Without that permission, the answer is 403 `NOT_ALLOWED`.
-- The route writes nothing to the output directory, and every download is a log event of its own.
-
-Its headers, besides [those of every answer](#headers):
+- **403** `NOT_ALLOWED` unless the profile, source or server allows `results: true`. For
+  [data the caller sends](#data), `data: true` suffices. Permission is independent of the view's
+  fields because a refusal based on a field could reveal what it holds.
+- **422** `VIEW_HAS_ERRORS` gives the view's `findings`. For all findings, use `POST /views/render`.
+- **200** gives the file as an attachment, with these headers besides the [usual ones](#headers).
 
 | Header | Value |
 | --- | --- |
 | `Content-Type` | the format's: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `text/csv;charset=utf-8`, `application/json`, `text/html;charset=utf-8`, `image/svg+xml` |
 | `Content-Disposition` | `attachment; filename="..."; filename*=UTF-8''...` (the name without path or control characters, at most 80 characters) |
 | `Content-Security-Policy` | a sandboxing [policy](../security.md#server-pages): an HTML or SVG report runs nothing when a browser opens it |
+| `Pivotkit-Warnings` | a JSON array of warnings about the file, omitted when there are none to report |
 
-A view with errors answers 422 `VIEW_HAS_ERRORS` with its `findings`. Warnings, such as `cellsCut` for a
-text cut to Excel's limit, come only with `POST /views/render`.
+For XLSX, look for a warning with `code` equal to `cellsCut`. Its `count` is the number of cells cut to
+Excel's limit of 32,767 characters. Its `message` names the first. Only a view with every field at
+`show` gets this warning. Older servers omit the header even for a cut cell.
 
-[Getting started](../getting-started/rest.md#policy) downloads a report this way with curl,
-PowerShell and the [command line](cli.md#with-a-server), which checks the view first.
+[Getting started](../getting-started/rest.md#policy) shows curl, PowerShell and the
+[command line](cli.md#with-a-server), which checks the view first.
 
 ## Rows of a source { #records }
 

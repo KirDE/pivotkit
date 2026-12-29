@@ -148,6 +148,31 @@ test.describe("keyboard and focus", () => {
         await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest(".pk-root")))).toBe(true);
     });
 
+    test("a chip menu loaded after it opens gives focus to the first option, as when already loaded (#1776)", async ({ page }) => {
+        let release;
+        const held = new Promise((resolve) => (release = resolve));
+        await page.route(/\/chunks\/menus-[^/]+\.js$/, async (route) => {
+            await held;
+            await route.continue();
+        });
+        await page.goto("?data=earthquakes&preset=0", { waitUntil: "domcontentloaded" });
+        const chip = page.getByTestId("chip-menu-Quakes");
+        await chip.click();
+        await expect(page.locator(".pk-menu-loading")).toHaveText(TEXTS.loadingMenu);
+        release();
+        const first = page.getByTestId("topic-summarize");
+        await expect(first).toBeFocused();
+        // Focusing the "i" in the heading instead opened its description over the colour scale.
+        await expect(page.getByTestId("menu-info")).toBeVisible();
+        const scale = page.getByTestId("cond-colorScale");
+        await scale.click();
+        await expect(scale).toHaveAttribute("aria-checked", "true");
+        await page.keyboard.press("Escape");
+        await expect(chip).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(first).toBeFocused();
+    });
+
     test("with reduced motion a chip menu, a field's menu and a toolbar menu take the focus when they open", async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto("?data=sales");

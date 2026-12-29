@@ -3,7 +3,8 @@
 // placed against the window, so no ancestor of their layer may clip. The layout inside the report
 // clips instead. Checked for the filter from the field list, a chip menu, the Views and Export menus,
 // in a report lower than the window with the field low in its list.
-import { expect, test, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { expect, test, TEXTS, toolbar } from "./fixtures.js";
 
 /** The ancestors of the popover (up to the document, across a shadow root) that clip their content. */
 const clippingAncestors = (locator) =>
@@ -104,6 +105,31 @@ const wholeOnTop = (locator) =>
         });
         return { inside, hidden: hidden.map((p) => p.map(Math.round).join(",")) };
     });
+
+// A host page can put a fixed bar above the report's own layer. Put it across the middle of
+// the description, without covering the button. The pointer must be able to reach the description.
+const population = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Population" });
+for (const [part, selector] of [
+    ["field", '.pk-field[data-field="Population"] .pk-info'],
+    ["chip", `.pk-chip[data-chip=${JSON.stringify(population)}] .pk-info`],
+    ["zone", '[data-testid="zone-info-values"]']
+]) {
+    test(`hover over a ${part} outside a menu keeps its description above a fixed bar`, async ({ page }) => {
+        await page.goto("?data=countries&preset=0");
+        await page.locator(selector).hover();
+        const tip = page.locator(".pk-info-pop");
+        await expect(tip).toHaveAttribute("role", "tooltip");
+        await expect.poll(() => wholeOnTop(tip)).toEqual({ inside: true, hidden: [] });
+        const box = await tip.boundingBox();
+        const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await page.addStyleTag({ content: `body::after { content: ""; position: fixed; inset: ${centre.y - 5}px 0 auto; height: 10px; background: black; z-index: 1200; }` });
+        expect(await wholeOnTop(tip)).toEqual({ inside: true, hidden: [] });
+        // The description stays while the pointer rests past its leave delay.
+        expect(await restAt(page, centre, 500)).toBe(true);
+        await page.mouse.move(5, 5);
+        await expect(tip).toHaveCount(0);
+    });
+}
 
 // #213: an explanation shown on hover of an "i" inside a menu belongs to that menu's layer: drawn
 // above the menu (a menu in the browser's top layer covered it) and kept inside the window

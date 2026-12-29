@@ -11,11 +11,16 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - The **Top 10** guide now reaches the count. Choose **Do it for me** to apply it or **Done**
   to end the guide without changing it ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
 
+- When a number can use either decimal mark, the import note says where to change it if the
+  choice is under the column name (`dataImport.markInHeader`)
+  ([#1693](https://github.com/eizedev/pivotkit/issues/1693)).
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 
 ### Fixed
 
+- Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
+  ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
@@ -28,6 +33,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   field cannot show it. The field no longer reports an input error. New text: `anchorDayHidden`
   ([#358](https://github.com/eizedev/pivotkit/issues/358),
   [#1592](https://github.com/eizedev/pivotkit/pull/1592), thanks @KirDE).
+- When a chip menu finishes loading after it opens, the first option gets the focus. The field
+  description no longer opens over the choices ([#1776](https://github.com/eizedev/pivotkit/issues/1776)).
 
 ## [0.20.0] - 2026-12-28
 
