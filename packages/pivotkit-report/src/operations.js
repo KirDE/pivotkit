@@ -83,7 +83,6 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
  * @typedef {object} OperationOutcome
  * @property {Record<string, any>} result  what the output schema describes
  * @property {{ bytes: Uint8Array, mediaType: string, extension: string, name: string }} [file]  a file the front end writes, sends or shows
- * @property {number} [cellsCut]  render_view: the count behind the workbook's cellsCut warning
  * @property {number} [shownZeros]  render_view with countShownZeros, for CSV or JSON with numbers shown
  * @property {{ text: string, zeros: number }} [inline]  render_view with input.inline: the result as text for a reader (inlineOf)
  */

@@ -157,14 +157,11 @@ export const RENDER_VIEW = defineOperation({
         const result = await render(given.view, source.data, options);
         const findings = [...(source.notes ?? []), ...given.notes, ...viewFindings(result.issues, read.failed ? null : read.view, source.data, env)];
         const kind = RENDER_FORMATS[format];
-        // Keep the count for a download. Its formatting in the finding is for a person.
-        const cellsCut = result.issues.find((issue) => issue.code === "cellsCut")?.params?.value;
         // the file's name: the one asked for, else the title, the view's name, the data's name
         const name = input.name ?? input.title ?? (read.name || dataFileName(source));
         return {
             result: { ok: result.ok && !given.notes.some((f) => f.severity === "error"), findings, uses: result.view ? viewFileFields(result.view) : [], ...(given.fromLayout && result.view ? { view: result.view } : {}), format, mediaType: kind.mediaType, summary: result.summary },
             ...(result.body ? { file: { bytes: result.body, mediaType: kind.mediaType, extension: kind.extension, name: withoutOwnExtension(name, kind.extension) } } : {}),
-            ...(cellsCut ? { cellsCut: Number(cellsCut) } : {}),
             ...(result.body && result.grid ? textDetails(result.grid, result.format, options.numbers, input, env) : {})
         };
     }

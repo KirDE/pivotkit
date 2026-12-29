@@ -4,7 +4,6 @@
  * problem with its findings.
  */
 
-import { FILE_WARNINGS } from "pivotkit-node/rest";
 import { BIDI_CONTROLS } from "pivotkit-core/internal";
 import { RENDER_FORMATS } from "pivotkit-report";
 import { renderFile } from "../present.js";
@@ -41,7 +40,7 @@ function disposition(name) {
  * @returns {Promise<Response>}
  */
 export async function answerFile(context, input, caller, { signal, upload, entry, operation, problem }) {
-    const { result, file, warnings } = await renderFile(context, input, caller, { signal, ...(upload ? { upload } : {}) });
+    const { result, file } = await renderFile(context, input, caller, { signal, ...(upload ? { upload } : {}) });
     if (!file) {
         return problem("VIEW_HAS_ERRORS", "the view has errors; fix them (see findings) and render again", { extra: { findings: result.findings } });
     }
@@ -50,14 +49,6 @@ export async function answerFile(context, input, caller, { signal, upload, entry
     context.log.download({ operation, ...callerFields(caller), requestId: entry.requestId, source: entry.source, format: result.format, bytes: file.bytes.length, status: 200 });
     return new Response(/** @type {any} */ (file.bytes), {
         status: 200,
-        headers: {
-            ...SAFE_HEADERS,
-            "content-type": format.mediaType,
-            "content-disposition": disposition(name),
-            "content-security-policy": FILE_CSP,
-            "content-length": String(file.bytes.length),
-            // Only fixed ASCII text, a count and a cell address, never text from the data.
-            ...(warnings.length ? { [FILE_WARNINGS]: JSON.stringify(warnings) } : {})
-        }
+        headers: { ...SAFE_HEADERS, "content-type": format.mediaType, "content-disposition": disposition(name), "content-security-policy": FILE_CSP, "content-length": String(file.bytes.length) }
     });
 }
