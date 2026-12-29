@@ -110,7 +110,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 /** A file server for dist/ on a free port of 127.0.0.1. */
 async function serve() {
     const server = createServer(async (req, res) => {
-        const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)).replace(/^\/+/, "") || "index.html";
+        const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)).replace(/^[/\\]+/, "") || "index.html";
         if (path.startsWith("..")) {
             res.writeHead(404).end();
             return;
