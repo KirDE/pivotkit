@@ -1,24 +1,13 @@
-// The tooltip of bars and areas stacked to 100 % (#36): each part's value with its share, the stack's
-// total of the values; the legend entries a view hides; the zoom window kept across redraws.
+// Tooltips on 100 % stacks and the zoom window across redraws and keyboard moves (#36).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computePivot, encode, toSeries } from "pivotkit-core";
+import { computePivot, encode } from "pivotkit-core";
 import { toEChartsOption } from "pivotkit-core/chart";
 import { tooltipContent } from "../../src/chart-tooltip.js";
-import { keptWindow, nextWindow, shownOnly } from "../../src/chart-legend.js";
-import { chartSummary } from "../../src/chart-summary.js";
-import { en } from "../../src/labels.js";
-import { hiddenAfter } from "../../src/view-ops.js";
+import { keptWindow, nextWindow } from "../../src/chart-legend.js";
+import { categorySales } from "./fixtures.js";
 
-const SALES = encode([
-    { Region: "North", Category: "Hardware", Revenue: 20 },
-    { Region: "North", Category: "Services", Revenue: 10 },
-    { Region: "North", Category: "Software", Revenue: 30 },
-    { Region: "South", Category: "Hardware", Revenue: 15 },
-    { Region: "South", Category: "Services", Revenue: 5 },
-    { Region: "South", Category: "Software", Revenue: 25 }
-]);
-const VIEW = { rows: ["Region"], cols: ["Category"], values: [{ field: "Revenue", agg: "sum" }], formatting: { locale: "en-US" } };
+const { SALES, VIEW } = categorySales();
 
 /** ECharts' parameters of an axis tooltip at a category: one per series, its data item as given. */
 const paramsAt = (option, dataIndex) =>
@@ -47,39 +36,6 @@ test("a 100 % stack's tooltip: the part's value with its share, the total of the
     assert.deepEqual(before.lines, [{ color: "#123456", name: "Hardware", value: "20" }]);
 });
 
-test("a legend click hides or shows an entry: the view's list after it", () => {
-    assert.deepEqual(hiddenAfter([], "North", false), ["North"]);
-    assert.deepEqual(hiddenAfter(["North", "South"], "North", true), ["South"]);
-    // twice the same: once in the list
-    assert.deepEqual(hiddenAfter(["North"], "North", false), ["North"]);
-    // a number entry: stored as "1.5" whatever the chart shows; either spelling goes (#1481)
-    assert.deepEqual(hiddenAfter(["2.5"], "1,5", false, "1.5"), ["2.5", "1.5"]);
-    assert.deepEqual(hiddenAfter(["1.5", "1,5", "2.5"], "1,5", true, "1.5"), ["2.5"]);
-});
-
-test("the zoom window is kept for the same categories only", () => {
-    const names = ["a", "b", "c", "d"];
-    assert.deepEqual(keptWindow({ names, start: 1, end: 3 }, names), { start: 1, end: 3 });
-    assert.equal(keptWindow({ names, start: 1, end: 3 }, ["a", "b"]), undefined);
-    assert.equal(keptWindow({ names, start: 1, end: 3 }, ["a", "b", "c", "x"]), undefined);
-    assert.equal(keptWindow(null, names), undefined);
-});
-
-test("the chart's text alternative counts the series and slices shown; a 100 % stack says it shows shares", async () => {
-    const s = toSeries(computePivot(SALES, VIEW));
-    const all = chartSummary(s, { type: "stacked", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US" });
-    assert.match(all, /2 categories, 3 series\. Highest 30 at North \/ Software/);
-    // Software hidden: two series, its 30 no longer the highest
-    const shown = chartSummary(shownOnly(s, ["Software"], false), { type: "stacked", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US" });
-    assert.match(shown, /2 categories, 2 series\. Highest 20 at North \/ Hardware/);
-    // a pie's hidden slice leaves its category out
-    const pie = chartSummary(shownOnly(s, ["North"], true), { type: "pie", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US" });
-    assert.match(pie, /1 category, 3 series\./);
-    assert.doesNotMatch(pie, /North/);
-    const shares = chartSummary(s, { type: "stacked", rows: ["Region"], valueNames: ["Sum of Revenue"], labels: en, locale: "en-US", shares: true });
-    assert.match(shares, /3 series\. Shown as shares of each stack\. Highest/);
-});
-
 test("a 100 % stack's tooltip with a part below zero and a category that adds up to nothing", () => {
     const data = encode([
         { Region: "North", Category: "A", Revenue: 30 },
@@ -97,6 +53,14 @@ test("a 100 % stack's tooltip with a part below zero and a category that adds up
     // South adds up to nothing: no bar, no line
     const south = tooltipContent(paramsAt(option, 1), { valueFormatter, shareFormatter, series, mode: "axis" });
     assert.deepEqual(south.lines, []);
+});
+
+test("the zoom window is kept for the same categories only", () => {
+    const names = ["a", "b", "c", "d"];
+    assert.deepEqual(keptWindow({ names, start: 1, end: 3 }, names), { start: 1, end: 3 });
+    assert.equal(keptWindow({ names, start: 1, end: 3 }, ["a", "b"]), undefined);
+    assert.equal(keptWindow({ names, start: 1, end: 3 }, ["a", "b", "c", "x"]), undefined);
+    assert.equal(keptWindow(null, names), undefined);
 });
 
 test("the zoom window by keyboard: arrows move it, Shift with an arrow resizes it, Page keys move it by its size, Home and End", async () => {

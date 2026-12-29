@@ -2,7 +2,7 @@
 // screen (pivotkit-react) and a file (pivotkit-report); decorateOption's marks from a map of tokens.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CATALOG, DEFAULT_THEME, chartPlan, chartThemeFrom, computePivot, emptyView, encode, normalize, swapAxes, toEChartsOption } from "../../src/index.js";
+import { CATALOG, DEFAULT_THEME, chartPlan, chartThemeFrom, computePivot, emptyView, encode, normalize, stacksToPercent, swapAxes, toEChartsOption, valueAddsUp } from "../../src/index.js";
 import { categoryLabelLayout, columnLabelLayout, decorateOption, heatmapCellLabels, ringLabelsFit, rowLabelInterval } from "../../src/chart-style.js";
 import { SALES } from "../fixtures.js";
 
@@ -14,6 +14,9 @@ test('chartPlan: a chosen type as it is; "auto" draws lines along dates on Rows,
     const month = { name: "M", field: "Date", by: "yearMonth" };
     assert.deepEqual(chartPlan(view({ rows: ["M"], derived: [month], values: [{ field: "Units", agg: "sum" }] }), data), { auto: true, swap: false, chart: { type: "line", stacked: false, horizontal: false } });
     assert.deepEqual(chartPlan(view({ rows: ["Region"], cols: ["M"], derived: [month], values: [{ field: "Units", agg: "sum" }] }), data), { auto: true, swap: true, chart: { type: "line", stacked: false, horizontal: false } });
+    const both = view({ rows: ["Date"], cols: ["M"], derived: [month], values: [{ field: "Units", agg: "sum" }] });
+    assert.deepEqual([both.rows, both.cols], [["Date"], ["M"]]);
+    assert.deepEqual(chartPlan(both, data), { auto: true, swap: false, chart: { type: "line", stacked: false, horizontal: false } });
     assert.deepEqual(chartPlan(view({ rows: ["Region"], cols: ["Product"] }), data).chart.type, "bar");
 });
 
@@ -31,6 +34,32 @@ test("swapAxes keeps every number: collapsed groups and a share of a row total g
     const node = (root, key) => root.children.find((n) => n.key === key);
     assert.equal(a.display(node(a.rowRoot, "North"), node(a.colRoot, "A"), 0), b.display(node(b.rowRoot, "A"), node(b.colRoot, "North"), 0));
     assert.ok(a.display(node(a.rowRoot, "North"), node(a.colRoot, "A"), 0) > 0);
+});
+
+test("swapAxes: shares and running calculations keep the same base after a swap in either direction", () => {
+    const swap = (showAs) => {
+        const original = view({ rows: ["Region"], cols: ["Product"], values: [{ field: "Units", agg: "sum", showAs }] });
+        const before = { axis: "rows", ...showAs };
+        const swapped = swapAxes(original);
+        assert.deepEqual(original.values[0].showAs, before);
+        assert.deepEqual(swapAxes(swapped).values[0].showAs, before);
+        return swapped.values[0].showAs;
+    };
+    assert.equal(swap({ type: "percentOfColumnTotal" }).type, "percentOfRowTotal");
+    assert.equal(swap({ type: "percentOfParentRow" }).type, "percentOfParentColumn");
+    assert.equal(swap({ type: "percentOfParentColumn" }).type, "percentOfParentRow");
+    assert.deepEqual(swap({ type: "runningTotal", axis: "rows" }), { type: "runningTotal", axis: "cols" });
+    assert.deepEqual(swap({ type: "differenceFromPrevious", axis: "cols" }), { type: "differenceFromPrevious", axis: "rows" });
+});
+
+test("a stack's shares depend on the chart type, its total on the calculation and its axis", () => {
+    assert.equal(stacksToPercent({ type: "line", stacked: true, stackPercent: true }), false);
+    assert.equal(stacksToPercent({ type: "area", stackPercent: true }), true);
+    assert.equal(valueAddsUp(undefined), false);
+    assert.equal(valueAddsUp({ agg: "unknown" }), false);
+    assert.equal(valueAddsUp({ agg: "count", showAs: { type: "percentOfColumnTotal" } }), false);
+    assert.equal(valueAddsUp({ agg: "sum", showAs: { type: "runningTotal", axis: "rows" } }), true);
+    assert.equal(valueAddsUp({ agg: "sum", showAs: { type: "runningTotal", axis: "cols" } }), false);
 });
 
 test("chartThemeFrom reads the --pk-* tokens of any style; decorateOption marks an option from a map of them", () => {

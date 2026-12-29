@@ -120,6 +120,9 @@ function formatDecimals(spec, locale) {
 /** The significant digits "shown" keeps of a number whose format has no plain decimals (compact, bytes, duration). */
 const SHOWN_DIGITS = 12;
 
+/** A percent is a fraction in the grid, a percent100 is already in percentage points. */
+const scaleOf = (name) => name === "percent" ? 100 : 1;
+
 /**
  * A value cell's number. A percent and a "show values as" value are written as the table shows them:
  * rounded to the format's decimals, a percent in percent with a "%" ("-2.6%", which spreadsheets read
@@ -138,7 +141,7 @@ function numberText(v, format, mark, showAs, locale, shown = false) {
     const name = parseFormat(format)?.name;
     const percent = name === "percent" || name === "percent100";
     const decimals = shown || showAs || percent ? formatDecimals(format, locale) : null;
-    const unit = name === "percent" ? v * 100 : v;
+    const unit = v * scaleOf(name);
     const text = plainNumber(decimals !== null ? rounded(unit, decimals) : shown ? Number(unit.toPrecision(SHOWN_DIGITS)) : unit, mark);
     return percent ? `${text}%` : text;
 }
@@ -288,6 +291,35 @@ function jsonValue(cell, shown, locale) {
 function shownNumber(cell, locale) {
     const n = Number(numberText(cell.value, cell.format, ".", false, locale, true).replace("%", ""));
     return parseFormat(cell.format)?.name === "percent" ? Number((n / 100).toPrecision(15)) : n;
+}
+
+/**
+ * How many non-zero values a "shown" export rounds to zero, including the totals. A number of
+ * magnitude at least half cannot round to zero even with no decimals. For the rest use the same
+ * rounding as the export, including the percent scale and the currency's own precision.
+ * @param {import("./grid.js").Grid} grid  a grid the report rendered
+ */
+export function countShownZeros(grid) {
+    const locale = grid.locale ?? DEFAULT_LOCALE;
+    // One rule per distinct measure format, even when it occurs in every column.
+    const rules = new Map();
+    let zeros = 0;
+    for (let r = grid.headerRows; r < grid.rows.length; r++) {
+        const row = grid.rows[r];
+        for (let c = grid.rowHeaderColumns; c < row.length; c++) {
+            const cell = row[c];
+            if (!cell || !isNumberCell(cell) || cell.valueType === "date" || cell.value === 0 || Math.abs(cell.value) >= 0.5) continue;
+            const format = cell.format;
+            let rule = rules.get(format);
+            if (!rule) {
+                rule = { decimals: formatDecimals(format, locale), scale: scaleOf(parseFormat(format)?.name) };
+                rules.set(format, rule);
+            }
+            // Significant digits, unlike a fixed number of decimals, keep a non-zero value non-zero.
+            if (rule.decimals !== null && rounded(cell.value * rule.scale, rule.decimals) === 0) zeros++;
+        }
+    }
+    return zeros;
 }
 
 /**

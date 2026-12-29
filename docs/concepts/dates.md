@@ -122,6 +122,29 @@ ranges of years, ages or scores read "1900 – 1910", as a year on an axis reads
 
 ## Dates and time zones
 
-Dates are wall-clock time. pivotkit groups a ticket created at 09:00 as 09:00, whatever zone the
-reader is in. [Locale, time zones, limits and errors](limits.md#time-zones) explains how pivotkit reads
-dates from different sources, and what to pass when your dates are instants.
+Dates are **wall-clock time**. pivotkit groups and shows a value as it was written. It never shifts
+the value to the reader's zone.
+
+- pivotkit takes an ISO string without an offset (`"2026-03-04T10:00"`, `"2026-03-04"`) as written.
+- Write a year before 0 or after 9999 as ECMAScript does, with a sign and six digits:
+  `"+010000-01-01"`, or `"-000001-12-31"` for 2 BC. This works within what a `Date` holds
+  (`MAX_DATE_MS`: the years -271821 to 275760). pivotkit writes such years the same way, in exports
+  and in a compare filter's day at the edges of that range. The day reads the same when you save the
+  view and load it again. pivotkit refuses `"-000000"`, which is not a year.
+- A `Date`, epoch milliseconds, or an ISO string with an offset (`"2026-03-04T10:00:00Z"`) is an
+  **instant**. pivotkit reads it at the wall clock of the zone given to `encode(rows, { timeZone })`.
+  In the UI, that is the `timeZone` prop or the `time-zone` attribute. The zone is one of:
+    - `"UTC"`, the default
+    - any IANA zone (`"Europe/Berlin"`)
+    - `"local"` for the machine's zone, resolved to its name
+- An instant before 1 AD keeps its year in every zone.
+- An instant is blank when its wall clock in the zone lies past what a `Date` holds, in the first or
+  last hours of that range.
+
+The zone is in `data.timeZone`, `result.timeZone` and `grid.timeZone`. A view can carry
+`formatting.timeZone`. `computePivot` reports an issue when it differs from the data's.
+
+!!! warning "Dates built in the browser"
+    A `Date` built from local parts, such as `new Date(2026, 2, 4)` or a date picker's value, is
+    local midnight, an instant. With the default `"UTC"` it shows as the previous day east of UTC.
+    For such data, pass `timeZone: "local"` or the zone the dates belong to.

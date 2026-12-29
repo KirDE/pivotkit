@@ -2,7 +2,10 @@
 // mark while it has unsaved changes (gone after New and Reset), Save under that name (the browser store in its place, a shared
 // view only for a user who may publish), Save as asking before it replaces a view of the same name,
 // New (an empty report) that Undo takes back; and the Export menu off for an empty report.
-import { chips, expect, openSaveAs, startOver, test, toolbar } from "./fixtures.js";
+import { TEXTS, chips, expect, openSaveAs, startOver, test, textOf, toolbar } from "./fixtures.js";
+
+// A state follows the action name in the accessible name of a row in More.
+const state = (text) => text.replace(/^./, (c) => c.toLowerCase());
 
 /** The names of the entries of "My views", in order. */
 const mine = (scope) => scope.getByTestId("topic-myViews").locator('[data-pk-item^="entry:"]').allInnerTexts();
@@ -54,12 +57,12 @@ test("on a phone, with Views in More: More carries the dot for unsaved changes t
     // a change: the other of Table and Chart
     const chart = (await page.getByTestId("show-chart").getAttribute("aria-selected")) === "true";
     await page.getByTestId(chart ? "show-table" : "show-chart").click();
-    await expect(page.getByTestId("more").getByTestId("more-changed")).toHaveText("Unsaved changes");
+    await expect(page.getByTestId("more").getByTestId("more-changed")).toHaveText(TEXTS.unsavedChanges);
     await expect(page.getByTestId("view-changed")).toHaveCount(1);
     // Views' row in More: the view's name as its state, the mark read as unsaved changes (#1414)
     await page.getByTestId("more").click();
     await expect(page.getByTestId("topic-state-views")).toHaveText("● Median lead time by month");
-    await expect(page.getByTestId("more-views")).toHaveAccessibleName("Views, Median lead time by month, unsaved changes");
+    await expect(page.getByTestId("more-views")).toHaveAccessibleName(`${TEXTS.views}, Median lead time by month, ${state(TEXTS.unsavedChanges)}`);
 });
 
 test("on a phone, Views is a row of More that opens the Views menu in a level, one head and one Back at every depth (#1414)", async ({ page }) => {
@@ -67,23 +70,23 @@ test("on a phone, Views is a row of More that opens the Views menu in a level, o
     await page.goto("?data=tickets");
     await page.getByTestId("more").click();
     const row = page.getByTestId("more-views");
-    await expect(row).toHaveAccessibleName("Views, no view loaded");
+    await expect(row).toHaveAccessibleName(`${TEXTS.views}, ${state(TEXTS.noViewLoaded)}`);
     await expect(row).toHaveAttribute("aria-haspopup", "menu");
     await row.press("Enter");
     const head = page.locator(".pk-popover .pk-level-head");
     await expect(head).toHaveCount(1);
-    await expect(page.getByTestId("level-title")).toHaveText("More › Views");
-    await expect(page.getByTestId("level-back")).toHaveAccessibleName("Back to the menu of More");
+    await expect(page.getByTestId("level-title")).toHaveText(`${TEXTS.more} › ${TEXTS.views}`);
+    await expect(page.getByTestId("level-back")).toHaveAccessibleName(textOf("backTo", { name: TEXTS.more }));
     // the Views menu itself, its first entry focused
     await expect(page.getByTestId("save-as")).toBeFocused();
     await expect(page.getByTestId("copy-json")).toBeVisible();
     // its own levels chain their title and go back one level
     await page.keyboard.press("Enter");
     await expect(head).toHaveCount(1);
-    await expect(page.getByTestId("level-title")).toHaveText("More › Views › Save current view");
+    await expect(page.getByTestId("level-title")).toHaveText(`${TEXTS.more} › ${TEXTS.views} › ${TEXTS.saveView}`);
     await expect(page.getByTestId("saved-view-name")).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("level-title")).toHaveText("More › Views");
+    await expect(page.getByTestId("level-title")).toHaveText(`${TEXTS.more} › ${TEXTS.views}`);
     await expect(page.getByTestId("save-as")).toBeFocused();
     // the left arrow (as Escape) goes back to More, the focus on the row
     await page.keyboard.press("ArrowLeft");
@@ -100,7 +103,7 @@ test("on a phone, Views is a row of More that opens the Views menu in a level, o
     await toolbar(page, "views");
     await page.getByTestId("saved-view-Median lead time by month").click();
     await page.getByTestId("view-name").click();
-    await expect(page.getByTestId("level-title")).toHaveText("More › Views");
+    await expect(page.getByTestId("level-title")).toHaveText(`${TEXTS.more} › ${TEXTS.views}`);
     await expect(page.getByTestId("save-loaded")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(row).toBeFocused();
@@ -141,11 +144,11 @@ test("Save writes the loaded view under its name; the toolbar marks unsaved chan
     await toolbar(page, "views");
     await expect(page.getByTestId("view-name")).toHaveCount(0);
     await expect(page.getByTestId("save-loaded")).toHaveCount(0);
-    await expect(page.getByTestId("topic-title-thisView")).toHaveText("This view");
+    await expect(page.getByTestId("topic-title-thisView")).toHaveText(TEXTS.thisView);
     await openSaveAs(page);
     await page.getByTestId("saved-view-name").fill("Mine");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “Mine” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
     // a save closes the menu, the focus back on Views; there the saved view is marked as the one loaded
     await expect(page.getByTestId("views")).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByTestId("views")).toBeFocused();
@@ -159,15 +162,15 @@ test("Save writes the loaded view under its name; the toolbar marks unsaved chan
 
     // a change: the mark, with its words for a screen reader
     await page.getByTestId("show-chart").click();
-    await expect(page.getByTestId("view-changed")).toHaveText("Unsaved changes");
+    await expect(page.getByTestId("view-changed")).toHaveText(TEXTS.unsavedChanges);
     // Views is in the toolbar: no dot on More
     await expect(page.getByTestId("more-changed")).toHaveCount(0);
-    await expect(page.getByTestId("view-name")).toHaveAttribute("title", "Mine (Unsaved changes)");
+    await expect(page.getByTestId("view-name")).toHaveAttribute("title", `Mine (${TEXTS.unsavedChanges})`);
     // Save: one click, the same name, in its place in the store; the menu closes
     await toolbar(page, "views");
-    await expect(page.getByTestId("save-loaded")).toHaveText("Save “Mine”");
+    await expect(page.getByTestId("save-loaded")).toHaveText(textOf("saveNamed", { name: "Mine" }));
     await page.getByTestId("save-loaded").click();
-    await expect(page.locator(".pk-toasts")).toContainText("View “Mine” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
     await expect(page.getByTestId("view-changed")).toHaveCount(0);
     const views = await stored(page);
     expect(views.map((v) => v.name)).toEqual(["Mine"]);
@@ -185,17 +188,17 @@ test("Save as onto a name that exists asks first: Cancel keeps the view, Replace
     await openSaveAs(page);
     await page.getByTestId("saved-view-name").fill("Mine");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “Mine” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
     await page.keyboard.press("Escape");
     await page.getByTestId("show-chart").click();
 
     await toolbar(page, "views");
-    // a view is loaded: the entry is "Save as…"
-    await expect(page.getByTestId("save-as")).toHaveText("Save as…");
+    // a view is loaded: the entry is TEXTS.saveAs
+    await expect(page.getByTestId("save-as")).toHaveText(TEXTS.saveAs);
     await openSaveAs(page);
     await page.getByTestId("saved-view-name").fill("Mine");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.getByTestId("replace-confirm")).toContainText("“Mine” exists. Replace it?");
+    await expect(page.getByTestId("replace-confirm")).toContainText(textOf("replaceConfirm", { name: "Mine" }));
     // the focus on Cancel: Enter never writes over a view by accident
     await expect(page.getByTestId("cancel-replace")).toBeFocused();
     // Cancel: nothing saved, the field again with the name in it and the focus
@@ -206,7 +209,7 @@ test("Save as onto a name that exists asks first: Cancel keeps the view, Replace
     // Replace: the view of that name is written over, in its place; no second entry
     await page.getByTestId("saved-view-name").press("Enter");
     await page.getByTestId("confirm-replace").click();
-    await expect(page.locator(".pk-toasts")).toContainText("View “Mine” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
     const views = await stored(page);
     expect(views.map((v) => v.name)).toEqual(["Mine"]);
     expect(views[0].view.display).toBe("chart");
@@ -227,17 +230,17 @@ test("New and Reset take the loaded view's name away; Undo brings the view and i
     expect(before.length).toBeGreaterThan(0);
 
     await (await startOver(page, "new-report")).click();
-    await expect(page.getByTestId("empty-state")).toContainText("Build your report in three steps");
-    await expect(page.locator(".pk-toasts")).toContainText("New, empty report");
+    await expect(page.getByTestId("empty-state")).toContainText(TEXTS.emptyTitle);
+    await expect(page.locator(".pk-toasts")).toContainText(TEXTS.newEmpty);
     await expect(page.getByTestId("view-name")).toHaveCount(0);
     // empty already: New is off, in the menu with the reason
     const off = await startOver(page, "new-report");
     await expect(off).toBeDisabled();
-    await expect(off).toContainText("The report is empty already.");
+    await expect(off).toContainText(TEXTS.newAlready);
     await page.keyboard.press("Escape");
 
     await page.getByTestId("undo").click();
-    await expect(page.locator(".pk-toasts")).toContainText("Undone: new, empty report");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastUndone", { step: TEXTS.steps.new }));
     await expect(page.getByTestId("empty-state")).toHaveCount(0);
     expect(await chips(page, "values")).toEqual(before);
     await expect(page.getByTestId("view-name")).toHaveText("Median lead time by month");
@@ -255,7 +258,7 @@ test("New and Reset take the loaded view's name away; Undo brings the view and i
     // Reset shows the start view, not the loaded one: the name goes too (no Save over that view
     // with the start view), and Undo brings both back
     await toolbar(page, "reset");
-    await expect(page.locator(".pk-toasts")).toContainText("Back to the start view");
+    await expect(page.locator(".pk-toasts")).toContainText(TEXTS.toastReset);
     await expect(page.getByTestId("view-name")).toHaveCount(0);
     await page.getByTestId("undo").click();
     expect(await chips(page, "values")).toEqual(before);
@@ -272,7 +275,7 @@ test("an empty report has nothing to export: every entry is off and says why", a
     await toolbar(page, "export");
     for (const id of ["export-xlsx", "topic-csv", "export-html", "topic-chart", "export-print", "export-copy-table", "export-copy-json", "export-copy-chart"]) {
         await expect(page.getByTestId(id)).toBeDisabled();
-        await expect(page.getByTestId(id)).toContainText("Add a field first.");
+        await expect(page.getByTestId(id)).toContainText(TEXTS.exportNeedsField);
     }
 });
 
@@ -291,7 +294,7 @@ test("web component: a shared view saves only for a user who may publish; New an
     // no right to publish: Save is off, the reason says what to do
     await toolbar(report, "views");
     await expect(report.getByTestId("save-loaded")).toBeDisabled();
-    await expect(report.getByTestId("save-loaded")).toContainText("Shared view: you cannot change it. Use Save as.");
+    await expect(report.getByTestId("save-loaded")).toContainText(TEXTS.saveSharedLocked);
 
     // no publish anywhere: the user's own view has no Publish either, and no event was sent
     await openSaveAs(report);
@@ -310,14 +313,14 @@ test("web component: a shared view saves only for a user who may publish; New an
     await page.evaluate(() => (document.getElementById("views").canPublish = true));
     await toolbar(report, "views");
     await report.getByTestId("save-loaded").click();
-    await expect(report.getByTestId("replace-shared-confirm")).toContainText("Replace the shared view “Team view” for everyone?");
+    await expect(report.getByTestId("replace-shared-confirm")).toContainText(textOf("replaceSharedConfirm", { name: "Team view" }));
     // the focus on Cancel: Enter cancels
     await expect(report.getByTestId("cancel-replace-shared")).toBeFocused();
     await page.keyboard.press("Enter");
     expect(await page.evaluate(() => window.__events)).toEqual([]);
     await report.getByTestId("save-loaded").click();
     await report.getByTestId("confirm-replace-shared").click();
-    await expect(report.locator(".pk-toasts")).toContainText("View “Team view” saved");
+    await expect(report.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Team view" }));
     const events = await page.evaluate(() => window.__events);
     expect(events.map((e) => [e.type, e.detail.name])).toEqual([["pivot-template-publish", "Team view"]]);
     expect(events[0].detail.view.version).toEqual(expect.any(Number));
@@ -354,7 +357,7 @@ test("web component, the host's saves: Save and Save as send the name with scope
     await report.getByTestId("save-loaded").click();
     await report.getByTestId("show-table").click();
     await answer(page);
-    await expect(report.locator(".pk-toasts")).toContainText("View “Host mine” saved");
+    await expect(report.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Host mine" }));
     await expect(report.getByTestId("view-changed")).toHaveCount(1);
     // back to what was saved: no mark
     await report.getByTestId("show-chart").click();
@@ -363,7 +366,7 @@ test("web component, the host's saves: Save and Save as send the name with scope
     // Save as onto the host's view: asks, then the same event with that name
     await toolbar(report, "views");
     await openSaveAs(report);
-    await expect(report.getByTestId("saved-view-name").locator("xpath=following::button[1]")).toHaveText("Save as");
+    await expect(report.getByTestId("saved-view-name").locator("xpath=following::button[1]")).toHaveText(TEXTS.saveAs.replace(/…$/, ""));
     await report.getByTestId("saved-view-name").fill("Host mine");
     await report.getByTestId("saved-view-name").press("Enter");
     await report.getByTestId("confirm-replace").click();
@@ -394,7 +397,7 @@ test("two views of one name in the browser store (one without named data): Save 
     await openSaveAs(page);
     await page.getByTestId("saved-view-name").fill("Dup");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “Dup” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Dup" }));
     // a second "Dup" before it, saved without named data (an older version, another program)
     await page.evaluate(() => {
         const [mine] = JSON.parse(localStorage.getItem("pivotkit:views:playground"));
@@ -411,7 +414,7 @@ test("two views of one name in the browser store (one without named data): Save 
     await page.getByTestId("show-chart").click();
     await toolbar(page, "views");
     await page.getByTestId("save-loaded").click();
-    await expect(page.locator(".pk-toasts")).toContainText("View “Dup” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Dup" }));
     const views = await stored(page);
     expect(views.map((v) => [v.name, v.source?.id ?? null, v.view.display])).toEqual([
         ["Dup", null, "chart"],
@@ -425,7 +428,7 @@ test("a view from a file or a link has a name but is not among the saved views: 
     await openSaveAs(page);
     await page.getByTestId("saved-view-name").fill("Tmp");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “Tmp” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Tmp" }));
     const file = await page.evaluate(() => ({ ...JSON.parse(localStorage.getItem("pivotkit:views:playground"))[0], name: "From a file" }));
     await toolbar(page, "views");
     await page.getByTestId("load-view").click();
@@ -434,7 +437,7 @@ test("a view from a file or a link has a name but is not among the saved views: 
     await expect(page.getByTestId("view-name")).toHaveText("From a file");
     await toolbar(page, "views");
     await expect(page.getByTestId("save-loaded")).toBeDisabled();
-    await expect(page.getByTestId("save-loaded")).toContainText("Not saved yet. Use Save as.");
+    await expect(page.getByTestId("save-loaded")).toContainText(TEXTS.saveNotInViews);
 });
 
 test("web component: a slow save that answers after New or after another view is loaded names neither", async ({ page }) => {
@@ -458,7 +461,7 @@ test("web component: a slow save that answers after New or after another view is
     await (await startOver(report, "new-report")).click();
     await expect(report.getByTestId("empty-state")).toBeVisible();
     await answer(page);
-    await expect(report.locator(".pk-toasts")).toContainText("View “Slow” saved");
+    await expect(report.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Slow" }));
     await expect(report.getByTestId("view-name")).toHaveCount(0);
     // load "Host mine", Save as "Later", then load "Team view" before the answer: it keeps its own name
     await toolbar(report, "views");
@@ -471,7 +474,7 @@ test("web component: a slow save that answers after New or after another view is
     await report.getByTestId("saved-view-Team view").click();
     await expect(report.getByTestId("view-name")).toHaveText("Team view");
     await answer(page);
-    await expect(report.locator(".pk-toasts")).toContainText("View “Later” saved");
+    await expect(report.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Later" }));
     await expect(report.getByTestId("view-name")).toHaveText("Team view");
     await expect(report.getByTestId("view-changed")).toHaveCount(0);
 });
@@ -492,7 +495,7 @@ test("web component: Publish and Save over a shared view hand over the view in t
     await toolbar(report, "views");
     await report.getByTestId("publish-view-Plain").click();
     await report.getByTestId("confirm-publish").click();
-    await expect(report.locator(".pk-toasts")).toContainText("View “Plain” published");
+    await expect(report.locator(".pk-toasts")).toContainText(textOf("toastPublished", { name: "Plain" }));
     // the page made it a shared view; Save over it: the view shown, with the same custom order
     await toolbar(report, "views");
     await report.locator('[data-testid="topic-sharedViews"]').getByTestId("saved-view-Plain").click();
@@ -520,8 +523,8 @@ test("web component: a view's Publish button names its action and does not look 
     });
     await toolbar(report, "views");
     const publish = report.getByTestId("publish-view-Plain");
-    await expect(publish).toHaveAccessibleName("Publish Plain as a shared view");
-    await expect(publish).toHaveAttribute("title", "Publish Plain as a shared view");
+    await expect(publish).toHaveAccessibleName(textOf("publishView", { name: "Plain" }));
+    await expect(publish).toHaveAttribute("title", textOf("publishView", { name: "Plain" }));
     const drawn = (el) => el.locator("svg path").first().getAttribute("d");
     expect(await drawn(publish)).not.toBe(await drawn(report.getByTestId("load-view")));
 });
@@ -557,5 +560,5 @@ test("the view's name is a button of the toolbar: Tab reaches it, Enter opens Vi
     await expect(name).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("topic-title-thisView")).toBeVisible();
-    await expect(page.getByTestId("save-loaded")).toHaveText("Save “Median lead time by month”");
+    await expect(page.getByTestId("save-loaded")).toHaveText(textOf("saveNamed", { name: "Median lead time by month" }));
 });
