@@ -17,6 +17,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
   [#1662](https://github.com/eizedev/pivotkit/pull/1662), thanks @KirDE).
+- The toolbar checks which buttons fit when the host changes a label without resizing the report
+  ([#1843](https://github.com/eizedev/pivotkit/issues/1843)).
 - A status note stays on screen while a button in it has the keyboard focus, also when the pointer
   passes over it, or while the pointer moves over it. After **Undo** or **×** the next note goes by
   itself: a pointer that only rests where it appears does not hold it

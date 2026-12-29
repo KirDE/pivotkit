@@ -89,50 +89,39 @@ function measuredRoom(el, texts, drawn) {
             measuring = null;
         }
     }
-    const undo = el.querySelector("[data-testid='undo']");
-    const menu = el.querySelector("[data-testid='export']");
-    const textOf = (node) => node?.querySelector(".pk-btn-text");
-    // Undo with its icon alone: what it has around its text as measured before, while it showed it
-    if (!measuring || !undo || !menu || !textOf(menu) || (!textOf(undo) && drawn.text === undefined)) {
-        return null;
-    }
+
     const view = doc.defaultView;
-    if (!view) {
+    const item = (id) => el.querySelector(`[data-testid="${id}"]`);
+    const undo = item("undo");
+    const menu = item("export");
+    const help = item("help");
+    const textOf = (node) => node?.querySelector(".pk-btn-text");
+    const label = textOf(menu);
+    const undoLabel = textOf(undo);
+    if (!measuring || !view || !label || !undo || (!undoLabel && drawn.text === undefined)) {
         return null;
     }
-    const font = fontOf(view.getComputedStyle(/** @type {Element} */ (textOf(menu))));
-    const ctx = measuring;
-    const measure = (text) => {
-        ctx.font = font;
-        return ctx.measureText(text).width;
-    };
-    const w = (node) => node.getBoundingClientRect().width;
-    const tw = (node) => (node ? node.getBoundingClientRect().width : 0);
-    const own = view.getComputedStyle(undo);
-    // the help's button showing its "?" alone: measured as it is, and kept for when it shows its text
-    const help = el.querySelector("[data-testid='help']");
+    const width = (node) => node.getBoundingClientRect().width;
     if (help && !textOf(help)) {
-        drawn.alone = help.getBoundingClientRect().width;
+        drawn.alone = width(help);
     }
-    if (textOf(undo)) {
-        drawn.text = w(undo) - tw(textOf(undo));
-        // a button with its icon alone: without the room between icon and text
+    const own = view.getComputedStyle(undo);
+    if (undoLabel) {
+        drawn.text = width(undo) - width(undoLabel);
         drawn.icon = drawn.text - (parseFloat(own.columnGap) || 0);
     } else {
-        drawn.bare = w(undo);
+        drawn.bare = width(undo);
     }
-    const chrome = {
+    const ctx = measuring;
+    ctx.font = fontOf(view.getComputedStyle(label));
+    return toolbarRoom(texts, (text) => ctx.measureText(text).width, {
+        ...drawn,
         text: /** @type {number} */ (drawn.text),
-        menu: w(menu) - tw(textOf(menu)),
-        // at least its least width
-        icon: drawn.icon,
+        menu: width(menu) - width(label),
         least: parseFloat(own.minWidth) || 0,
-        alone: drawn.alone,
-        bare: drawn.bare,
-        // one more px per part: text widths are fractional, the buttons round them
+        // allow a pixel per button for rounding
         gap: (parseFloat(view.getComputedStyle(el).columnGap) || 0) + 1
-    };
-    return toolbarRoom(texts, measure, chrome);
+    });
 }
 
 /**
@@ -176,48 +165,30 @@ function overflowsOneLine(el) {
  */
 function useOverflow(ref, key, narrow, present, texts, help) {
     const [decided, setDecided] = useState(/** @type {ReturnType<typeof toolbarFit>} */ ({ hidden: [], short: false, bare: false }));
-    // a new decision, each one counted: what was measured on the layout before it does not carry over
-    const [measure, setMeasure] = useState(0);
-    // how many more steps than decided, because the toolbar still does not fit: the help's button
-    // short first, then those shown, in the order. They count only for the decision they were
-    // measured at, so a step measured in the same commit as a new decision never adds to it.
-    const [steps, setSteps] = useState({ at: 0, extra: 0 });
-    const extra = steps.at === measure ? steps.extra : 0;
-    // nothing left to move and one line still too narrow: two lines
+    // A step measured on an earlier decision or with other buttons never carries over.
+    const [steps, setSteps] = useState({ decided, key, extra: 0 });
+    const extra = steps.decided === decided && steps.key === key ? steps.extra : 0;
     const [wrap, setWrap] = useState(false);
-    const [lastKey, setLastKey] = useState(key);
-    const latest = useRef({ texts, present, help });
-    // a decision that waits for an open menu to close
-    const waiting = useRef(false);
     // the buttons as last drawn (measuredRoom)
     const drawn = useRef(/** @type {Drawn} */ ({}));
-    // before the effect below, which reads it
-    useIsoLayoutEffect(() => {
-        latest.current = { texts, present, help };
-    });
     const isOpen = (/** @type {HTMLElement} */ el) => Boolean(el.querySelector('[aria-expanded="true"]'));
-    if (key !== lastKey) {
-        setLastKey(key);
-        setMeasure((m) => m + 1);
-    }
     useIsoLayoutEffect(() => {
         const el = ref.current;
         if (!el || typeof ResizeObserver !== "function") {
             return undefined;
         }
+        let waiting = false;
         let width = -1;
         const decide = () => {
             if (isOpen(el)) {
-                waiting.current = true;
+                waiting = true;
                 return;
             }
-            waiting.current = false;
+            waiting = false;
             const em = parseFloat(getComputedStyle(el).fontSize) || 14;
-            const { texts: now, present: own, help: withHelp } = latest.current;
-            const room = measuredRoom(el, now, drawn.current) ?? TOOLBAR_ROOM;
+            const room = measuredRoom(el, texts, drawn.current) ?? TOOLBAR_ROOM;
             const named = nameRoom(el);
-            setDecided(toolbarFit(room === TOOLBAR_ROOM ? (width - named) / em : width - named, narrow, own, room, withHelp));
-            setMeasure((m) => m + 1);
+            setDecided(toolbarFit(room === TOOLBAR_ROOM ? (width - named) / em : width - named, narrow, present, room, help));
         };
         const ro = new ResizeObserver(([entry]) => {
             // the width only: the toolbar's own height changes when it wraps, and must not start over
@@ -232,7 +203,7 @@ function useOverflow(ref, key, narrow, present, texts, help) {
         decide();
         ro.observe(el);
         // a menu of the toolbar closed: what waited for it is decided now
-        const mo = typeof MutationObserver === "function" ? new MutationObserver(() => waiting.current && decide()) : null;
+        const mo = typeof MutationObserver === "function" ? new MutationObserver(() => waiting && decide()) : null;
         mo?.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-expanded"] });
         // a web font that arrives later draws the texts wider or narrower
         let live = true;
@@ -258,11 +229,11 @@ function useOverflow(ref, key, narrow, present, texts, help) {
         }
         const over = overflowsOneLine(el);
         if (over && extra < stepCount) {
-            setSteps({ at: measure, extra: extra + 1 });
+            setSteps({ decided, key, extra: extra + 1 });
         } else {
             setWrap(over);
         }
-    }, [ref, extra, measure, key, stepCount]);
+    }, [ref, extra, decided, key, stepCount]);
     return {
         hidden: order.filter((id) => decided.hidden.includes(id) || more.includes(id)),
         short: decided.short || (shortStep > 0 && extra > 0),
@@ -301,12 +272,12 @@ function ViewName({ view, labels, mark, onOpen, focus }) {
 /**
  * What changes the room the toolbar's parts take without changing its width (useOverflow's `key`):
  * one named part per input.
- * @param {{ labels: any, size: string, present: string[], help: { inToolbar: boolean }, loadedView: { changed: boolean } | null | undefined, data: { loaded?: boolean } | null | undefined }} parts
+ * @param {{ labels: any, texts: ReturnType<typeof toolbarTexts>, size: string, present: string[], help: { inToolbar: boolean }, loadedView: { changed: boolean } | null | undefined, data: { loaded?: boolean } | null | undefined }} parts
  */
-function roomKeyOf({ labels, size, present, help, loadedView, data }) {
+function roomKeyOf({ labels, texts, size, present, help, loadedView, data }) {
     return JSON.stringify({
         lang: labels.lang,
-        texts: [labels.undo, labels.more, labels.helpButton],
+        texts,
         size,
         present,
         helpInToolbar: help.inToolbar,
@@ -508,7 +479,7 @@ export function Toolbar(props) {
     // the entries of OVERFLOW_ORDER this toolbar has (no Data button without allowImport: its place costs nothing)
     const present = OVERFLOW_ORDER.filter((id) => ORDER.includes(id));
     const help = props.help;
-    const fit = useOverflow(bar, roomKeyOf({ labels, size, present, help, loadedView, data }), size === "narrow", present, texts, help.inToolbar);
+    const fit = useOverflow(bar, roomKeyOf({ labels, texts, size, present, help, loadedView, data }), size === "narrow", present, texts, help.inToolbar);
     const hidden = new Set(fit.hidden);
     const helpCtx = { props, bar, more, hidden, mod };
     const opening = useOpenViews(props.viewsRequest ?? 0, hidden.has("views"), { more, views: viewsButton });
