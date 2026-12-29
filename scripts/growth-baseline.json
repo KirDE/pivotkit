@@ -114,7 +114,7 @@
             "packages/pivotkit-react/src/quick-choices.jsx Function 'QuickChoices'": [321],
             "packages/pivotkit-react/src/table.jsx Function 'PivotTable'": [321],
             "packages/pivotkit-react/src/toolbar-panels.jsx Function 'ViewsPanel'": [136],
-            "packages/pivotkit-react/src/zones.jsx Function 'Zones'": [134],
+            "packages/pivotkit-react/src/zones.jsx Function 'Zones'": [128],
             "packages/pivotkit-report/src/template.js Function 'parseTemplate'": [180],
             "packages/pivotkit-server/src/compute.js Function 'createComputer'": [335],
             "packages/pivotkit-server/src/registry.js Async function 'createRegistry'": [151],

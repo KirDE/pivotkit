@@ -13,6 +13,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- Dropping a chip on the field list now focuses the neighbouring chip's menu button or the empty
+  zone, just like removing it with **×**. Focus follows a chip moved to another zone even when the
+  application returns the view later ([#1402](https://github.com/eizedev/pivotkit/issues/1402)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
