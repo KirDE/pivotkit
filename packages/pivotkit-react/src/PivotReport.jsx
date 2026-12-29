@@ -39,7 +39,7 @@ import { loadECharts } from "./chart.jsx";
 import { PivotDnd } from "./dnd.jsx";
 import { AboveResult } from "./above-result.jsx";
 import { FieldSlot } from "./fields.jsx";
-import { labelsHere, langOf, onLabels, requestLabels, resolveLabels } from "./labels.js";
+import { labelsHere, langOf, onLabels, requestLabels } from "./labels.js";
 import { DEFERRED } from "./deferred.js";
 import { loadServer, serverNow } from "./server.js";
 import { MenuPanel } from "./lazy-menus.jsx";
@@ -52,7 +52,6 @@ import { Skeleton } from "./skeleton.jsx";
 import { Toasts, useToasts } from "./toasts.jsx";
 import { FormNameContext, activeIn, useFormPrefix } from "./dom.js";
 import { ReportToolbar } from "./report-toolbar.jsx";
-import { stableKey } from "./prop-key.js";
 import { useChartState } from "./use-chart-state.js";
 import { useDismissed } from "./use-dismissed.js";
 import { useDrawer } from "./use-drawer.js";
@@ -60,7 +59,7 @@ import { useDrill } from "./use-drill.js";
 import { useHelp } from "./use-help.js";
 import { useExport } from "./use-export.js";
 import { useFields } from "./use-fields.js";
-import { useHostProps } from "./use-host-props.js";
+import { useHostProps, useHostLabels } from "./use-host-props.js";
 import { useImport, useImportApi } from "./use-import.js";
 import { useMenus } from "./use-menus.js";
 import { usePivotResult } from "./use-pivot-result.js";
@@ -262,10 +261,10 @@ function useTipsTable() {
  * @param {import("./index.js").PivotReportProps & { silent?: boolean, slow?: any, failed?: import("./use-server-rows.js").LiveRows | null }} props
  *   slow: server-module.js, once loading the server's rows takes a while (its words over the skeleton)
  */
-function WaitingReport({ locale = "en-US", labels: customLabels, theme = "auto", height = 640, className, label, view, defaultView, zones, loadingIndicator, silent = false, slow = null, failed = null }) {
+function WaitingReport(props) {
+    const { locale = "en-US", theme = "auto", height = 640, className, label, view, defaultView, zones, loadingIndicator, silent = false, slow = null, failed = null } = props;
     const root = useRef(/** @type {HTMLDivElement | null} */ (null));
-    const labelsKey = stableKey(customLabels);
-    const labels = useMemo(() => resolveLabels(locale, JSON.parse(labelsKey)), [locale, labelsKey]);
+    const labels = useHostLabels(props, locale);
     const themeName = useResolvedTheme(theme, root);
     const { size, short } = useSizeClass(root);
     // the zones folded where the report will start them folded (use-zone-fold.js): the host's
