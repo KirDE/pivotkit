@@ -8,3 +8,16 @@
 .md-source__fact--version {
     display: none;
 }
+
+/* The start page links each preview to the full screenshot for image-zoom.js. Zensical hides the
+ * other theme's image. Hide its link too so Tab skips it. */
+[data-md-color-scheme="default"] a:has(> picture > img[src$="#only-dark"]),
+[data-md-color-scheme="slate"] a:has(> picture > img[src$="#only-light"]) {
+    display: none;
+}
+
+/* Let the theme settle before WebKit loads an off-screen preview. The image's width and height
+ * keep its place while the browser skips it. */
+a > picture > img[loading="lazy"] {
+    content-visibility: auto;
+}
