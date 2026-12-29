@@ -26,7 +26,7 @@
 import { resolveLimits } from "./limits.js";
 import { VIEW_VERSION, emptyView } from "./view.js";
 import { PivotkitError } from "./errors.js";
-import { get, isPlainObject, plainText } from "./util.js";
+import { cut, get, isPlainObject, plainText, quoted } from "./util.js";
 
 /** The value of `format` that marks an envelope. */
 export const VIEW_FILE_FORMAT = "pivotkit-view";
@@ -342,8 +342,8 @@ export function fromViewFile(input, options = {}) {
         } else if (!READS.includes(/** @type {number} */ (version))) {
             const n = typeof version === "number" ? version : typeof version === "string" && version.trim() !== "" ? Number(version) : NaN;
             return n > VIEW_FILE_VERSION
-                ? fail("newerFormat", `format version ${JSON.stringify(version)} is newer than ${VIEW_FILE_VERSION}`)
-                : fail("notView", `format version ${JSON.stringify(version)} is not one of ${READS.join(", ")}`);
+                ? fail("newerFormat", `format version ${quoted(version)} is newer than ${VIEW_FILE_VERSION}`)
+                : fail("notView", `format version ${quoted(version)} is not one of ${READS.join(", ")}`);
         }
         read.formatVersion = /** @type {number} */ (version ?? 1);
         view = get(doc, "view");
@@ -410,7 +410,7 @@ export function paramsOf(raw, limits, issue) {
     for (const key of keys.slice(0, limits.srcParams)) {
         const value = get(raw, key);
         if (key === "" || key.length > limits.srcParamLength || typeof value !== "string" || value.length > limits.srcParamLength) {
-            issue(`source.params.${key.slice(0, 100)}`, `a parameter is a name and a text of at most ${limits.srcParamLength} characters`);
+            issue(`source.params.${cut(key, 100)}`, `a parameter is a name and a text of at most ${limits.srcParamLength} characters`);
         } else {
             params[key] = value;
         }
@@ -459,7 +459,7 @@ function readSource(raw, issue, limits, known, changed) {
                 }
                 let type = get(f, "type");
                 if (!FIELD_TYPES.includes(type)) {
-                    issue(`source.fields[${i}].type`, `unknown type ${JSON.stringify(type)}`);
+                    issue(`source.fields[${i}].type`, `unknown type ${quoted(type)}`);
                     type = "string";
                 }
                 const entry = { name: fieldName, type };

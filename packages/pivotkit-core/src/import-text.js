@@ -1,13 +1,48 @@
 /*
- * Bytes of a text file as text: the encoding from a byte order mark, else UTF-16 when the bytes look
- * like it, else strict UTF-8, else Windows-1252 (Excel's "CSV" on a Western Windows), so invalid bytes
+ * Opening a text file and reading its rows in steps, shared by the CSV and JSON readers.
+ * The encoding comes from a byte order mark, else UTF-16 when the bytes look like it, else strict
+ * UTF-8, else Windows-1252 (Excel's "CSV" on a Western Windows), so invalid bytes
  * switch the encoding instead of becoming replacement characters. A byte order mark is final: bytes
  * that do not fit its encoding become replacement characters (U+FFFD). Files that are no text (a
  * workbook, a PDF, binary data) are refused with what they look like. Part of pivotkit-core/import;
  * not part of the public API.
  */
 
-import { fileError } from "./import-table.js";
+import { bytesOf, fileError, fileName, readOptions } from "./import-table.js";
+import { pause } from "./util.js";
+
+/**
+ * @typedef {(done: number, total: number, giveTurn?: boolean) => Promise<void> | undefined} RowStep
+ * @callback ParseText
+ * @param {ReturnType<typeof decodeText>} decoded
+ * @param {string} name
+ * @param {ReturnType<typeof readOptions>} options
+ * @param {RowStep} rowStep
+ * @returns {Promise<import("./import-table.js").ImportTable>}
+ */
+
+/**
+ * Start parsing in the same turn as the read progress report. Each reader checks for an abort again
+ * after its first synchronous work: decoding for CSV, JSON.parse for JSON.
+ * @param {Blob | ArrayBuffer | Uint8Array} file
+ * @param {import("./import-table.js").ReadOptions} options
+ * @param {ParseText} parse
+ */
+export async function readText(file, options, parse) {
+    const o = readOptions(options);
+    const name = fileName(file, o);
+    o.signal?.throwIfAborted();
+    const bytes = await bytesOf(file, o.limits, name);
+    o.onProgress?.({ phase: "read", done: bytes.length, total: bytes.length });
+
+    // CSV reports characters and pauses between steps. JSON reports rows and pauses at every
+    // full step, even the last one.
+    function rowStep(done, total, giveTurn = true) {
+        o.onProgress?.({ phase: "parse", done, total });
+        if (giveTurn) return pause().then(() => o.signal?.throwIfAborted());
+    }
+    return parse(decodeText(bytes, name), name, o, rowStep);
+}
 
 /** What a file is by its first bytes, for the files a text reader is handed by mistake. */
 const SIGNATURES = [
@@ -41,7 +76,7 @@ function looksUtf16(bytes, high) {
  * @param {string} file  for messages
  * @returns {{ text: string, encoding: string }}
  */
-export function decodeText(bytes, file) {
+function decodeText(bytes, file) {
     for (const sig of SIGNATURES) {
         if (startsWith(bytes, sig.bytes)) {
             throw fileError("WRONG_TYPE", file, `this is ${sig.what}, not text.`);

@@ -1,8 +1,9 @@
 // What pivotkit-element loads after its first load (#546): the German first-load texts before the first
 // render of a German report, the tips' table after the first render, the rules only the menus match
 // with the menus. Each spec holds the chunk back (page.route) to see the report while it waits.
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { test as plain } from "@playwright/test";
-import { expect, test, watchConsole } from "./fixtures.js";
+import { expect, test, TEXTS, watchConsole } from "./fixtures.js";
 
 /**
  * Holds back the requests whose path matches `pattern` until release() is called; `requests` counts
@@ -52,13 +53,13 @@ test("a German report waits for its texts: no English word before them, then Ger
     const sales = page.locator("#sales");
     const tickets = page.locator("#tickets");
     // the English report renders at once; the German one waits, with its skeleton and no word
-    await expect(sales.getByRole("region", { name: "Pivot report" })).toBeVisible();
+    await expect(sales.getByRole("region", { name: TEXTS.report })).toBeVisible();
     await expect.poll(() => german.requests).toBe(1);
     await expect(tickets.getByTestId("skeleton")).toBeVisible();
     await expect(tickets.getByTestId("skeleton")).toHaveText("");
     await expect(tickets.locator(".pk-root")).not.toHaveAttribute("lang", /./);
     german.release();
-    await expect(tickets.getByRole("region", { name: "Pivot-Bericht" })).toBeVisible();
+    await expect(tickets.getByRole("region", { name: de.report })).toBeVisible();
     await expect(tickets.locator('[aria-label="Zeilen"]')).toBeVisible();
     const words = await page.evaluate(() => window.__words.tickets);
     expect(words.length).toBeGreaterThan(1);
@@ -102,7 +103,7 @@ plain("when the German texts cannot load, the German report shows in English and
     await page.route(/\/chunks\/labels-de-[^/]+\.js$/, (route) => route.abort());
     await page.goto("pages/element-two.html", { waitUntil: "domcontentloaded" });
     const tickets = page.locator("#tickets");
-    await expect(tickets.getByRole("region", { name: "Pivot report" })).toBeVisible();
+    await expect(tickets.getByRole("region", { name: TEXTS.report })).toBeVisible();
     await expect(tickets.locator('[aria-label="Rows"]')).toBeVisible();
     // the report says which language its texts are in
     await expect(tickets.locator(".pk-root")).toHaveAttribute("lang", "en");
@@ -117,9 +118,9 @@ plain("German texts that do not arrive within 4 seconds: the report shows in Eng
     await expect.poll(() => german.requests).toBe(1);
     await expect(tickets.getByTestId("skeleton")).toHaveText("");
     // wall time: the report's own time limit for the texts
-    await expect(tickets.getByRole("region", { name: "Pivot report" })).toBeVisible({ timeout: 8000 });
+    await expect(tickets.getByRole("region", { name: TEXTS.report })).toBeVisible({ timeout: 8000 });
     german.release();
-    await expect(tickets.getByRole("region", { name: "Pivot-Bericht" })).toBeVisible();
+    await expect(tickets.getByRole("region", { name: de.report })).toBeVisible();
 });
 
 test("the tips show once their table is here; a choice the user makes before keeps the dismissed tips", async ({ page }) => {

@@ -44,6 +44,7 @@ node scripts/schemas.js          # rebuild schema/ after a table change
 - `CATALOG` lists them for a UI, so a new entry needs no UI change.
 - How to add an aggregator, filter type or view key: [Adding a view feature](#adding-a-view-feature).
 - The view is version 2 (`VIEW_VERSION`). `MIGRATIONS` in `view.js` holds the step from version 1.
+- `view-shape.js` defines the keys, choices and defaults. `view-sections.js` defines the readers and their order in `SECTIONS`.
 - `test/v1-corpus.js` with `test/v1-golden.json` proves every version-1 view keeps its rows.
 
 ## View files and schemas
@@ -55,7 +56,7 @@ node scripts/schemas.js          # rebuild schema/ after a table change
 
 ## Issues and limits
 
-- Every issue of `normalize()` and `computePivot()` has a code of `VIEW_ISSUES` in `view.js`.
+- Every issue of `normalize()` and `computePivot()` has a code of `VIEW_ISSUES` in `view-issues.js`.
 - A new kind of issue needs three things:
   - its code in `VIEW_ISSUES`
   - its case in `../../tests/issue-cases.js`
@@ -103,6 +104,7 @@ A loaded file is user input. Every reader follows these rules:
 - Refuse what a table never needs: macros, `<!DOCTYPE`, encrypted or old binary workbooks.
 - Say what to do instead.
 - Build the table with `createTable` in `import-table.js`. Every format is cleaned the same way.
+- `import-values.js` cleans cells and infers and converts column types. `import-errors.js` holds the shared errors and notes.
 - Start no worker of your own. A strict CSP blocks `blob:` workers.
 - Errors are `INVALID_FILE` with `details.reason`, or `LIMIT_EXCEEDED` with `details.file`.
 - A new rule that reads text as a number or a date comes with a table test of its edge cases: a
@@ -149,7 +151,7 @@ A new name is one table entry plus its tests:
 | Filter type | `FILTERS` in `filters.js` | |
 | "Show values as" | `SHOW_AS` in `show-as.js` | |
 | Format | `FORMAT_NAMES` and `formatterFor` in `format.js` | its Excel code in `excelNumberFormat` (`excel-format.js`) |
-| View key | a section in `view.js`, in `SECTIONS` and `emptyView()` | a migration if old views change |
+| View key | a section in `SECTIONS` in `view-sections.js`, its default in `emptyView()` or its name in `OPTIONAL_KEYS` in `view-shape.js` | a migration if old views change |
 
 - An aggregator that stores a value per row sets `keepsValues`. It counts heavier against `work`.
 - A format without an Excel code: note the gap in `docs/concepts/values.md` (Export).
