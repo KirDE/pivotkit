@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { MATCH_DEFAULTS, foldText } from "../src/index.js";
+import { CATALOG, MATCH_DEFAULTS, foldText } from "../src/index.js";
 
 const index = new URL("../src/index.js", import.meta.url).href;
+
+test("the catalog names both choices for each text matching option", () => {
+    assert.deepEqual(CATALOG.matchCases, ["insensitive", "sensitive"]);
+    assert.deepEqual(CATALOG.matchWhitespace, ["collapse", "exact"]);
+});
 
 test("foldText folds case and collapses whitespace by default, a no-break space too (#159)", () => {
     assert.deepEqual(MATCH_DEFAULTS, { case: "insensitive", whitespace: "collapse" });

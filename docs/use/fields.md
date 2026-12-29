@@ -150,8 +150,8 @@ A row opens the topic's own level in the menu's place. The level's title names t
 that differs from the one the report starts with has a dot before it: "Filter · ● 4 of 12". A
 screen reader hears ", changed" after it.
 
-![A field's menu: sort A to Z and Z to A side by side, sort by the value, Default order, then Filter, Top items and Move to, each with what is set](../assets/screenshots/field-menu-light.png#only-light){ loading="lazy" width="1440" height="900" }
-![A field's menu: sort A to Z and Z to A side by side, sort by the value, Default order, then Filter, Top items and Move to, each with what is set](../assets/screenshots/field-menu-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
+![The Region menu has A to Z and Z to A side by side, Largest Sum of Revenue first selected, then Smallest Sum of Revenue first, Default order, Filter, Top items, Name, Move to and Remove field](../assets/screenshots/field-menu-light.png#only-light){ loading="lazy" width="1440" height="900" }
+![The Region menu has A to Z and Z to A side by side, Largest Sum of Revenue first selected, then Smallest Sum of Revenue first, Default order, Filter, Top items, Name, Move to and Remove field](../assets/screenshots/field-menu-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
 | Topic | What it offers |
 | --- | --- |

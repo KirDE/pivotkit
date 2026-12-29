@@ -1,7 +1,7 @@
 // The host's own loading indicator in place of the skeleton's grey shapes (#1281): the React prop
 // loadingIndicator and the web component's slot="loading" and loading-indicator="none", in the whole
 // report before its first data and in the result on later loads. The status message stays.
-import { expect, test, textOf } from "./fixtures.js";
+import { animationsSettled, expect, test, textOf, untilStable } from "./fixtures.js";
 import { ROWS, VIEW } from "./chart/report.js";
 
 const TABLE_VIEW = { ...VIEW, display: "table" };
@@ -65,6 +65,26 @@ test("React: null shows no shapes, only the status message; without the prop the
     await page.evaluate(() => window.__set({ loadingIndicator: undefined }));
     await expect(own.locator(".pk-skel-table")).toBeVisible();
     await expect(own.getByTestId("skeleton")).toHaveRole("status");
+});
+
+test("without ResizeObserver the skeleton and the first report fit the host", async ({ page }) => {
+    await page.addInitScript(() => {
+        delete window.ResizeObserver;
+    });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await mount(page, { loading: true, indicator: "unset" });
+    const own = page.locator("#own");
+    const root = own.locator(".pk-root");
+    await expect(own.getByTestId("skeleton")).toBeVisible();
+    await expect(root).toHaveAttribute("data-pk-size", "narrow");
+
+    // Even in a box too low for the result, the report can grow to its measured minimum.
+    await page.evaluate(() => window.__set({ loading: false, height: 100, grow: "on" }));
+    await expect(own.getByTestId("pivot-table")).toBeVisible();
+    await expect(root).toHaveAttribute("data-pk-size", "narrow");
+    await animationsSettled(page);
+    const below = await untilStable(() => root.evaluate((el) => el.getBoundingClientRect().bottom - el.querySelector(".pk-result").getBoundingClientRect().bottom));
+    expect(below).toBeGreaterThanOrEqual(0);
 });
 
 test("web component: a child with slot=\"loading\" shows in place of the shapes, loading-indicator=\"none\" shows nothing", async ({ page }) => {

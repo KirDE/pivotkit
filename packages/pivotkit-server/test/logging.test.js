@@ -141,7 +141,7 @@ test("traceparent: version 00 exactly, lower-case hex, no all-zero ids; a later 
 
 test("text format: one line whatever a value holds; quotes, control, C1, bidi and line separators cannot forge a field or a line", () => {
     const { log, lines } = keptLog({ format: "text" });
-    log.warn('x level=error msg="forged"\nnext=line', { source: "\u001b[31mred\u0085\u2028\u202eevil level=error", note: "", list: ["a", "b"], object: { a: 1 } });
+    log.warn('x level=error msg="forged"\nnext=line', { source: "\u001b[31mred\u0085\u2028\u202e\u206a\u206b\u206c\u206d\u206e\u206fevil level=error", note: "", list: ["a", "b"], object: { a: 1 } });
     assert.equal(lines.length, 1);
     const line = lines[0];
     assert.doesNotMatch(line, /[\p{Cc}\u2028\u2029\u202e]/u);
@@ -442,7 +442,7 @@ test("addresses: behind a trusted proxy address is the forwarded client and peer
 
 test("JSON lines: every text value without C0, C1 or bidi controls, a Host and an Origin of a refused request too", async () => {
     const { log, lines } = keptLog({ format: "json" });
-    log.refused({ status: 403, reason: "host", host: "evil\u009b[31m.example\u202e", origin: "https://x\u0085y", nested: { list: ["a\u009bb"] } });
+    log.refused({ status: 403, reason: "host", host: "evil\u009b[31m.example\u202e", origin: "https://x\u0085y", nested: { list: ["a\u009b\u206a\u206b\u206c\u206d\u206e\u206fb"] } });
     assert.equal(lines.length, 1);
     assert.doesNotMatch(lines[0], /[\p{Cc}\u2028\u2029\u202e]/u);
     assert.ok(!Buffer.from(lines[0]).includes(Buffer.from([0xc2, 0x9b])), "no raw C1 byte pair");
