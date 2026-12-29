@@ -266,7 +266,8 @@ Set a step to change every place that uses it. The zones' tokens (`--pk-section-
 `--pk-add-gap`) default to a step: set one of them to change only that part. A step in `em` grows
 with the text of the part that uses it.
 
-The [HTML report](report.md) takes the same steps from the Export menu or the `tokens` option.
+The [HTML report](report.md) takes only spacing steps 1, 2, 3, 4, 6, 8 and 12 from the Export
+menu or the `tokens` option.
 Its table cells use `--pk-space-2` above and below and `--pk-space-4` on either side on screen.
 On paper they use `--pk-space-1` and `--pk-space-3`.
 

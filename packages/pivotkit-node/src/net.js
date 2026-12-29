@@ -131,7 +131,7 @@ const deepFreeze = (table) => Object.freeze(Object.fromEntries(Object.entries(ta
  * - `text`: the command line's words for it (remote mode's "the server cannot be reached: ...")
  * - `retry`: pivotkit-server's guardedFetch marks a request that failed so as transient
  * - `passes`: a source's load that failed so may pass by itself, so last good data may stand in
- *   (sources/run.js; Node's and undici's codes, also on a cause or an AggregateError's errors)
+ *   (sources/errors.js; Node's and undici's codes, also on a cause or an AggregateError's errors)
  *
  * The two readings of "may work again" differ by code; each stays as its caller had it.
  * @type {Readonly<Record<string, Readonly<{ text?: string, retry?: true, passes?: true }>>>}
