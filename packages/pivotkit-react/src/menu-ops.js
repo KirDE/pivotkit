@@ -5,12 +5,12 @@
  * what the first render and its clicks need (placing, moving, sorting by a header, the tips' actions).
  */
 
-import { CATALOG, MATCH_DEFAULTS, MAX_DATE_MS, computePivot, fieldLabel, foldText, isFormat, numberItemText } from "pivotkit-core";
-import { belowLimits, itemsOf } from "./limits-context.js";
+import { CATALOG, MATCH_DEFAULTS, MAX_DATE_MS, computePivot, foldText, isFormat, numberItemText } from "pivotkit-core";
+import { belowLimits } from "./limits-context.js";
 import { fill } from "./labels.js";
 import { parseNumber } from "./numbers.js";
 import { dayMs, isoDay, isoYear, itemRuleText, valueConditionText, wholeYears, yearOf, yearText } from "./names.js";
-import { axisOf, clone, emptyPick, filterZoneFields, filtersOf, groupingOf, itemKey, numericResult, opOf, pickFilter, same, sameRef, selectedItems, setSort, sortOf, sourceOf } from "./view-ops.js";
+import { axisOf, clone, emptyPick, filterZoneFields, filtersOf, groupingOf, itemKey, numericResult, opOf, pickFilter, same, sameRef, setSort, sortOf, sourceOf } from "./view-ops.js";
 
 /** The operators of the menus' rules: on an item's name, on an item or its total. */
 export const RULE_OPS = Object.freeze({
@@ -840,50 +840,4 @@ export function parseTarget(text, locale, format) {
     // "%" only for a value shown in percent: elsewhere a share would be a guess
     const n = /^percent/.test(format ?? "") ? parseNumber(percent[1], locale) : null;
     return n === null ? null : /^percent100/.test(format ?? "") ? n : n / 100;
-}
-
-/**
- * What the small menu at a clicked bar, point or slice offers (#53): "Show the rows", then for the
- * category's item and for the series' item
- * "Only …" and "Without …". Each is the field's pick (setItemFilter): Only keeps that item, Without
- * leaves it out of what is picked now. An entry that would change nothing, or leave nothing, is left
- * out. "Show the rows" is left out for a slice, which adds up every column, and when the rows go
- * nowhere (`options.showRows`).
- * @param {any} view
- * @param {{ rowPath: any[], colPath: any[], valueIndex: number, value: unknown, slice?: boolean }} point
- * @param {import("pivotkit-core").Encoded} encoded
- * @param {any} labels
- * @param {string} locale
- * @param {{ showRows?: boolean, limits?: Partial<import("pivotkit-core").Limits> }} [options]  `limits`: the host's (LimitsContext); `showRows`: whether a value's rows go anywhere, the
- *   drill-down panel or the host's onCellClick (default true)
- * @returns {Array<{ id: string, text: string, field?: string, change?: () => { view: any, note: any } }>}
- */
-export function pointActions(view, point, encoded, labels, locale, { showRows = true, limits } = {}) {
-    /** @type {Array<{ id: string, text: string, field?: string, change?: () => { view: any, note: any } }>} */
-    const out = point.slice || !showRows ? [] : [{ id: "rows", text: labels.pointRows }];
-    const add = (axis, field, key) => {
-        const info = itemsOf(encoded, field, { view, locale, labels: labels.core, limits });
-        // Both picks exclude values from the full list. An unseen item would stay in the chart.
-        if (!info || info.truncated) {
-            return;
-        }
-        const all = info.items.map((i) => i.value);
-        const item = info.items.find((i) => i.value === key)?.label ?? String(key);
-        const shown = selectedItems(view, field, all);
-        const name = fieldLabel(field, labels.core);
-        const note = { step: "filter", field: name };
-        if (shown.length > 1) {
-            // the field's name goes with each entry: with two fields on an axis, "Only Software" is
-            // Software of Category in every region, not only in the bar's
-            out.push({ id: `only-${axis}`, text: fill(labels.pointOnly, { item }), field: name, change: () => ({ view: setItemFilter(view, field, [key], all), note }) });
-            out.push({ id: `without-${axis}`, text: fill(labels.pointWithout, { item }), field: name, change: () => ({ view: setItemFilter(view, field, shown.filter((v) => v !== key), all), note }) });
-        }
-    };
-    if (point.rowPath.length && view.rows.length >= point.rowPath.length) {
-        add("row", view.rows[point.rowPath.length - 1], point.rowPath[point.rowPath.length - 1]);
-    }
-    if (point.colPath.length && view.cols.length >= point.colPath.length) {
-        add("col", view.cols[point.colPath.length - 1], point.colPath[point.colPath.length - 1]);
-    }
-    return out;
 }

@@ -1,0 +1,394 @@
+/* ---- popovers ---- */
+
+/* popovers, sheets and their scrims are in the browser's top layer (popover="manual", popover.jsx):
+   above everything of the host page, whatever its z-indexes, and never clipped; they stay in the
+   report's DOM, so its tokens and styles reach them. Without the Popover API they are fixed inside
+   this layer, stacked by --pk-layer-z. */
+.pk-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: var(--pk-layer-z);
+}
+
+.pk-layer > * {
+    pointer-events: auto;
+}
+
+/* in the top layer: the browser's own box of a popover (inset 0, margin auto, a border, padding, the
+   page's canvas colours) is undone; the rules below set what the report draws */
+.pk-layer > [popover] {
+    inset: auto;
+    margin: 0;
+    height: auto;
+}
+
+/* where position: fixed starts: the viewport, or a transformed ancestor (popover.jsx) */
+.pk-layer > .pk-origin {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.pk-popover {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    /* its own width, not the room right of where it was placed last (popover.jsx measures it): a
+       containing block that ends before the window (a classic scroll bar, a transformed host) would
+       else narrow it on every placement, frame after frame */
+    width: max-content;
+    min-width: var(--pk-menu-min-w);
+    max-width: min(var(--pk-menu-max-w), calc(100vw - var(--pk-space-8)));
+    padding: var(--pk-space-3);
+    overflow-y: auto;
+    /* its scroll stays here: the end of the list never scrolls the table or the page behind it */
+    overscroll-behavior: contain;
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface-raised);
+    color: var(--pk-text);
+    box-shadow: var(--pk-shadow-lg);
+    transform-origin: top left;
+    animation: pk-pop-in var(--pk-duration) var(--pk-ease);
+}
+
+.pk-popover.pk-above {
+    transform-origin: bottom left;
+}
+
+/* chip menus: in levels (level-menu.jsx); the level scrolls inside the popover */
+.pk-chip-menu {
+    width: var(--pk-chip-menu-w);
+    max-width: min(var(--pk-chip-menu-w), calc(100vw - var(--pk-space-8)));
+}
+
+/* a colour scale's colours as a strip after its name (Highlight › Colour scale › Colours) */
+.pk-scale-swatch {
+    flex: none;
+    width: 3.5em;
+    height: 0.9em;
+    margin-left: auto;
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius-xs);
+    background: var(--pk-swatch);
+    /* the colours as a cell shows them: mixed into the surface (.pk-td.pk-has-scale), 52 % of it light */
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--pk-surface) 52%, transparent);
+}
+
+.pk-root[data-pk-theme="dark"] .pk-scale-swatch {
+    /* dark: 70 % of the surface over the colours, as the cells mix them */
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--pk-surface) 70%, transparent);
+}
+
+/* a mark after an entry's text (the menu of "+ Add": the zones a field is in) */
+.pk-tag {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25em;
+    margin-left: auto;
+    padding: 0 0.45em;
+    border-radius: 999px;
+    background: var(--pk-surface-3);
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-normal);
+    white-space: nowrap;
+}
+
+.pk-tag + .pk-tag {
+    margin-left: 0.3em;
+}
+
+/* the menu of "+ Add": a field's type icon in its type's colour, as in the field list */
+.pk-add-type-string .pk-option-icon {
+    color: var(--pk-type-string);
+}
+
+.pk-add-type-number .pk-option-icon {
+    color: var(--pk-type-number);
+}
+
+.pk-add-type-date .pk-option-icon {
+    color: var(--pk-type-date);
+}
+
+.pk-add-type-boolean .pk-option-icon {
+    color: var(--pk-type-boolean);
+}
+
+/* a badge in words (a rule, a value condition): its text shortens to "…" when its chip is short of
+   room, its icon and "+1" stay whole */
+.pk-badge-condition > :not(.pk-badge-cut) {
+    flex: none;
+}
+
+.pk-badge-cut {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pk-badge-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    padding: 0 0.4em;
+    border-radius: 999px;
+    background: var(--pk-accent-soft);
+    color: var(--pk-accent);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-strong);
+}
+
+/* the filter: a column like a chip menu's, its middle (the values and the condition) scrolls when the
+   window is low, the head and Apply and Cancel stay in view */
+.pk-filter-popover {
+    width: var(--pk-filter-menu-w);
+    overflow: hidden;
+}
+
+/* at the bottom of the window, not of the report (which can reach past the window): every entry is
+   reachable, a long list scrolls inside the sheet */
+.pk-popover.pk-sheet {
+    inset: auto 0 0 0;
+    width: auto;
+    max-width: none;
+    max-height: 82vh;
+    max-height: 82dvh;
+    position: fixed;
+    border-radius: var(--pk-radius) var(--pk-radius) 0 0;
+    padding: var(--pk-space-5) var(--pk-space-5) max(var(--pk-space-5), env(safe-area-inset-bottom));
+    animation: pk-sheet-in calc(var(--pk-duration) * 1.4) var(--pk-ease);
+}
+
+.pk-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    background: var(--pk-scrim);
+    animation: pk-fade-in var(--pk-duration) ease-out;
+}
+
+/* a bottom sheet's scrim covers the window, as the sheet is placed in it */
+.pk-layer > .pk-scrim {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+}
+
+.pk-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: var(--pk-space-2) 0;
+}
+
+/* a rule between a menu's groups (popover.jsx: Group), none above the first: the groups of every menu
+   look alike (Export, Table settings, Views, Chart settings, More, a chip menu's levels) */
+.pk-section:not(:first-child) {
+    border-top: 1px solid var(--pk-rule);
+    margin-top: var(--pk-space-1);
+    padding-top: var(--pk-space-3);
+}
+
+.pk-section-head {
+    display: flex;
+    align-items: center;
+    gap: var(--pk-space-1);
+}
+
+.pk-section-title {
+    padding: var(--pk-space-1) var(--pk-space-4) var(--pk-space-2);
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-strong);
+}
+
+/* the dot of a setting that is not the default (a row of a menu in levels) */
+.pk-section-mark {
+    color: var(--pk-accent);
+}
+
+/* a setting with its "i": one line, the "i" at its end */
+.pk-setting-row {
+    display: flex;
+    align-items: center;
+    gap: var(--pk-space-1);
+    min-width: 0;
+}
+
+.pk-setting-row > .pk-option {
+    flex: 1;
+    min-width: 0;
+}
+
+.pk-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+}
+
+.pk-option {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    width: 100%;
+    min-height: 2.2em;
+    padding: 0.3em 0.6em 0.3em 0.45em;
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--pk-duration);
+}
+
+.pk-option:hover:not(.pk-disabled),
+.pk-option:focus-visible {
+    background: var(--pk-surface-3);
+    outline-offset: calc(-1 * var(--pk-focus-width));
+}
+
+.pk-option-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.2em;
+    flex: none;
+    color: var(--pk-muted);
+}
+
+.pk-option.pk-checked {
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-option.pk-checked .pk-option-icon {
+    color: var(--pk-accent);
+}
+
+.pk-option.pk-danger {
+    color: var(--pk-danger);
+}
+
+.pk-option.pk-danger .pk-option-icon {
+    color: inherit;
+}
+
+.pk-option-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* an option's shortcut, on its right as in desktop menus */
+.pk-option-keys {
+    margin-inline-start: auto;
+    color: var(--pk-muted);
+    font: inherit;
+}
+
+.pk-option-hint {
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-normal);
+}
+
+.pk-inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pk-space-3);
+    padding: var(--pk-space-1) var(--pk-space-3) var(--pk-space-2);
+}
+
+.pk-inline-form input[type="text"],
+.pk-inline-form input[type="number"],
+.pk-inline-form select,
+.pk-condition select,
+.pk-import select,
+.pk-condition input {
+    flex: 1;
+    min-width: 6em;
+    height: 2.2em;
+    padding: 0 0.6em;
+    border: 1px solid var(--pk-input-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+}
+
+.pk-inline-form :is(input, select):focus,
+.pk-condition :is(select, input):focus {
+    outline: none;
+    border-color: var(--pk-accent);
+    box-shadow: 0 0 0 var(--pk-glow-width) var(--pk-accent-soft);
+}
+
+.pk-field-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    flex: 1;
+    min-width: 9em;
+}
+
+.pk-field-label > span {
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    white-space: nowrap;
+}
+
+/* the range form: size and start one below the other, their inputs in one column */
+.pk-bin-form .pk-field-label {
+    flex-basis: 100%;
+}
+
+.pk-bin-form .pk-field-label > span {
+    min-width: 7.5em;
+}
+
+/* why the form cannot be applied, or the format a field takes: under its inputs, across the menu's width */
+.pk-form-problem,
+.pk-form-hint {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--pk-danger);
+    font-size: var(--pk-small);
+}
+
+.pk-form-hint {
+    color: var(--pk-muted);
+}
+
+.pk-narrow-input {
+    flex: 0 0 5em;
+    min-width: 5em;
+}
+
+.pk-narrow-input input {
+    width: 100%;
+    min-width: 0 !important;
+}
+
+.pk-by {
+    font-size: var(--pk-small);
+}
+
+/* the value a top N or a value condition goes by, when there are several: a line of its own */
+.pk-by-pick {
+    flex-basis: 100%;
+}
+
+.pk-by-pick select {
+    min-width: 0;
+}

@@ -7,8 +7,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { readStyles } from "../build.js";
 
-const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+const { contents: css, watchFiles } = readStyles();
+
+test("styles.css includes every part once and watches it for changes", () => {
+    const parts = readdirSync(new URL("../src/styles/", import.meta.url)).filter((name) => name.endsWith(".css"));
+    assert.deepEqual(watchFiles.map((file) => basename(file)).sort(), parts.sort());
+    assert.doesNotMatch(css, /^\s*@import\b/m);
+});
 
 /** The selectors whose rules declare the tokens' defaults (also inside @media). */
 const TOKEN_BLOCKS = new Set([":where(.pk-root)", ':where(.pk-root[data-pk-theme="dark"])']);

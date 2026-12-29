@@ -1,0 +1,756 @@
+/* the summary card that stays in view while the level scrolls: bold head, the reasons, the rows */
+.pk-filter-summary {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: var(--pk-space-1) 0 var(--pk-space-2);
+    background: var(--pk-surface);
+}
+
+.pk-summary-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--pk-space-1) var(--pk-space-5);
+    padding: var(--pk-space-4) var(--pk-space-5);
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface-2);
+}
+
+.pk-summary-card > p {
+    margin: 0;
+}
+
+.pk-summary-head {
+    grid-column: 1;
+    font-weight: var(--pk-weight-bold);
+}
+
+.pk-summary-why {
+    grid-column: 1;
+}
+
+.pk-summary-meta {
+    grid-column: 1 / -1;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+.pk-summary-reset {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    white-space: nowrap;
+}
+
+.pk-summary-empty {
+    background: var(--pk-danger-soft);
+    border-color: var(--pk-danger);
+}
+
+.pk-summary-empty .pk-summary-head {
+    color: var(--pk-danger);
+}
+
+/* the foldable sections: a header button with the title, its state at the right, an action beside */
+.pk-fsection {
+    border-top: 1px solid var(--pk-border);
+}
+
+.pk-fsection-head {
+    display: flex;
+    align-items: center;
+    gap: var(--pk-space-2);
+}
+
+.pk-fsection-toggle {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35em;
+    min-width: 0;
+    min-height: var(--pk-target);
+    padding: var(--pk-space-1) var(--pk-space-2);
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: transparent;
+    color: var(--pk-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.pk-fsection-toggle:hover {
+    background: var(--pk-surface-3);
+}
+
+.pk-fsection-title {
+    font-weight: var(--pk-weight-strong);
+}
+
+/* the state of a section: right of its title, or on a line of its own when the room beside the
+   title and the section's action is too narrow; never cut off */
+.pk-fsection-state {
+    flex: 1 0 auto;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    text-align: right;
+}
+
+.pk-fsection-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-4);
+    padding: 0 var(--pk-space-2) var(--pk-space-5);
+}
+
+/* a date field's quick choices: "Last [5] years 2022–2026", the count typed in its line */
+.pk-quick-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.4em;
+}
+
+.pk-quick .pk-hint,
+.pk-quick-row > .pk-hint {
+    margin: 0;
+}
+
+.pk-count-input {
+    flex: 0 0 3.6em;
+    min-width: 3.6em;
+}
+
+.pk-count-input input {
+    width: 100%;
+    min-width: 0 !important;
+    height: 2em;
+    padding: 0 0.4em;
+    border: 1px solid var(--pk-input-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+}
+
+/* the rules: one sentence a row with its ×, "and" between them, the buttons that add one */
+.pk-rules,
+.pk-rule-list {
+    flex-direction: column;
+    gap: var(--pk-space-3);
+}
+
+.pk-rule-list {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pk-rule,
+.pk-rule-body,
+.pk-rule-adds {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pk-space-2) var(--pk-space-3);
+}
+
+.pk-rule-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.pk-rule-and {
+    flex-basis: 100%;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+/* what the rule compares and its comparison each on a line of their own: "is not between" is never cut */
+.pk-rule-subject,
+.pk-rule-body > .pk-rule-op,
+.pk-rule-body > .pk-by,
+.pk-rule-body > .pk-by-pick {
+    flex-basis: 100%;
+    font-weight: var(--pk-weight-strong);
+}
+
+/* "Region items whose" leads into the value's name: the sentence's start, not a heading */
+.pk-rule-body > .pk-rule-lead {
+    color: var(--pk-muted);
+    font-weight: var(--pk-weight-normal);
+}
+
+.pk-rule-body .pk-narrow-input {
+    flex: 1 1 6em;
+}
+
+.pk-rules > .pk-hint {
+    margin: 0;
+}
+
+/* the Filter level: the list at most this high */
+.pk-filter-level .pk-values {
+    max-height: min(16em, 38vh);
+}
+
+/* a quick choice's second line: the days with data (the ones without in the warn colour) and the rows */
+.pk-quick-sub {
+    display: flex;
+    flex-basis: 100%;
+    justify-content: space-between;
+    gap: var(--pk-space-4);
+    padding-left: 1.7em;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+.pk-quick-row > .pk-quick-sub {
+    padding-left: 2.3em;
+}
+
+.pk-quick-missing {
+    margin-left: 0.3em;
+    color: var(--pk-warn);
+}
+
+.pk-quick-rows {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.pk-radio.pk-quick {
+    flex-wrap: wrap;
+    padding-bottom: var(--pk-space-2);
+}
+
+.pk-quick-anchor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pk-space-2) var(--pk-space-4);
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+.pk-quick-hidden {
+    margin: 0;
+}
+
+/* a checkbox with its words: "Include the current month", "Also keep items without a value" */
+.pk-check {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: var(--pk-target);
+    padding: 0 0.6em;
+    border-radius: var(--pk-radius-sm);
+    cursor: pointer;
+}
+
+.pk-check:hover {
+    background: var(--pk-surface-3);
+}
+
+/* not a text field's look inside a form (.pk-condition input) */
+.pk-check > input[type="checkbox"] {
+    flex: none;
+    width: 1.1em;
+    min-width: 0;
+    height: 1.1em;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--pk-accent);
+}
+
+/* a choice's own setting, under it: in line with its words, not with its radio */
+.pk-quick-row > .pk-check {
+    flex-basis: 100%;
+    margin-left: 1.7em;
+}
+
+/* More choices of the quick choices: a disclosure, its choices indented under it */
+.pk-quick-more-toggle {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.35em;
+    min-height: var(--pk-target);
+    padding: var(--pk-space-1) var(--pk-space-3);
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: transparent;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    cursor: pointer;
+}
+
+.pk-quick-more-toggle:hover {
+    background: var(--pk-surface-3);
+    color: var(--pk-text);
+}
+
+.pk-quick-more {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-3);
+    margin-left: 0.6em;
+    padding-left: 0.6em;
+    border-left: var(--pk-stroke-thick) solid var(--pk-border);
+}
+
+/* the selects and the date field of the quick choices: as high as the count beside them, a target's
+   height at least (they are not in a .pk-condition form) */
+.pk-quick-row select,
+.pk-quick-anchor select,
+.pk-quick-anchor input[type="date"] {
+    min-height: var(--pk-target);
+    height: 2em;
+    padding: 0 0.4em;
+    border: 1px solid var(--pk-input-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+}
+
+.pk-quick-anchor > .pk-hint {
+    flex-basis: 100%;
+}
+
+/* under a choice: the button that counts back from the data's end, in line with its words; a small
+   button as the level's "Compare" buttons, whose long text wraps inside it at a narrow width */
+.pk-quick-row > .pk-quick-fix {
+    flex-basis: 100%;
+    min-width: 0;
+    margin-left: 1.7em;
+}
+
+/* "Count back from the latest record": the level's small button, its icon first as on "Compare"; its
+   words wrap at narrow width, the icon stays at the first line */
+.pk-quick-fix > .pk-btn.pk-small-btn {
+    align-items: flex-start;
+    height: auto;
+    min-height: max(2em, var(--pk-target));
+    max-width: 100%;
+    padding-block: 0.25em;
+    text-align: start;
+    white-space: normal;
+}
+
+.pk-quick-fix > .pk-btn.pk-small-btn > .pk-icon {
+    flex: none;
+    margin-top: 0.2em;
+}
+
+/* the years a cyclic grouping combines: a toggle per year with its rows */
+.pk-years-hint {
+    margin: 0;
+}
+
+.pk-years {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pk-space-3);
+}
+
+.pk-year-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    min-height: var(--pk-target);
+    padding: var(--pk-space-1) var(--pk-space-5);
+    border: 1px solid var(--pk-border-strong);
+    border-radius: 999px;
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    cursor: pointer;
+}
+
+.pk-year-chip[aria-pressed="true"] {
+    border-color: var(--pk-accent);
+    background: var(--pk-accent-soft);
+}
+
+.pk-year-chip:disabled {
+    cursor: default;
+}
+
+/* the items a rule leaves out: a folded group at the end of the list, muted, their ticks kept */
+.pk-values-tail {
+    margin-top: var(--pk-space-1);
+    border-top: 1px solid var(--pk-border);
+}
+
+.pk-tail-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+    width: 100%;
+    min-height: var(--pk-target);
+    padding: var(--pk-space-1) var(--pk-space-3);
+    border: 0;
+    background: var(--pk-surface-2);
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    text-align: left;
+    cursor: pointer;
+}
+
+.pk-tail-list {
+    margin: 0;
+    padding: var(--pk-space-1) 0 0;
+    list-style: none;
+}
+
+.pk-values-more {
+    margin: 0;
+    padding: var(--pk-space-2) var(--pk-space-4);
+}
+
+/* a rule: its tools at the right, its result line under the sentence, its explanation folded */
+.pk-rule-tools {
+    display: inline-flex;
+    gap: var(--pk-space-1);
+    margin-left: auto;
+}
+
+.pk-rule-info[aria-expanded="true"] {
+    background: var(--pk-accent-soft);
+    color: var(--pk-accent);
+}
+
+.pk-rule-result {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.pk-rule-result-empty {
+    color: var(--pk-danger);
+}
+
+.pk-rule-info-text {
+    flex-basis: 100%;
+    margin: 0;
+    padding: var(--pk-space-3) var(--pk-space-4);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-accent-soft);
+    font-size: var(--pk-small);
+    line-height: 1.45;
+}
+
+/* the quick choice among the rules: a line to read, with the way to it */
+.pk-rule-quick {
+    padding: var(--pk-space-3) var(--pk-space-4);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface-2);
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+/* the searchable picker of a rule's item: a button with the item, a popover with search and list */
+.pk-picker-button {
+    min-height: 2em;
+    padding: 0 1.6em 0 0.5em;
+    border: 1px solid var(--pk-input-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    text-align: left;
+    cursor: pointer;
+    position: relative;
+}
+
+.pk-picker-button::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 0.3em);
+    right: 0.6em;
+    width: 0.4em;
+    height: 0.4em;
+    border-right: var(--pk-stroke) solid currentColor;
+    border-bottom: var(--pk-stroke) solid currentColor;
+    transform: rotate(45deg);
+}
+
+.pk-popover.pk-picker-pop {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-3);
+    min-width: 0;
+    width: min(var(--pk-picker-w), calc(100vw - var(--pk-space-8)));
+    padding: var(--pk-space-4);
+}
+
+.pk-picker-search {
+    width: 100%;
+    min-height: 2em;
+    padding: 0 0.5em;
+    border: 1px solid var(--pk-input-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+}
+
+.pk-picker-list {
+    max-height: 12.5em;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.pk-picker-option {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--pk-space-4);
+    min-height: 2em;
+    padding: 0 0.5em;
+    align-items: center;
+    border-radius: var(--pk-radius-xs);
+    cursor: pointer;
+}
+
+.pk-picker-option[aria-selected="true"] {
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-picker-active {
+    background: var(--pk-accent-soft);
+}
+
+.pk-picker-none,
+.pk-picker-count {
+    margin: 0;
+}
+
+/* a quiet text button in a menu (Select all, Clear, Remove, Reset filter, "change it above"): a
+   small padded button with a hover background, as the toolbar's text buttons; muted while disabled */
+.pk-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--pk-target);
+    padding: 0.15em 0.55em;
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: transparent;
+    color: var(--pk-accent);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-strong);
+    cursor: pointer;
+    transition: background var(--pk-duration), color var(--pk-duration);
+}
+
+.pk-action:hover:not(:disabled) {
+    background: var(--pk-accent-soft);
+}
+
+.pk-action:disabled {
+    color: var(--pk-muted);
+    cursor: default;
+    opacity: 0.75;
+}
+
+.pk-topic-seg-state {
+    font-size: var(--pk-small);
+}
+
+.pk-radios {
+    display: flex;
+    flex-direction: column;
+}
+
+.pk-radio {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 2.2em;
+    padding: 0 0.6em;
+    border-radius: var(--pk-radius-sm);
+    cursor: pointer;
+}
+
+.pk-radio:hover {
+    background: var(--pk-surface-3);
+}
+
+.pk-radio > input {
+    width: 1.1em;
+    height: 1.1em;
+    margin: 0;
+    accent-color: var(--pk-accent);
+}
+
+.pk-level-form > .pk-hint {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+/* filter */
+
+.pk-filter {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--pk-space-4);
+    min-height: 0;
+    padding: var(--pk-space-3) var(--pk-space-1);
+}
+
+/* room for the focus ring (its width and offset) inside the scrolling middle; the rest lines up */
+.pk-filter > * {
+    flex: none;
+    margin-inline: calc(var(--pk-focus-width) + var(--pk-focus-offset));
+}
+
+.pk-filter > .pk-filter-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--pk-space-4);
+    min-height: 0;
+    margin-inline: 0;
+    padding: calc(var(--pk-focus-width) + var(--pk-focus-offset));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.pk-filter-body > * {
+    flex: none;
+}
+
+/* the list of values gives way first; the middle scrolls only below its least height */
+.pk-filter-body > .pk-values {
+    flex: 0 1 auto;
+    min-height: 4.5em;
+}
+
+/* the title and the count side by side; a long count goes under the title, the title stays whole */
+.pk-popover-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1em;
+}
+
+.pk-popover-head h3 {
+    font-size: 1em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-filter-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--pk-space-4);
+    font-size: var(--pk-small);
+}
+
+.pk-values {
+    max-height: min(26em, 45vh);
+    margin: 0;
+    padding: var(--pk-space-1);
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius-sm);
+}
+
+.pk-value {
+    display: flex;
+    align-items: center;
+    border-radius: var(--pk-radius-mark);
+}
+
+.pk-value:hover {
+    background: var(--pk-surface-3);
+}
+
+.pk-value label {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    flex: 1;
+    min-width: 0;
+    min-height: 2.1em;
+    padding: 0 0.5em;
+    cursor: pointer;
+}
+
+.pk-value input {
+    width: 1.05em;
+    height: 1.05em;
+    accent-color: var(--pk-accent);
+}
+
+.pk-value-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* an item the field's rules leave out (the tail group): muted; its tick still says whether it is picked */
+.pk-value-out .pk-value-label {
+    color: var(--pk-muted);
+}
+
+.pk-count {
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    font-variant-numeric: tabular-nums;
+}
+
+/* "Only": out of sight until its row is pointed at or has the focus, yet in the Tab order (opacity,
+   not visibility); a touch screen has no pointer to show it, so there it always shows */
+.pk-only {
+    opacity: 0;
+    font-size: var(--pk-small);
+}
+
+.pk-value:is(:hover, :focus-within) .pk-only {
+    opacity: 1;
+}
+
+@media (pointer: coarse) {
+    .pk-only {
+        opacity: 1;
+    }
+}
+
+/* beside Select all and Select none: whether a tick applies at once */
+.pk-values-note {
+    margin-left: auto;
+    color: var(--pk-muted);
+}
+
+.pk-condition {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pk-space-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* the rules stack in one column of the form's width: a single line, so every row is as wide as the
+   form. The WebKit of Playwright 1.65 (build 2388) gives the rule list no size at all in a wrapping
+   column. */
+.pk-condition.pk-rules {
+    flex-wrap: nowrap;
+}
+
+.pk-condition legend {
+    margin-bottom: var(--pk-space-2);
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-popover-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--pk-space-3);
+}
