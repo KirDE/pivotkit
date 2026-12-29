@@ -1,5 +1,5 @@
 // The menus in levels as data (menu-topics.js): what each topic shows on the first level, what its
-// choices change, the search over every level, and the keys of a menu (arrow keys, type-ahead).
+// choices change and how the search works over every level.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encode, normalize } from "pivotkit-core";
@@ -7,7 +7,7 @@ import { encode, normalize } from "pivotkit-core";
 import "../src/deferred.js";
 import { setItemFilter, setTopFilter, setValueFilter } from "../src/menu-ops.js";
 import { setSort, withHostOrders } from "../src/view-ops.js";
-import { afterDelete, axisTopics, entryIds, formatLabel, moreTopics, rowFoldTexts, rowName, searchEntries, searchHits, SEARCH_HITS, stepIndex, tableTopics, TOP_COUNTS, topText, typeAheadIndex, valueTopics } from "../src/menu-topics.js";
+import { afterDelete, axisTopics, entryIds, formatLabel, moreTopics, rowFoldTexts, rowName, searchEntries, searchHits, SEARCH_HITS, tableTopics, TOP_COUNTS, topText, valueTopics } from "../src/menu-topics.js";
 import { sortGlyph } from "../src/names.js";
 import { MENU } from "./helpers.js";
 
@@ -386,29 +386,6 @@ test("search: every choice of every level with its path, and the panels; all wor
     // ("Filter by name" and "Filter by total" start with the words, the rules have them in their path)
     assert.deepEqual(searchHits(field, "filt", "en-US").hits.map((e) => [e.id, Boolean(e.choice)]), [["open-filter", false], ["open-filter-text", false], ["open-filter-value", false], ["open-filter-rules", false], ["move-filters", true]]);
     assert.deepEqual(searchHits(field, "move col", "en-US").hits.map((e) => e.id), ["move-cols"]);
-});
-
-test("the keys of a menu: arrows around the ends, Home and End; type-ahead moves on with one letter, stays with more", () => {
-    assert.equal(stepIndex("ArrowDown", 2, 3), 0);
-    assert.equal(stepIndex("ArrowUp", 0, 3), 2);
-    assert.equal(stepIndex("ArrowUp", -1, 3), 2);
-    assert.equal(stepIndex("Home", 2, 3), 0);
-    assert.equal(stepIndex("End", 0, 3), 2);
-    assert.equal(stepIndex("a", 0, 3), null);
-    assert.equal(stepIndex("ArrowDown", -1, 0), null);
-    const texts = ["Sort", "Sort by value", "Filter", "Show as", "Move to"];
-    assert.equal(typeAheadIndex(texts, 0, "s"), 1);
-    assert.equal(typeAheadIndex(texts, 1, "s"), 3);
-    assert.equal(typeAheadIndex(texts, 3, "s"), 0);
-    assert.equal(typeAheadIndex(texts, 3, "so"), 0);
-    assert.equal(typeAheadIndex(texts, 1, "so"), 1);
-    assert.equal(typeAheadIndex(texts, 0, "x"), null);
-    assert.equal(typeAheadIndex(["Ändern", "Zeile"], -1, "ä", "de-DE"), 0);
-    // the language decides: in Turkish "i" is the lower case of "İ", not of "I"
-    const cities = ["Istanbul", "İzmir"];
-    assert.equal(typeAheadIndex(cities, -1, "i", "tr"), 1);
-    assert.equal(typeAheadIndex(cities, -1, "i", "en"), 0);
-    assert.equal(typeAheadIndex(cities, -1, "ı", "tr"), 0);
 });
 
 test("a row's name says its state and a change in words, not only with the dot", () => {

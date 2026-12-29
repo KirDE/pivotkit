@@ -2,9 +2,9 @@
 // focus rings against the surfaces they sit on. Read from the stylesheet that ships.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readStyles } from "../build.js";
 
-const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+const { contents: css } = readStyles();
 
 /** The colour tokens of a block: a #rrggbb, or another token's name for a var() of it. */
 function tokens(selector) {

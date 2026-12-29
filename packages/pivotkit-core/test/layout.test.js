@@ -74,6 +74,31 @@ test("a single value's name is one header cell over all of its columns", () => {
     assert.deepEqual(two.rows[1].slice(1, 3).map((c) => c.text), ["Sum of Units", "Count"]);
 });
 
+test("a nested collapse hides only the children of the full path", () => {
+    const rows = encode([
+        { A: "North", B: "Tea", C: "Black" }, { A: "North", B: "Tea", C: "Green" },
+        { A: "North", B: "Water", C: "Still" }, { A: "South", B: "Tea", C: "Green" }
+    ]);
+    const view = {
+        rows: ["A", "B", "C"], values: [{ agg: "count" }], collapsed: { rows: [["North", "Tea"]] },
+        totals: { grandTotalRow: false, rowSubtotals: false }
+    };
+    assert.deepEqual(toGrid(computePivot(rows, view)).bodyRows, [
+        { rowPath: ["North", "Tea"], total: 0, collapsed: true },
+        { rowPath: ["North", "Water", "Still"], total: 0, collapsed: false },
+        { rowPath: ["South", "Tea", "Green"], total: 0, collapsed: false }
+    ]);
+});
+
+test("an axis without fields is a leaf, one with all rows filtered out still has its total", () => {
+    const totals = { grandTotalRow: false, rowSubtotals: false };
+    const values = toGrid(computePivot(data, { values: base.values, totals }));
+    assert.deepEqual(values.bodyRows, [{ rowPath: [], total: 0, collapsed: false }]);
+    const filters = [{ field: "Region", type: "include", items: ["absent"] }];
+    const empty = toGrid(computePivot(data, { ...base, totals, filters }));
+    assert.deepEqual(empty.bodyRows, [{ rowPath: [], total: 2, collapsed: false }]);
+});
+
 test("a collapsed group shows its total in one row", () => {
     const view = { ...base, collapsed: { rows: [["South"], [null]] } };
     const g = toGrid(computePivot(data, view), { locale: "en-US" });

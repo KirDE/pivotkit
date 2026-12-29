@@ -10,6 +10,8 @@ import { writeFileSync } from "node:fs";
 import { tempDir } from "../../../tests/temp-dir.js";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LIMITS } from "pivotkit-core";
+import { readDirectory } from "../src/zip.js";
 import { makeXlsx, ticketRows } from "./make-xlsx.js";
 
 const ROWS = 94_000;
@@ -83,8 +85,11 @@ writeFileSync(files["used range to row 900,000"], makeXlsx({ sheets: [{ name: "T
 const browser = process.argv.includes("--browser");
 if (browser) spawnSync(process.execPath, ["build.js"], { cwd: join(here, ".."), stdio: "inherit" });
 for (const [label, file] of Object.entries(files)) {
-    const size = (await readBytes(file)).length;
-    console.log(`\n${label}: ${ROWS.toLocaleString("en-US")} rows x 20 columns, ${(size / 1e6).toFixed(1)} MB`);
+    const bytes = await readBytes(file);
+    const parts = readDirectory(bytes, file, LIMITS);
+    const unpacked = parts.reduce((sum, part) => sum + part.size, 0);
+    console.log(`\n${label}: ${ROWS.toLocaleString("en-US")} rows x 20 columns, ${(bytes.length / 1e6).toFixed(1)} MB`);
+    console.log(`  ZIP           ${parts.length} parts, ${(unpacked / 1e6).toFixed(1)} MB unpacked`);
     console.log("  Node          ", JSON.stringify(measureInNode(file)));
     if (browser) console.log("  Chromium (CSP)", JSON.stringify(await measureInChromium(file)));
 }

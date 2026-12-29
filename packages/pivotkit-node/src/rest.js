@@ -19,6 +19,9 @@ export const CLIENT_ID_SYNTAX = /^[\x21-\x7e]{1,200}$/;
 /** The REST service's path under its origin. */
 export const REST_BASE = "/api/v1";
 
+/** The optional response header of a direct download, a JSON array of warnings about the file. */
+export const FILE_WARNINGS = "Pivotkit-Warnings";
+
 /** A source id: letters, digits, "_", "-" and ".", at most 64, starting with a letter or digit. */
 export const SOURCE_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 

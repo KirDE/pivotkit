@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateOptions } from "../src/config.js";
 import { todoPaths } from "../src/options/base.js";
-import { CHECK_FIRST, CHECK_HOST, OPENAPI_LIMITS, OpenApiError, looksSecret, loadDocumentText, operatorText, readDocument, sourceFromOpenApi, sourceFromOpenApiCommand } from "../src/openapi-source.js";
+import { CHECK_FIRST, CHECK_HOST, operatorText, sourceFromOpenApiCommand } from "../src/openapi-command.js";
+import { OPENAPI_LIMITS, OpenApiError, looksSecret, loadDocumentText, readDocument, sourceFromOpenApi } from "../src/openapi-source.js";
 import { createGuardedFetch } from "../src/sources/fetch.js";
 import { tempDir, runBin } from "./helpers.js";
 import { cpuClock } from "../../../tests/cpu-time.js";
@@ -273,6 +274,9 @@ test("source-from-openapi: only JSON OpenAPI 3.0 or 3.1 within the size and nest
 test("source-from-openapi: the command prints the block on stdout and the review on stderr; usage errors exit 2", () => {
     const ok = runBin(["source-from-openapi", fixturePath("platform.json"), "--operation", "listVms", "--id", "vms", "--backend=platform"]);
     assert.equal(ok.status, 0, ok.stderr);
+    const expected = generate(PLATFORM, "listVms", { id: "vms", backend: "platform" });
+    assert.equal(ok.stdout, `${JSON.stringify(expected.config, null, 2)}\n`);
+    assert.equal(ok.stderr, operatorText(expected));
     const block = JSON.parse(ok.stdout);
     assert.deepEqual(Object.keys(block.sources), ["vms"]);
     assert.ok(ok.stderr.startsWith(`${CHECK_FIRST}\n\nStill to decide: 4 values say TODO`));
@@ -284,6 +288,8 @@ test("source-from-openapi: the command prints the block on stdout and the review
         [["--operation", "listVms"], /name one OpenAPI document/],
         [[fixturePath("platform.json"), fixturePath("hostile.json"), "--operation", "x"], /name one OpenAPI document/],
         [[fixturePath("platform.json"), "--operation"], /--operation needs a value/],
+        [[fixturePath("platform.json"), "--operation="], /--operation needs a value/],
+        [[fixturePath("platform.json"), "--operation", "--id", "vms"], /--operation needs a value/],
         [[fixturePath("platform.json"), "--operation", "a", "--operation", "b"], /given twice/],
         [[fixturePath("platform.json"), "--operation", "listVms", "--allow-remote"], /unknown option "--allow-remote"/],
         [[fixturePath("platform.json"), "--operation", "createVm"], /is a POST/],
@@ -359,12 +365,12 @@ test("source-from-openapi: a URL is fetched once through the guarded fetch, with
     assert.match(plain.out.stderr, /only https:\/\/ addresses are fetched; download the document and pass the file instead/);
 });
 
-test("source-from-openapi: the server never loads the generator (only the runner's command imports it)", () => {
+test("source-from-openapi: only the runner imports the command and only the command imports the generator", () => {
     const dir = new URL("../src/", import.meta.url);
-    const importers = readdirSync(dir, { recursive: true })
-        .filter((f) => String(f).endsWith(".js"))
-        .filter((f) => readFileSync(new URL(String(f), dir), "utf8").includes("openapi-source.js"));
-    assert.deepEqual(importers, ["runner.js"]);
+    const files = readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith(".js"));
+    const importers = (name) => files.filter((f) => readFileSync(new URL(String(f), dir), "utf8").includes(name));
+    assert.deepEqual(importers("openapi-command.js"), ["runner.js"]);
+    assert.deepEqual(importers("openapi-source.js"), ["openapi-command.js"]);
 });
 
 test("source-from-openapi: a refusal prints no terminal escape from the document", () => {
