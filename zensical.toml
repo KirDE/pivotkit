@@ -34,6 +34,7 @@ nav = [
     { "Values and formats" = "use/values.md" },
     { "Filters, top N and sorting" = "use/filters.md" },
     { "Charts" = "use/charts.md" },
+    { "Chart settings" = "use/chart-settings.md" },
     { "The rows behind a number" = "use/drill-down.md" },
     { "Views, saving and sharing" = "use/views.md" },
     { "Open a shared live report" = "use/open-a-shared-report.md" },
@@ -193,6 +194,10 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 "guide.md#small-screens" = "use/layout.md#small-screens"
 "guide.md#keyboard-and-screen-readers" = "use/keyboard.md"
 "guide.md#in-german" = "use/layout.md#in-german"
+
+"use/charts.md#display-settings" = "use/chart-settings.md#display-settings"
+"use/charts.md#reference-lines" = "use/chart-settings.md#reference-lines"
+"use/charts.md#high-and-low-points" = "use/chart-settings.md#high-and-low-points"
 
 # llms.txt and llms-full.txt, so agents can read the docs: built from the pages on every build (never a
 # copy by hand), with a Markdown file next to each page. Every page belongs to one section below, else
