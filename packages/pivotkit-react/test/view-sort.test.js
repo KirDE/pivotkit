@@ -2,8 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computePivot, encode, normalize, toGrid } from "pivotkit-core";
-import { addField, setSort, withHostOrders, sortEntry, ownOrderOf, shownSort } from "../src/view-ops.js";
-import { headerSortTarget, headerSortState, nextHeaderSort } from "../src/header-sort.js";
+import {
+    addField, setSort, withHostOrders, headerSortTarget, headerSortState, nextHeaderSort, sortEntry, ownOrderOf,
+    shownSort
+} from "../src/view-ops.js";
 import { setTopFilter } from "../src/menu-ops.js";
 import { sortText } from "../src/names.js";
 import { LABELS, fill } from "../src/labels.js";
