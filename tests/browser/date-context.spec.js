@@ -4,7 +4,13 @@
 import { readFile } from "node:fs/promises";
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { test, expect, openZones, reviewShot, weatherLongName as cyclic } from "./fixtures.js";
+import { TEXTS, test, expect, openZones, reviewShot, textOf, weatherLongName as cyclic } from "./fixtures.js";
+import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
+
+const combined = (labels) => fill(labels.dateYearsCombined, { years: "" }).trim();
+const weatherYears = (labels) => fill(labels.dateYearsCombined, { years: "2023–2025" });
 
 for (const lang of ["en", "de"]) {
     test(`weather date context and Group level (${lang}) #109`, async ({ page }) => {
@@ -13,20 +19,24 @@ for (const lang of ["en", "de"]) {
         await expect(page.getByTestId("date-range")).toContainText("2023");
         await expect(page.getByTestId("date-range")).toContainText("2025");
         // the range is the data's, before filters: its tooltip says so
-        await expect(page.getByTestId("date-range")).toContainText(lang === "en" ? "Data before filters:" : "Daten vor den Filtern:");
-        await expect(page.getByTestId("date-range")).toHaveAttribute("title", lang === "en" ? "Date: the data's first and last date, before filters" : "Date: erstes und letztes Datum der Daten, vor den Filtern");
-        const years = lang === "en" ? "2023–2025 combined" : "2023–2025 zusammengefasst";
+        const labels = lang === "en" ? TEXTS : de;
+        await expect(page.getByTestId("date-range")).toContainText(fill(labels.dateRangeData, { range: "" }).trim());
+        await expect(page.getByTestId("date-range")).toHaveAttribute("title", fill(labels.dateRangeTitle, { field: "Date" }));
+        const years = weatherYears(labels);
         // the table's title names the years; the chip keeps the plain name, its tooltip has the years
         await expect(page.getByTestId("pivot-table")).toContainText(years);
         const chip = page.locator('[data-zone="cols"] .pk-chip');
         await expect(chip.locator(".pk-chip-name")).not.toContainText(years);
-        await expect(chip.locator("[title]").first()).toHaveAttribute("title", new RegExp(years));
+        await expect(chip.locator("[title]").first()).toHaveAttribute("title", new RegExp(RegExp.escape(years)));
         await page.locator('[data-zone="cols"] [data-testid^="chip-menu-"]').click();
         await page.getByTestId("topic-group").click();
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu).toContainText(lang === "en" ? "Data before filters: Jan 1, 2023 – Dec 31, 2025 (1,096 days)" : "Daten vor den Filtern:");
-        await expect(menu).toContainText(lang === "en" ? "One item per period" : "Ein Eintrag pro Zeitraum");
-        await expect(menu).toContainText(lang === "en" ? "3 years together" : "3 Jahre zusammen");
+        const words = lang === "en" ? TEXTS : menuDe;
+        const locale = lang === "en" ? "en-US" : "de-DE";
+        const data = plural(words.groupDataRange, 1096, { lang, locale });
+        await expect(menu).toContainText(lang === "en" ? fill(data, { range: "Jan 1, 2023 – Dec 31, 2025" }) : data.split("{range}")[0].trim());
+        await expect(menu).toContainText(words.groupTimeline);
+        await expect(menu).toContainText(plural(words.groupYearsTogether, 3, { lang, locale }));
     });
 }
 
@@ -35,7 +45,7 @@ test("a single weather year labels cyclic items, not combined years #109", async
     const hash = encodeViewLink(toViewFile(view, {}, {link: true}));
     await page.goto(`?data=weather&empty#pivot-playground=${hash}`);
     await expect(page.getByTestId("pivot-table")).toContainText("Jan 2025");
-    await expect(page.getByTestId("pivot-table")).not.toContainText("combined");
+    await expect(page.getByTestId("pivot-table")).not.toContainText(combined(TEXTS));
     await expect(page.getByTestId("date-range")).toContainText("2023");
 });
 
@@ -44,7 +54,7 @@ test("the weather start view names its month grouping \"Month\", in every langua
         await page.goto(`?data=weather&preset=0&lang=${lang}`);
         const table = page.getByTestId("pivot-table");
         await expect(table.locator("thead")).toContainText("Month");
-        await expect(table).not.toContainText(lang === "en" ? "combined" : "zusammengefasst");
+        await expect(table).not.toContainText(combined(lang === "en" ? TEXTS : de));
     }
 });
 
@@ -80,7 +90,7 @@ test("one year by weekday: plain items, the year in the title #109", async ({ pa
     const hash = encodeViewLink(toViewFile(view, {}, {link: true}));
     await page.goto(`?data=weather&empty#pivot-playground=${hash}`);
     const table = page.getByTestId("pivot-table");
-    await expect(table).toContainText("Weekday · 2025 only");
+    await expect(table).toContainText(`Weekday · ${textOf("dateYearOnly", { years: 2025 })}`);
     await expect(table).toContainText("Mon");
     await expect(table).not.toContainText("Mon 2025");
     // the file has the plain name and items, as the command line writes them
@@ -102,7 +112,7 @@ test("field information and footer use the loaded view locale #109", async ({ pa
     await page.locator('.pk-field[data-field="Date"]').getByTestId("field-info").click();
     await expect(page.locator(".pk-popover")).toContainText(expected);
     // the "i" says the range is the data's before filters, as the footer and the Group level do
-    await expect(page.locator(".pk-popover")).toContainText("Data before filters:");
+    await expect(page.locator(".pk-popover")).toContainText(textOf("dateRangeData", { range: "" }).trim());
 });
 
 for (const theme of ["light", "dark"]) {
@@ -114,7 +124,7 @@ for (const theme of ["light", "dark"]) {
             await openZones(page);
             await page.locator('[data-zone="cols"] [data-testid^="chip-menu-"]').click();
             await page.getByTestId("topic-group").click();
-            await expect(page.locator(".pk-chip-menu")).toContainText("3 years together");
+            await expect(page.locator(".pk-chip-menu")).toContainText(plural(TEXTS.groupYearsTogether, 3, { lang: "en", locale: "en-US" }));
             await reviewShot(page, `group-${theme}-${width}.png`, { fullPage: true });
         });
     }
@@ -123,7 +133,7 @@ for (const theme of ["light", "dark"]) {
 test("enlarged summary retains cyclic context and Group introduction describes its menu #109", async ({ page }) => {
     await page.goto(cyclic());
     await page.getByTestId("enlarge").click();
-    await expect(page.getByTestId("enlarged-fields")).toContainText("2023–2025 combined");
+    await expect(page.getByTestId("enlarged-fields")).toContainText(weatherYears(TEXTS));
     await page.getByTestId("enlarge").click();
     await openZones(page);
     await page.getByTestId("chip-menu-Date by month of year").click();
@@ -184,7 +194,7 @@ test("combined cyclic months display Gregorian grouping keys in other calendars;
     const view = {rows:["Month"], derived:[{name:"Month",field:"Date",by:"month"}], values:[{field:"Mean °C",agg:"average"}], formatting:{locale}, filters:[{field:"Date",type:"compare",op:">=",value:"2025-01-01"},{field:"Date",type:"compare",op:"<=",value:"2025-12-31"}]};
     const hash = encodeViewLink(toViewFile(view, {}, {link:true}));
     await page.goto(`?data=weather&empty#pivot-playground=${hash}`);
-    await expect(page.getByTestId("pivot-table")).toContainText("combined");
+    await expect(page.getByTestId("pivot-table")).toContainText(combined(TEXTS));
     await expect(page.getByTestId("pivot-table")).toContainText("Jan");
     await expect(page.getByTestId("pivot-table")).toContainText("Aug");
     await page.getByTestId("export").click();
@@ -202,7 +212,7 @@ test("combined cyclic months display Gregorian grouping keys in other calendars;
 test("drill title retains combined cyclic field context #109", async ({ page }) => {
     await page.goto("?data=weather&preset=0");
     await page.locator('[data-testid="pivot-table"] td.pk-clickable').first().click();
-    await expect(page.getByTestId("drill-panel")).toContainText("2023–2025 combined");
+    await expect(page.getByTestId("drill-panel")).toContainText(weatherYears(TEXTS));
 });
 
 test("invalid host locale keeps date Group menus usable after controlled failure #109", async ({ page }) => {

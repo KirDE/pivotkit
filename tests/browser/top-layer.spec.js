@@ -3,7 +3,7 @@
 // as does an "About" popup and the Export menu, for pivotkit-react and the web component; a popover
 // on a wide report still opens under its button and takes the report's tokens. Without the Popover
 // API the layer's z-index is --pk-layer-z.
-import { expect, openZones, test, toolbar } from "./fixtures.js";
+import { expect, openZones, test, TEXTS, textOf, toolbar } from "./fixtures.js";
 import { NAV_PAGES, hitAt, labelsOnTop, reportOf, settled } from "./host-nav.js";
 import { DRAWER } from "./pages/nav-shell.js";
 
@@ -28,7 +28,7 @@ test.describe("menus and sheets above a fixed host navigation (#111)", () => {
             // every label of the sheet shows, the ones left of the drawer's edge too (Sort, Filter, Top items, Move to, Remove)
             const labels = await labelsOnTop(page, sheet);
             expect(labels.filter((l) => l.on !== "popover")).toEqual([]);
-            expect(labels.map((l) => l.text).join(" ")).toContain("Remove");
+            expect(labels.map((l) => l.text).join(" ")).toContain(TEXTS.remove);
             // the scrim covers the host's layout too: a press on the navigation closes the sheet, it opens nothing there
             expect((await hitAt(page, 100, 120))?.inScrim).toBe(true);
             await page.keyboard.press("Escape");
@@ -45,7 +45,7 @@ test.describe("menus and sheets above a fixed host navigation (#111)", () => {
             await report.getByTestId("zone-info-filters").click();
             const about = report.locator(".pk-info-pop");
             await expect(about).toBeVisible();
-            await expect(about).toHaveAttribute("aria-label", "About Filters");
+            await expect(about).toHaveAttribute("aria-label", textOf("aboutField", { field: TEXTS.zones.filters }));
             await settled(about);
             const aboutBox = await about.boundingBox();
             expect((await hitAt(page, aboutBox.x + 20, aboutBox.y + aboutBox.height / 2))?.inPopover).toBe(true);
