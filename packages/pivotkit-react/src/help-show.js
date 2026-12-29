@@ -220,6 +220,7 @@ function share({ features }) {
  */
 const PLANS = Object.freeze({
     "add-field": addField,
+    "find-field": (state) => ({ steps: [...fieldsFirst(state), { select: testId("field-search"), say: 0, keep: true }] }),
     filter: (state) => onChip(state, onAxis(state.view, () => true), "noAxis", [{ key: "topic-filter", say: 2 }, { select: `.pk-popover ${testId("level-filter")} .pk-values`, say: 3, keep: true }]),
     "filter-rule": (state) => onChip(state, onAxis(state.view, () => true), "noAxis", [{ key: "topic-filter", say: 2 }]),
     "top-n": (state) => onChip(state, onAxis(state.view, () => true, ["rows"]), "noRows", [{ key: "topic-top", say: 2 }]),
