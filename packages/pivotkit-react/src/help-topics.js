@@ -106,6 +106,7 @@ const ZONES_FOLDED = Object.freeze({ en: "{rows}, {columns} and {values} are fol
 /** A field's menu, and a value's. */
 const AXIS_MENU = Object.freeze({ en: "Click a field in {rows} or {columns}: its menu opens.", de: "Auf ein Feld in den Bereichen {rows} oder {columns} klicken, um sein Menü zu öffnen." });
 const VALUE_MENU = Object.freeze({ en: "Click a value in {values}: its menu opens.", de: "Auf einen Wert im Bereich {values} klicken, um sein Menü zu öffnen." });
+const FIELD_MENU = Object.freeze({ en: "Click a field in a zone: its menu opens.", de: "Auf ein Feld in einem Bereich klicken, um sein Menü zu öffnen." });
 /** The tab to show first where the other one shows. */
 const TABLE_FIRST = Object.freeze({ en: "The table is not shown now: switch to the tab “{table}” first.", de: "Die Tabelle ist gerade nicht zu sehen. Zuerst zum Tab „{table}“ wechseln.", needs: "tableHidden" });
 const CHART_FIRST = Object.freeze({ en: "The chart is not shown now: switch to the tab “{chart}” first.", de: "Das Diagramm ist gerade nicht zu sehen. Zuerst zum Tab „{chart}“ wechseln.", needs: "chartHidden" });
@@ -155,6 +156,22 @@ export const HELP_TOPICS = Object.freeze([
             { en: "In “{searchFields}”, type part of the field’s name or description.", de: "In „{searchFields}“ einen Teil des Namens oder der Beschreibung eingeben." }
         ],
         docs: "use/fields.md#what-a-field-means"
+    },
+    {
+        id: "move-field",
+        group: "fields",
+        question: { en: "How do I move a field to another zone?", de: "Wie verschiebe ich ein Feld in einen anderen Bereich?" },
+        keywords: { en: "drag drop", de: "ziehen verschieben" },
+        steps: [ZONES_FOLDED, FIELD_MENU, { en: "Choose “{moveToTitle}”, then the zone.", de: "„{moveToTitle}“ und dann den Bereich wählen." }],
+        docs: "use/fields.md#chips"
+    },
+    {
+        id: "remove-field",
+        group: "fields",
+        question: { en: "How do I remove a field?", de: "Wie entferne ich ein Feld?" },
+        keywords: { en: "delete", de: "entfernen löschen" },
+        steps: [ZONES_FOLDED, FIELD_MENU, { en: "Choose “{remove}”.", de: "„{remove}“ wählen." }],
+        docs: "use/fields.md#chips"
     },
     {
         id: "filter",
@@ -523,6 +540,8 @@ export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
         values: labels.zones.values,
         zonesTitle: labels.zonesTitle,
         more: labels.more,
+        moveToTitle: labels.moveToTitle,
+        remove: labels.remove,
         field,
         searchFields: labels.searchFields,
         optionsFor: fill(labels.fieldMenu, { field }),

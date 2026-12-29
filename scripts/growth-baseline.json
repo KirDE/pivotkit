@@ -201,7 +201,6 @@
         "packages/pivotkit-react/src/print-frame.js exports PRINT_LOAD_TIMEOUT",
         "packages/pivotkit-react/src/print-frame.js exports printParts",
         "packages/pivotkit-react/src/use-theme.js exports hostTheme",
-        "packages/pivotkit-react/src/view-ops.js exports fieldAt",
         "packages/pivotkit-react/src/view-ops.js exports isPick",
         "packages/pivotkit-report/src/report-css.js exports BAR_MIX",
         "packages/pivotkit-report/src/report-css.js exports PRINT_WIDE",
