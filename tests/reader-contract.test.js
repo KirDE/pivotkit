@@ -1,5 +1,5 @@
 // The same public reader contract for the example and the workbook plugin (#122).
-// Each fixture contains Country and Sales, in that order, with the three rows below.
+// Each small fixture contains Country and Sales, in that order, with the same three rows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encode } from "pivotkit-core";
@@ -10,12 +10,25 @@ import { makeXlsx } from "../packages/pivotkit-xlsx/test/make-xlsx.js";
 
 const rows = [["Peru", 1], ["Italy", 2], ["India", 3]];
 const text = rows.map(([Country, Sales]) => JSON.stringify({ Country, Sales })).join("\n");
-const book = makeXlsx({ sheets: [{ name: "Sales", rows: [["Country", "Sales"], ...rows] }] });
+const workbook = (values) => makeXlsx({ sheets: [{ name: "Sales", rows: [["Country", "Sales"], ...values] }] });
 
-checkReader(jsonLinesReader, new File([text], "sales.jsonl"), new File(['{"Country":'], "broken.jsonl"));
-checkReader(xlsxReader, new File([book], "sales.xlsx"), new File(["no workbook"], "broken.xlsx"), "Sales");
+// Enough rows for both readers to report progress between the first and last row.
+checkReader(jsonLinesReader, {
+    file: new File([text], "sales.jsonl"),
+    broken: new File(['{"Country":'], "broken.jsonl"),
+    large: () => new File([(text + "\n").repeat(6_000)], "large.jsonl")
+});
+checkReader(xlsxReader, {
+    file: new File([workbook(rows)], "sales.xlsx"),
+    broken: new File(["no workbook"], "broken.xlsx"),
+    sheet: "Sales",
+    large: () => {
+        const many = Array.from({ length: 600 }, (_, i) => rows[i % rows.length]);
+        return new File([workbook(many)], "large.xlsx");
+    }
+});
 
-function checkReader(plugin, file, broken, sheet) {
+function checkReader(plugin, { file, broken, large, sheet }) {
     const name = plugin.name;
     test(`${name}: the descriptor loads the reader and lists the sheets when the format has them`, async () => {
         const reader = await validatePlugin(plugin).load();
@@ -63,6 +76,16 @@ function checkReader(plugin, file, broken, sheet) {
         await assert.rejects(reader.read(file, { signal: AbortSignal.abort() }), { name: "AbortError" });
         const controller = new AbortController();
         await assert.rejects(reader.read(file, { signal: controller.signal, onProgress: () => controller.abort() }), { name: "AbortError" });
+        assert.ok(controller.signal.aborted);
+    });
+
+    test(`${name}: stop during parsing after the file has been read`, async () => {
+        const reader = await plugin.load();
+        const controller = new AbortController();
+        const onProgress = ({ phase, done, total }) => {
+            if (phase === "parse" && done > 0 && done < total) controller.abort();
+        };
+        await assert.rejects(reader.read(large(), { onProgress, signal: controller.signal }), { name: "AbortError" });
         assert.ok(controller.signal.aborted);
     });
 }
