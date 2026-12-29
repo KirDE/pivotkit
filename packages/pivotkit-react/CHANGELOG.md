@@ -8,6 +8,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Changed
 
+- Type the first few letters of an entry to reach it in **Start over**, field menus and chart point
+  menus. Matching follows the report's language. Repeat the first letter to cycle through matches ([#843](https://github.com/eizedev/pivotkit/issues/843)).
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 

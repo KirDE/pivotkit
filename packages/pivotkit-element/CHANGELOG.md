@@ -6,6 +6,11 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Changed
+
+- Type the first few letters of an entry to reach it in **Start over**, field menus and chart point
+  menus. Matching follows the report's language. Repeat the first letter to cycle through matches ([#843](https://github.com/eizedev/pivotkit/issues/843)).
+
 ## [0.20.0] - 2026-12-28
 
 ### Added

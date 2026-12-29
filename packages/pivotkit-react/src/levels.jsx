@@ -6,10 +6,10 @@
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { activeIn, rootOf, stopAfter } from "./dom.js";
 import { Icon } from "./icons.jsx";
-import { HelpContext, guided } from "./help.js";
-import { OptionLine, menuItemRole, secondLineOf } from "./popover.jsx";
+import { HelpContext } from "./help.js";
+import { Option } from "./popover.jsx";
 import { SettingInfo } from "./section.jsx";
-import { stepIndex, typeAheadIndex } from "./menu-topics.js";
+import { menuIndex } from "./menu-keys.js";
 
 /**
  * What a menu in levels draws: menu-topics.js's choices and topics, with what only some menus need.
@@ -160,16 +160,7 @@ export function MenuList({ label, labelledBy, describedBy, className, close, chi
             /** @type {HTMLElement} */ (opens).click();
             return;
         }
-        const step = stepIndex(e.key, at, items.length);
-        if (step !== null) {
-            go(step);
-            return;
-        }
-        if (e.key.length === 1 && e.key !== " ") {
-            const now = Date.now();
-            typed.current = { text: now - typed.current.at < 600 ? typed.current.text + e.key : e.key, at: now };
-            go(typeAheadIndex(items.map((el) => el.dataset.pkText ?? el.textContent ?? ""), at, typed.current.text, lang));
-        }
+        go(menuIndex(e.key, items, at, typed.current, lang));
     };
     return (
         <div ref={ref} role="menu" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy} className={`pk-level-menu${className ? ` ${className}` : ""}`} onKeyDown={onKeyDown} onFocus={onFocus} data-testid={testId}>
@@ -194,53 +185,49 @@ export function MenuList({ label, labelledBy, describedBy, className, close, chi
  *   `events`: more handlers of the button
  */
 export function MenuItem({ id, text, onSelect, checked, checkbox, hint, icon, danger, testId, start, plain, label, className, disabled, reason, haspopup, level, description, current, note, noteInName, events, children }) {
-    const role = menuItemRole(checked, checkbox);
-    const { guide } = useContext(HelpContext);
-    const key = testId ?? id;
-    const reasonId = useId();
-    // the line under the text: why it is off, or what choosing it does; a disabled item without a
-    // reason shows no note on purpose (unlike Option), as the note says what a pick would do
-    const { second: sub, describes } = secondLineOf({ hint: disabled ? undefined : note, hintInName: Boolean(noteInName), reason, disabled });
-    const describedBy = [sub && describes ? reasonId : null, description ? `${reasonId}-d` : null].filter(Boolean).join(" ") || undefined;
+    const descriptionId = useId();
+    // A note says what a pick would do, so it stays off a disabled item even without a reason.
     return (
-        <button
-            type="button"
-            role={role}
-            aria-checked={checked === undefined ? undefined : checked}
-            aria-label={label}
-            aria-haspopup={haspopup}
-            aria-disabled={disabled || undefined}
-            aria-describedby={describedBy}
-            aria-current={current ? "true" : undefined}
-            tabIndex={-1}
-            className={`pk-option${checked ? " pk-checked" : ""}${danger ? " pk-danger" : ""}${disabled ? " pk-disabled" : ""}${className ? ` ${className}` : ""}`}
-            data-pk-option=""
-            data-pk-item={id}
-            data-pk-text={plain ?? (typeof text === "string" ? text : undefined)}
-            data-pk-start={start ? "" : undefined}
-            data-pk-level={level}
-            data-testid={key}
-            {...guided(guide, key)}
-            {...events}
-            onClick={disabled ? undefined : onSelect}
+        <Option
+            inMenu
+            onSelect={onSelect}
+            icon={icon}
+            checked={checked}
+            checkbox={checkbox}
+            disabled={disabled}
+            reason={reason}
+            danger={danger}
+            current={current}
+            className={className}
+            testId={testId ?? id}
+            hint={disabled ? undefined : note}
+            hintInName={noteInName}
+            hintTestId={`${testId ?? id}-${disabled ? "reason" : "note"}`}
+            describedBy={description ? descriptionId : undefined}
+            after={
+                <>
+                    {hint ? <span className="pk-item-hint">{hint}</span> : null}
+                    {description ? (
+                        <span id={descriptionId} hidden>
+                            {description}
+                        </span>
+                    ) : null}
+                    {children}
+                </>
+            }
+            item={{
+                "aria-label": label,
+                "aria-haspopup": haspopup,
+                tabIndex: -1,
+                "data-pk-item": id,
+                "data-pk-text": plain ?? (typeof text === "string" ? text : undefined),
+                "data-pk-start": start ? "" : undefined,
+                "data-pk-level": level,
+                ...events
+            }}
         >
-            <span className="pk-option-icon">{checked || current ? <Icon name="check" /> : icon ? <Icon name={/** @type {any} */ (icon)} /> : null}</span>
-            <span className="pk-option-text">
-                {text}
-                {sub ? (
-                    <OptionLine id={reasonId} describes={describes} testId={`${key}-${disabled ? "reason" : "note"}`}>
-                        {sub}
-                    </OptionLine>
-                ) : null}
-            </span>
-            {hint ? <span className="pk-item-hint">{hint}</span> : null}
-            {description ? (
-                <span id={`${reasonId}-d`} hidden>
-                    {description}
-                </span>
-            ) : null}
-            {children}
-        </button>
+            {text}
+        </Option>
     );
 }
 
