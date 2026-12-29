@@ -16,6 +16,9 @@ import { AutoScroller, DragDropManager, Draggable, Droppable, PointerActivationC
 import { collisionRank, nextTarget } from "./dnd-collision.js";
 import { targetOf } from "./dnd-moves.js";
 
+/** Two data objects with the same values (a source's or a target's: plain values only). */
+const same = (a, b) => a === b || (Boolean(a) && Boolean(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
+
 /** The keys of a keyboard drag, by `KeyboardEvent.code`. */
 const KEYS = Object.freeze({ drop: ["Space", "Enter", "Tab"], cancel: ["Escape"], move: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] });
 
@@ -372,6 +375,15 @@ export function createDrag(on, grips = new Map()) {
         draggable: (id, element, data) => new Draggable({ id, element: element ?? undefined, data }, manager),
         /** A target: its element, its data (DropTarget's kind, zone, index, count). */
         droppable: (id, element, data) => new Droppable({ id, element: element ?? undefined, data, collisionDetector: /** @type {any} */ (detect) }, manager),
+        /** Keep an item in sync without notifying the manager when its data is unchanged. */
+        update(item, data, disabled) {
+            if (!same(item.data, data)) {
+                item.data = data;
+            }
+            if (item.disabled !== disabled) {
+                item.disabled = disabled;
+            }
+        },
         /** Where the chips of `zone` stand, in their order: for the room they make (shiftsOf). */
         placesOf: (zone) =>
             [...manager.registry.draggables]

@@ -124,13 +124,41 @@ test.describe("a host page that provides React", () => {
         // one pattern: two would read as a value and its options
         // Chromium and WebKit name the blocked file "Failed to load resource", Firefox "Loading failed for the module"
         test.use({ ignoreConsole: [/^(pivotkit: drag and drop did not load, fields move through their menus only: |Failed to load resource: |\[JavaScript Warning: "Loading failed for the module with source “[^”]+\/(vendor\/dnd-kit-dom|chunks\/dnd-run-[^/”]+)\.js”\.")/] });
+        const chunk = /\/chunks\/dnd-run-[^/]+\.js$/;
+        const loadWarning = (message) => message.text().startsWith("pivotkit: drag and drop did not load");
+
+        test("leaving while drag and drop loads gives no warning from the old report (#1760)", async ({ page }) => {
+            // The browser can report its own cancelled request. PivotKit should warn only for a real failure.
+            const warnings = [];
+            page.on("console", (message) => {
+                if (loadWarning(message)) warnings.push(message.text());
+            });
+            let release = () => undefined;
+            const held = new Promise((done) => (release = done));
+            await page.route(chunk, async (route) => {
+                await held;
+                await route.continue();
+            }, { times: 1 });
+            await page.goto("pages/host.html");
+            try {
+                const asked = page.waitForRequest(chunk);
+                await page.locator('.pk-field[data-field="Channel"]').hover();
+                await asked;
+                await page.goto("pages/host.html");
+            } finally {
+                release();
+            }
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+            expect(warnings).toEqual([]);
+        });
+
         test("when its file did not load, a press or focus tries again after a pause, not every pointer move, and dragging works", async ({ page }) => {
             // the chunk itself: a failed static import inside it stays failed in WebKit until a reload
             let asks = 0;
-            await page.route(/\/chunks\/dnd-run-[^/]+\.js$/, (route) => (++asks === 1 ? route.abort() : route.continue()));
+            await page.route(chunk, (route) => (++asks === 1 ? route.abort() : route.continue()));
             await page.goto("pages/host.html");
             await expect(page.locator(".pk-root")).toBeVisible();
-            const failed = page.waitForEvent("console", (m) => m.text().startsWith("pivotkit: drag and drop did not load"));
+            const failed = page.waitForEvent("console", loadWarning);
             await page.locator('.pk-field[data-field="Channel"]').hover();
             await failed;
             const grip = page.locator('.pk-field[data-field="Product"] .pk-handle');

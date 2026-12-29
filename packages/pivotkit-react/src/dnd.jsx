@@ -22,6 +22,7 @@ import { unstable_batchedUpdates } from "react-dom";
 import { announcementsOf, shiftsOf, targetOf } from "./dnd-moves.js";
 import { activeIn } from "./dom.js";
 import { useIsoLayoutEffect } from "./iso.js";
+import { messageOf } from "./labels.js";
 import { lazy } from "./lazy.js";
 import { warnOnce } from "./warn-once.js";
 
@@ -193,29 +194,43 @@ function useDragLibrary(grips, events) {
         }
         let manager = /** @type {Drag | null} */ (null);
         let live = true;
+        // Navigation can cancel the import before pagehide (#1760). Watch only while it is pending.
+        let leaving = /** @type {BeforeUnloadEvent | undefined} */ (undefined);
+        const leave = (/** @type {BeforeUnloadEvent} */ event) => {
+            leaving = event;
+        };
+        const stop = () => window.removeEventListener("beforeunload", leave);
+        window.addEventListener("beforeunload", leave);
         library.load().then(
             (m) => {
+                stop();
                 if (live) {
                     manager = m.createDrag(events(() => manager), grips);
                     setDrag(manager);
                 }
             },
             (error) => {
-                warnOnce(`pivotkit: drag and drop did not load, fields move through their menus only: ${error instanceof Error ? error.message : String(error)}`);
+                stop();
+                if (!live) {
+                    return;
+                }
+                // A host can ask the reader to stay. Keep the warning if the page may still be in use.
+                if (!leaving?.isTrusted || leaving.defaultPrevented || leaving.returnValue) {
+                    warnOnce(`pivotkit: drag and drop did not load, fields move through their menus only: ${messageOf(error)}`);
+                }
                 // the next press or focus on an item tries again, after a pause that doubles with each
                 // failure (2 s up to a minute), so a missing file is not asked for on every move
                 const count = failed.current.count + 1;
                 failed.current = { count, after: Date.now() + Math.min(60_000, 1000 * 2 ** count) };
-                if (live) {
-                    // nothing carries on (lazy.js forgets a failed import; WebKit keeps a failed file a chunk
-                    // imports until the page reloads)
-                    pending.current = null;
-                    pressed.current = null;
-                    setWanted(false);
-                }
+                // nothing carries on (lazy.js forgets a failed import; WebKit keeps a failed file a chunk
+                // imports until the page reloads)
+                pending.current = null;
+                pressed.current = null;
+                setWanted(false);
             }
         );
         return () => {
+            stop();
             live = false;
             manager?.destroy();
         };
@@ -342,9 +357,6 @@ export function PivotDnd({ labels, onDrop, onDragStart, renderOverlay, children 
     );
 }
 
-/** Two data objects with the same values (a source's or a target's: plain values only). */
-const same = (a, b) => a === b || (Boolean(a) && Boolean(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
-
 /**
  * One item or target of the drag's manager while dnd-run.js is there: created with its id, given its
  * element and data as they change.
@@ -389,11 +401,8 @@ function useEntity(kind, id, data, disabled = false) {
     }, [drag, kind, id]);
     useEffect(() => {
         const e = entity.current;
-        if (e && !same(e.data, data)) {
-            e.data = data;
-        }
-        if (e && e.disabled !== disabled) {
-            e.disabled = disabled;
+        if (e) {
+            drag?.update(e, data, disabled);
         }
     });
     return useCallback((element) => {
