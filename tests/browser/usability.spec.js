@@ -279,7 +279,12 @@ test("a low report (520 px) folds its zones under their heading; the heading row
     const from = await page.locator('.pk-field[data-field="Channel"]').boundingBox();
     await page.mouse.move(from.x + 30, from.y + from.height / 2);
     await page.mouse.down();
-    await page.mouse.move(from.x + 60, from.y + 30, { steps: 6 });
+    // The drag library replays a held press when it loads. Keep moving until the drag starts (#1727).
+    let x = from.x + 60;
+    await expect.poll(async () => {
+        await page.mouse.move(x++, from.y + 30, { steps: 6 });
+        return page.locator(".pk-overlay").count();
+    }).toBe(1);
     const filters = page.locator('[data-zone="filters"]');
     await expect(filters).toBeVisible();
     const to = await filters.boundingBox();
