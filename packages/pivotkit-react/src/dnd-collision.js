@@ -1,6 +1,6 @@
 /*
- * Which target a dragged item is over, by the boxes alone, and which one an arrow key goes to next,
- * tested without a DOM. Only a drag needs them, so they load with dnd-run.js and not with the report.
+ * Which target a dragged item is over, where a drop goes and which target an arrow key goes to
+ * next, tested without a DOM. Only a drag needs them, so they load with dnd-run.js.
  */
 
 /**
@@ -28,6 +28,24 @@ export function collisionRank(box, pointer, dragged, chip) {
     }
     const overlap = width * height;
     return { priority: chip ? 1 : 0, value: overlap / (box.width * box.height + dragged.width * dragged.height - overlap) };
+}
+
+/**
+ * Where a drop on a target goes: the field list removes, a zone takes it at its end, a chip at its place.
+ * @param {{ kind?: string, zone?: string, index?: number } | null} over  the target's data
+ * @returns {{ zone: string, index?: number } | null}
+ */
+export function targetOf(over) {
+    if (over?.kind === "panel") {
+        return { zone: "panel" };
+    }
+    if (over?.kind === "zone" && over.zone) {
+        return { zone: over.zone };
+    }
+    if (over?.kind === "chip" && over.zone) {
+        return { zone: over.zone, index: over.index };
+    }
+    return null;
 }
 
 /** The zones in the order Up and Down step through them (the order they are shown in). */
