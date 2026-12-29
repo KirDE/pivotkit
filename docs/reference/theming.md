@@ -347,7 +347,7 @@ The chart reads these tokens in the current theme:
 | The corners of bars and pie slices | `--pk-radius-chart` |
 | The corners of the tooltip | `--pk-radius-card` |
 | The tooltip's total line and the series under the pointer | `--pk-border`, `--pk-weight-strong` |
-| A target line and the lines of a stack's total ([reference lines](../use/charts.md#reference-lines)) | `--pk-chart-reference` |
+| A target line and the lines of a stack's total ([reference lines](../use/chart-settings.md#reference-lines)) | `--pk-chart-reference` |
 | The slice "Other (n)" of a pie without a legend ([many slices](../use/charts.md#many-slices)) | `--pk-chart-other` |
 | The axis line | `--pk-chart-axis`, else `--pk-border` |
 | The grid | `--pk-grid`, else `--pk-border` |

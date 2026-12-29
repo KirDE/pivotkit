@@ -2,7 +2,7 @@
 // between words, never inside one ("Categor" over "y", "Populatio" over "n"), in English and German.
 // And a field dragged from the Fields drawer lands in the zone the finger aimed at, while a finger
 // can still scroll the field list on a touch tablet (#1290).
-import { TEXTS, animationsSettled, expect, pinFont, test, textOf } from "./fixtures.js";
+import { TEXTS, animationsSettled, expect, pinFont, test, textOf, twoFrames } from "./fixtures.js";
 
 test.use({ hasTouch: true, isMobile: true });
 
@@ -32,8 +32,10 @@ for (const { data, width, lang } of CASES) {
         test.skip(browserName === "firefox", "Firefox has no mobile emulation");
         await page.setViewportSize({ width, height: 844 });
         await page.goto(`?data=${data}&lang=${lang}`);
+        await pinFont(page);
         await expect(page.locator(".pk-table")).toBeVisible();
         await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", "narrow");
+        await twoFrames(page);
         expect(await brokenWords(page)).toEqual([]);
     });
 }

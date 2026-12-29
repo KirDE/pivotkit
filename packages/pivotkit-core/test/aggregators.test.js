@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CATALOG, computePivot, encode, findNode } from "../src/index.js";
+import { AGGREGATOR_ALIASES, aggregatorsFor, CATALOG, computePivot, encode, findNode, validate } from "../src/index.js";
 import { SALES } from "./fixtures.js";
 
 const data = encode(SALES);
@@ -26,7 +26,9 @@ test("countUnique and listUnique ignore blanks and list in natural order", () =>
 
 test("sum, average, median, min, max", () => {
     assert.equal(grand({ field: "Units", agg: "sum" }).total, 28);
-    assert.equal(grand({ field: "Units", agg: "average" }).total, 4);
+    const average = grand({ field: "Units", agg: "average" });
+    assert.deepEqual(average.r.valueTypes, ["number"]);
+    assert.equal(average.total, 4);
     assert.equal(grand({ field: "Units", agg: "median" }).total, 4);
     assert.equal(grand({ field: "Units", agg: "median" }, ["Region"]).at("North"), 3);
     // even count: the mean of the two middle values (7 and 1)
@@ -95,4 +97,61 @@ test("subtotal medians come from the rows, not from the medians below", () => {
     const r = computePivot(d, { rows: ["g", "h"], values: [{ field: "v", agg: "median" }] });
     // medians below are 2 and 100; the rows of "a" are 1 2 3 100
     assert.equal(r.value(findNode(r, "rows", ["a"]), r.colRoot, 0), 2.5);
+});
+
+test("the field type determines the available aggregators, and only counts and sums add up", () => {
+    const all = ["count", "countUnique", "listUnique", "sum", "average", "median", "min", "max", "stdev", "stdevp", "var", "varp", "first", "last"];
+    for (const type of ["number", "boolean", "null"]) assert.deepEqual(aggregatorsFor(type), all);
+    assert.deepEqual(aggregatorsFor("date"), ["count", "countUnique", "listUnique", "average", "median", "min", "max", "first", "last"]);
+    assert.deepEqual(aggregatorsFor("string"), ["count", "countUnique", "listUnique", "first", "last"]);
+    assert.deepEqual(CATALOG.additiveAggregators, ["count", "sum"]);
+});
+
+test("aliases are suggestions only, and the name must be a string", () => {
+    const aliases = { avg: "average", mean: "average", cnt: "count", total: "sum", distinct: "countUnique", stddev: "stdev" };
+    assert.deepEqual(AGGREGATOR_ALIASES, aliases);
+    for (const [agg, suggestion] of Object.entries(aliases)) {
+        const { errors } = validate({ values: [{ field: "Units", agg }] }, data.schema);
+        assert.deepEqual(errors.map((e) => [e.code, e.params]), [["unknownAggregator", { value: agg, suggestion }]]);
+    }
+    const { errors } = validate({ values: [{ field: "Units", agg: ["sum"] }] }, data.schema);
+    assert.deepEqual(errors.map((e) => e.code), ["unknownAggregator"]);
+});
+
+test("first and last keep dates and numbers, turn booleans into text and skip blanks", () => {
+    const d = encode([{ g: "none", ok: null }, { g: "both", ok: true }, { g: "both", ok: false }, { g: "both", ok: null }]);
+    const values = ["first", "last"].map((agg) => ({ field: "ok", agg }));
+    const r = computePivot(d, { rows: ["g"], values });
+    const pair = (key) => values.map((_, i) => r.value(findNode(r, "rows", [key]), r.colRoot, i));
+    assert.deepEqual(r.valueTypes, ["text", "text"]);
+    assert.deepEqual(pair("both"), ["false", "true"]);
+    assert.deepEqual(pair("none"), [null, null]);
+    const sales = computePivot(data, { values: ["Date", "Units", "Rep"].flatMap((field) => ["first", "last"].map((agg) => ({ field, agg }))) });
+    assert.deepEqual(sales.valueTypes, ["date", "date", "number", "number", "text", "text"]);
+    assert.deepEqual(sales.values.map((_, i) => sales.value(sales.rowRoot, sales.colRoot, i)), [Date.UTC(2025, 11, 31), Date.UTC(2026, 3, 30), 1, 7, "Ann", "Eve"]);
+});
+
+test("a list counts each distinct label and separator once per cell, including the total", () => {
+    const d = encode([{ g: "x", v: "B" }, { g: "x", v: "AA" }, { g: "x", v: "B" }, { g: "y", v: "AA" }, { g: "z", v: null }]);
+    const view = { rows: ["g"], values: ["listUnique", "countUnique"].map((agg) => ({ field: "v", agg })) };
+    // "AA, B" in x and in the total, "AA" in y, nothing in z.
+    const r = computePivot(d, view, { limits: { listText: 12 } });
+    assert.deepEqual(r.valueTypes, ["text", "number"]);
+    const z = findNode(r, "rows", ["z"]);
+    assert.equal(r.value(z, r.colRoot, 0), null);
+    assert.equal(r.value(z, r.colRoot, 1), 0);
+    assert.deepEqual(r.listOf(z, r.colRoot, 0), { values: [], separator: ", " });
+    assert.deepEqual(r.listOf(r.rowRoot, r.colRoot, 0), { values: ["AA", "B"], separator: ", " });
+    assert.equal(r.value(r.rowRoot, r.colRoot, 0), "AA, B");
+    assert.equal(r.value(r.rowRoot, r.colRoot, 1), 2);
+    assert.throws(() => computePivot(d, view, { limits: { listText: 11 } }), { code: "LIMIT_EXCEEDED", details: { limit: "listText", value: 12, max: 11 } });
+});
+
+test("countUnique, listUnique and median each charge ten updates per row in a single cell", () => {
+    for (const agg of ["countUnique", "listUnique", "median"]) {
+        const view = { values: [{ field: "Units", agg }] };
+        assert.throws(() => computePivot(data, view, { limits: { work: 79 } }), { code: "LIMIT_EXCEEDED", details: { limit: "work", value: 80, max: 79 } });
+        const r = computePivot(data, view, { limits: { work: 80 } });
+        assert.equal(r.value(r.rowRoot, r.colRoot, 0), { countUnique: 7, listUnique: "1, 2, 3, 4, 5, 6, 7", median: 4 }[agg]);
+    }
 });

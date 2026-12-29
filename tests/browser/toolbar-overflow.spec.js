@@ -6,6 +6,7 @@
 // lines only where even with every button in More it does not fit (#1413). Before any button moves, the help's "How do I…?" shows its "?" alone,
 // and only when its text does not fit (#919); after every button moved, Undo and Redo show their icons
 // alone where that keeps the toolbar on one line (#1429). Table, Chart and their settings are on the result, not here (#580).
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { expect, pinFont, test, textOf, toolbar } from "./fixtures.js";
 import { fileOf, pickThroughMenu } from "./import-helpers.js";
 
@@ -60,6 +61,8 @@ async function toolbarState(page, MOVABLE = BUTTONS) {
     // More is always there, Help its first entry
     expect(state.more).toBeGreaterThan(0);
     await page.getByTestId("more").click();
+    // The popover can show "Loading…" before it has any rows for evaluateAll.
+    await expect(page.getByTestId("more-help")).toBeVisible();
     const inMore = await page.locator(".pk-popover [data-testid^='more-']").evaluateAll((els) => els.map((e) => e.dataset.testid));
     await page.keyboard.press("Escape");
     expect(inMore[0]).toBe("more-help");
@@ -67,7 +70,7 @@ async function toolbarState(page, MOVABLE = BUTTONS) {
 }
 
 for (const [lang, query, MOVABLE] of [["en", "&import=off", BUTTONS], ["de", "&import=off", BUTTONS], ["en", "", WITH_DATA], ["de", "", WITH_DATA]]) {
-    test(`${lang}${query ? ", with Data" : ""}: a button moves into More only when the room left cannot hold it`, async ({ page }) => {
+    test(`${lang}${MOVABLE === WITH_DATA ? ", with Data" : ""}: a button moves into More only when the room left cannot hold it`, async ({ page }) => {
         test.slow();
         const sizes = await buttonSizes(page, lang, query);
         const seen = {};
@@ -135,7 +138,7 @@ test("showing the chart and picking another chart type never moves a toolbar but
     await page.getByTestId("show-chart").click();
     await page.getByTestId("view-settings").click();
     await page.getByTestId("chart-horizontal").click();
-    await expect(page.getByTestId("chart-summary")).toContainText(/^Liegende Balken/);
+    await expect(page.getByTestId("chart-summary")).toContainText(new RegExp(`^${RegExp.escape(de.chartTypes.horizontal)}`));
     await settled(page);
     expect((await toolbarState(page, WITH_DATA)).shown).toEqual(before);
 });
