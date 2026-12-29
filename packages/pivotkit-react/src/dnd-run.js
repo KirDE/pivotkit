@@ -13,10 +13,8 @@
  */
 
 import { AutoScroller, DragDropManager, Draggable, Droppable, PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
-import { collisionRank, nextTarget, targetOf } from "./dnd-collision.js";
-
-/** Two data objects with the same values (a source's or a target's: plain values only). */
-const same = (a, b) => a === b || (a && b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
+import { collisionRank, nextTarget } from "./dnd-collision.js";
+import { targetOf } from "./dnd-moves.js";
 
 /** The keys of a keyboard drag, by `KeyboardEvent.code`. */
 const KEYS = Object.freeze({ drop: ["Space", "Enter", "Tab"], cancel: ["Escape"], move: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] });
@@ -131,7 +129,7 @@ function keyboardDrag(manager, aim) {
     }
 
     /** A keyboard drag of the item `id`, started by `event` (Space or Enter on its grip). */
-    function startKeyboard(id, event = new KeyboardEvent("keydown", { code: "Space" })) {
+    function startKeyboard(id, event) {
         const source = manager.registry.draggables.get(id);
         if (!source?.element || !operation.status.idle) {
             return;
@@ -217,35 +215,38 @@ function keyboardDrag(manager, aim) {
 }
 
 /**
- * The grip of a chip that moved to another zone, once the report shows its new entries. The same
- * field can occur several times in Values. A drop on another chip gives the position. Otherwise
- * the field went to the end of the zone.
+ * After a drop that took the dragged item away with the focus in it (a chip moved to another zone, or
+ * removed on the field list): the focus goes to the chip in its new place; for a removed one, as for its
+ * x (zones.jsx), to the chip now at its place, the one before it, or the zone (#1288). Not when the item
+ * is still there, or something else has taken the focus meanwhile.
+ * @param {DragDropManager} manager
  * @param {Map<string, HTMLElement>} grips
- * @param {string} field
+ * @param {string} id  the dragged item
+ * @param {any} source  its data
  * @param {{ zone: string, index?: number }} target
  */
-function followMove(grips, field, target) {
-    return (entries) => {
-        const own = entries[target.zone].filter((e) => e.field === field);
-        const moved = own.find((e) => e.index === target.index) ?? own.at(-1);
-        if (moved) grips.get(moved.id)?.focus();
-    };
-}
-
-/** Keep an item in sync without notifying the manager when its data is unchanged. */
-function update(item, data, disabled) {
-    if (!same(item.data, data)) {
-        item.data = data;
+function focusAfterDrop(manager, grips, id, source, target) {
+    if (grips.get(id)?.isConnected) {
+        return;
     }
-    if (item.disabled !== disabled) {
-        item.disabled = disabled;
+    const removed = target.zone === "panel";
+    const zone = removed ? source.zone : target.zone;
+    const chips = [...manager.registry.draggables].filter((d) => d.element?.isConnected && d.data?.kind === "chip" && d.data.zone === zone).sort((a, b) => a.data.index - b.data.index);
+    const own = chips.filter((d) => d.data.field === source.field);
+    const chip = removed ? chips[Math.min(source.index ?? 0, chips.length - 1)] : (own.find((d) => d.data.index === target.index) ?? own.at(-1));
+    const element = (chip && grips.get(String(chip.id))) ?? [...manager.registry.droppables].find((d) => d.element && d.data?.kind === "zone" && d.data.zone === zone)?.element;
+    // the page's: a shadow root's activeElement is null also when an element outside it has the focus
+    const active = element?.ownerDocument.activeElement;
+    if (element instanceof HTMLElement && (!active || active === element.ownerDocument.body)) {
+        element.focus();
     }
 }
 
 /**
  * The manager of one report's drag and drop.
  * @param {{ onStart: (id: string, data: any, box: DOMRect, keyboard: boolean) => void, onOver: (id: string | null, data: any) => void,
- *   onMove: (by: { x: number, y: number }) => void, onEnd: (data: any, over: any, target: import("./dnd.jsx").DropTarget | null) => void }} on
+ *   onMove: (by: { x: number, y: number }) => void, onEnd: (data: any, target: any, canceled: boolean, byKeys: boolean) => void }} on
+ *   `byKeys`: a keyboard drag its own keys ended (Space, Enter, Escape), not something outside the report
  * @param {Map<string, HTMLElement>} [grips]  the items' grips by id (dnd.jsx)
  */
 export function createDrag(on, grips = new Map()) {
@@ -272,8 +273,8 @@ export function createDrag(on, grips = new Map()) {
     let keyboardAt = /** @type {string | null} */ (null);
     /** The box of the dragged item when it started. */
     let startBox = /** @type {DOMRect | null} */ (null);
-    /** The focused control in the item at the start of the drag, if any. */
-    let from = /** @type {Element | null} */ (null);
+    /** Whether the focus was in the dragged item when it started. */
+    let focused = false;
     // by type, not instanceof: a report in another frame has events of another window
     const isKeyboard = () => operation.activatorEvent?.type === "keydown";
     const keepUnselected = selectionGuard();
@@ -304,7 +305,7 @@ export function createDrag(on, grips = new Map()) {
         }
         startBox = element.getBoundingClientRect();
         const active = /** @type {Document | ShadowRoot} */ (element.getRootNode()).activeElement;
-        from = active && element.contains(active) ? active : null;
+        focused = Boolean(active && element.contains(active));
         operation.shape = shapeOf(startBox);
         keepUnselected(element.ownerDocument);
         // a keyboard drag starts over where the item is: a chip over its own place, a field over the field list
@@ -356,21 +357,14 @@ export function createDrag(on, grips = new Map()) {
         keyboardAt = null;
         startBox = null;
         keepUnselected(null);
+        on.onEnd(event.operation.source?.data ?? null, target?.data ?? null, event.canceled, keyboard && event.nativeEvent?.type === "keydown");
         const source = event.operation.source;
-        const over = target?.data ?? null;
-        const to = event.canceled ? null : targetOf(over);
-        const id = source && String(source.id);
-        const moving = source && source.data.kind !== "field" && to && to.zone !== "panel" && to.zone !== source.data.zone;
-        const focusMoved = moving && from ? followMove(grips, source.data.field, to) : undefined;
-        on.onEnd(source?.data ?? null, over, to && { ...to, from, focusMoved });
-        if (keyboard && id && !moving && event.nativeEvent?.type === "keydown") {
-            // Escape or a keyboard drop within the zone: back to the grip of the original item.
-            requestAnimationFrame(() => {
-                const grip = grips.get(id);
-                if (grip?.isConnected) grip.focus();
-            });
+        const to = event.canceled ? null : targetOf(target?.data ?? null);
+        if (focused && source && to) {
+            // once the report has drawn the drop
+            requestAnimationFrame(() => focusAfterDrop(manager, grips, String(source.id), source.data, to));
         }
-        from = null;
+        focused = false;
     });
 
     return {
@@ -378,7 +372,6 @@ export function createDrag(on, grips = new Map()) {
         draggable: (id, element, data) => new Draggable({ id, element: element ?? undefined, data }, manager),
         /** A target: its element, its data (DropTarget's kind, zone, index, count). */
         droppable: (id, element, data) => new Droppable({ id, element: element ?? undefined, data, collisionDetector: /** @type {any} */ (detect) }, manager),
-        update,
         /** Where the chips of `zone` stand, in their order: for the room they make (shiftsOf). */
         placesOf: (zone) =>
             [...manager.registry.draggables]

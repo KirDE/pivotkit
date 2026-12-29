@@ -106,7 +106,6 @@ const ZONES_FOLDED = Object.freeze({ en: "{rows}, {columns} and {values} are fol
 /** A field's menu, and a value's. */
 const AXIS_MENU = Object.freeze({ en: "Click a field in {rows} or {columns}: its menu opens.", de: "Auf ein Feld in den Bereichen {rows} oder {columns} klicken, um sein Menü zu öffnen." });
 const VALUE_MENU = Object.freeze({ en: "Click a value in {values}: its menu opens.", de: "Auf einen Wert im Bereich {values} klicken, um sein Menü zu öffnen." });
-const FIELD_MENU = Object.freeze({ en: "Click a field in a zone: its menu opens.", de: "Auf ein Feld in einem Bereich klicken, um sein Menü zu öffnen." });
 /** The tab to show first where the other one shows. */
 const TABLE_FIRST = Object.freeze({ en: "The table is not shown now: switch to the tab “{table}” first.", de: "Die Tabelle ist gerade nicht zu sehen. Zuerst zum Tab „{table}“ wechseln.", needs: "tableHidden" });
 const CHART_FIRST = Object.freeze({ en: "The chart is not shown now: switch to the tab “{chart}” first.", de: "Das Diagramm ist gerade nicht zu sehen. Zuerst zum Tab „{chart}“ wechseln.", needs: "chartHidden" });
@@ -146,32 +145,6 @@ export const HELP_TOPICS = Object.freeze([
             { en: "Without dragging: open “{optionsFor}” (⋯) next to the field and choose “{addToRows}”.", de: "Ohne Ziehen geht es auch. „{optionsFor}“ (⋯) neben dem Feld öffnen und „{addToRows}“ wählen." }
         ],
         docs: "use/fields.md#adding-fields"
-    },
-    {
-        id: "find-field",
-        group: "fields",
-        question: { en: "How do I find a field?", de: "Wie finde ich ein Feld?" },
-        keywords: { en: "search fields list", de: "suchen Feldliste" },
-        steps: [
-            { en: "In “{searchFields}”, type part of the field’s name or description.", de: "In „{searchFields}“ einen Teil des Namens oder der Beschreibung eingeben." }
-        ],
-        docs: "use/fields.md#what-a-field-means"
-    },
-    {
-        id: "move-field",
-        group: "fields",
-        question: { en: "How do I move a field to another zone?", de: "Wie verschiebe ich ein Feld in einen anderen Bereich?" },
-        keywords: { en: "drag drop", de: "ziehen verschieben" },
-        steps: [ZONES_FOLDED, FIELD_MENU, { en: "Choose “{moveToTitle}”, then the zone.", de: "„{moveToTitle}“ und dann den Bereich wählen." }],
-        docs: "use/fields.md#chips"
-    },
-    {
-        id: "remove-field",
-        group: "fields",
-        question: { en: "How do I remove a field?", de: "Wie entferne ich ein Feld?" },
-        keywords: { en: "delete", de: "entfernen löschen" },
-        steps: [ZONES_FOLDED, FIELD_MENU, { en: "Choose “{remove}”.", de: "„{remove}“ wählen." }],
-        docs: "use/fields.md#chips"
     },
     {
         id: "filter",
@@ -329,8 +302,8 @@ export const HELP_TOPICS = Object.freeze([
         question: { en: "How do I make a chart?", de: "Wie mache ich ein Diagramm?" },
         keywords: { en: "chart graph plot diagram bars lines pie", de: "diagramm grafik balken linien kreis" },
         steps: [
-            { en: "The chart appears as soon as you select the tab “{chart}” or, on a wide report, “{both}”.", de: "Das Diagramm erscheint sofort beim Wechsel zum Tab „{chart}“ oder bei einem breiten Bericht zu „{both}“." },
-            { en: "To change it, open “{chartSettings}” and pick a different “{chartType}”.", de: "Bei Bedarf in „{chartSettings}“ unter „{chartType}“ eine andere Art wählen." }
+            { en: "Switch to the tab “{chart}”, or on a wide report “{both}”.", de: "Zum Tab „{chart}“ wechseln oder bei einem breiten Bericht zum Tab „{both}“." },
+            { en: "Open “{chartSettings}” and pick a chart type under “{chartType}”.", de: "„{chartSettings}“ öffnen und unter „{chartType}“ eine Art wählen." }
         ],
         docs: "use/charts.md#chart-types"
     },
@@ -540,10 +513,7 @@ export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
         values: labels.zones.values,
         zonesTitle: labels.zonesTitle,
         more: labels.more,
-        moveToTitle: labels.moveToTitle,
-        remove: labels.remove,
         field,
-        searchFields: labels.searchFields,
         optionsFor: fill(labels.fieldMenu, { field }),
         showMe: HELP_TEXTS[labels.lang === "de" ? "de" : "en"].showMe,
         addToRows: zone("rows"),
