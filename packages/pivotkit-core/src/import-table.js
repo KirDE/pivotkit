@@ -105,6 +105,7 @@ export const IMPORT_NOTE_CODES = Object.freeze(Object.keys(NOTE_TEXTS));
  * @property {AbortSignal} [signal]
  * @property {(progress: ImportProgress) => void} [onProgress]
  * @property {Array<ImportType | null | undefined> | Record<string, ImportType>} [types]  type override by position or by column name
+ * @property {Array<"." | "," | null | undefined> | Record<string, "." | ",">} [decimal]  decimal mark of number columns by position or by column name
  * @property {string} [locale]  decides the order of ambiguous dates written with slashes (en-US: month first)
  */
 
@@ -713,6 +714,7 @@ function headerAt(width, cells) {
  * @property {string} file  the file name for messages
  * @property {import("./limits.js").Limits} limits
  * @property {Partial<ImportHints>} [hints]
+ * @property {ReadOptions["decimal"]} [decimal]
  * @property {string} [locale]
  */
 
@@ -887,7 +889,7 @@ function tableBuilder(options, complete) {
          */
         finish(types) {
             if (sample !== null) flushSample();
-            const steps = finishTable({ header: header ?? [], columns, rowCount, notes, counts, hints, limits, types, longRows: longRowsOf(wideRows, shape, namedWidth) });
+            const steps = finishTable({ header: header ?? [], columns, rowCount, notes, counts, hints, options, types, longRows: longRowsOf(wideRows, shape, namedWidth) });
             return complete(steps);
         }
     };
@@ -932,7 +934,7 @@ function nameColumns(header, count, notes) {
     return names;
 }
 
-function finishTable({ header, columns, rowCount, notes, counts, hints, limits, types, longRows = [] }) {
+function finishTable({ header, columns, rowCount, notes, counts, hints, options, types, longRows = [] }) {
     // columns without a name and without a value go
     const keep = [];
     for (let c = 0; c < columns.length; c++) {
@@ -950,7 +952,7 @@ function finishTable({ header, columns, rowCount, notes, counts, hints, limits, 
     const added = keep.filter((c) => c >= header.length).length;
     if (counts.extraRows > 0 && added > 0) notes.push(note("COLUMNS_ADDED", { rows: counts.extraRows, count: added }));
     if (counts.empty > 0) notes.push(note("ROWS_EMPTY", { count: counts.empty }));
-    if (counts.cut > 0) notes.push(note("TEXT_CUT", { count: counts.cut, max: limits.textLength }));
+    if (counts.cut > 0) notes.push(note("TEXT_CUT", { count: counts.cut, max: options.limits.textLength }));
     if (counts.removed > 0) notes.push(note("CHARACTERS_REMOVED", { count: counts.removed }));
     keep.forEach((c, k) => {
         if (counts.tooLarge?.has(c)) notes.push(note("NUMBERS_TOO_LARGE", { column: names[k], count: counts.tooLarge.get(c) }));
@@ -969,27 +971,27 @@ function finishTable({ header, columns, rowCount, notes, counts, hints, limits, 
         unnamed,
         longRows
     };
-    return applyTypes(table, types);
+    return applyTypes(table, types, options.decimal);
 }
 
 /**
  * The table with its columns typed. On the first read, record each inferred type. On a later
- * retype, keep the current type unless given another. A number column with a mark in `marks`
+ * retype, keep the current type unless given another. A number column with a mark in `decimal`
  * reads its text in that mark alone. Inference and conversion each yield after a column.
  * @param {ImportTable} table
  * @param {ReadOptions["types"]} types
- * @param {Array<"." | "," | undefined>} [marks]  the decimal mark picked per column, by position
+ * @param {ReadOptions["decimal"]} [decimal]
  * @returns {Generator<void, ImportTable>}
  */
-function* applyTypes(table, types, marks = []) {
+function* applyTypes(table, types, decimal) {
+    const marks = byPosition(table.columns, decimal, MARKS);
     const wanted = /** @type {Array<ImportType | undefined>} */ (byPosition(table.columns, types, IMPORT_TYPES));
     const notes = table.notes.filter((x) => !COLUMN_NOTES.has(x.code));
     const outTypes = [];
     const data = [];
     for (let c = 0; c < table.columns.length; c++) {
         let type = wanted[c] ?? table.types[c] ?? table.detected[c];
-        const mark = type === "number" ? marks[c] : undefined;
-        if (table.types[c] === type && table.data[c] !== undefined && !mark) {
+        if (table.types[c] === type && table.data[c] !== undefined && !(type === "number" && marks[c])) {
             // the column keeps its type: its values and its notes stay as they are
             outTypes.push(type);
             data.push(table.data[c]);
@@ -1003,7 +1005,7 @@ function* applyTypes(table, types, marks = []) {
             type ??= own.type;
             yield;
         }
-        const typed = typeColumn(table, c, type, own, mark);
+        const typed = typeColumn(table, c, type, own, type === "number" ? marks[c] : undefined);
         notes.push(...typed.notes);
         outTypes.push(type);
         data.push(typed.values);
@@ -1070,21 +1072,13 @@ function readingOf(raw, type, own, hints) {
  */
 function byPosition(columns, given, allowed) {
     const ok = (v) => allowed.includes(/** @type {T} */ (v));
-    const out = new Array(columns.length).fill(undefined);
-    if (Array.isArray(given)) {
-        for (let c = 0; c < columns.length; c++) {
-            if (ok(given[c])) out[c] = given[c];
-        }
-    } else if (given && typeof given === "object") {
-        const byName = new Map();
-        for (const k of Object.keys(given)) {
-            if (ok(given[k])) byName.set(k.toLowerCase(), given[k]);
-        }
-        columns.forEach((name, c) => {
-            out[c] = byName.get(name.toLowerCase());
-        });
+    if (Array.isArray(given)) return columns.map((_, c) => ok(given[c]) ? given[c] : undefined);
+    if (!given || typeof given !== "object") return [];
+    const byName = new Map();
+    for (const k of Object.keys(given)) {
+        if (ok(given[k])) byName.set(k.toLowerCase(), given[k]);
     }
-    return out;
+    return columns.map((name) => byName.get(name.toLowerCase()));
 }
 
 /** @type {ReadonlyArray<"." | ",">} the decimal marks a caller can pick for a column */
@@ -1099,12 +1093,12 @@ const MARKS = Object.freeze([".", ","]);
  * when its type changes.
  * @param {ImportTable} table
  * @param {ReadOptions["types"]} types  by position or by column name; a missing entry keeps the column's current type
- * @param {{ decimal?: Array<"." | "," | null | undefined> | Record<string, "." | ","> }} [options]
+ * @param {{ decimal?: ReadOptions["decimal"] }} [options]
  * @returns {ImportTable}
  */
 export function retype(table, types, options = {}) {
     if (!table || !Array.isArray(table.columns) || !Array.isArray(table.raw) || table.raw.length !== table.columns.length) {
         throw new PivotkitError("INVALID_ARGUMENT", "retype(table, types): table must be a table read by a reader, with its raw values");
     }
-    return finish(applyTypes(table, types, byPosition(table.columns, options?.decimal, MARKS)));
+    return finish(applyTypes(table, types, options?.decimal));
 }

@@ -6,6 +6,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Added
+
+- `readFile` takes `decimal` to pick the decimal mark of number columns by name or position, as `retype` does
+  ([#953](https://github.com/eizedev/pivotkit/issues/953)).
+
 ### Fixed
 
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
