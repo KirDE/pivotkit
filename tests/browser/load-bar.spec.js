@@ -14,6 +14,9 @@ const TICKETS = fileOf("tickets.csv", "text/csv", "Team,Hours\nClient,2\nServer,
 const QUARTERS = fileOf("quarters.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", SHEET_BOOKS.quarters());
 const CELLS = "Region\tUmsatz\nNord\t1\nSüd\t2\n";
 
+const twoByTwo = (texts) => ({ rows: fill(texts.rows.other, { count: 2 }), columns: fill(texts.columns.other, { count: 2 }) });
+const ticketsLoaded = fill(en.loaded, { name: "tickets.csv", ...twoByTwo(en) });
+
 const bar = (page) => page.getByTestId("load-bar");
 const report = (page) => page.locator(".pk-root");
 const search = (page) => page.getByTestId("field-search");
@@ -30,12 +33,11 @@ test("an empty report: the bar names the file, its rows and columns, outlasts a 
     await page.goto("?data=sales&import&start=empty");
     await expect(page.getByTestId("empty-state")).toBeVisible();
     await load(page, TICKETS);
-    const title = "tickets.csv loaded: 2 rows, 2 columns";
-    await expect(bar(page)).toHaveAccessibleName(title);
+    await expect(bar(page)).toHaveAccessibleName(ticketsLoaded);
     // no second message, and a screen reader hears it where it hears the notes
     await expect(page.locator(".pk-toast")).toHaveCount(0);
     await page.clock.runFor(200);
-    await expect(page.getByTestId("toast-status")).toHaveText(title);
+    await expect(page.getByTestId("toast-status")).toHaveText(ticketsLoaded);
     // at the top: above the toolbar and the field list
     const top = await bar(page).boundingBox();
     for (const part of [page.getByRole("toolbar").first(), page.locator(".pk-panel")]) {
@@ -60,13 +62,14 @@ test("a report with fields and a workbook: the bar names the sheet; Undo brings 
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     const before = await fieldNames(page);
     await load(page, QUARTERS);
-    await expect(bar(page)).toHaveAccessibleName("quarters.xlsx loaded, sheet “Q1”: 2 rows, 2 columns");
-    await expect(page.getByTestId("toast-status")).toHaveText("quarters.xlsx loaded, sheet “Q1”: 2 rows, 2 columns");
+    const title = fill(en.loadedSheet, { name: "quarters.xlsx", sheet: "Q1", ...twoByTwo(en) });
+    await expect(bar(page)).toHaveAccessibleName(title);
+    await expect(page.getByTestId("toast-status")).toHaveText(title);
     await bar(page).getByRole("button", { name: TEXTS.undo }).click();
     await expect.poll(() => fieldNames(page)).toEqual(before);
     await expect(bar(page)).toHaveCount(0);
     await expect(report(page)).toBeFocused();
-    await expect(page.locator(".pk-toast")).toContainText(fill(TEXTS.toastUndone, { step: "quarters.xlsx loaded" }));
+    await expect(page.locator(".pk-toast")).toContainText(fill(TEXTS.toastUndone, { step: fill(en.stepLoaded, { name: "quarters.xlsx" }) }));
     await page.getByTestId("redo").click();
     await expect.poll(() => fieldNames(page)).toEqual(["Region", "Units"]);
     await expect(bar(page)).toHaveCount(0);
@@ -118,7 +121,7 @@ test("a report mounted again with its data keeps the bar, and leaves the page wh
     // pressed from the page's end: a click would scroll to the button
     await page.getByTestId("host-remount").evaluate((el) => el.click());
     await expect(page.locator(".pk-root:not([data-old])")).toBeVisible();
-    await expect(bar(page)).toHaveAccessibleName("tickets.csv loaded: 2 rows, 2 columns");
+    await expect(bar(page)).toHaveAccessibleName(ticketsLoaded);
     await expect(bar(page)).not.toBeInViewport();
 });
 
@@ -171,7 +174,7 @@ test.describe("a phone, in German", () => {
         await page.getByTestId("empty-load").scrollIntoViewIfNeeded();
         await pasteOn(report(page), CELLS);
         await page.getByTestId("import-apply").click();
-        await expect(bar(page)).toHaveAccessibleName("Eingefügte Daten geladen: 2 Zeilen, 2 Spalten");
+        await expect(bar(page)).toHaveAccessibleName(fill(de.loaded, { name: de.pastedName, ...twoByTwo(de) }));
         await expect(bar(page)).toBeInViewport({ ratio: 1 });
         const [box, root] = await Promise.all([bar(page).boundingBox(), report(page).boundingBox()]);
         expect(box.x).toBeGreaterThan(root.x);
@@ -193,7 +196,7 @@ test.describe("a phone, in German", () => {
     test("a long file name without a space breaks inside the bar", async ({ page }) => {
         await page.goto("?data=sales&import&lang=de");
         await load(page, { ...TICKETS, name: `${"quartalsbericht_vertrieb_".repeat(5)}2026.csv` });
-        await expect(bar(page)).toContainText("geladen: 2 Zeilen, 2 Spalten");
+        await expect(bar(page)).toContainText(fill(de.loaded, { name: "", ...twoByTwo(de) }).trim());
         const [box, root] = await Promise.all([bar(page).boundingBox(), report(page).boundingBox()]);
         expect(box.x + box.width).toBeLessThan(root.x + root.width);
         expect(await bar(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

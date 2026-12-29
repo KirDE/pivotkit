@@ -45,7 +45,7 @@
     "coverage": "node ../../scripts/test-run.js node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/*.test.js\"",
     "types": "tsc -p .",
     "test:types": "tsc -p test/types",
-    "prepack": "npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
+    "prepack": "npm run types && node ../../scripts/finish-pack.js"
   },
   "dependencies": {
     "pivotkit-core": "^0.17.0",

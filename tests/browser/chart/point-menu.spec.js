@@ -2,11 +2,35 @@
 // then "Only …" and "Without …" for its category and its series. A filter is one step: the chip shows
 // it and Undo takes it back. A double click opens the rows at once. The keys work in the menu.
 import { TEXTS, expect, test, textOf } from "../fixtures.js";
-import { HARDWARE, NORTH, ROWS, SOFTWARE, VIEW, barMiddle, cellMiddle, chartOf, hover, linePoint, mount, mountReport, pointOf, sliceMiddle, tooltipOf } from "./report.js";
+import { HARDWARE, NORTH, ROWS, SOFTWARE, VIEW, barMiddle, cellMiddle, chartOf, hover, inChart, linePoint, mount, mountReport, pointOf, sliceMiddle, tooltipOf } from "./report.js";
 
 const onlyName = (item, field) => `${textOf("pointOnly", { item })} ${field}`;
+// textContent joins the two lines of each filter entry without the space in its accessible name.
+const barFilters = [
+    textOf("pointOnly", { item: "North" }) + "Region",
+    textOf("pointWithout", { item: "North" }) + "Region",
+    textOf("pointOnly", { item: "Software" }) + "Category",
+    textOf("pointWithout", { item: "Software" }) + "Category"
+];
 const menu = (page) => page.getByRole("menu");
 const lastView = (page) => page.evaluate(() => window.__views.at(-1));
+const slices = (chartEl) => inChart(chartEl, (chart) => chart.getOption().series[0].data.map((d) => d.name));
+
+// Small and large totals alternate. Merging the small ones moves the remaining slices (#1773).
+async function crowdedDonut(page) {
+    const rows = Array.from({ length: 20 }, (_, i) => ({ Region: "R" + String(i).padStart(2, "0"), Revenue: i % 2 === 0 ? i + 1 : 200 + i }));
+    const chartEl = await mount(page, { type: "donut", valueLabels: "percent", legend: "off", hidden: ["R03"] }, { rows, view: { cols: [] } });
+    const { names, members } = await inChart(chartEl, (chart) => {
+        const series = chart.getModel().getSeriesByIndex(0);
+        const data = series.getData();
+        return { names: Array.from({ length: data.count() }, (_, i) => data.getName(i)), members: series.getDataParams(data.count() - 1).data.members.map((m) => m.name) };
+    });
+    expect(members).toContain("R00");
+    expect([...names, ...members]).not.toContain("R03");
+    expect(names.at(-1)).toBe(TEXTS.core.otherSlices.replace("{count}", String(members.length)));
+    return { chartEl, names };
+}
+
 /** The categories the chart draws now, in order. */
 const categories = (chartEl) =>
     chartEl.evaluate(async (el) => {
@@ -25,10 +49,10 @@ test.describe("the menu at a clicked point of the chart", () => {
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
         await expect(menu(page)).toBeVisible();
-        await expect(menu(page)).toHaveAccessibleName("Filter or open North, Software");
+        await expect(menu(page)).toHaveAccessibleName(textOf("pointMenu", { name: "North, Software" }));
         // the point's names on top; each filter entry with its field's name under it
         await expect(menu(page)).toContainText("North, Software");
-        await expect(menu(page).getByRole("menuitem")).toHaveText(["Show the rows", "Only NorthRegion", "Without NorthRegion", "Only SoftwareCategory", "Without SoftwareCategory"]);
+        await expect(menu(page).getByRole("menuitem")).toHaveText([TEXTS.pointRows, ...barFilters]);
         // at the bar: the menu's corner within a few pixels of the click
         const box = await menu(page).boundingBox();
         expect(Math.min(Math.abs(box.x - at.x), Math.abs(box.x + box.width - at.x))).toBeLessThan(40);
@@ -87,7 +111,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         const before = await categories(chartEl);
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
-        await menu(page).getByRole("menuitem", { name: "Only North" }).click();
+        await menu(page).getByRole("menuitem", { name: textOf("pointOnly", { item: "North" }) }).click();
         await expect(menu(page)).toHaveCount(0);
         await expect.poll(() => categories(chartEl)).toEqual(["North"]);
         // the field's pick, as the chip's filter writes it (its chip says "1 of 3")
@@ -105,7 +129,7 @@ test.describe("the menu at a clicked point of the chart", () => {
         for (let i = 0; i < 4; i++) {
             await page.keyboard.press("ArrowDown");
         }
-        await expect(menu(page).getByRole("menuitem", { name: "Without Hardware" })).toBeFocused();
+        await expect(menu(page).getByRole("menuitem", { name: textOf("pointWithout", { item: "Hardware" }) })).toBeFocused();
         await page.keyboard.press("Enter");
         await expect.poll(() => chartEl.evaluate(async (el) => {
             const { getInstanceByDom } = await import("echarts/core");
@@ -133,13 +157,13 @@ test.describe("the menu at a clicked point of the chart", () => {
         let chartEl = await mount(page, { type: "bar" }, { drillDown: false });
         let at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
-        await expect(menu(page).getByRole("menuitem")).toHaveText(["Only NorthRegion", "Without NorthRegion", "Only SoftwareCategory", "Without SoftwareCategory"]);
+        await expect(menu(page).getByRole("menuitem")).toHaveText(barFilters);
         await page.keyboard.press("Escape");
         // the host listens: the entry calls it, and no panel opens
         chartEl = await mount(page, { type: "bar" }, { drillDown: false, cellClicks: true });
         at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.mouse.click(at.x, at.y);
-        await menu(page).getByRole("menuitem", { name: "Show the rows" }).click();
+        await menu(page).getByRole("menuitem", { name: TEXTS.pointRows }).click();
         await expect.poll(() => page.evaluate(() => window.__cellClicks)).toEqual([{ row: ["North"], col: ["Software"], count: 1, value: 30 }]);
         await expect(page.getByTestId("drill-panel")).toHaveCount(0);
     });
@@ -191,8 +215,27 @@ test.describe("the menu at a clicked point of the chart", () => {
         const at = await pointOf(chartEl, cellMiddle, { x: SOFTWARE, y: NORTH });
         await page.mouse.click(at.x, at.y);
         await expect(menu(page)).toContainText("North, Software");
-        await menu(page).getByRole("menuitem", { name: /^Only Software/ }).click();
+        await menu(page).getByRole("menuitem", { name: new RegExp(`^${RegExp.escape(textOf("pointOnly", { item: "Software" }))}`) }).click();
         await expect.poll(async () => (await lastView(page)).filters.map((f) => [f.field, f.type])).toEqual([["Category", "in"]]);
+    });
+
+    test("a pie skips empty and non-positive totals but filters the month clicked (#1773)", async ({ page }) => {
+        const rows = [null, 0, -1, 20, 30].map((Revenue, i) => ({ Date: `2026-0${i + 1}-03`, Revenue }));
+        const chartEl = await mount(page, { type: "pie" }, { rows, view: { derived, rows: ["Month"], cols: [] } });
+        expect(await slices(chartEl)).toEqual(["Apr 2026", "May 2026"]);
+        const at = await pointOf(chartEl, sliceMiddle, { index: 0 });
+        await page.mouse.click(at.x, at.y);
+        await menu(page).getByRole("menuitem", { name: onlyName("Apr 2026", "Month") }).click();
+        await expect.poll(() => slices(chartEl)).toEqual(["Apr 2026"]);
+    });
+
+    test("after small slices merge, Only keeps the visible slice that was clicked (#1773)", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const { chartEl, names } = await crowdedDonut(page);
+        const at = await pointOf(chartEl, sliceMiddle, { index: 0 });
+        await page.mouse.click(at.x, at.y);
+        await menu(page).getByRole("menuitem", { name: onlyName(names[0], "Region") }).click();
+        await expect.poll(() => slices(chartEl)).toEqual([names[0]]);
     });
 
     test("a slice adds up every column: Only and Without, no rows of its own", async ({ page }) => {
@@ -202,13 +245,27 @@ test.describe("the menu at a clicked point of the chart", () => {
         await expect(menu(page)).toBeVisible();
         const items = await menu(page).getByRole("menuitem").allTextContents();
         expect(items).toHaveLength(2);
-        expect(items[0]).toMatch(/^Only /);
-        expect(items[1]).toMatch(/^Without /);
+        expect(items[0]).toMatch(new RegExp(`^${RegExp.escape(textOf("pointOnly", { item: "" }))}`));
+        expect(items[1]).toMatch(new RegExp(`^${RegExp.escape(textOf("pointWithout", { item: "" }))}`));
     });
 });
 
 test.describe("a touch screen", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: false });
+
+    test("Other keeps its tooltip and has no single category to filter (#1773)", async ({ page }) => {
+        await page.goto("pages/host.html");
+        const { chartEl, names } = await crowdedDonut(page);
+        const at = await pointOf(chartEl, sliceMiddle, { index: names.length - 1 });
+        await page.touchscreen.tap(at.x, at.y);
+        await expect.poll(() => tooltipOf(chartEl)).toContainEqual(expect.stringContaining(names.at(-1)));
+        await page.touchscreen.tap(at.x, at.y);
+        // The next tap can still reach a real slice and show its tooltip.
+        const first = await pointOf(chartEl, sliceMiddle, { index: 0 });
+        await page.touchscreen.tap(first.x, first.y);
+        await expect.poll(() => tooltipOf(chartEl)).toContainEqual(expect.stringContaining(names[0]));
+        await expect(menu(page)).toHaveCount(0);
+    });
 
     test("on a phone the menu is a sheet at the bottom, and its entries are big enough to tap", async ({ page }) => {
         await page.goto("pages/host.html");
@@ -225,7 +282,7 @@ test.describe("a touch screen", () => {
         await expect(menu(page)).toBeVisible();
         const heights = await menu(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
         expect(heights.every((h) => h >= 44)).toBe(true);
-        await menu(page).getByRole("menuitem", { name: "Only North" }).tap();
+        await menu(page).getByRole("menuitem", { name: textOf("pointOnly", { item: "North" }) }).tap();
         await expect.poll(() => categories(chartEl)).toEqual(["North"]);
     });
 });

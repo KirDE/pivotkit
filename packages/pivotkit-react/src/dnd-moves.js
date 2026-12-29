@@ -1,7 +1,7 @@
 /*
- * The pure parts of drag and drop, tested without a DOM: how the chips of a zone make room, where a
- * drop goes, and what a screen reader hears ("Region is over Rows, position 2 of 3"). dnd.jsx and
- * dnd-run.js wire them to @dnd-kit. What only a running drag asks is in dnd-collision.js.
+ * The pure parts of drag and drop, tested without a DOM: how the chips of a zone make room and what a
+ * screen reader hears ("Region is over Rows, position 2 of 3"). dnd.jsx and dnd-run.js wire them to
+ * @dnd-kit. What only a running drag asks is in dnd-collision.js.
  */
 
 import { fill } from "./labels.js";
@@ -29,24 +29,6 @@ export function shiftsOf(places, from, to) {
         }
     });
     return shifts;
-}
-
-/**
- * Where a drop on a target goes: the field list removes, a zone takes it at its end, a chip at its place.
- * @param {{ kind?: string, zone?: string, index?: number } | null} over  the target's data
- * @returns {{ zone: string, index?: number } | null}
- */
-export function targetOf(over) {
-    if (over?.kind === "panel") {
-        return { zone: "panel" };
-    }
-    if (over?.kind === "zone" && over.zone) {
-        return { zone: over.zone };
-    }
-    if (over?.kind === "chip" && over.zone) {
-        return { zone: over.zone, index: over.index };
-    }
-    return null;
 }
 
 /**

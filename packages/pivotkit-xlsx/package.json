@@ -53,7 +53,7 @@
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/*.test.js\"",
     "types": "tsc -p .",
     "bench": "node test/bench.js",
-    "prepack": "npm run types && node build.js && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "prepack": "npm run types && node build.js && node ../../scripts/finish-pack.js",
     "test:types": "tsc -p test/types"
   },
   "dependencies": {

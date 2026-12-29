@@ -148,9 +148,9 @@ export function tooltipReferences(lines, seriesNames, color) {
 const hasValue = (v) => typeof v === "number" && Number.isFinite(v);
 
 /** Whether a part is a 100 % stack's: it draws its share and keeps its value as `raw` (pivotkit-core). */
-const isShare = (p) => p.data !== null && typeof p.data === "object" && typeof p.data.raw === "number";
+const isShare = (p) => typeof p.data?.raw === "number";
 /** A part's own value. */
-const rawOf = (p) => (isShare(p) ? p.data.raw : p.value);
+export const rawOf = (p) => (isShare(p) ? p.data.raw : p.value);
 
 /**
  * The share of each item, in percent, by item; empty where a share means nothing: a value that does
