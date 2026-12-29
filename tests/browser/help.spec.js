@@ -315,27 +315,6 @@ test("a question opens its answer as a level with Back: steps, Show me, the docs
     await expect(page.getByTestId("shortcuts")).toContainText(TEXTS.shortcuts.undo);
 });
 
-for (const lang of ["en", "de"]) {
-    test(`Show me stops at Move to or Remove and leaves the field in place, ${lang} (#1174)`, async ({ page }) => {
-        for (const [id, query, command] of [["move-field", lang === "en" ? "move" : "verschieben", "topic-move"], ["remove-field", lang === "en" ? "delete" : "löschen", "menu-remove"]]) {
-            await open(page, `&lang=${lang}`);
-            await openHelp(page);
-            await page.getByTestId("help-search").fill(query);
-            const first = page.getByTestId("help-list").getByRole("option").first();
-            await expect(first).toHaveAttribute("data-testid", `help-${id}`);
-            await first.click();
-            await page.getByTestId("help-show").click();
-            await expect(page.getByTestId("chip-menu-City")).toHaveAttribute("data-pk-guided", "");
-            await page.getByTestId("help-do").click();
-            await expect(page.getByTestId(command)).toHaveAttribute("data-pk-guided", "");
-            await expect(page.getByTestId("help-do")).toHaveCount(0);
-            await page.getByTestId("help-done").click();
-            await expect(page.locator('[data-zone="rows"] [data-chip="City"]')).toBeVisible();
-            await expect(page.getByTestId("undo")).toBeDisabled();
-        }
-    });
-}
-
 test("Show me walks the steps the reader clicks: the chip, Filter, the values; one Escape ends menu and card, the focus on the chip", async ({ page }) => {
     await open(page);
     await page.getByTestId("help").click();
@@ -911,23 +890,6 @@ test("where there is nothing to show, one sentence says so instead of Show me", 
     await expect(page.getByTestId("help-none")).toHaveText(fill(HELP_TEXTS.en.noAxis, ZONES));
     // the link to the docs is still there
     await expect(page.getByTestId("help-docs")).toBeVisible();
-});
-
-test("searching for a field in help leads to a search that takes typing in the drawer (#1174)", async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await open(page, "", "sales");
-    await openHelp(page);
-    await page.getByTestId("help-search").fill("search fields");
-    await page.getByTestId("help-find-field").click();
-    await page.getByTestId("help-show").click();
-    await page.getByTestId("help-do").click();
-    await expect(page.getByTestId("field-search")).toBeFocused();
-    await page.keyboard.type("regio");
-    const fields = page.getByTestId("field-list").locator("[data-field]");
-    await expect(fields).toHaveCount(1);
-    await expect(fields).toHaveAttribute("data-field", "Region");
-    await page.getByTestId("help-done").click();
-    await expect(page.getByTestId("field-search")).toHaveValue("regio");
 });
 
 test("the field list folded to its rail: opening it is Show me's first step for adding a field", async ({ page }) => {

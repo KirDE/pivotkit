@@ -179,9 +179,16 @@ Menus, the bottom sheets of a narrow report and the "i" popups open in the brows
 They stay inside the report in the DOM. So the tokens above and the theme reach them, also inside the
 web component's shadow root. The report places them against the window.
 
-The description of an "i" in the field list, a zone or a chip opens above the page on hover,
-focus, click or tap. Inside a menu, it opens after the menu so the browser draws it above that
-menu too. Near the edge of the window it moves to stay in view.
+An "i" outside a menu sits in the field list, the zones or a chip. While the pointer rests on it, its
+description stays in the report's own layer, stacked by `--pk-layer-z`. The reason is WebKit: there,
+a pointer that moved from the "i" onto the description in the top layer closed it, so nobody could
+reach its link.
+
+An "i" inside a menu sits in Export, Table settings, Chart settings, Views or a field's menu. It shows its description in
+the top layer, after the menu, so the browser draws it above the menu. Next to the window's edge it
+moves to stay whole in the window.
+
+A click or tap on any "i" opens its description in the top layer.
 
 Some browsers have no Popover API: Chrome before 114, Firefox before 125 and Safari before 17. They
 open these parts in the report's own layer, stacked by `--pk-layer-z` (default `50`). If your page's
@@ -340,7 +347,7 @@ The chart reads these tokens in the current theme:
 | The corners of bars and pie slices | `--pk-radius-chart` |
 | The corners of the tooltip | `--pk-radius-card` |
 | The tooltip's total line and the series under the pointer | `--pk-border`, `--pk-weight-strong` |
-| A target line and the lines of a stack's total ([reference lines](../use/chart-settings.md#reference-lines)) | `--pk-chart-reference` |
+| A target line and the lines of a stack's total ([reference lines](../use/charts.md#reference-lines)) | `--pk-chart-reference` |
 | The slice "Other (n)" of a pie without a legend ([many slices](../use/charts.md#many-slices)) | `--pk-chart-other` |
 | The axis line | `--pk-chart-axis`, else `--pk-border` |
 | The grid | `--pk-grid`, else `--pk-border` |
