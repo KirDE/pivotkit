@@ -1,0 +1,254 @@
+/* ---- field panel ---- */
+
+.pk-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-4);
+    height: 100%;
+    min-height: 0;
+    padding: var(--pk-space-7) var(--pk-space-5) var(--pk-space-5) var(--pk-space-7);
+    transition: background var(--pk-duration), box-shadow var(--pk-duration);
+}
+
+.pk-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2em;
+}
+
+.pk-panel-title {
+    font-size: 1.07em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-panel > .pk-hint {
+    padding-right: var(--pk-space-2);
+}
+
+/* the drawer's hint on a long press (fields.jsx): only on a touch screen (below) */
+.pk-touch-hint {
+    display: none;
+}
+
+/* the note under the list (fields.jsx): no field matches, or the data has no columns. The first repeats
+   the search, so a long one (a pasted text) ends in "…" after three lines; a word longer than the line breaks */
+.pk-field-list ~ .pk-hint {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.pk-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    height: 2.35em;
+    padding: 0 0.7em;
+    border: 1px solid var(--pk-input-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-muted);
+    transition: border-color var(--pk-duration), box-shadow var(--pk-duration);
+}
+
+.pk-search:focus-within {
+    border-color: var(--pk-accent);
+    box-shadow: 0 0 0 var(--pk-glow-width) var(--pk-accent-soft);
+}
+
+.pk-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--pk-text);
+}
+
+.pk-field-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0 calc(-1 * var(--pk-space-2)) 0 0;
+    padding: var(--pk-space-1) var(--pk-space-2) var(--pk-space-4) 0;
+    overflow-y: auto;
+    list-style: none;
+    overscroll-behavior: contain;
+}
+
+.pk-field {
+    display: flex;
+    align-items: center;
+    gap: var(--pk-space-3);
+    min-height: 2.4em;
+    margin-bottom: calc(var(--pk-space-1) * 1.5);
+    padding: 0 var(--pk-space-1) 0 var(--pk-space-2);
+    border: 1px solid transparent;
+    border-radius: var(--pk-radius-sm);
+    background: transparent;
+    cursor: grab;
+    touch-action: manipulation;
+    transition: background var(--pk-duration), border-color var(--pk-duration), opacity var(--pk-duration);
+}
+
+.pk-field:hover {
+    background: var(--pk-field-hover);
+    border-color: var(--pk-border);
+    box-shadow: var(--pk-shadow);
+}
+
+.pk-field.pk-dragging {
+    opacity: 0.4;
+}
+
+.pk-handle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--pk-target);
+    min-height: var(--pk-target);
+    height: 1.9em;
+    color: var(--pk-muted);
+    opacity: 0.8;
+    cursor: grab;
+    border-radius: var(--pk-radius-mark);
+    touch-action: none;
+}
+
+.pk-field:hover .pk-handle,
+.pk-chip:hover .pk-handle,
+.pk-handle:focus-visible {
+    opacity: 1;
+}
+
+.pk-type {
+    display: inline-grid;
+    place-items: center;
+    width: 1.55em;
+    height: 1.55em;
+    flex: none;
+    border-radius: var(--pk-radius-icon);
+    background: color-mix(in srgb, currentColor 13%, transparent);
+}
+
+.pk-type-string,
+.pk-type-null {
+    color: var(--pk-type-string);
+}
+
+.pk-type-number {
+    color: var(--pk-type-number);
+}
+
+.pk-type-date {
+    color: var(--pk-type-date);
+}
+
+.pk-type-boolean {
+    color: var(--pk-type-boolean);
+}
+
+.pk-field-name {
+    flex: 1;
+    min-width: 0;
+    padding: 0.35em 0.2em;
+    border: 0;
+    background: none;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+/* In the narrower medium panel the row's gap already separates the name from its zone mark. */
+.pk-root[data-pk-size="medium"] .pk-field-name {
+    padding-right: 0;
+}
+
+/* a long name takes two lines, then ends in "…" (the whole name is its title); it wraps between its
+   words only (fields.jsx: wordsOf), a word longer than the line ends in "…" instead of breaking */
+.pk-field-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    width: 100%;
+    overflow: hidden;
+    white-space: normal;
+    line-height: 1.3;
+}
+
+/* the name a renamed field has in the data (#158): one muted line under the report's name */
+.pk-field-source {
+    display: block;
+    overflow: hidden;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pk-field-title .pk-word {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: top;
+}
+
+.pk-placed .pk-field-name {
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-badges {
+    display: inline-flex;
+    gap: var(--pk-space-1);
+}
+
+.pk-badge {
+    display: inline-grid;
+    place-items: center;
+    width: 1.45em;
+    height: 1.45em;
+    border-radius: var(--pk-radius-mark);
+    color: var(--pk-zone);
+}
+
+/* quiet in the muted colour of an icon button (no opacity on top: it would fall below 3:1) */
+.pk-field-menu {
+    /* as narrow as a control may be: the room goes to the field's name (a touch screen keeps its hit area) */
+    width: var(--pk-target);
+}
+
+.pk-field:hover .pk-field-menu {
+    color: var(--pk-text);
+}
+
+.pk-panel.pk-removing {
+    background: color-mix(in srgb, var(--pk-danger) 5%, var(--pk-surface-2));
+}
+
+.pk-panel.pk-over {
+    background: color-mix(in srgb, var(--pk-danger) 12%, var(--pk-surface-2));
+    box-shadow: inset 0 0 0 var(--pk-ring-width) color-mix(in srgb, var(--pk-danger) 50%, transparent);
+}
+
+.pk-remove-hint {
+    position: absolute;
+    inset: auto var(--pk-space-6) var(--pk-space-6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    padding: 0.7em;
+    border: var(--pk-stroke) dashed color-mix(in srgb, var(--pk-danger) 60%, transparent);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-danger);
+    font-weight: var(--pk-weight-strong);
+    animation: pk-rise var(--pk-duration) var(--pk-ease);
+}

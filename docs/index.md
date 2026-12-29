@@ -24,7 +24,7 @@ MIT · the report runs in the browser, nothing uploaded
 [Try pivotkit](demo.md){ .md-button title="The live demo in the browser, the playground on your machine, a page of your own, the command line or the services in a container" }
 
 <figure markdown>
-<video controls muted playsinline preload="none" width="1440" height="900" poster="assets/clips/tour.png" aria-label="Video: a tour of pivotkit in under a minute" aria-describedby="clip-tour" aria-details="clip-tour-steps">
+<video controls muted playsinline preload="none" width="1440" height="900" poster="assets/clips/tour.webp" aria-label="Video: a tour of pivotkit in under a minute" aria-describedby="clip-tour" aria-details="clip-tour-steps">
 <source src="assets/clips/tour.webm" type="video/webm">
 Your browser cannot play this video. "What the video shows" below says it in words.
 </video>
@@ -46,20 +46,38 @@ An Excel file with the weather of 14 cities is dropped onto the report and loade
 <div class="grid" markdown>
 
 <figure markdown>
+<a href="assets/screenshots/report-light.png"><picture>
+<source srcset="assets/previews/report-light.webp" media="(max-width: 720px)" type="image/webp">
 ![The pivot report: average temperature of 14 cities by month as a colour scale](assets/screenshots/report-light.png#only-light){ loading="lazy" width="1440" height="900" }
+</picture></a>
+<a href="assets/screenshots/report-dark.png"><picture>
+<source srcset="assets/previews/report-dark.webp" media="(max-width: 720px)" type="image/webp">
 ![The pivot report in the dark theme: average temperature of 14 cities by month as a colour scale](assets/screenshots/report-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
+</picture></a>
 <figcaption>The report: fields in Rows, Columns and Values, a colour scale.</figcaption>
 </figure>
 
 <figure markdown>
+<a href="assets/screenshots/import-preview-light.png"><picture>
+<source srcset="assets/previews/import-preview-light.webp" media="(max-width: 720px)" type="image/webp">
 ![The preview of a loaded CSV file: its first rows with a type under each column name, notes on what was read, Cancel and Load data](assets/screenshots/import-preview-light.png#only-light){ loading="lazy" width="1440" height="900" }
+</picture></a>
+<a href="assets/screenshots/import-preview-dark.png"><picture>
+<source srcset="assets/previews/import-preview-dark.webp" media="(max-width: 720px)" type="image/webp">
 ![The preview of a loaded CSV file in the dark theme: its first rows with a type under each column name, notes on what was read, Cancel and Load data](assets/screenshots/import-preview-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
+</picture></a>
 <figcaption>Your own file: a preview with a type per column before it replaces the data.</figcaption>
 </figure>
 
 <figure markdown>
+<a href="assets/screenshots/xlsx-result-light.png"><picture>
+<source srcset="assets/previews/xlsx-result-light.webp" media="(max-width: 720px)" type="image/webp">
 ![The same report as a workbook in Microsoft Excel: cities down, months across, a blue to red colour scale, Grand Total in bold, numbers as numbers](assets/screenshots/xlsx-result-light.png#only-light){ loading="lazy" width="1296" height="480" }
+</picture></a>
+<a href="assets/screenshots/xlsx-result-dark.png"><picture>
+<source srcset="assets/previews/xlsx-result-dark.webp" media="(max-width: 720px)" type="image/webp">
 ![The same report as a workbook in Microsoft Excel: cities down, months across, a blue to red colour scale, Grand Total in bold, numbers as numbers](assets/screenshots/xlsx-result-dark.png#only-dark){ loading="lazy" width="1296" height="480" }
+</picture></a>
 <figcaption>The same report as a workbook in Excel, colour scale included.</figcaption>
 </figure>
 

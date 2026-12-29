@@ -67,7 +67,7 @@ npm run bench:records -w pivotkit-server   # memory and CPU of the rows route, f
 - A source's URL template keeps its origin and shape (`sources/template.js`).
 - HTTP sources page only on the same host and path. JSON nesting is capped at `MAX_DEPTH`.
 - A JSON answer is read while it streams: `consume` of `guardedFetch` feeds `rowsReader` (`sources/json-rows.js`).
-- `tableBuilder` in `sources/http.js` turns each row into a table row at once, without the caller's hidden columns. `bench/server/` measures the memory.
+- `tableBuilder` in `sources/http-table.js` turns each row into a table row at once, without the caller's hidden columns. `bench/server/` measures the memory.
 - Upload links are checked against the operator's `linkOrigins`.
 
 ## Sign-in and identity

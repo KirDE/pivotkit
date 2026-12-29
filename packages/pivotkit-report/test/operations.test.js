@@ -43,6 +43,20 @@ test("every operation has its words, schemas without $schema, an HTTP route of i
     }
 });
 
+test("the operations declare their conflicts, including those from saving the result (#1423)", () => {
+    const conflicts = {};
+    for (const [name, op] of Object.entries(OPERATIONS)) {
+        if (!op.conflicts) continue;
+        assert.ok(Object.isFrozen(op.conflicts), name);
+        conflicts[name] = Object.keys(op.conflicts);
+        for (const [code, reason] of Object.entries(op.conflicts)) {
+            assert.equal(OPERATION_ERRORS[code], 409, code);
+            assert.ok(reason.trim(), code);
+        }
+    }
+    assert.deepEqual(conflicts, { render_view: ["NO_OUTPUT"], create_link: ["NO_LINK"], draft_schedule: ["NOT_SCHEDULABLE", "NO_OUTPUT"] });
+});
+
 test("the view guide's examples and the examples built from a source's fields are valid views without findings", async () => {
     for (const { title, view } of [...VIEW_GUIDE.examples, ...exampleViews(encoded.schema.fields)]) {
         const { result } = await OPERATIONS.validate_view.run({ source: "sales", view }, env);
@@ -235,7 +249,14 @@ test("findings carry no control or direction characters and are capped; every er
     }
 });
 
-test("every run checks its input against its schema first: a front end without a validator gets INVALID_INPUT with the place, never a TypeError", async () => {
+test("every operation rejects a non-object before it runs, even one that needs no input fields (#1690)", async () => {
+    for (const [name, op] of Object.entries(OPERATIONS)) {
+        await assert.rejects(op.run(null, env), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && e.message === "input must be object", name);
+        assert.ok(Object.isFrozen(op), name);
+    }
+});
+
+test("a front end without a validator gets INVALID_INPUT naming the field that failed its schema", async () => {
     const draft = { source: "sales", view: VIEW_GUIDE.examples[0].view, name: "x", formats: ["xlsx"], every: { unit: "day", at: "07:00" }, recipients: ["Team"] };
     const cases = [
         ["draft_schedule", { ...draft, recipients: undefined }, /input needs recipients/],
@@ -246,13 +267,11 @@ test("every run checks its input against its schema first: a front end without a
         ["render_view", { source: "sales", view: {}, path: "/etc/passwd" }, /input has no key "path"/],
         ["validate_view", { view: {} }, /input needs source/],
         ["validate_view", { source: "", view: {} }, /input.source must have at least 1 characters/],
-        ["describe_source", { source: "sales", items: 1.5 }, /input.items must be integer/],
-        ["validate_view", null, /input must be object/]
+        ["describe_source", { source: "sales", items: 1.5 }, /input.items must be integer/]
     ];
     for (const [name, input, message] of cases) {
         await assert.rejects(OPERATIONS[name].run(/** @type {any} */ (input), env), (e) => e instanceof OperationError && e.code === "INVALID_INPUT" && message.test(e.message), `${name} ${message}`);
     }
-    assert.ok(Object.isFrozen(OPERATIONS.render_view));
     assert.doesNotThrow(() => checkInput(OPERATIONS.render_view.input, { source: "s", view: "{}", format: "csv" }));
 });
 

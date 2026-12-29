@@ -17,6 +17,7 @@
  */
 
 import { CREATE_LINK } from "./operations/create-link.js";
+import { defineOperation } from "./operations/definition.js";
 import { DESCRIBE_SOURCE } from "./operations/describe-source.js";
 import { DESCRIBE_VIEW } from "./operations/describe-view.js";
 import { DRAFT_SCHEDULE } from "./operations/draft-schedule.js";
@@ -95,6 +96,7 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
  * @property {string} description  one paragraph: an MCP tool's description, an OpenAPI operation's, a CLI command's help line
  * @property {string | null} cli  the CLI command it is, or null
  * @property {{ method: "GET" | "POST", path: string }} http
+ * @property {Readonly<Partial<Record<keyof typeof import("./operations/errors.js").OPERATION_ERRORS, string>>>} [conflicts]  HTTP 409 codes and their reasons on the server, including saving the result
  * @property {Array<keyof OperationEnv>} needs
  * @property {{ readOnly: boolean, idempotent: boolean, writesFile: boolean }} annotations
  * @property {Record<string, unknown>} input  JSON Schema of the input (draft 2020-12)
@@ -105,7 +107,7 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
 const entries = [LIST_SOURCES, DESCRIBE_SOURCE, SUGGEST_VIEW, GET_VIEW_GUIDE, VALIDATE_VIEW, DESCRIBE_VIEW, RENDER_VIEW, CREATE_LINK, DRAFT_SCHEDULE];
 
 /** @type {Readonly<Record<string, Operation>>} */
-export const OPERATIONS = Object.freeze(Object.fromEntries(entries.map((op) => [op.name, op])));
+export const OPERATIONS = Object.freeze(Object.fromEntries(entries.map((op) => [op.name, defineOperation(op)])));
 
 /** The operations' names, in the table's order. */
 export const OPERATION_NAMES = Object.freeze(Object.keys(OPERATIONS));

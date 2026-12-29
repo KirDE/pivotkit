@@ -6,6 +6,13 @@ All notable changes to `pivotkit-mcp` are documented in this file. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- The descriptions of `render_view`, `create_link` and `draft_schedule` name the conflicts each tool
+  can report. Reconnect the client to refresh them
+  ([#1423](https://github.com/eizedev/pivotkit/issues/1423),
+  [#1743](https://github.com/eizedev/pivotkit/pull/1743), thanks @KirDE).
+
 ## [0.14.0] - 2026-12-28
 
 ### Added

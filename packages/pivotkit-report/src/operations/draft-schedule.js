@@ -1,5 +1,4 @@
 import { toViewFile, validate, withoutOwnExtension } from "pivotkit-core";
-import { defineOperation } from "./definition.js";
 import { OperationError } from "./errors.js";
 import { findingText } from "./findings.js";
 import { checkViewOrLayout, viewOrLayout } from "./layout.js";
@@ -7,12 +6,14 @@ import { FINDINGS, FORMATS, LAYOUT, SOURCE, USES, VIEW, object } from "./schemas
 import { viewFindings } from "./view-findings.js";
 import { checkOptions, readView, sourceData, unreadable, usesOf } from "./view-input.js";
 
-export const DRAFT_SCHEDULE = defineOperation({
+/** @type {import("../operations.js").Operation} */
+export const DRAFT_SCHEDULE = {
     name: "draft_schedule",
     title: "Draft a schedule",
     description: "Writes a draft for a report that runs on a schedule (when, which formats, to whom by name) from a view or a layout. It runs nothing and sends nothing: a person approves the draft in the host. Recipients are names the host knows, never addresses.",
     cli: null,
     http: { method: "POST", path: "/schedules/draft" },
+    conflicts: Object.freeze({ NOT_SCHEDULABLE: "the source cannot be scheduled", NO_OUTPUT: "the server cannot save the schedule draft" }),
     needs: ["data", "sources"],
     annotations: { readOnly: false, idempotent: false, writesFile: true },
     input: object(
@@ -86,4 +87,4 @@ export const DRAFT_SCHEDULE = defineOperation({
             file: { bytes: new TextEncoder().encode(`${JSON.stringify(draft, null, 2)}\n`), mediaType: "application/json", extension: "report.json", name: withoutOwnExtension(input.name, "report.json") }
         };
     }
-});
+};

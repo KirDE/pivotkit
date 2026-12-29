@@ -1,9 +1,12 @@
 // The docs' screenshots (docs/assets/screenshots): every picture is shown somewhere, comes as a light
 // and a dark one, loads lazily on the site and has alt text. The fragment picks the one to show
 // for the theme (#only-light, #only-dark, docs/AGENTS.md, "Pages and screenshots").
+// On phones the start page shows a smaller WebP and links to the original for zoom.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import sharp from "sharp";
+import { phonePreview } from "../scripts/docs-previews.js";
 import { REPORT_SHOTS, SHOTS } from "../scripts/docs-shots.js";
 import { sitePages } from "./markdown-files.js";
 
@@ -49,6 +52,36 @@ test("a shown screenshot exists, has alt text and on the docs site the fragment 
 test("the docs let the browser defer screenshots outside the viewport or in the other theme", () => {
     const eager = shown.filter((s) => s.page.startsWith("docs/") && !/[{\s]loading=(?:"lazy"|'lazy'|lazy)[}\s]/.test(s.attrs));
     assert.deepEqual(eager.map((s) => `${s.page}: ${s.file}`), []);
+});
+
+test("the start page offers smaller screenshots on phones and opens the original on zoom", async () => {
+    const home = readFileSync(new URL("docs/index.md", root), "utf8");
+    const pictures = [...home.matchAll(/<a href="assets\/screenshots\/([^"]+)">\s*<picture>([\s\S]*?)<\/picture>\s*<\/a>/g)];
+    const previews = new URL("docs/assets/previews/", root);
+    const originals = shown.filter((s) => s.page === "docs/index.md").map((s) => s.file);
+    assert.ok(originals.length > 0);
+    assert.deepEqual(pictures.map((m) => m[1]), originals);
+    assert.deepEqual(readdirSync(previews).sort(), originals.map((file) => file.replace(/\.png$/, ".webp")).sort());
+    for (const [, file, picture] of pictures) {
+        const preview = file.replace(/\.png$/, ".webp");
+        const source = picture.match(/<source\b[^>]*>/)?.[0];
+        assert.ok(source?.includes(`srcset="assets/previews/${preview}"`), file);
+        assert.match(source, /type="image\/webp"/);
+        assert.match(source, /media="\(max-width: 720px\)"/);
+        assert.ok(picture.includes(`](assets/screenshots/${file}#only-`), file);
+        const small = readFileSync(new URL(preview, previews));
+        const full = readFileSync(new URL(`${DIR}/${file}`, root));
+        const { format, width, height } = await sharp(small).metadata();
+        const original = await sharp(full).metadata();
+        // The size in the page reserves the space even before the browser renders the preview.
+        assert.ok(picture.includes(`width="${original.width}"`), file);
+        assert.ok(picture.includes(`height="${original.height}"`), file);
+        assert.equal(format, "webp");
+        assert.equal(width, 720);
+        assert.equal(height, Math.round(width * original.height / original.width));
+        assert.ok(small.length < full.length, preview);
+        assert.ok(small.equals(await phonePreview(full).toBuffer()), `${preview} is stale. Run node scripts/docs-previews.js`);
+    }
 });
 
 // scripts/screenshot-changes.js plans each picture's shot by its name ("chart-tooltip-dark.png" is the

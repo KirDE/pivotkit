@@ -15,7 +15,7 @@ import { matchingFields } from "./field-info.js";
 import { FilterBody } from "./filter.jsx";
 import { TYPE_ICON, ZONE_ICON } from "./icons.jsx";
 import { fill } from "./labels.js";
-import { LevelMenu } from "./level-menu.jsx";
+import { LevelMenu, MenuName } from "./level-menu.jsx";
 
 /** The other axis of an axis. */
 const OTHER = { rows: "cols", cols: "rows" };
@@ -110,13 +110,7 @@ export function AddMenu({ zone, view, fields, placed, nameOf, info, labels, clos
                 search
                 searchText={labels.searchFields}
                 filter={(query) => [topicOf(matchingFields(fields, query, info, nameOf))]}
-                head={
-                    <div className="pk-level-name">
-                        <span className="pk-level-name-text" data-testid="menu-head">
-                            {name}
-                        </span>
-                    </div>
-                }
+                head={<MenuName name={name} />}
                 panel={(id, back) =>
                     id === "filter" && picked && draft ? (
                         <FilterBody

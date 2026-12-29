@@ -36,7 +36,7 @@ export function useSavedViews(props, { menus, shown, history, view, empty, local
     // a tip's "Save view" opens the Views menu: a new number is a new request
     const [request, setRequest] = useState(0);
     const openViews = useCallback(() => setRequest((n) => n + 1), []);
-    // what the Views menu needs to save, delete and publish (toolbar-panels.jsx: viewActions): the
+    // what the Views menu needs to save, delete and publish (views-panel.jsx: viewActions): the
     // host's callbacks, else the browser store; the notes come when they are kept
     const actions = {
         view: /** @type {import("pivotkit-core").View} */ (view),

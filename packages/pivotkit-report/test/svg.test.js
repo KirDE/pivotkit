@@ -264,6 +264,16 @@ test("colorMap takes a pair of colours for light and dark, as the React prop doe
     assert.doesNotMatch(three.text, /#0a0b0c|#f0f0f0|#0d0e0f/);
 });
 
+test("treemap: the renderer keeps a narrow name and ends a wide one with the ellipsis (#955)", async () => {
+    const view = { rows: ["Country"], values: [{ field: "People", agg: "sum" }], chart: { type: "treemap" } };
+    const rows = ["Philippines", "WWWWWWWW", "Illinois", "Nigeria", "Pakistan", "Brazil", "Thailand", "Bangladesh"].map((Country) => ({ Country, People: 117 }));
+    const svg = await render(view, rows, { format: "svg", echarts, size: { width: 390, height: 180 }, ...FIXED });
+    const texts = svgTexts(svg.text).map((text) => text.trim());
+    assert.ok(texts.includes("Philippines"), texts.join(" | "));
+    assert.ok(texts.includes("WWWWW…"), texts.join(" | "));
+    assert.equal(texts.filter((text) => text === "117").length, rows.length);
+});
+
 test("drawnTiles against ECharts itself: a flat treemap's tiles by item; in a tree with children no tile is taken for another item's", () => {
     const draw = (/** @type {object[]} */ data) => {
         const chart = echarts.init(null, null, { renderer: "svg", ssr: true, width: 600, height: 400 });

@@ -9,6 +9,11 @@ import { OPERATIONS } from "pivotkit-report/operations";
 import { INLINE_SOURCE_TEXT, extraInputs } from "./sources/input.js";
 import { NAMED_VIEW_OPERATIONS } from "./views.js";
 
+/** The conflicts a tool and its JSON route can report, in the operation's words. @param {string} name */
+export function conflictText(name) {
+    return Object.entries(OPERATIONS[name].conflicts ?? {}).map(([code, reason]) => `Fails with ${code} when ${reason}.`).join(" ");
+}
+
 /** What a result may add about a written file. */
 const OUTPUT_FILE = {
     type: ["object", "null"],

@@ -3,7 +3,6 @@ import { viewFileFields, withoutExtension, withoutOwnExtension } from "pivotkit-
 import { countShownZeros } from "pivotkit-core/internal";
 import { toCsv, toJson } from "pivotkit-core/export";
 import { RENDER_FORMATS, VIEW_READ, render } from "../render.js";
-import { defineOperation } from "./definition.js";
 import { OperationError } from "./errors.js";
 import { checkViewOrLayout, viewOrLayout } from "./layout.js";
 import { FINDINGS, FORMATS, INLINE_INPUT, LAYOUT, LOCALE, NUMBERS, SOURCE, USES, VIEW, object } from "./schemas.js";
@@ -102,12 +101,14 @@ function renderOptions(input, env, source, { format, template, read }) {
     });
 }
 
-export const RENDER_VIEW = defineOperation({
+/** @type {import("../operations.js").Operation} */
+export const RENDER_VIEW = {
     name: "render_view",
     title: "Render a view",
     description: "Runs a view (or a layout: a view by field names) over a source and makes the report: xlsx (Excel, the default; the table, no chart), html (a printable report, with the chart when the view shows it), csv, json or svg (the chart). The file goes to the user (a path or a link); the result says what was made and any findings. A source with required params needs them in every call (params).",
     cli: "render",
     http: { method: "POST", path: "/views/render" },
+    conflicts: Object.freeze({ NO_OUTPUT: "the server cannot save the report file" }),
     needs: ["data"],
     annotations: { readOnly: false, idempotent: false, writesFile: true },
     input: object(
@@ -168,4 +169,4 @@ export const RENDER_VIEW = defineOperation({
             ...(result.body && result.grid ? textDetails(result.grid, result.format, options.numbers, input, env) : {})
         };
     }
-});
+};

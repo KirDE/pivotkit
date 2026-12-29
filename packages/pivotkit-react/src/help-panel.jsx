@@ -5,7 +5,8 @@
  * documentation (`helpLink`, else `docsUrl`'s base). A question opens its answer as a level in
  * place, as a menu's topic does, with Back (to the list, or to All questions):
  * its steps, "Show me" (help-guide.jsx) and the docs page that owns the topic. Where the report has
- * nothing to show for it, one sentence says so instead of "Show me". A question of the host's own
+ * nothing to show for it, one sentence says so instead of "Show me". If it needs a field first,
+ * the reader can open the answer about adding one. A question of the host's own
  * (`helpTopics`) shows its answer and its link, and "Show me" where it names an element of the page
  * that is there. The list shows the host's own questions and the most asked built-in ones; the search
  * finds every question (helpList). Escape in a level goes back; on the list it closes the help.
@@ -242,14 +243,16 @@ const guideSteps = (topic, steps, names, lang) => steps.map(({ say, ...step }) =
 
 /**
  * A topic's answer: its steps as the report is now, what Show me adds first or leaves out, "Show me"
- * or why there is nothing to show, and its docs.
- * @param {{ topic: import("./help-topics.js").HelpTopic, labels: any, t: any, lang: "en" | "de", report: HelpReport, close: () => void }} props
+ * or why there is nothing to show, and its docs. `add`: the question about adding a field, if offered.
+ * @param {{ topic: import("./help-topics.js").HelpTopic, labels: any, t: any, lang: "en" | "de", report: HelpReport, close: () => void, from?: string, add?: string, open: (id: string) => void }} props
  */
-function Answer({ topic, labels, t, lang, report, close }) {
+function Answer({ topic, labels, t, lang, report, close, from, add, open }) {
     const state = report.state();
-    const plan = showPlan(topic.id, state);
+    // A linked question about adding a field must use the zone the previous answer needs.
+    const zone = topic.id === "add-field" && from && showPlan(from, state).none === "noValue" ? "values" : "rows";
+    const plan = showPlan(topic.id, state, zone);
     // a field's menu in the field list names the field, not its grouping ("Date", not "Date by month")
-    const names = helpNames(labels, plan.field ? sourceOf(state.view, plan.field) : "…", plan.measure ? refLabel(state.view, plan.measure, labels) : "…", report.mod);
+    const names = helpNames(labels, plan.field ? sourceOf(state.view, plan.field) : "…", plan.measure ? refLabel(state.view, plan.measure, labels) : "…", report.mod, zone);
     const href = docsHref(topic, report.docsUrl, __PIVOTKIT_DOCS__);
     // why there is nothing to show, or what Show me leaves out (a link the report does not offer)
     const said = plan.none ?? plan.note;
@@ -278,6 +281,11 @@ function Answer({ topic, labels, t, lang, report, close }) {
                 </p>
             ) : null}
             <div className="pk-help-actions">
+                {add && state.fields.length > 0 && plan.none && ["noAxis", "noRows", "noValue"].includes(plan.none) ? (
+                    <button type="button" className="pk-link" onClick={() => open("add-field")} data-testid="help-add-first">
+                        {add}
+                    </button>
+                ) : null}
                 {plan.none ? null : (
                     <button type="button" className="pk-btn pk-help-show" onClick={show} data-testid="help-show">
                         {t.showMe}
@@ -297,9 +305,10 @@ export function HelpPanel({ labels, ctx, close }) {
     const report = helpReport(ctx);
     const lang = labels.lang === "de" ? "de" : "en";
     const t = HELP_TEXTS[lang];
-    const [level, setLevel] = useState(/** @type {string | null} */ (null));
-    // the level a question was opened from: All questions, or the list (null)
-    const [from, setFrom] = useState(/** @type {string | null} */ (null));
+    // Back retraces All questions, the answer and, where a field is missing, how to add one.
+    const [path, setPath] = useState(/** @type {string[]} */ ([]));
+    const level = path.at(-1);
+    const from = path.at(-2);
     // where the focus goes once a level or the list shows: its title, or the row it came from
     const [focus, setFocus] = useState(/** @type {string | null} */ (null));
     const [query, setQuery] = useState("");
@@ -311,30 +320,28 @@ export function HelpPanel({ labels, ctx, close }) {
     const topics = useMemo(() => helpTopicsOf(input), [input]);
     useLayoutEffect(() => {
         const el = box.current;
-        const target = focus === "title" ? el?.querySelector(".pk-level-title") : focus ? el?.querySelector(`[data-testid="${focus}"]`) : null;
-        /** @type {HTMLElement | null | undefined} */ (target)?.focus({ preventScroll: true });
+        if (!focus) return;
+        const row = focus === "title" ? null : el?.querySelector(`[data-testid="${focus}"]`);
+        /** @type {HTMLElement | null | undefined} */ (row ?? el?.querySelector(".pk-level-title"))?.focus({ preventScroll: !row });
     }, [level, focus]);
     const open = (/** @type {string} */ next) => {
-        setFrom(level === ALL ? ALL : null);
-        setLevel(next);
+        setPath([...path, next]);
         setFocus("title");
     };
     const back = () => {
-        // a question opened from All questions goes back there; All questions to the list
-        const to = level === ALL ? null : from;
-        setFocus(`help-${level}`);
-        setFrom(null);
-        setLevel(to);
+        setFocus(from && from !== ALL ? "help-add-first" : `help-${level}`);
+        setPath(path.slice(0, -1));
     };
     const shown = topics.filter((x) => "own" in x || offered(x, features));
     const list = helpList(shown, query, lang);
     const shortcutsShown = helpMatch(labels.shortcutsTitle, query, lang);
     // the link to the documentation below the list, by helpLink, else docsUrl (#1132)
     const link = helpLinkOf(ctx.props.help.link, report.docsUrl, lang, __PIVOTKIT_DOCS__);
-    const topic = topics.find((x) => levelOf(x) === level);
+    const topicAt = (/** @type {string | undefined} */ id) => topics.find((x) => levelOf(x) === id);
+    const topic = topicAt(level);
     // a question the host took away while it was open: back to the list
     if (level && level !== SHORTCUTS && level !== ALL && !topic) {
-        setLevel(null);
+        setPath([]);
     }
     useEffect(() => {
         // a level: Escape goes back (the popover's Escape sees it taken)
@@ -355,7 +362,7 @@ export function HelpPanel({ labels, ctx, close }) {
         return (
             <div ref={box} className="pk-levels pk-help" lang={lang} data-level={level} data-testid="help-panel">
                 <div className="pk-level-head">
-                    <button type="button" className="pk-link pk-level-back" onClick={back} aria-label={fill(labels.backTo, { name: from === ALL ? t.all : labels.helpButton })} data-testid="help-back">
+                    <button type="button" className="pk-link pk-level-back" onClick={back} aria-label={fill(labels.backTo, { name: from === ALL ? t.all : topicAt(from)?.question[lang] ?? labels.helpButton })} data-testid="help-back">
                         <Icon name="chevronRight" size={16} className="pk-flip" />
                         {labels.back}
                     </button>
@@ -366,8 +373,8 @@ export function HelpPanel({ labels, ctx, close }) {
                 {level === ALL ? (
                     <Questions sections={helpSections(shown)} id={`${id}-l`} labelledBy={`${id}-t`} className="pk-level-body pk-help-list" t={t} lang={lang} open={open} />
                 ) : (
-                    <div className="pk-level-body pk-help-body" role="group" aria-labelledby={`${id}-t`}>
-                        {!topic ? <Shortcuts labels={labels} mod={report.mod} paste={report.paste} /> : "own" in topic ? <OwnAnswer key={topic.id} topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} /> : <Answer topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} />}
+                    <div key={level} className="pk-level-body pk-help-body" role="group" aria-labelledby={`${id}-t`}>
+                        {!topic ? <Shortcuts labels={labels} mod={report.mod} paste={report.paste} /> : "own" in topic ? <OwnAnswer topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} /> : <Answer topic={topic} labels={labels} t={t} lang={lang} report={report} close={close} from={from} add={topicAt("add-field")?.question[lang]} open={open} />}
                     </div>
                 )}
             </div>

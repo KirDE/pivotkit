@@ -159,20 +159,20 @@ test("treemap: the tokens set the text's colour, its contrast, size, weights and
     assert.equal(bare.label.rich.name.fontSize, 14);
 });
 
-test("treemap with the tiles of a first draw (tileOf): each label at its tile's top left, cut to the tile with an ellipsis, the value whole or not at all; none where fewer than 4 characters or no line fit", () => {
+test("treemap with the tiles of a first draw (tileOf): each label at its tile's top left, cut to the tile with an ellipsis, the value whole or not at all; none where neither fits", () => {
     const r = computePivot(REGIONS, { rows: ["Region"], values: [{ field: "Revenue", agg: "sum" }], chart: { type: "treemap" }, formatting: { locale: "en-US" } });
     const style = lightWith();
     /** @type {Record<string, { width: number, height: number }>} */
     const tiles = {
         Central: { width: 300, height: 200 },
-        // 30 px wide: not even "Wes…" fits
+        // 30 px wide: not even "W…" fits
         West: { width: 30, height: 60 },
         // 34 px tall: no line of 19 px fits between the 8 px padding above and below; 35 px: one does
         North: { width: 300, height: 34 },
         South: { width: 300, height: 35 },
         // 64 px wide and 60 px tall: "Isla…" fits, the value "1,340" too, and two lines
         Islands: { width: 64, height: 60 },
-        // 62 px wide: "Coa…" would fit, but a name cut to 3 characters is a stub: no label
+        // 58 px wide: "Coa…" and the value fit, but not "Coas…"
         Coast: { width: 58, height: 60 }
     };
     /** @type {Array<[number, string]>} */
@@ -185,14 +185,26 @@ test("treemap with the tiles of a first draw (tileOf): each label at its tile's 
     assert.equal(byName.Central.label.formatter(), "{name|Central}\n{value|4,000}");
     assert.equal(byName.Central.label.rich, undefined, "in the series' styles");
     assert.equal(byName.Islands.label.formatter(), "{name|Isla…}\n{value|1,340}");
+    assert.equal(byName.Coast.label.formatter(), "{name|Coa…}\n{value|1,720}");
     // no label where nothing fits: the tooltip has the value
     assert.equal(byName.West.label.show, false);
-    assert.equal(byName.Coast.label.show, false);
     assert.equal(byName.North.label.show, false);
     // one line: the name, the value left out whole, not cut
     assert.equal(byName.South.label.formatter(), "{name|South}");
     // a tile not drawn yet: the series' label
     assert.equal(byName.East.label, undefined);
+});
+
+test("treemap: a narrow tile keeps the whole value when even the first letter with an ellipsis is too wide", () => {
+    const rows = encode([{ Region: "West", Revenue: 12 }, { Region: "East", Revenue: 123 }]);
+    const r = computePivot(rows, { rows: ["Region"], values: [{ field: "Revenue", agg: "sum" }], chart: { type: "treemap" } });
+    const style = lightWith();
+    // Between the padding, 16 px hold two digits on a single line.
+    const tileOf = () => ({ width: 32, height: 35 });
+    const [s] = decorateOption(toEChartsOption(r, { theme: chartThemeFrom(style) }), style, { tileOf }).series;
+    const [east, west] = s.data;
+    assert.equal(west.label.formatter(), "{value|12}");
+    assert.equal(east.label.show, false);
 });
 
 test("drawnTiles: a treemap's tiles by item and name, its root left out; nothing for another chart", () => {
