@@ -7,7 +7,7 @@
 // as plain text in the text colour while the reset outranked their classes (issue #193).
 import { encodeViewLink } from "pivotkit-core/link";
 import { installContrast } from "./contrast.js";
-import { chipMenu, expect, openRules, test } from "./fixtures.js";
+import { chipMenu, expect, openRules, test, TEXTS } from "./fixtures.js";
 
 /** The weather by month, the last two years as a quick choice: Reset filter and "change it above". */
 const DATES = {
@@ -205,7 +205,7 @@ for (const theme of ["light", "dark"]) {
             await expect(page.locator('[data-testid="pivot-table"]')).toBeVisible();
             await page.locator('[data-zone="rows"] .pk-chip .pk-chip-x').first().click();
             const undo = page.locator(".pk-toast-action");
-            await expect(undo).toHaveText("Undo");
+            await expect(undo).toHaveText(TEXTS.undo);
             await away(page);
             const l = await look(undo);
             expect(l.fontWeight).toBe("600");
