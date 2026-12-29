@@ -315,6 +315,27 @@ test("a question opens its answer as a level with Back: steps, Show me, the docs
     await expect(page.getByTestId("shortcuts")).toContainText(TEXTS.shortcuts.undo);
 });
 
+for (const lang of ["en", "de"]) {
+    test(`Show me stops at Move to or Remove and leaves the field in place, ${lang} (#1174)`, async ({ page }) => {
+        for (const [id, query, command] of [["move-field", lang === "en" ? "move" : "verschieben", "topic-move"], ["remove-field", lang === "en" ? "delete" : "löschen", "menu-remove"]]) {
+            await open(page, `&lang=${lang}`);
+            await openHelp(page);
+            await page.getByTestId("help-search").fill(query);
+            const first = page.getByTestId("help-list").getByRole("option").first();
+            await expect(first).toHaveAttribute("data-testid", `help-${id}`);
+            await first.click();
+            await page.getByTestId("help-show").click();
+            await expect(page.getByTestId("chip-menu-City")).toHaveAttribute("data-pk-guided", "");
+            await page.getByTestId("help-do").click();
+            await expect(page.getByTestId(command)).toHaveAttribute("data-pk-guided", "");
+            await expect(page.getByTestId("help-do")).toHaveCount(0);
+            await page.getByTestId("help-done").click();
+            await expect(page.locator('[data-zone="rows"] [data-chip="City"]')).toBeVisible();
+            await expect(page.getByTestId("undo")).toBeDisabled();
+        }
+    });
+}
+
 test("Show me walks the steps the reader clicks: the chip, Filter, the values; one Escape ends menu and card, the focus on the chip", async ({ page }) => {
     await open(page);
     await page.getByTestId("help").click();
