@@ -231,6 +231,13 @@ test("values: control and direction characters out, line breaks and tabs as spac
     assert.ok(t.notes.some((n) => n.code === "CHARACTERS_REMOVED" && n.params.count === 1));
 });
 
+test("imported values keep whole characters at the text limit (#904)", async () => {
+    const table = await readFile(text("v.csv", "Name\nabc😀!\nab😀!\nab😀\n"), { limits: { textLength: 4 } });
+    assert.deepEqual(col(table, "Name"), ["abc", "ab😀", "ab😀"]);
+    assert.deepEqual(table.notes.find((n) => n.code === "TEXT_CUT").params, { count: 2, max: 4 });
+    assert.ok(!table.notes.some((n) => n.code === "CHARACTERS_REMOVED"));
+});
+
 test("rows with more values than names get columns named Column N", async () => {
     const t = await readFile(text("x.csv", "A;B\n1;2\n3;4;5\n"));
     assert.deepEqual(t.columns, ["A", "B", "Column 3"]);
@@ -728,6 +735,12 @@ test("a JSON key in a note is cleaned and cut", async () => {
     assert.equal(p.length, 256);
 });
 
+test("a JSON key in a note keeps whole characters at the cut (#904)", async () => {
+    const prefix = "x".repeat(255);
+    const t = await readFile(text("k.json", JSON.stringify({ [prefix + "😀!"]: [{ a: 1 }] })));
+    assert.equal(t.notes.find((n) => n.code === "JSON_PROPERTY").params.property, prefix);
+});
+
 test("file names capped at 256 units keep complete Unicode characters", () => {
     for (const prefix of [254, 255, 256]) {
         const name = "a".repeat(prefix) + "😀.csv";
@@ -838,6 +851,13 @@ test("a text of millions of characters is cut before it is cleaned", () => {
     assert.ok(longest <= 1024 * 1024, `${longest} characters`);
     assert.equal(data[0][0], "a ".repeat(LIMITS.textLength).slice(0, LIMITS.textLength));
     assert.equal(notes.find((n) => n.code === "TEXT_CUT")?.params.count, 2);
+});
+
+test("cutting a very long value before cleaning does not count half a character as removed (#1721)", () => {
+    const table = createTable({ file: "a.x", limits: LIMITS });
+    table.header(["a"]);
+    table.row(["a".repeat(1024 * 1024 - 1) + "😀!"]);
+    assert.deepEqual(table.finish().notes.map((n) => n.code), ["TEXT_CUT"]);
 });
 
 test("fileError: the message and the texts of details are cleaned and cut, and the advice stays", () => {
