@@ -75,7 +75,7 @@
     "types": "tsc -p .",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/**/*.test.js\"",
     "bench": "node bench/bench.js",
-    "prepack": "npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
+    "prepack": "npm run types && node ../../scripts/finish-pack.js"
   },
   "dependencies": {
     "fflate": "0.8.3"
