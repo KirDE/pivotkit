@@ -10,7 +10,7 @@
 import { DEFAULT_THEME, EXTREME_INKS, HEATMAP_GRID_BOTTOM, pxOf } from "./defaults.js";
 import { BOTTOM_LEGEND_ROOM, CATEGORY_LABEL_WIDTH, RIGHT_LEGEND_MIN_WIDTH, categoryLabelLayout, categoryLabelWidth, columnLabelLayout, groupLabelsFit, heatmapCellLabels, pieLabelRoom, ringLabelsFit, rowLabelInterval } from "./chart-layout.js";
 import { POINT_HALO, barExtent, otherSlices, pieLabelFit, pieLabelTexts, pointLabels, valueAxisSplit, valueLabelRoom } from "./chart-fit.js";
-import { AXIS_LABEL_MARGIN, BOLD_WIDTH, ELLIPSIS, LINE_SAMPLES, TILE_MIN_CHARS, categorySlot, groupLabelLine, groupLabelOffset, heatmapFrame, lineLabelText, textWidth, tileLine } from "./chart-measure.js";
+import { AXIS_LABEL_MARGIN, BOLD_WIDTH, ELLIPSIS, LINE_SAMPLES, categorySlot, groupLabelLine, groupLabelOffset, heatmapFrame, lineLabelText, textWidth, tileLine } from "./chart-measure.js";
 import { ZOOM_SLIDER, longestNames, zoomRange, zoomSlider, zoomWindow } from "./chart-zoom.js";
 import { hexOf, labelColorOn, tileFill } from "./chart-colors.js";
 
@@ -43,6 +43,14 @@ export function drawnTiles(chart) {
     tileOf.metrics = (/** @type {string} */ key) => series.getModel?.(["label", "rich", key], model.getModel?.("textStyle"));
     return tileOf;
 }
+
+/**
+ * Measure with the renderer's model for this font. Without it, scale the estimate for bold text.
+ * @param {{ getTextRect: (text: string) => { width: number } } | undefined} metrics
+ * @param {number} fontSize
+ * @param {number} [scale]
+ */
+const measureWith = (metrics, fontSize, scale = 1) => (/** @type {string} */ text) => metrics?.getTextRect?.(text)?.width || textWidth(text, fontSize) * scale;
 
 /** Room (px) beside a combo's plot: the margins and the numbers of its two value axes, estimated. */
 const COMBO_AXES_ROOM = 136;
@@ -87,20 +95,21 @@ function inkOn(fill, inks, readColor) {
 }
 
 /**
- * A tile's name within `width` px: whole, else cut with ELLIPSIS after at least TILE_MIN_CHARS
- * characters. Grow the prefix from that minimum so a long name on a narrow tile takes few measures.
+ * A tile's name within `width` px: whole or the longest prefix with an ellipsis. Grow the prefix
+ * one character at a time so a long name on a narrow tile takes few measures.
  * @param {string} text
  * @param {number} width
  * @param {(text: string) => number} measure
  */
 function fitText(text, width, measure) {
     if (measure(text) <= width) return text;
-    const chars = [...text];
+    let prefix = "";
     let cut = null;
-    for (let n = TILE_MIN_CHARS; n < chars.length; n++) {
-        const next = chars.slice(0, n).join("").trimEnd() + ELLIPSIS;
+    for (const ch of text) {
+        prefix += ch;
+        const next = prefix.trimEnd() + ELLIPSIS;
         if (measure(next) > width) break;
-        cut = next;
+        if (next !== ELLIPSIS) cut = next;
     }
     return cut;
 }
@@ -123,9 +132,8 @@ const weightOr = (/** @type {string} */ text, /** @type {number} */ fallback) =>
  * in the tile text's colour, the name in the strong weight; each tile's colour darkened where the text
  * needs it (tileFill). ECharts gives a tile's label a box of the tile's size. With `tileOf` (the tiles
  * of a first draw) each label writes what fits its tile: the name cut short with ELLIPSIS (fitText),
- * the value whole or not at all (a number cut short would mislead). A tile without room for
- * TILE_MIN_CHARS characters or one line writes no label: the tooltip has it. Without `tileOf`, ECharts
- * cuts the labels.
+ * the value whole or not at all. Where even a short name has no room, the value can stand alone.
+ * Without `tileOf`, ECharts cuts the labels.
  * @param {any} s  the treemap's series
  * @param {(name: string) => string} v  a token's value
  * @param {number} base  the chart's font size in px
@@ -149,16 +157,15 @@ function treemapLabels(s, v, base, readColor, parseColor, tileOf) {
     const line = tileLine(fontSize);
     const style = (/** @type {number} */ fontWeight) => ({ fontSize, lineHeight: line, fontWeight, color: ink });
     const rich = { name: style(weight), value: style(weightOr(v("--pk-weight-normal"), DEFAULT_THEME.normalWeight)) };
-    const words = (/** @type {string[]} */ lines) => lines.map((text, i) => styled(i ? "value" : "name", text)).join("\n");
+    // Give each line its style before taking out a name that did not fit.
+    const words = (/** @type {(string | null)[]} */ lines, limit = lines.length) => lines
+        .map((text, i) => text && styled(i ? "value" : "name", text))
+        .filter(Boolean)
+        .slice(0, limit)
+        .join("\n");
     const label = { ...s.label, position: "insideTopLeft", padding, color: ink, rich, ...(format ? { formatter: (/** @type {any} */ p) => words(String(format(p)).split("\n")) } : {}) };
-    // A caller can supply just the tile sizes. Keep the estimate for that case, with extra
-    // room for the name's bold weight. The renderer already measures it at that weight.
-    const measure = (/** @type {string} */ key, scale = 1) => {
-        const metrics = tileOf?.metrics?.(key);
-        return (/** @type {string} */ text) => metrics?.getTextRect?.(text)?.width || textWidth(text, fontSize) * scale;
-    };
-    const nameWidth = measure("name", weight >= 600 ? BOLD_WIDTH : 1);
-    const valueWidth = measure("value");
+    const nameWidth = measureWith(tileOf?.metrics?.("name"), fontSize, weight >= 600 ? BOLD_WIDTH : 1);
+    const valueWidth = measureWith(tileOf?.metrics?.("value"), fontSize);
     const shownInk = tileColor(ink);
     const data = (Array.isArray(s.data) ? s.data : []).map((/** @type {any} */ d, /** @type {number} */ i) => {
         const own = d.itemStyle?.color;
@@ -169,12 +176,10 @@ function treemapLabels(s, v, base, readColor, parseColor, tileOf) {
         const [first, ...rest] = String(format(d)).split("\n");
         // ECharts gives the text the tile less the padding on every side, and leaves out a line that
         // does not fit that height whole
-        const lines = Math.floor((tile.height - 2 * padding) / line);
-        const name = lines >= 1 ? fitText(first, width, nameWidth) : null;
-        if (name === null) return { ...item, label: { ...d.label, show: false } };
-        // the value below the name where its line fits whole, and the tile's height holds it
-        const value = rest.filter((t) => valueWidth(t) <= width).slice(0, lines - 1);
-        const text = words([name, ...value]);
+        const lines = Math.max(0, Math.floor((tile.height - 2 * padding) / line));
+        const name = fitText(first, width, nameWidth);
+        const text = words([name, ...rest.filter((t) => valueWidth(t) <= width)], lines);
+        if (!text) return { ...item, label: { ...d.label, show: false } };
         return { ...item, label: { ...d.label, formatter: () => text } };
     });
     return { label, data };

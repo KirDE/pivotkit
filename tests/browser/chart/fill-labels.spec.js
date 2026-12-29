@@ -2,10 +2,10 @@
 // numbers in the ink that reads on their cell, each at 4.5:1 on what is under it, in both themes; the
 // labels of high and low points never across another bar. After a theme switch every label and tile
 // takes the colours a fresh render in that theme gives.
-import { ELLIPSIS, TILE_MIN_CHARS } from "../../../packages/pivotkit-core/src/chart-measure.js";
+import { ELLIPSIS } from "../../../packages/pivotkit-core/src/chart-measure.js";
 import { TEXT_MIN } from "../../fill-contrast.js";
 import { installContrast } from "../contrast.js";
-import { expect, test } from "../fixtures.js";
+import { expect, pinFont, test } from "../fixtures.js";
 import { chartOf, inChart, inPage, mountReport, ROWS, tooltipOf, VIEW } from "./report.js";
 
 /** Every text ECharts drew, sorted: its words, fill, outline colour and outline width. */
@@ -46,11 +46,11 @@ const HOST = { Central: "#d9d9d9", West: "#1f1f1f", North: "gold" };
 /** The room around a tile's text at the default --pk-chart-tile-padding, px. */
 const PADDING = 8;
 /**
- * The full name and shortest allowed cut measured on the canvas in the font ECharts drew.
+ * Measure the name, its shortest cut and the value on the canvas in the fonts ECharts drew.
  * Check the actual spans too: ECharts can cut the formatter's text a second time.
  */
 const drawnTiles = (chartEl) =>
-    inChart(chartEl, (chart, { min, ellipsis }) => {
+    inChart(chartEl, (chart, ellipsis) => {
         const out = [];
         const canvas = document.createElement("canvas").getContext("2d");
         const data = chart.getModel().getSeriesByIndex(0).getData();
@@ -61,7 +61,10 @@ const drawnTiles = (chartEl) =>
             const text = el.getTextContent();
             canvas.font = text.style.rich.name.font;
             const full = canvas.measureText(name).width;
-            const shortest = canvas.measureText(name.slice(0, min) + ellipsis).width;
+            const shortest = canvas.measureText([...name][0] + ellipsis).width;
+            canvas.font = text.style.rich.value.font;
+            const value = data.getRawDataItem(i).value.toLocaleString("en-US");
+            const valueWidth = canvas.measureText(value).width;
             const line = text.style.rich.name.lineHeight;
             const shown = !text.ignore && !text.invisible;
             const box = el.getBoundingRect().clone();
@@ -73,13 +76,30 @@ const drawnTiles = (chartEl) =>
                 r.applyTransform(text.getComputedTransform());
                 words.push({ ...r, text: p.style.text });
             }
-            out.push({ name, full, shortest, line, tile: { x: box.x, y: box.y, width: box.width, height: box.height }, words });
+            out.push({ name, full, shortest, value, valueWidth, line, tile: { x: box.x, y: box.y, width: box.width, height: box.height }, words });
         }
         return out;
-    }, { min: TILE_MIN_CHARS, ellipsis: ELLIPSIS });
+    }, ELLIPSIS);
 
 /** Twenty countries by population: wide tiles and tiles too narrow for a name. */
 const COUNTRIES = [["India", 1450], ["China", 1410], ["United States", 340], ["Indonesia", 283], ["Pakistan", 251], ["Nigeria", 232], ["Brazil", 212], ["Bangladesh", 173], ["Russian Federation", 143], ["Ethiopia", 132], ["Mexico", 130], ["Japan", 124], ["Egypt, Arab Rep.", 116], ["Philippines", 115], ["Congo, Dem. Rep.", 109], ["Viet Nam", 101], ["Iran, Islamic Rep.", 91], ["Turkiye", 85], ["Germany", 83], ["Thailand", 71]].map(([Country, Population]) => ({ Country, Population }));
+
+test("treemap at 390 px: at least 20 of the 24 tiles keep their names (#955)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto("pages/host.html");
+    await pinFont(page);
+    const countries = [...COUNTRIES.map((row) => row.Country), "Honduras", "Romania", "Denmark", "Canada"];
+    const rows = countries.map((Country, i) => ({ Country, Orders: 150 - 2 * i }));
+    await mountReport(page, { id: "fill-report", rows, view: { rows: ["Country"], values: [{ field: "Orders", agg: "sum" }], display: "chart", chart: { type: "treemap" } }, height: 700 });
+    const tiles = await drawnTiles(await chartOf(page, "fill-report", "treemap"));
+    // The width estimate showed 20 names. Count full names and prefixes with an ellipsis.
+    const names = tiles.filter(({ name, words }) => {
+        const first = words[0]?.text ?? "";
+        return first === name || (first.length > 1 && first.endsWith(ELLIPSIS) && name.startsWith(first.slice(0, -1)));
+    }).map((t) => t.name);
+    expect(names.length).toBeGreaterThanOrEqual(20);
+    expect(names).toEqual(expect.arrayContaining(["Bangladesh", "Honduras", "Romania", "Denmark"]));
+});
 
 for (const theme of ["light", "dark"]) {
     test(`treemap, ${theme} (#984): every label white, 4.5:1 on its tile as drawn; a host's pale colours darkened, its dark one kept`, async ({ page }) => {
@@ -110,17 +130,19 @@ for (const theme of ["light", "dark"]) {
             for (const t of tiles) {
                 const size = `${Math.round(t.tile.width)} x ${Math.round(t.tile.height)} px`;
                 const room = t.tile.width - 2 * PADDING;
-                if (t.tile.height < t.line + 2 * PADDING || room < Math.min(t.full, t.shortest)) {
+                if (t.tile.height < t.line + 2 * PADDING || room < Math.min(t.full, t.shortest, t.valueWidth)) {
                     below++;
                     expect(t.words, `${t.name}: words on a tile of ${size}`).toEqual([]);
                     continue;
                 }
-                if (t.full <= room) {
+                if (room < Math.min(t.full, t.shortest)) {
+                    expect(t.words.map((word) => word.text), size).toEqual([t.value]);
+                } else if (t.full <= room) {
                     expect(t.words[0]?.text, size).toBe(t.name);
                 } else {
                     const cut = t.words[0]?.text ?? "";
                     expect(cut.endsWith(ELLIPSIS), `${t.name}: cut on a tile of ${size}`).toBe(true);
-                    expect(cut.length - 1).toBeGreaterThanOrEqual(TILE_MIN_CHARS);
+                    expect(cut).not.toBe(ELLIPSIS);
                     expect(t.name.startsWith(cut.slice(0, -1))).toBe(true);
                 }
                 // the words inside the tile, the first at its top left, the padding away from its edges
