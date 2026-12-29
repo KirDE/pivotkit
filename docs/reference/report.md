@@ -281,8 +281,6 @@ A request with both a `view` and a `layout`, or neither, is `INVALID_INPUT`.
 - `echarts`, `limits`, `locale`, `timeZone`, `now`
 - `renderOptions`: a front end's own render options. Pass `rowCount: false` where your policy
   withholds the row count.
-- `countShownZeros: true` asks `render_view` for `shownZeros` beside the file when it writes CSV or JSON
-  with `numbers: "shown"`. This counts non-zero values rounded to zero without requesting inline text.
 - `exposesItems(field, code)`: whether a finding (`itemCase`, `itemUnknown`, `sortNoItems`) may tell
   the caller about the items of a field. A front end with an exposure policy needs it, beside
   `exposeFindings` on the result. Without it, every field's items are looked up; with it, only `true`
@@ -316,9 +314,6 @@ see every field: pass each error through
 the file, `{ numbers, maxCells }`, with a count of the values `"shown"` writes as 0 though they are
 not 0. pivotkit-server sets it from the caller's policy and leaves it out of
 the schemas its callers see.
-
-When Excel cells are cut, `render_view` returns the count as `cellsCut` beside the file. A front end
-with an exposure policy may pass the count on only when that policy allows the `cellsCut` finding.
 
 `findingOf` turns a pivotkit-core issue into a finding, cleaned and cut at 200 characters.
 `exampleViews(fields)` builds views from a data set's fields.
