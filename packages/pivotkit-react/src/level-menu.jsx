@@ -281,7 +281,7 @@ function FirstLevel({ menu, box, query, setQuery, pick, open }) {
  * A menu in levels.
  * @param {{ name: string, labels: any, topics: MenuTopic[], close: () => void,
  *   onPick: (choice: MenuChoice) => void, panel: (id: string, back: (focus?: string) => void, hint?: string) => React.ReactNode,
- *   head?: React.ReactNode, foot?: React.ReactNode, search?: boolean, focusAgain?: unknown,
+ *   head?: React.ReactNode, intro?: React.ReactNode, foot?: React.ReactNode, search?: boolean, focusAgain?: unknown,
  *   filter?: (query: string) => MenuTopic[], searchText?: string, start?: string | null }} props
  *   `onPick`: applies a choice (the menu then goes back to its first level, unless the choice closes
  *   it); `panel`: the form of a "panel" section, with `back` (one level back, the focus where the level
@@ -398,6 +398,7 @@ export function LevelMenu(props) {
                         {within ? <LevelHead labels={labels} titleId={titleId} title={within.title} onBack={within.back} backName={within.name} /> : null}
                         {/* A toolbar sheet covers its button. Its name carries the origin ring of Show me. */}
                         {props.head ?? (sheet && !within ? <MenuName name={name} /> : null)}
+                        {props.intro}
                         <FirstLevel menu={props} box={box} query={query} setQuery={setQuery} pick={pick} open={open} />
                     </>
                 )}

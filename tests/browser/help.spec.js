@@ -825,13 +825,19 @@ test("on a phone: the answer says first what is folded away or in More; opening 
 
 test("on a phone the origin ring follows the name of the toolbar sheet, then the nested title (#1161)", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await open(page);
     const head = page.getByTestId("menu-head");
-    for (const [question, name] of [["export", TEXTS.exportLabel], ["share", TEXTS.more]]) {
+    for (const [question, name] of [["export", TEXTS.exportLabel], ["share", TEXTS.more], ["legend", TEXTS.chartSettings]]) {
+        await open(page);
         await openHelp(page);
+        if (question === "legend") await page.getByTestId("help-all").click();
         await page.getByTestId(`help-${question}`).click();
         await page.getByTestId("help-show").click();
         await page.getByTestId("help-do").click();
+        if (question === "legend") {
+            await expect(page.getByTestId("view-settings")).toHaveAttribute("data-pk-guided", "");
+            await page.getByTestId("help-do").click();
+            await expect(page.getByTestId("chart-types")).toBeVisible();
+        }
         await expect(head).toHaveText(name);
         await expect.poll(() => onOrigin(page, '.pk-sheet [data-testid="menu-head"]')).toBe(true);
         await expect.poll(() => judge(page)).toBe("ok");
