@@ -42,6 +42,8 @@ One module is the only place for each of these:
 | What Show me opens and marks | `help-show.js` |
 | Where Show me's card goes | `help-place.js` |
 | Menu topics, levels and search | `menu-topics.js` |
+| Chart settings topics | `chart-topics.js` |
+| Row folding choices in the Table and Chart settings | `menu-fold.js` |
 | Toolbar overflow into "More" | `overflow.js` (`OVERFLOW_ORDER`, `MORE_GROUPS`) |
 | Tabs Table and Chart with their settings | `view-tabs.jsx` |
 | Explaining a setting (the "i") | `SettingInfo` in `section.jsx` |
