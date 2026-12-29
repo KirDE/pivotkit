@@ -5,8 +5,11 @@
 import { readFile } from "node:fs/promises";
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
-import { capturePrint, drag, expect, openSaveAs, test, toolbar, twoFrames, watchConsole } from "./fixtures.js";
+import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { capturePrint, drag, expect, openSaveAs, test, textOf, TEXTS, toolbar, twoFrames, watchConsole } from "./fixtures.js";
 
+const removeField = (field, labels = TEXTS) => fill(labels.removeField, { field });
 const wanted = process.env.PIVOTKIT_REACT === "19" ? /^19\./ : /^18\./;
 
 /** The events the page logged (element/two.js), optionally of one type. */
@@ -25,7 +28,7 @@ test("the menus' German texts load only for a German report, also when the langu
     const host = page.locator("#views");
     await expect(host.locator(".pk-root")).toBeVisible();
     await toolbar(host, "more");
-    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText("Tips and help");
+    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(TEXTS.tipsAndHelp);
     await page.keyboard.press("Escape");
     expect(loaded.filter((p) => /menu-texts-de-/.test(p))).toEqual([]);
     // every text the title of More's group Tips and help shows from now on
@@ -40,10 +43,10 @@ test("the menus' German texts load only for a German report, also when the langu
     });
     await expect(host.locator(".pk-root")).toHaveAttribute("lang", "de");
     await toolbar(host, "more");
-    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText("Tipps und Hilfe");
+    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
     expect(loaded.filter((p) => /menu-texts-de-/.test(p))).toHaveLength(1);
     // the menu waited for the German texts: no English title in between
-    expect(await page.evaluate(() => window.__seen.filter((t) => t !== "Tipps und Hilfe"))).toEqual([]);
+    expect(await page.evaluate((title) => window.__seen.filter((t) => t !== title), LABELS.de.tipsAndHelp)).toEqual([]);
 });
 
 test("a host's text for a menu text wins over the German one", async ({ page }) => {
@@ -55,7 +58,7 @@ test("a host's text for a menu text wins over the German one", async ({ page }) 
     });
     await expect(host.locator(".pk-root")).toHaveAttribute("lang", "de");
     await toolbar(host, "more");
-    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText("Tipps und Hilfe");
+    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
     await page.keyboard.press("Escape");
     await page.evaluate(() => {
         document.getElementById("views").labels = { tipsAndHelp: "Hilfe und Tipps" };
@@ -73,8 +76,8 @@ test("a language change while a menu is open keeps the menu and its focus, and c
     await page.evaluate(() => {
         document.getElementById("views").locale = "de-DE";
     });
-    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText("Tipps und Hilfe");
-    await expect(host.getByTestId("show-tips")).toHaveText("Tipps zeigen");
+    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
+    await expect(host.getByTestId("show-tips")).toHaveText(LABELS.de.showTips);
     await expect(host.getByTestId("show-tips")).toBeFocused();
 });
 
@@ -84,21 +87,21 @@ test("two reports on one page, English and German: each menu in its language, an
     const tickets = page.locator("#tickets");
     await expect(tickets.locator(".pk-root")).toHaveAttribute("lang", "de");
     await toolbar(sales, "more");
-    await expect(sales.getByTestId("topic-title-tipsHelp")).toHaveText("Tips and help");
+    await expect(sales.getByTestId("topic-title-tipsHelp")).toHaveText(TEXTS.tipsAndHelp);
     await page.keyboard.press("Escape");
     await toolbar(tickets, "more");
-    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText("Tipps und Hilfe");
+    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
     await page.keyboard.press("Escape");
     // the English report stays English after the German texts loaded
     await toolbar(sales, "more");
-    await expect(sales.getByTestId("topic-title-tipsHelp")).toHaveText("Tips and help");
+    await expect(sales.getByTestId("topic-title-tipsHelp")).toHaveText(TEXTS.tipsAndHelp);
     await page.keyboard.press("Escape");
     await page.evaluate(() => {
         document.getElementById("tickets").locale = "en-US";
     });
     await expect(tickets.locator(".pk-root")).toHaveAttribute("lang", "en");
     await toolbar(tickets, "more");
-    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText("Tips and help");
+    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(TEXTS.tipsAndHelp);
 });
 
 // a partial copy of dist/, a Content-Security-Policy or a dropped connection: the German texts do not
@@ -111,7 +114,7 @@ plain("when the German menu texts cannot load, the menus open in English, work, 
     const tickets = page.locator("#tickets");
     await expect(tickets.locator(".pk-root")).toHaveAttribute("lang", "de");
     await toolbar(tickets, "more");
-    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText("Tips and help");
+    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(TEXTS.tipsAndHelp);
     // it works: a switch turns off and on
     const tips = tickets.getByTestId("show-tips");
     await tips.click();
@@ -123,7 +126,7 @@ plain("when the German menu texts cannot load, the menus open in English, work, 
     await expect(tickets.locator(".pk-popover")).toHaveCount(0);
     blocked = false;
     await toolbar(tickets, "more");
-    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText("Tipps und Hilfe");
+    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
 });
 
 test.describe("two elements on one page", () => {
@@ -136,7 +139,7 @@ test.describe("two elements on one page", () => {
         expect(await page.evaluate(() => document.getElementById("sales").shadowRoot.querySelectorAll("style").length)).toBe(0);
         expect(await page.evaluate(() => document.querySelectorAll("head style, head link[rel=stylesheet]").length)).toBe(0);
         await expect(page.locator("#tickets .pk-root")).toHaveAttribute("lang", "de");
-        await expect(page.locator('#tickets [data-zone="rows"]')).toHaveAttribute("aria-label", "Zeilen");
+        await expect(page.locator('#tickets [data-zone="rows"]')).toHaveAttribute("aria-label", LABELS.de.zones.rows);
         await expect(page.locator("#tickets .pk-root")).toHaveAttribute("data-pk-theme", "dark");
         await expect(page.locator("#tickets")).toHaveAttribute("data-pk-theme", "dark");
         await expect(page.locator("#sales .pk-root")).toHaveAttribute("data-pk-theme", "light");
@@ -147,7 +150,7 @@ test.describe("two elements on one page", () => {
 
     test("a change in one element is reported by that element only, as a composed event the document hears", async ({ page }) => {
         await page.goto("pages/element-two.html");
-        await page.locator("#sales").getByRole("button", { name: "Remove Country" }).click();
+        await page.locator("#sales").getByRole("button", { name: removeField("Country") }).click();
         await expect.poll(() => zone(page, "#sales", "rows")).toEqual(["Region"]);
         expect(await zone(page, "#tickets", "rows")).toEqual(["Team"]);
         const [change] = await events(page, "pivot-view-change");
@@ -167,10 +170,10 @@ test.describe("two elements on one page", () => {
     test("controlled: the view changes when the page sets it again, and stays when it does not", async ({ page }) => {
         await page.goto("pages/element-two.html");
         const tickets = page.locator("#tickets");
-        await tickets.getByRole("button", { name: "Priority entfernen" }).click();
+        await tickets.getByRole("button", { name: removeField("Priority", LABELS.de) }).click();
         await expect.poll(() => tickets.locator('[data-zone="cols"] .pk-chip').count()).toBe(0);
         await page.evaluate(() => (window.__echo = false));
-        await tickets.getByRole("button", { name: "Team entfernen" }).click();
+        await tickets.getByRole("button", { name: removeField("Team", LABELS.de) }).click();
         // reported, but not set again by the page: the report keeps showing the page's view
         await expect.poll(async () => (await events(page, "pivot-view-change")).filter((e) => e.target === "tickets").length).toBe(2);
         await expect(tickets.locator('[data-zone="rows"] .pk-chip[data-chip="Team"]')).toHaveCount(1);
@@ -185,8 +188,8 @@ test.describe("two elements on one page", () => {
         await toolbar(sales, "views");
         await openSaveAs(sales);
         await sales.getByTestId("saved-view-name").fill("Mine");
-        await sales.getByRole("button", { name: "Save", exact: true }).click();
-        await expect(sales.locator(".pk-toasts")).toContainText("View “Mine” saved");
+        await sales.getByRole("button", { name: TEXTS.save, exact: true }).click();
+        await expect(sales.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Mine" }));
         const [save] = await events(page, "pivot-template-save");
         expect(save.detail.name).toBe("Mine");
         expect(save.detail.view.rows).toEqual(["Region", "Country"]);
@@ -196,12 +199,12 @@ test.describe("two elements on one page", () => {
         await toolbar(sales, "views");
         await openSaveAs(sales);
         await sales.getByTestId("saved-view-name").fill("fail");
-        await sales.getByRole("button", { name: "Save as", exact: true }).click();
+        await sales.getByRole("button", { name: TEXTS.saveAs.replace(/…$/, ""), exact: true }).click();
         await expect(sales.locator(".pk-toasts")).toContainText("the server said no");
         await toolbar(sales, "views");
-        await sales.getByRole("menuitem", { name: "Delete Mine" }).click();
+        await sales.getByRole("menuitem", { name: textOf("deleteView", { name: "Mine" }) }).click();
         await sales.getByTestId("confirm-delete").click();
-        await expect(sales.locator(".pk-toasts")).toContainText("View “Mine” deleted");
+        await expect(sales.locator(".pk-toasts")).toContainText(textOf("toastDeleted", { name: "Mine" }));
         await toolbar(sales, "views");
         await expect(sales.getByTestId("saved-view-Mine")).toHaveCount(0);
         expect((await events(page, "pivot-template-delete"))[0].detail).toEqual({ name: "Mine", scope: "user" });
@@ -264,7 +267,7 @@ test.describe("two elements on one page", () => {
         const panel = sales.getByTestId("drill-panel");
         await expect(panel.locator(".pk-drill-table tbody tr").first()).toBeVisible();
         await expect(panel.getByTestId("drill-export")).toHaveCount(0);
-        await panel.getByRole("button", { name: "Close" }).click();
+        await panel.getByRole("button", { name: TEXTS.close }).click();
         // the boolean attribute, as a page writes it
         await page.evaluate(() => document.getElementById("sales").setAttribute("drill-down-export", ""));
         expect(await sales.evaluate((el) => el.drillDownExport)).toBe(true);
@@ -325,11 +328,11 @@ test.describe("two elements on one page", () => {
         await expect.poll(() => page.evaluate(() => window.__kept.length)).toBe(1);
         const kept = await page.evaluate(() => window.__kept[0]);
         expect(kept.name).toBe("pivot.csv");
-        expect(kept.text).toMatch(/Grand Total/);
+        expect(kept.text).toContain(TEXTS.core.grandTotal);
         expect(downloads).toBe(0);
         // the page kept the file: the report does not claim it was exported
-        await expect(sales.locator(".pk-toasts")).toContainText("Exported pivot.xlsx");
-        await expect(sales.locator(".pk-toasts")).not.toContainText("Exported pivot.csv");
+        await expect(sales.locator(".pk-toasts")).toContainText(textOf("toastExported", { file: "pivot.xlsx" }));
+        await expect(sales.locator(".pk-toasts")).not.toContainText(textOf("toastExported", { file: "pivot.csv" }));
         expect((await events(page, "pivot-export")).map((e) => e.detail.kind)).toEqual(["xlsx", "csv"]);
         // a copy goes through pivot-export too: kept by the page, it never reaches the clipboard
         await page.evaluate(() => {
@@ -344,7 +347,7 @@ test.describe("two elements on one page", () => {
         expect(copy.text).toBe(copy.given);
         expect(copy.text.split("\r\n")[0]).toContain("\t");
         expect(await page.evaluate(() => window.__clipboard.length)).toBe(0);
-        await expect(sales.locator(".pk-toasts")).not.toContainText("Table copied");
+        await expect(sales.locator(".pk-toasts")).not.toContainText(TEXTS.toastTableCopied.split(":")[0]);
         expect((await events(page, "pivot-export")).map((e) => e.detail.kind)).toEqual(["xlsx", "csv", "copy-table"]);
     });
 });
@@ -369,7 +372,7 @@ test.describe("lifecycle", () => {
         const start = { rows: ["Channel"], values: [{ field: "Units", agg: "sum" }] };
         await page.evaluate((v) => (document.getElementById("sales").defaultView = v), start);
         await expect.poll(() => zone(page, "#sales", "rows")).toEqual(["Channel"]);
-        await sales.getByRole("button", { name: "Remove Channel" }).click();
+        await sales.getByRole("button", { name: removeField("Channel") }).click();
         await expect.poll(() => zone(page, "#sales", "rows")).toEqual([]);
         // a new object with the same view: the user's change and the undo history stay
         await page.evaluate((v) => (document.getElementById("sales").defaultView = structuredClone(v)), start);
@@ -392,8 +395,8 @@ test.describe("lifecycle", () => {
             el.addEventListener("pivot-view-change", (e) => (el.defaultView = e.detail.view));
             window.__root = el.shadowRoot.querySelector(".pk-root");
         });
-        await sales.getByRole("button", { name: "Remove Country" }).click();
-        await sales.getByRole("button", { name: "Remove Category" }).click();
+        await sales.getByRole("button", { name: removeField("Country") }).click();
+        await sales.getByRole("button", { name: removeField("Category") }).click();
         await expect.poll(() => zone(page, "#sales", "rows")).toEqual(["Region"]);
         expect(await page.evaluate(() => document.getElementById("sales").shadowRoot.querySelector(".pk-root") === window.__root)).toBe(true);
         await expect(sales.getByTestId("undo")).toBeEnabled();
@@ -459,7 +462,7 @@ test.describe("lifecycle", () => {
     test("disconnect unmounts, reconnect mounts again with the last view; a move keeps the report", async ({ page }) => {
         await page.goto("pages/element-two.html");
         const sales = page.locator("#sales");
-        await sales.getByRole("button", { name: "Remove Country" }).click();
+        await sales.getByRole("button", { name: removeField("Country") }).click();
         await expect(sales.getByTestId("undo")).toBeEnabled();
         // a move in one task: the same report, the undo history kept
         const same = await page.evaluate(() => {
@@ -624,7 +627,7 @@ test.describe("a page with a React of its own", () => {
         const renders = Number(await page.getByTestId("host-renders").textContent());
         await expect.poll(async () => Number(await page.getByTestId("host-renders").textContent())).toBeGreaterThan(renders + 3);
         // the host's re-renders do not touch the shadow root: a change stays, and its event reaches the page's React
-        await page.locator("pivot-report").getByRole("button", { name: "Remove Country" }).click();
+        await page.locator("pivot-report").getByRole("button", { name: removeField("Country") }).click();
         await expect(page.getByTestId("host-changes")).toHaveText("1");
         await expect.poll(async () => Number(await page.getByTestId("host-renders").textContent())).toBeGreaterThan(renders + 6);
         expect(await zone(page, "pivot-report", "rows")).toEqual(["Region"]);
@@ -673,13 +676,13 @@ test.describe("keyboard and focus inside the shadow root", () => {
         await page.keyboard.press("ArrowRight");
         await expect(page.locator('#sales [data-testid="pivot-table"] td.pk-clickable').nth(1)).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.locator("#sales").getByTestId("drill-panel").getByRole("button", { name: "Close" })).toBeFocused();
+        await expect(page.locator("#sales").getByTestId("drill-panel").getByRole("button", { name: TEXTS.close })).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(page.locator('#sales [data-testid="pivot-table"] td.pk-clickable').nth(1)).toBeFocused();
     });
 
     test("Ctrl or Cmd+Z inside the shadow root undoes the last change", async ({ page }) => {
-        await page.locator("#sales").getByRole("button", { name: "Remove Country" }).click();
+        await page.locator("#sales").getByRole("button", { name: removeField("Country") }).click();
         await expect.poll(() => zone(page, "#sales", "rows")).toEqual(["Region"]);
         await page.locator("#sales .pk-status").click();
         await page.keyboard.press("ControlOrMeta+z");
@@ -698,9 +701,9 @@ test("with a start view set, fields drag by mouse and by keyboard without an err
     // by keyboard, from the grip: Region up from Rows to Columns
     await el.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle').focus();
     await page.keyboard.press("Space");
-    await expect(el.getByTestId("drag-status")).toHaveText("Region is over Rows, position 1 of 1.");
+    await expect(el.getByTestId("drag-status")).toHaveText(textOf("dragOverAt", { field: "Region", zone: TEXTS.zones.rows, position: 1, count: 1 }));
     await page.keyboard.press("ArrowUp");
-    await expect(el.getByTestId("drag-status")).toHaveText("Region is over Columns, at the end.");
+    await expect(el.getByTestId("drag-status")).toHaveText(textOf("dragOverEnd", { field: "Region", zone: TEXTS.zones.cols }));
     await page.keyboard.press("Space");
     await expect.poll(() => zone(page, "#strict", "cols").then((c) => c.at(-1))).toBe("Region");
     expect(await zone(page, "#strict", "rows")).toEqual([]);
@@ -776,7 +779,7 @@ test("the element example renders, and its theme switch themes the report", asyn
     expect(await zone(page, "pivot-report", "rows")).toEqual(["Region", "Country"]);
     await page.locator("#theme").selectOption("dark");
     await expect(root).toHaveAttribute("data-pk-theme", "dark");
-    await page.locator("pivot-report").getByRole("button", { name: "Remove Country" }).click();
+    await page.locator("pivot-report").getByRole("button", { name: removeField("Country") }).click();
     await expect(page.locator("#last-event")).toHaveText("View: rows Region; 1 value(s).");
     // the chart template groups the dates by month: the categories read "Jan 2025", not "Jan 1, 2025"
     await toolbar(page.locator("pivot-report"), "views");

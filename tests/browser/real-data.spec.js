@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { readSheet } from "read-excel-file/node";
 import { encodeViewLink } from "pivotkit-core/link";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 import { TEXTS, chipMenu, chips, expect, expectChartType, openLevel, tableRows, test, textOf } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
@@ -20,6 +23,8 @@ const avg = (list) => sum(list) / list.length;
 const int = (x) => x.toLocaleString("en-US");
 const one = (x) => x.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const pct = (x) => `${one(x * 100)}%`;
+const averageOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field });
+const drillCount = (count) => fill(TEXTS.drillCount.other, { count });
 
 /**
  * The cells of the table row whose label cells include `label`, once the table shows it: a change
@@ -65,7 +70,7 @@ test.describe("weather", () => {
         // the third and the fourth differ: a tie at the cut would make the top 3 depend on the order
         expect(ranked[2][1]).not.toBe(ranked[3][1]);
         const rows = await tableRows(page);
-        expect(rows.map((r) => r[0])).toEqual([...ranked.slice(0, 3).map(([c]) => c), "Grand Total"]);
+        expect(rows.map((r) => r[0])).toEqual([...ranked.slice(0, 3).map(([c]) => c), TEXTS.core.grandTotal]);
         expect(rows[0][1]).toBe(one(ranked[0][1]));
     });
 
@@ -98,7 +103,7 @@ test.describe("countries", () => {
         const rows = await tableRows(page);
         const start = rows.findIndex((r) => r.includes("India"));
         expect(rows.slice(start, start + 3).map((r) => r.at(-2))).toEqual(sa.slice(0, 3).map((x) => x.Country));
-        await expect(page.getByTestId("tip-top")).toContainText("Country shows the top 3 only");
+        await expect(page.getByTestId("tip-top")).toContainText(fill(TEXTS.tips.top, { field: "Country", count: 3 }));
     });
 
     test("share of the world's CO2 per region", async ({ page }) => {
@@ -107,7 +112,7 @@ test.describe("countries", () => {
         const r = await row(page, "East Asia & Pacific");
         // 2005, 2010, 2015, 2020, 2024
         expect(r[5]).toBe(pct(total(year(2024).filter((x) => x.Region === "East Asia & Pacific"), "CO2 (Mt)") / all));
-        expect((await row(page, "Grand Total"))[5]).toBe("100.0%");
+        expect((await row(page, TEXTS.core.grandTotal))[5]).toBe("100.0%");
     });
 
     test("GDP change from the year before", async ({ page }) => {
@@ -116,7 +121,7 @@ test.describe("countries", () => {
         const r = await row(page, "High income");
         // 2019 has no year before it in the report: blank, "No value" for a screen reader (there are rows)
         expect(r[1]).toBe("");
-        await expect(page.locator('[data-testid="pivot-table"] tbody tr[data-r]').filter({ hasText: /^High income/ }).locator("td").first()).toHaveText("No value");
+        await expect(page.locator('[data-testid="pivot-table"] tbody tr[data-r]').filter({ hasText: /^High income/ }).locator("td").first()).toHaveText(TEXTS.emptyValue);
         expect(r[2]).toBe(pct(hi(2020) / hi(2019) - 1));
         expect(r[6]).toBe(pct(hi(2024) / hi(2023) - 1));
     });
@@ -126,7 +131,7 @@ test.describe("countries", () => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await open(page, "data=countries&preset=3&import=off");
         await expect(page.locator('[data-testid="pivot-chart"] canvas')).toBeVisible();
-        await expectChartType(page, "Stacked bars", "stacked");
+        await expectChartType(page, TEXTS.chartTypes.stacked, "stacked");
         await page.getByTestId("show-table").click();
         const r = await row(page, "2024");
         const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -140,7 +145,7 @@ test.describe("earthquakes", () => {
         const low = quakes.filter((x) => x.Magnitude >= 4.5 && x.Magnitude < 5).length;
         const r = await row(page, "4.5 – 5");
         expect(r.slice(1)).toEqual([int(low), pct(low / quakes.length)]);
-        expect(await row(page, "Grand Total")).toEqual(["Grand Total", int(quakes.length), "100.0%"]);
+        expect(await row(page, TEXTS.core.grandTotal)).toEqual([TEXTS.core.grandTotal, int(quakes.length), "100.0%"]);
     });
 
     test("the regions that shook most often, top 10", async ({ page }) => {
@@ -158,12 +163,12 @@ test.describe("earthquakes", () => {
     test("quakes of 7 and more: a click shows the single quakes", async ({ page }) => {
         await open(page, "data=earthquakes&preset=2");
         const strong = quakes.filter((x) => x.Magnitude >= 7);
-        expect((await row(page, "Grand Total")).at(-1)).toBe(int(strong.length));
+        expect((await row(page, TEXTS.core.grandTotal)).at(-1)).toBe(int(strong.length));
         const russia = strong.filter((x) => x.Region === "Russia" && x["Tsunami flag"] === "Yes");
         const cell = page.locator('[data-testid="pivot-table"] tbody tr[data-r]').filter({ hasText: /^Russia/ }).locator("td").nth(1);
         await expect(cell).toHaveText(int(russia.length));
         await cell.click();
-        await expect(page.getByTestId("drill-count")).toHaveText(`${russia.length} rows`);
+        await expect(page.getByTestId("drill-count")).toHaveText(drillCount(russia.length));
         await expect(page.locator(".pk-drill-table tbody tr")).toHaveCount(russia.length);
         await expect(page.locator(".pk-drill-table tbody")).toContainText(russia.find((x) => x.Magnitude === Math.max(...russia.map((q) => q.Magnitude))).Place);
     });
@@ -183,9 +188,9 @@ test.describe("earthquakes", () => {
         await page.getByTestId("chip-menu-Magnitude (by 0.5)").click();
         await page.getByTestId("sort-value-desc-0").click();
         await page.getByTestId("field-menu-Region").click();
-        await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+        await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
         await page.getByTestId("chip-menu-Region").click();
-        await expect(page.getByTestId("sort-value-desc-0")).toHaveText("Largest Quakes first");
+        await expect(page.getByTestId("sort-value-desc-0")).toHaveText(textOf("sortValueDesc", { value: "Quakes" }));
         await page.getByTestId("sort-value-desc-0").click();
         // the regions of the first range (4.5 to 5, the most quakes) by their count, largest first
         const first = Object.entries(Object.groupBy(quakes.filter((x) => x.Magnitude < 5), (x) => x.Region))
@@ -248,7 +253,7 @@ test.describe("software end of life", () => {
         await page.getByTestId("show-table").click();
         expect((await row(page, "2025"))[1]).toBe(int(eol.filter((x) => year(x) === "2025").length));
         const shown = eol.filter((x) => year(x) >= "2016" && year(x) <= "2030");
-        expect((await row(page, "Grand Total"))[1]).toBe(int(shown.length));
+        expect((await row(page, TEXTS.core.grandTotal))[1]).toBe(int(shown.length));
     });
 
     test("the products with the most supported release cycles, top 10", async ({ page }) => {
@@ -262,10 +267,10 @@ test.describe("software end of life", () => {
                 rows = await tableRows(page);
                 return rows.map((r) => r[0]);
             }, { message: "the top 10 products and the grand total in the table" })
-            .toEqual([...ranked.slice(0, 10).map(([p]) => p), "Grand Total"]);
+            .toEqual([...ranked.slice(0, 10).map(([p]) => p), TEXTS.core.grandTotal]);
         const oldest = ranked[0][1].map((x) => x.Released).sort()[0];
         expect(rows[0].slice(1)).toEqual([int(ranked[0][1].length), usDate(oldest)]);
-        await expect(page.getByTestId("tip-top")).toContainText("Product shows the top 10 only");
+        await expect(page.getByTestId("tip-top")).toContainText(fill(TEXTS.tips.top, { field: "Product", count: 10 }));
     });
 
     test("support length per category in ranges of 2 years, without unknown ends", async ({ page }) => {
@@ -277,7 +282,7 @@ test.describe("software end of life", () => {
         expect(r[2]).toBe(pct(os.filter((x) => x["Support years"] >= 2 && x["Support years"] < 4).length / os.length));
         expect(r.at(-1)).toBe("100.0%");
         const head = await page.locator('[data-testid="pivot-table"] thead').textContent();
-        expect(head).not.toContain("(blank)");
+        expect(head).not.toContain(TEXTS.core.blank);
     });
 
     test("LTS against the rest: average support in years", async ({ page }) => {
@@ -287,28 +292,28 @@ test.describe("software end of life", () => {
         // No, Yes, Grand Total: the boolean LTS reads as No and Yes
         expect(r.slice(1)).toEqual([one(avg(lang.filter((x) => !x.LTS).map((x) => x["Support years"]))), one(avg(lang.filter((x) => x.LTS).map((x) => x["Support years"]))), one(avg(lang.map((x) => x["Support years"])))]);
         const head = await page.locator('[data-testid="pivot-table"] thead').textContent();
-        expect(head).toContain("No");
-        expect(head).toContain("Yes");
+        expect(head).toContain(TEXTS.core.false);
+        expect(head).toContain(TEXTS.core.true);
     });
 
     test("what reaches end of life in the next 12 months: a click lists the cycles", async ({ page }) => {
         await open(page, "data=endoflife&preset=4");
         const next = eol.filter((x) => x["Days to EOL"] !== null && x["Days to EOL"] >= 0 && x["Days to EOL"] < 365);
-        expect((await row(page, "Grand Total")).at(-1)).toBe(int(next.length));
+        expect((await row(page, TEXTS.core.grandTotal)).at(-1)).toBe(int(next.length));
         const ranked = Object.entries(Object.groupBy(next, (x) => x.Product)).sort((a, b) => b[1].length - a[1].length);
         const [product, cycles] = ranked[0];
         const cell = page.locator('[data-testid="pivot-table"] tbody tr[data-r]').filter({ hasText: product }).locator("td").last();
         await expect(cell).toHaveText(int(cycles.length));
         await cell.click();
-        await expect(page.getByTestId("drill-count")).toHaveText(`${cycles.length} rows`);
+        await expect(page.getByTestId("drill-count")).toHaveText(drillCount(cycles.length));
         await expect(page.locator(".pk-drill-table tbody")).toContainText(cycles[0].Cycle);
     });
 
     test("German: dates, booleans and numbers in German notation", async ({ page }) => {
         await open(page, "data=endoflife&preset=3&lang=de");
         const head = await page.locator('[data-testid="pivot-table"] thead').textContent();
-        expect(head).toContain("Nein");
-        expect(head).toContain("Ja");
+        expect(head).toContain(de.core.false);
+        expect(head).toContain(de.core.true);
         const lang = known.filter((x) => x.Category === "Language" && x.LTS);
         expect((await row(page, "Language"))[2]).toBe(avg(lang.map((x) => x["Support years"])).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
         await open(page, "data=endoflife&preset=1&lang=de");
@@ -358,7 +363,7 @@ test.describe("software end of life in a time zone far from UTC", () => {
 test.describe("learning tasks", () => {
     test("weather: Max instead of Average; rain days as % of row total", async ({ page }) => {
         await open(page, "data=weather&preset=0");
-        await chipMenu(page, "Average of Mean °C", "summarize");
+        await chipMenu(page, averageOf("Mean °C"), "summarize");
         await page.getByTestId("agg-max").click();
         const jan = weather.filter((x) => x.City === "Reykjavik" && x.Date.slice(5, 7) === "01");
         expect((await row(page, "Reykjavik"))[1]).toBe(one(Math.max(...jan.map((x) => x["Mean °C"]))));
@@ -373,7 +378,7 @@ test.describe("learning tasks", () => {
         await open(page, "data=weather&preset=1");
         await chipMenu(page, "City");
         // the template's top 3, said on its row; its level has Top 5 as a quick choice
-        await expect(page.getByTestId("topic-state-top")).toHaveText("● Top 3 by Sunshine hours per day");
+        await expect(page.getByTestId("topic-state-top")).toHaveText(`● ${textOf("topBadge", { count: 3 })} ${textOf("by", { value: "Sunshine hours per day" })}`);
         await openLevel(page, "top");
         await expect(page.getByTestId("top-3")).toBeChecked();
         await page.getByTestId("top-5").check();
@@ -381,7 +386,7 @@ test.describe("learning tasks", () => {
         const ranked = Object.entries(Object.groupBy(weather, (x) => x.City)).map(([c, l]) => [c, avg(l.map((x) => x["Sunshine h"]))]).sort((a, b) => b[1] - a[1]);
         // no tie at the cut
         expect(ranked[4][1]).not.toBe(ranked[5][1]);
-        expect((await tableRows(page)).map((r) => r[0])).toEqual([...ranked.slice(0, 5).map(([c]) => c), "Grand Total"]);
+        expect((await tableRows(page)).map((r) => r[0])).toEqual([...ranked.slice(0, 5).map(([c]) => c), TEXTS.core.grandTotal]);
     });
 
     test("countries: removing the top 3 shows every country of a region", async ({ page }) => {
@@ -409,7 +414,7 @@ test.describe("learning tasks", () => {
         // the level stays open, the focus on Off
         await expect(page.getByTestId("top-off")).toBeFocused();
         await page.keyboard.press("Escape");
-        await expect(page.getByTestId("topic-state-top")).toHaveText("Off");
+        await expect(page.getByTestId("topic-state-top")).toHaveText(TEXTS.off);
         await page.keyboard.press("Escape");
         const southAsia = countries.filter((x) => x.Year === 2024 && x.Region === "South Asia");
         await expect.poll(async () => (await tableRows(page)).filter((r) => southAsia.some((c) => r.includes(c.Country))).length).toBe(southAsia.length);
@@ -420,17 +425,17 @@ test.describe("learning tasks", () => {
     test("earthquakes: ranges of 1, then the depth in ranges of 100", async ({ page }) => {
         await open(page, "data=earthquakes&preset=0");
         await chipMenu(page, "Magnitude (by 0.5)");
-        await expect(page.getByTestId("topic-state-bins")).toHaveText("● Ranges of 0.5 from 4.5");
+        await expect(page.getByTestId("topic-state-bins")).toHaveText(`● ${textOf("binsState", { size: 0.5, start: 4.5 })}`);
         await openLevel(page, "bins");
         await page.getByTestId("bin-size").fill("1");
         await page.getByTestId("bin-size").press("Enter");
-        expect((await row(page, "Grand Total"))[1]).toBe(int(quakes.length));
+        expect((await row(page, TEXTS.core.grandTotal))[1]).toBe(int(quakes.length));
         expect(await tableRows(page)).toHaveLength(6);
 
         await open(page, "data=earthquakes&preset=1");
-        await page.getByRole("button", { name: "Remove Region" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Region" }) }).click();
         await page.getByTestId("field-menu-Depth km").click();
-        await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+        await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
         await chipMenu(page, "Depth km", "bins");
         await page.getByTestId("bin-size").fill("100");
         await page.getByTestId("bin-size").press("Enter");
@@ -442,21 +447,21 @@ test.describe("learning tasks", () => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await open(page, "data=endoflife&preset=0&import=off");
         await page.getByTestId("field-menu-Category").click();
-        await page.getByRole("menuitem", { name: "Add to Columns" }).click();
+        await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.cols }) }).click();
         // the chart's settings: on the tab Chart
         await page.getByTestId("show-chart").click();
         await page.getByTestId("view-settings").click();
         await page.getByTestId("chart-heatmap").click();
-        await expectChartType(page, "Heatmap", "heatmap");
+        await expectChartType(page, TEXTS.chartTypes.heatmap, "heatmap");
         // ECharts draws a heatmap with a slider on more than one canvas
         await expect(page.locator('[data-testid="pivot-chart"] canvas').first()).toBeVisible();
         await page.getByTestId("show-table").click();
         expect((await row(page, "2026"))[7]).toBe(int(eol.filter((x) => x["EOL date"]?.startsWith("2026") && x.Category === "Server app").length));
 
         await open(page, "data=endoflife&preset=3");
-        await chipMenu(page, "Average of Support years", "summarize");
+        await chipMenu(page, averageOf("Support years"), "summarize");
         // the statistics under their heading in the level
-        await expect(page.getByText("More statistics")).toBeVisible();
+        await expect(page.getByText(TEXTS.moreStatistics)).toBeVisible();
         await page.getByTestId("agg-median").click();
         const years = eol.filter((x) => x.Category === "Language" && !x.LTS && x["Support years"] !== null).map((x) => x["Support years"]).sort((a, b) => a - b);
         const mid = years.length / 2;
@@ -594,9 +599,9 @@ test.describe("what the real data showed (#21 to #26)", () => {
         const blank = russia.locator("td").nth(0);
         // blank on screen; a screen reader hears why (a visually hidden text)
         expect((await row(page, "Russia"))[1]).toBe("");
-        await expect(blank).toHaveText("No rows");
-        await expect(blank.locator(".pk-sr")).toHaveText("No rows");
-        await expect(blank).toHaveAccessibleName("No rows");
+        await expect(blank).toHaveText(TEXTS.emptyCell);
+        await expect(blank.locator(".pk-sr")).toHaveText(TEXTS.emptyCell);
+        await expect(blank).toHaveAccessibleName(TEXTS.emptyCell);
         // a selection of the table (what Ctrl+C copies into a spreadsheet) keeps the empty cells empty
         const copied = await page.evaluate(() => {
             const range = document.createRange();
@@ -607,7 +612,7 @@ test.describe("what the real data showed (#21 to #26)", () => {
             return sel.toString();
         });
         expect(copied).toContain("Russia");
-        expect(copied).not.toContain("No rows");
+        expect(copied).not.toContain(TEXTS.emptyCell);
         await expect(blank).not.toHaveClass(/pk-clickable/);
         await blank.click();
         await blank.focus();
@@ -616,7 +621,7 @@ test.describe("what the real data showed (#21 to #26)", () => {
         // the arrow keys still stop on it and move on to the count next to it, which opens
         await page.keyboard.press("ArrowRight");
         await page.keyboard.press("Enter");
-        await expect(page.getByTestId("drill-count")).toHaveText(`${strong.length} rows`);
+        await expect(page.getByTestId("drill-count")).toHaveText(drillCount(strong.length));
     });
 
     test("Apply with no range size removes the ranges, as Remove does", async ({ page }) => {
@@ -640,7 +645,7 @@ test.describe("what the real data showed (#21 to #26)", () => {
         await page.getByTestId("bin-size").fill("1");
         await page.getByTestId("bin-size").press("Enter");
         expect((await row(page, "4.5 – 5.5"))[1]).toBe(int(quakes.filter((x) => x.Magnitude < 5.5).length));
-        await chipMenu(page, "Magnitude (by 1)", "bins");
+        await chipMenu(page, textOf("binsName", { field: "Magnitude", size: 1 }), "bins");
         await page.getByTestId("bin-start").fill("4");
         await page.getByTestId("bin-start").press("Enter");
         expect((await row(page, "4 – 5"))[1]).toBe(int(quakes.filter((x) => x.Magnitude < 5).length));
@@ -651,10 +656,11 @@ test.describe("what the real data showed (#21 to #26)", () => {
         await chipMenu(page, "Magnitude (by 0.5)", "bins");
         // the ranges of 0.5 from 1e17 cannot be told apart: every row would be "(blank)"
         await page.getByTestId("bin-start").fill("1e17");
-        await expect(page.getByTestId("bin-problem")).toContainText("Ranges from 100,000,000,000,000,000 cannot hold this field's values");
+        const magnitudes = quakes.map((x) => x.Magnitude);
+        await expect(page.getByTestId("bin-problem")).toContainText(textOf("binStartFar", { start: "100,000,000,000,000,000", min: Math.min(...magnitudes), max: Math.max(...magnitudes) }));
         await expect(page.getByTestId("bin-start")).toHaveAttribute("aria-invalid", "true");
         await expect(page.getByTestId("bin-start")).toHaveAttribute("aria-describedby", /.+/);
-        await expect(page.getByRole("button", { name: "Apply" }).first()).toBeDisabled();
+        await expect(page.getByRole("button", { name: TEXTS.apply }).first()).toBeDisabled();
         await page.getByTestId("bin-start").press("Enter");
         expect((await row(page, "4.5 – 5"))[1]).toBe(int(quakes.filter((x) => x.Magnitude < 5).length));
         // empty: from 0, as the placeholder says, not the range's old start
@@ -683,24 +689,24 @@ test.describe("what the real data showed (#21 to #26)", () => {
         await open(page, "data=weather&preset=0");
         const names = page.locator(".pk-table thead tr:last-child th.pk-colHeader");
         await expect(names).toHaveCount(1);
-        await expect(names).toHaveText("Average of Mean °C");
+        await expect(names).toHaveText(averageOf("Mean °C"));
         await expect(names).toHaveAttribute("colspan", "13");
     });
 
     test("the seasons in the order of the year in a template without a sort; reversed and A to Z from the menu", async ({ page }) => {
         await open(page, "data=weather&preset=2");
         const seasons = () => page.locator(".pk-table thead tr:first-child th.pk-colHeader").allTextContents();
-        expect(await seasons()).toEqual(["Spring", "Summer", "Autumn", "Winter", "Grand Total"]);
+        expect(await seasons()).toEqual(["Spring", "Summer", "Autumn", "Winter", TEXTS.core.grandTotal]);
         // the custom orders are in the level of sorts by value: its row names the one in use
         await chipMenu(page, "Season");
-        await expect(page.getByTestId("topic-state-sortValue")).toHaveText("● Custom order");
+        await expect(page.getByTestId("topic-state-sortValue")).toHaveText(`● ${TEXTS.sortCustom}`);
         await openLevel(page, "sortValue");
         await expect(page.getByTestId("sort-custom")).toHaveAttribute("aria-checked", "true");
         await page.getByTestId("sort-custom-desc").click();
-        await expect.poll(seasons).toEqual(["Winter", "Autumn", "Summer", "Spring", "Grand Total"]);
+        await expect.poll(seasons).toEqual(["Winter", "Autumn", "Summer", "Spring", TEXTS.core.grandTotal]);
         // A to Z stays A to Z: the host's order does not come back
-        await page.getByRole("menuitemradio", { name: "A to Z", exact: true }).click();
-        await expect.poll(seasons).toEqual(["Autumn", "Spring", "Summer", "Winter", "Grand Total"]);
+        await page.getByRole("menuitemradio", { name: TEXTS.sortLabelAsc, exact: true }).click();
+        await expect.poll(seasons).toEqual(["Autumn", "Spring", "Summer", "Winter", TEXTS.core.grandTotal]);
     });
 
     test("the CSV holds a percentage as the table shows it, in percent", async ({ page }) => {
@@ -719,7 +725,7 @@ test.describe("what the real data showed (#21 to #26)", () => {
         await page.getByTestId("export").click();
         // its "i" says so: on hover, the explanation of the format
         await page.getByTestId("setting-info-exportXlsx").hover();
-        await expect(page.locator(".pk-info-pop")).toContainText("Jede Zahl mit allen Nachkommastellen");
+        await expect(page.locator(".pk-info-pop")).toContainText(menuDe.settingInfo.exportXlsx);
         const [xlsx] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-xlsx").click()]);
         const full = (await readSheet(await readFile(await xlsx.path()))).find((r) => r[0] === "High income")[2];
         expect(full.toFixed(3)).toBe((Number(cell.replace("%", "").replace(",", ".")) / 100).toFixed(3));
