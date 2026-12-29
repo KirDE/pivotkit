@@ -8,11 +8,18 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Changed
 
+- When a number can use either decimal mark, the import note says where to change it if the
+  choice is under the column name (`dataImport.markInHeader`)
+  ([#1693](https://github.com/eizedev/pivotkit/issues/1693)).
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 
 ### Fixed
 
+- Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
+  ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
+- Running `npm pack` again after a source change leaves out the old JavaScript chunks from the
+  previous build ([#1821](https://github.com/eizedev/pivotkit/issues/1821)).
 - A cycle or BigInt in `limits` or `importLimits` no longer blanks the report. The report ignores
   the override it cannot read. A console warning names the prop once, also for `labels` and
   `fieldDefaults` ([#848](https://github.com/eizedev/pivotkit/issues/848)).
@@ -28,6 +35,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   field cannot show it. The field no longer reports an input error. New text: `anchorDayHidden`
   ([#358](https://github.com/eizedev/pivotkit/issues/358),
   [#1592](https://github.com/eizedev/pivotkit/pull/1592), thanks @KirDE).
+- When a chip menu finishes loading after it opens, the first option gets the focus. The field
+  description no longer opens over the choices ([#1776](https://github.com/eizedev/pivotkit/issues/1776)).
 
 ## [0.20.0] - 2026-12-28
 
