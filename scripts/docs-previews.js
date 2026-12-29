@@ -7,6 +7,9 @@ import { isMain } from "./is-main.js";
 
 const assets = fileURLToPath(new URL("../docs/assets/", import.meta.url));
 
+/** The start page's phone preview from a PNG path or its bytes. */
+export const phonePreview = (png) => sharp(png).resize(720).webp({ quality: 90, smartSubsample: true });
+
 /** Rebuild the previews of the selected shots, including the Excel picture taken by hand. */
 export async function writePreviews(only) {
     await mkdir(`${assets}previews`, { recursive: true });
@@ -14,7 +17,7 @@ export async function writePreviews(only) {
         if (only && !only.includes(shot)) continue;
         for (const theme of ["light", "dark"]) {
             const name = `${shot}-${theme}`;
-            await sharp(`${assets}screenshots/${name}.png`).resize(720).webp({ quality: 90, smartSubsample: true }).toFile(`${assets}previews/${name}.webp`);
+            await phonePreview(`${assets}screenshots/${name}.png`).toFile(`${assets}previews/${name}.webp`);
         }
     }
 }

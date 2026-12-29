@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import sharp from "sharp";
+import { phonePreview } from "../scripts/docs-previews.js";
 import { REPORT_SHOTS, SHOTS } from "../scripts/docs-shots.js";
 import { sitePages } from "./markdown-files.js";
 
@@ -79,6 +80,7 @@ test("the start page offers smaller screenshots on phones and opens the original
         assert.equal(width, 720);
         assert.equal(height, Math.round(width * original.height / original.width));
         assert.ok(small.length < full.length, preview);
+        assert.ok(small.equals(await phonePreview(full).toBuffer()), `${preview} is stale. Run node scripts/docs-previews.js`);
     }
 });
 
