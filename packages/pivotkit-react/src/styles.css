@@ -3054,7 +3054,7 @@
 /* table */
 
 .pk-table-wrap {
-    /* the same width with a scroll bar or without: table.jsx (fitLabels) measures against it */
+    /* the same width with a scroll bar or without: use-table-fit.js (fitLabels) measures against it */
     scrollbar-gutter: stable;
     /* the containing block of the cells' screen reader texts (.pk-sr): positioned against
        .pk-result they would reach past the table's box and make the result area scroll too (#112) */
@@ -3147,7 +3147,7 @@
 
 /* A long row label wraps instead of pushing every value out of view on a phone. The caps below apply
    only when the table would be wider than its box even with every label wrapped between words
-   (table.jsx: fitLabels, #584). Then each row label column gets at least 5.5em (the field name above
+   (use-table-fit.js: fitLabels, #584). Then each row label column gets at least 5.5em (the field name above
    it 5.5em and its icon's room, --pk-th-extra below), and the largest of two widths: an equal part
    of 40 % of the main area (85 % without a value column), or --pk-row-room, the widest a label can be
    beside the value columns. A value's name wraps beyond 30 %. A virtual table needs rows of one
@@ -3163,7 +3163,7 @@
 }
 
 /* under the caps, a row label's column is at least as wide as its longest word, so the label wraps
-   only between words, while the first value column still fits beside the labels (table.jsx:
+   only between words, while the first value column still fits beside the labels (use-table-fit.js:
    fitLabels sets data-pk-words, never in a virtual table, #1088) */
 .pk-table[data-pk-words] tbody th.pk-rowHeader .pk-th-content {
     min-width: min-content;
@@ -3175,7 +3175,7 @@
 }
 
 /* the first value column would not fit beside the row labels at their least width (above), as in a
-   host's narrow card: they share what it leaves (table.jsx: fitLabels, #1223) */
+   host's narrow card: they share what it leaves (use-table-fit.js: fitLabels, #1223) */
 .pk-table[data-pk-tight] :is(tbody th.pk-rowHeader, thead th.pk-corner) .pk-th-content {
     max-width: var(--pk-row-room);
 }
@@ -3198,7 +3198,7 @@
 /* --pk-label-w and --pk-label-max are internal switches that fitLabels sets through data-pk-labels,
    not theme tokens: a host that sets them turns the fit off. data-pk-words is the third switch, for
    the min-content rule of the row labels above. */
-/* a table that fits its box without the caps (table.jsx: fitLabels): "natural" keeps every label and
+/* a table that fits its box without the caps (use-table-fit.js: fitLabels): "natural" keeps every label and
    name at its natural width, "share" lets them wrap between words to the box's width */
 .pk-table[data-pk-labels] {
     --pk-label-max: none;
@@ -3352,7 +3352,7 @@
    text, 0.05em before the edge of a cell that does not sort (its padding: 0.85em); on a narrow report
    0.55em (padding 0.6em). A name that sorts has its own tail (below), at every width: the narrow
    report's tail leaves it out, so neither rule depends on the other's order (#983). So the fill
-   widens no column, and fitLabels' caps (table.jsx) hold for the name as for the labels below it */
+   widens no column, and fitLabels' caps (use-table-fit.js) hold for the name as for the labels below it */
 .pk-table thead .pk-th-field.pk-zone-fill {
     --pk-th-tail: 0.4em;
     box-shadow: var(--pk-th-tail) 0 0 var(--pk-zone-fill);

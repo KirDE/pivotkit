@@ -6,11 +6,6 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
-### Added
-
-- Help shows how to move a field to another zone or remove it. Both guides stop at the command
-  in the field's menu ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
-
 ### Changed
 
 - When a number can use either decimal mark, the import note says where to change it if the
@@ -21,6 +16,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- A chart measures the labels of its reference lines and high and low points in the chart font.
+  More labels fit in a narrow chart ([#955](https://github.com/eizedev/pivotkit/issues/955)).
 - Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
   ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit

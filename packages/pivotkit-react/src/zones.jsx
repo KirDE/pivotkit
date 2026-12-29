@@ -26,7 +26,7 @@ import { fill } from "./labels.js";
 import { MenuButton } from "./popover.jsx";
 import { useFits } from "./use-fits.js";
 import { useSaid } from "./use-said.js";
-import { ZONES, dateSpan, filterZoneFields, filtersOf, isEmptyPick, numberRange, ownOrderOf, removeAt, selectedItems, shownSort, sourceOf } from "./view-ops.js";
+import { ZONES, dateSpan, filterZoneFields, filtersOf, isEmptyPick, numberRange, ownOrderOf, selectedItems, shownSort, sourceOf } from "./view-ops.js";
 
 /**
  * What is set on a field: its item filter as "shown of total" with the labels of the items kept when
@@ -173,7 +173,8 @@ function KeptName({ template, field, kept }) {
 }
 
 function Chip({ id, zone, index, count, field, text, title, typeName, view, types, labels, commit, onRemove, state, locale, defaultsOf, earlier, rangeOf, info, showInfo, encoded }) {
-    const { setNodeRef, isDragging, style, handleProps } = useChip(id, { kind: "chip", zone, index, count, field, label: text, type: typeName });
+    const source = { kind: "chip", zone, index, count, field, label: text, type: typeName };
+    const { setNodeRef, isDragging, style, handleProps } = useChip(id, source);
     // a chip in Filters names what it keeps in its own text, "Year: 2025" (#1299), instead of a badge
     const kept = zone === "filters" && state ? keptText(state, labels, locale) : null;
     const badges = state ? <Badges state={state} view={view} labels={labels} locale={locale} kept={kept} /> : null;
@@ -184,7 +185,7 @@ function Chip({ id, zone, index, count, field, text, title, typeName, view, type
     const withKept = (/** @type {string} */ field) => (kept ? fill(labels.filterKept, { field, items: kept.text }) : field);
     const full = withKept(title ?? text);
     const name = words ? `${full}, ${words}` : kept ? full : title;
-    const remove = () => onRemove(zone, index, text);
+    const remove = () => onRemove(source);
     return (
         <li ref={setNodeRef} style={style} className={`pk-chip pk-chip-${zone}${zone === "filters" ? "" : " pk-zone-fill"}${isDragging ? " pk-dragging" : ""}`} data-chip={text}>
             <span className="pk-handle" {...handleProps} aria-label={fill(labels.dragHandle, { field: text })}>
@@ -391,24 +392,27 @@ function SectionHead({ entries, labels, locale, id, open, onFold, onSwap, canSwa
 }
 
 /**
- * Focus the chip at this place, the last chip or the empty zone. After removal, check that the host
- * took out a chip and focus did not move elsewhere. Two values with the same field and aggregator
- * can reuse a button, so the control that started the removal may still have the focus.
+ * A chip that leaves this zone takes focus with it to its new zone. After a removal, focus the chip
+ * now in its place, the last chip or the empty zone. Check that the host took out a chip and focus
+ * did not move elsewhere. Two values with the same field and aggregator can reuse a button, so the
+ * control that started the removal may still have the focus.
  * @param {HTMLElement | null} root
  * @param {string} name
  * @param {number} index
- * @param {{ count: number, from: Element | null }} [removal]
+ * @param {import("./use-placing.js").ChipDeparture} [departure]
+ * @param {ReturnType<typeof zoneEntries>} [entries]
  */
-function focusChip(root, name, index, removal) {
+function focusChip(root, name, index, departure, entries) {
     const zone = root?.querySelector(`[data-zone="${name}"]`);
     if (!zone) return;
     const chips = zone.querySelectorAll(".pk-chip-label");
-    if (removal) {
-        if (chips.length !== removal.count) return;
+    if (departure) {
+        if (chips.length !== departure.count) return;
         // A shadow root also has no active element when focus moved outside the host.
         const doc = zone.ownerDocument;
         const active = activeIn(zone) ?? doc.activeElement;
-        if (!active || (active !== removal.from && active !== doc.body && active !== /** @type {ShadowRoot} */ (rootOf(zone))?.host)) return;
+        if (!active || (active !== departure.from && active !== doc.body && active !== /** @type {ShadowRoot} */ (rootOf(zone))?.host)) return;
+        if (departure.focusMoved) return departure.focusMoved(entries);
     }
     const target = /** @type {HTMLElement} */ (chips[Math.min(index, chips.length - 1)] ?? zone);
     target.focus({ preventScroll: true });
@@ -420,16 +424,14 @@ function focusChip(root, name, index, removal) {
  *   fold: Pick<ReturnType<typeof import("./use-zone-fold.js").useZoneFold>, "folded" | "setFolded">,
  *   dismissed: Pick<ReturnType<typeof import("./use-dismissed.js").useDismissed>, "explainZones" | "showFieldInfo">,
  *   commit: (view: object, note?: any) => boolean, earlier?: () => any[], onSwap: () => void,
- *   adding?: { fields: Array<{ name: string, type: string }>, placed: Map<string, string[]>, nameOf: (field: string) => string,
- *     info: Map<string, import("./field-info.js").FieldInfo>, placeName: (field: string, zone: string) => string,
- *     onAdd: (field: string, zone: string) => boolean, filterDraft: (field: string) => { field: string, base: object | undefined },
- *     fullText: (zone: string, count: number) => string | null } }} props
+ *   placing: ReturnType<typeof import("./use-placing.js").usePlacing> }} props
  *   `fields` supplies each chip's type, settings, description and title, and the locale for dates.
  *   `fold` controls the heading's fold button. `dismissed` says which zone and field explanations to show.
  *   `earlier` gives the history's previous views (a value's own colours for its Highlight).
- *   `adding` supplies the fields, their places and how a pick is placed. Without it there is no "+ Add".
+ *   `placing` holds the actions for adding, moving and removing chips.
  */
-export function Zones({ id, view, labels, encoded, fields: { types, dateLocale: locale, defaultsOf, infoOf, titleOf }, commit, earlier, onSwap, fold: { folded, setFolded }, dismissed, adding }) {
+export function Zones({ id, view, labels, encoded, fields: { types, dateLocale: locale, defaultsOf, infoOf, titleOf }, commit, earlier, onSwap, fold: { folded, setFolded }, dismissed, placing }) {
+    const { adding, remove, focusAfterRef } = placing;
     const limits = useContext(LimitsContext);
     const entries = useMemo(() => zoneEntries(view, types, labels), [view, types, labels]);
     // while something is dragged the zones are open, so it can be dropped into one
@@ -450,18 +452,11 @@ export function Zones({ id, view, labels, encoded, fields: { types, dateLocale: 
     // the numbers of a field, for the range form of its menu
     const rangeOf = useCallback((field) => numberRange(encoded, field), [encoded]);
     const root = useRef(/** @type {HTMLDivElement | null} */ (null));
-    const focusAfter = useRef(/** @type {{ zone: string, index: number, count: number, from: Element | null } | null} */ (null));
-    const onRemove = (zone, index, text) => {
-        focusAfter.current = { zone, index, count: entries[zone].length - 1, from: activeIn(root.current) };
-        if (!commit(removeAt(view, zone, index), { step: "removed", field: text, removed: true })) {
-            focusAfter.current = null;
-        }
-    };
     // The host may show the old view for several renders. Check only its first change, before paint.
     useIsoLayoutEffect(() => {
-        const at = focusAfter.current;
-        focusAfter.current = null;
-        if (at) focusChip(root.current, at.zone, at.index, at);
+        const at = focusAfterRef.current;
+        focusAfterRef.current = null;
+        if (at) focusChip(root.current, at.zone, at.index, at, entries);
     }, [view]);
     // a field placed by "+ Add": the zone, where it came from and the chips before, so the new chip is
     // found once the view has it (a step the report refused adds none)
@@ -557,7 +552,7 @@ export function Zones({ id, view, labels, encoded, fields: { types, dateLocale: 
                                     types={types}
                                     labels={labels}
                                     commit={commit}
-                                    onRemove={onRemove}
+                                    onRemove={remove}
                                     state={zone === "values" ? null : states.get(e.field)}
                                     locale={locale}
                                     defaultsOf={defaultsOf}

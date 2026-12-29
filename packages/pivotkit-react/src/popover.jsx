@@ -19,6 +19,7 @@ import { useIsoLayoutEffect } from "./iso.js";
 import { Icon } from "./icons.jsx";
 import { fromOrigin, keepPlace, placePopover, viewportOf } from "./place.js";
 import { HelpContext, guided } from "./help.js";
+import { menuIndex } from "./menu-keys.js";
 
 /**
  * How long after a press on a popover's button (its pointerdown, or its release) the focus moving to
@@ -31,6 +32,7 @@ const PRESS_MS = 1000;
 export const LayerContext = createContext({ layer: /** @type {HTMLElement | null} */ (null), size: "wide" });
 
 const OPTION = "[data-pk-option]";
+const shown = (/** @type {Element} */ o) => o.getClientRects().length > 0;
 
 /**
  * Whether the browser has the Popover API, so a popover goes into the top layer. Read when a popover
@@ -111,7 +113,6 @@ export function focusPopover(el) {
     if (!el?.isConnected) return;
     const now = activeIn(el);
     if (now && now !== el && (el.contains(now) || now.closest(".pk-popover")?.getAttribute("data-pk-parent") === el.id)) return;
-    const shown = (/** @type {Element} */ o) => o.getClientRects().length > 0;
     const first =
         el.querySelector("[data-autofocus]") ??
         [...el.querySelectorAll(OPTION)].find(shown) ??
@@ -132,6 +133,8 @@ export function focusPopover(el) {
  */
 export function Popover({ open, anchor, onClose, label, role = "dialog", align = "start", className, id, passive = false, fill = false, onPointerEnter, onPointerLeave, children }) {
     const { layer, size } = useContext(LayerContext);
+    const { labels } = useContext(HelpContext);
+    const typed = useRef({ text: "", at: 0 });
     const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
     // its own id, and the id of the popover its button stands in (a rule's item picker in a menu):
     // a press or the focus inside a popover opened from this one keeps this one open
@@ -152,6 +155,7 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
 
     useIsoLayoutEffect(() => {
         if (!open) {
+            typed.current.text = "";
             setPos(null);
             return undefined;
         }
@@ -292,7 +296,8 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
         return null;
     }
     const onKeyDown = (e) => {
-        if (role === "menu" && e.key === "Tab") {
+        const menu = role === "menu";
+        if (menu && e.key === "Tab") {
             // a menu is left with Tab: it closes and the focus goes back to its button
             e.preventDefault();
             onClose();
@@ -307,30 +312,15 @@ export function Popover({ open, anchor, onClose, label, role = "dialog", align =
             onClose();
             return;
         }
-        if (role === "menu" && e.key.length === 1 && e.key !== " " && !e.altKey && !e.ctrlKey && !e.metaKey) {
-            // type-ahead: a letter moves to the next entry whose text starts with it
-            const options = /** @type {HTMLElement[]} */ ([...(ref.current?.querySelectorAll(OPTION) ?? [])]).filter((o) => o.getClientRects().length > 0);
-            const at = options.indexOf(/** @type {HTMLElement} */ (activeIn(ref.current)));
-            const texts = options.map((o) => (o.querySelector(".pk-option-text")?.firstChild?.textContent ?? "").trim().toLowerCase());
-            const want = e.key.toLowerCase();
-            for (let i = 1; i <= options.length; i++) {
-                const k = (Math.max(0, at) + i) % options.length;
-                if (texts[k].startsWith(want)) {
-                    e.preventDefault();
-                    options[k].focus();
-                    break;
-                }
-            }
+        if (e.target instanceof HTMLInputElement && e.target.type !== "checkbox") {
             return;
         }
-        if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
-            const options = /** @type {HTMLElement[]} */ ([...(ref.current?.querySelectorAll(OPTION) ?? [])]).filter((o) => o.getClientRects().length > 0);
-            if (options.length === 0 || (e.target instanceof HTMLInputElement && e.target.type !== "checkbox")) {
-                return;
-            }
+        const options = /** @type {HTMLElement[]} */ ([...e.currentTarget.querySelectorAll(OPTION)]).filter(shown);
+        const at = options.indexOf(/** @type {HTMLElement} */ (activeIn(e.currentTarget)));
+        const type = menu && !e.altKey && !e.ctrlKey && !e.metaKey;
+        const next = menuIndex(e.key, options, at, type ? typed.current : null, labels?.lang);
+        if (next !== null) {
             e.preventDefault();
-            const at = options.indexOf(/** @type {HTMLElement} */ (activeIn(ref.current)));
-            const next = e.key === "Home" ? 0 : e.key === "End" ? options.length - 1 : (at + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
             options[next].focus();
         }
     };
@@ -482,40 +472,6 @@ export function Group({ title, label, menu = false, head, after, children, testI
 }
 
 /**
- * The role of a menu's item: a plain item, a toggle of its own (`checkbox`) or one of a set of choices.
- * @param {boolean | undefined} checked  undefined for an item that is not checked or unchecked
- * @param {boolean} [checkbox]
- */
-export const menuItemRole = (checked, checkbox) => (checked === undefined ? "menuitem" : checkbox ? "menuitemcheckbox" : "menuitemradio");
-
-/**
- * The line under an option's text that a screen reader reads as the option's description: hidden
- * from its name (aria-hidden), the option points to it with aria-describedby and this `id`. Option and
- * levels.jsx's MenuItem share it; `describes={false}` keeps the line in the name.
- * @param {{ id: string, describes?: boolean, testId?: string, children: React.ReactNode }} props
- */
-export function OptionLine({ id, describes = true, testId, children }) {
-    return (
-        <span id={id} className="pk-option-hint" aria-hidden={describes || undefined} data-testid={testId}>
-            {children}
-        </span>
-    );
-}
-
-/**
- * An option's second line: its reason while it is disabled, else its hint; and whether a screen reader
- * reads it as the option's description (a reason always, a hint unless `hintInName`). Option and
- * levels.jsx's MenuItem (its `note` as the hint, left out while it is disabled) share it.
- * @param {{ hint?: React.ReactNode, hintInName: boolean, reason?: React.ReactNode, disabled?: boolean }} option
- */
-export function secondLineOf({ hint, hintInName, reason, disabled }) {
-    if (disabled && reason) {
-        return { second: reason, describes: true };
-    }
-    return { second: hint, describes: Boolean(hint) && !hintInName };
-}
-
-/**
  * One option of a menu or of a chip's settings, with an optional second line. `hint` is a short line
  * that goes with the option (what it does, what it is now); `reason` says why a disabled option does
  * nothing and takes the hint's place while it is disabled (it is state, not an explanation: those go
@@ -524,42 +480,44 @@ export function secondLineOf({ hint, hintInName, reason, disabled }) {
  * that the point menu's "Only North" filters). `keys` shows a shortcut on its right, as desktop menus do;
  * it is only seen, so the shortcut needs words a screen reader reads elsewhere too.
  * @param {{ onSelect: () => void, icon?: string, checked?: boolean, checkbox?: boolean, children: React.ReactNode, hint?: React.ReactNode, hintInName?: boolean,
- *   reason?: React.ReactNode, inMenu?: boolean, disabled?: boolean, danger?: boolean, tone?: "accent", testId?: string, current?: boolean,
- *   keys?: string }} props
+ *   reason?: React.ReactNode, inMenu?: boolean, disabled?: boolean, danger?: boolean, className?: string, testId?: string, current?: boolean,
+ *   keys?: string, item?: React.ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown>, hintTestId?: string, describedBy?: string, after?: React.ReactNode }} props
  *   `checkbox`: a toggle of its own in a menu (menuitemcheckbox), not one of a set of choices;
- *   `tone`: "accent" for an option that says what is set (a filter); `current`: the entry shown now
- *   (the view loaded), with a check and aria-current
+ *   `current`: the entry shown now (the view loaded), with a check and aria-current;
+ *   `item`: attributes of an item in levels.jsx, `after`: what follows its text;
+ *   `describedBy`: the id of an explanation read with the option, after its second line
  */
-export function Option({ onSelect, icon, checked, checkbox = false, children, hint, hintInName = false, reason, inMenu = false, disabled, danger, tone, testId, current, keys }) {
-    const { second, describes } = secondLineOf({ hint, hintInName, reason, disabled });
+export function Option({ onSelect, icon, checked, checkbox, children, hint, hintInName, reason, inMenu, disabled, danger, className, testId, current, keys, item, hintTestId, describedBy, after }) {
     const secondId = useId();
-    const role = inMenu ? menuItemRole(checked, checkbox) : undefined;
+    const why = disabled && reason;
+    const second = why || hint;
+    const describes = !!why || !hintInName;
+    const role = checked === undefined ? "menuitem" : checkbox ? "menuitemcheckbox" : "menuitemradio";
     const { guide } = useContext(HelpContext);
-    // an option that does nothing now stays focusable (aria-disabled), in a menu and outside one, so
-    // its reason is heard (WAI-ARIA Authoring Practices: disabled menu items are focusable)
-    const off = Boolean(disabled);
+    // Disabled options stay focusable so a screen reader can read the reason.
     return (
         <button
             type="button"
-            role={role}
-            aria-checked={inMenu && checked !== undefined ? checked : undefined}
-            aria-pressed={!inMenu && checked !== undefined ? checked : undefined}
+            role={inMenu ? role : undefined}
+            aria-checked={inMenu ? checked : undefined}
+            aria-pressed={inMenu ? undefined : checked}
             aria-current={current ? "true" : undefined}
-            aria-disabled={off || undefined}
-            aria-describedby={describes ? secondId : undefined}
-            className={`pk-option${checked ? " pk-checked" : ""}${danger ? " pk-danger" : ""}${tone === "accent" ? " pk-accent" : ""}${off ? " pk-disabled" : ""}`}
+            aria-disabled={disabled || undefined}
+            aria-describedby={[second && describes ? secondId : null, describedBy].filter(Boolean).join(" ") || undefined}
+            className={["pk-option", checked && "pk-checked", danger && "pk-danger", disabled && "pk-disabled", className].filter(Boolean).join(" ")}
             data-pk-option=""
             data-testid={testId}
             {...guided(guide, testId)}
-            onClick={off ? undefined : onSelect}
+            {...item}
+            onClick={disabled ? undefined : onSelect}
         >
             <span className="pk-option-icon">{checked || current ? <Icon name="check" /> : icon ? <Icon name={/** @type {any} */ (icon)} /> : null}</span>
             <span className="pk-option-text">
                 {children}
                 {second ? (
-                    <OptionLine id={secondId} describes={describes}>
+                    <span id={secondId} className="pk-option-hint" aria-hidden={describes || undefined} data-testid={hintTestId}>
                         {second}
-                    </OptionLine>
+                    </span>
                 ) : null}
             </span>
             {keys ? (
@@ -567,6 +525,7 @@ export function Option({ onSelect, icon, checked, checkbox = false, children, hi
                     {keys}
                 </kbd>
             ) : null}
+            {after}
         </button>
     );
 }
