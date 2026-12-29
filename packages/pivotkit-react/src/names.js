@@ -7,7 +7,8 @@
 import { MAX_DATE_MS, fieldLabel, formatter, numberItemText, numberRepeats, relativeDateRange } from "pivotkit-core";
 import { itemsOf } from "./limits-context.js";
 import { fill, plural } from "./labels.js";
-import { headerSortState, hiddenNot, nextHeaderSort, ownSort, ruleOp, shownSort } from "./view-ops.js";
+import { headerSortState, nextHeaderSort } from "./header-sort.js";
+import { hiddenNot, ownSort, ruleOp, shownSort } from "./view-ops.js";
 
 /** A rule's short text, inverted in words when its `not` has no word of its own (hiddenNot). */
 const withNot = (f, text, labels) => (hiddenNot(f) ? fill(labels.notRule, { rule: text }) : text);
@@ -114,7 +115,7 @@ export function sortGlyph(sort) {
  * value, a custom order) or else up and down, the sort entry a click sets (`next`, nextHeaderSort),
  * and the field's own order that no entry stands for (`own`), for the words.
  * @param {any} view
- * @param {{ field: string, ref?: { field: string | null, agg: string }, column?: any[] }} target  headerSortTarget's
+ * @param {import("./header-sort.js").HeaderSortTarget} target
  * @param {import("./view-ops.js").OwnOrder} own  the field's own order (ownOrderOf)
  */
 export function headerSortMark(view, target, own) {

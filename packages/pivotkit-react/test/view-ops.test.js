@@ -4,8 +4,9 @@ import { computePivot, encode, normalize, toGrid } from "pivotkit-core";
 import {
     addField, defaultAgg, filterZoneFields, groupField, isEmptyView, isFiltered, moveField, removeAt, reorder,
     selectedItems, setChart, ruleOp, opOf, hiddenNot, pickFilter, emptyPick, setSort, swapAxes, toggleCollapsed, numberRange, withHostOrders, zoneOverLimit,
-    setChartDisplay, rowFolding, numericResult, sameRef, headerSortTarget, headerSortState, nextHeaderSort, sortEntry, ownOrderOf, shownSort
+    setChartDisplay, rowFolding, numericResult, sameRef, sortEntry, ownOrderOf, shownSort
 } from "../src/view-ops.js";
+import { headerSortState, headerSortTarget, nextHeaderSort } from "../src/header-sort.js";
 import {
     RULE_OPS, searchItems, binProblem, filterState, measureChoices, removeRules, setItemFilter, setLabelFilter, setTopFilter,
     parseTarget, setValueFilter, totalNoEffect, TOTALS, updateValue, withMeasure
