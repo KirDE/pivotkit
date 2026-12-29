@@ -29,14 +29,19 @@ export { labelColorOn };
  * @returns {((index: number, name: string) => { width: number, height: number } | null) | undefined}
  */
 export function drawnTiles(chart) {
-    const series = chart.getModel?.()?.getSeriesByIndex(0);
+    const model = chart.getModel?.();
+    const series = model?.getSeriesByIndex(0);
     if (series?.subType !== "treemap") return undefined;
     const data = series.getData();
-    return (index, name) => {
+    const tileOf = (/** @type {number} */ index, /** @type {string} */ name) => {
         if (index + 1 >= data.count() || data.getName(index + 1) !== name) return null;
         const tile = data.getItemLayout(index + 1);
         return typeof tile?.height === "number" ? { width: tile.width, height: tile.height } : null;
     };
+    // The rich style sets size and weight. Its parent supplies the chart's font family. ECharts
+    // measures this model's text through zrender on both the canvas and the server.
+    tileOf.metrics = (/** @type {string} */ key) => series.getModel?.(["label", "rich", key], model.getModel?.("textStyle"));
+    return tileOf;
 }
 
 /** Room (px) beside a combo's plot: the margins and the numbers of its two value axes, estimated. */
@@ -67,11 +72,7 @@ const without = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k
  * @param {string} key
  * @param {unknown} text
  */
-const styled = (key, text) =>
-    String(text)
-        .split("\n")
-        .map((line) => line.split("}").map((part) => (part ? `{${key}|${part}}` : "")).join("}"))
-        .join("\n");
+const styled = (key, text) => String(text).replace(/[^}\n]+/g, (part) => `{${key}|${part}}`);
 
 /**
  * The ink of `inks` that reads on `fill` (labelColorOn), black or white when none does; `inks[0]` for a
@@ -86,20 +87,22 @@ function inkOn(fill, inks, readColor) {
 }
 
 /**
- * `text` as it fits `width` px at `fontSize` (textWidth): whole, else cut with ELLIPSIS after at least
- * TILE_MIN_CHARS characters; null when that does not fit.
+ * A tile's name within `width` px: whole, else cut with ELLIPSIS after at least TILE_MIN_CHARS
+ * characters. Grow the prefix from that minimum so a long name on a narrow tile takes few measures.
  * @param {string} text
  * @param {number} width
- * @param {number} fontSize
+ * @param {(text: string) => number} measure
  */
-function fitText(text, width, fontSize) {
-    if (textWidth(text, fontSize) <= width) return text;
+function fitText(text, width, measure) {
+    if (measure(text) <= width) return text;
     const chars = [...text];
-    for (let n = chars.length - 1; n >= TILE_MIN_CHARS; n--) {
-        const cut = `${chars.slice(0, n).join("").trimEnd()}${ELLIPSIS}`;
-        if (textWidth(cut, fontSize) <= width) return cut;
+    let cut = null;
+    for (let n = TILE_MIN_CHARS; n < chars.length; n++) {
+        const next = chars.slice(0, n).join("").trimEnd() + ELLIPSIS;
+        if (measure(next) > width) break;
+        cut = next;
     }
-    return null;
+    return cut;
 }
 
 /**
@@ -116,33 +119,6 @@ const numberOr = (text, fallback, max = Infinity) => {
 const weightOr = (/** @type {string} */ text, /** @type {number} */ fallback) => numberOr(text, fallback, 1000) || fallback;
 
 /**
- * How a treemap writes on its tiles, from the tokens: the text's colour (--pk-chart-tile-text), the
- * contrast it keeps (--pk-chart-tile-contrast; 0 keeps every tile's colour), its size
- * (--pk-chart-tile-size, else the chart's text size `fontSize`), the room around it
- * (--pk-chart-tile-padding), the name's weight (--pk-chart-tile-weight, else --pk-weight-strong) and
- * the value's (--pk-weight-normal); DEFAULT_THEME's where a token is missing. A tile's colour is read
- * as the screen draws it (`readColor`), then as ECharts reads it (`parseColor`, as #rrggbb), so
- * tileFill can mix it.
- * @param {(name: string) => string} v  a token's value
- * @param {{ fontSize: number, readColor?: (color: string) => string | null, parseColor?: (color: string) => unknown }} context
- */
-function tileLookOf(v, { fontSize, readColor, parseColor }) {
-    const tileColor = (/** @type {string} */ color) => {
-        const shown = readColor ? (readColor(color) ?? color) : color;
-        const rgba = parseColor ? parseColor(shown.trim()) : null;
-        return Array.isArray(rgba) && rgba.length >= 3 ? hexOf(rgba.slice(0, 3)) : shown;
-    };
-    return {
-        ink: v("--pk-chart-tile-text") || DEFAULT_THEME.tileText,
-        floor: numberOr(v("--pk-chart-tile-contrast"), DEFAULT_THEME.tileContrast),
-        fontSize: pxOf(v("--pk-chart-tile-size")) ?? fontSize,
-        padding: pxOf(v("--pk-chart-tile-padding")) ?? DEFAULT_THEME.tilePadding,
-        weights: /** @type {[number, number]} */ ([weightOr(v("--pk-chart-tile-weight"), weightOr(v("--pk-weight-strong"), DEFAULT_THEME.strongWeight)), weightOr(v("--pk-weight-normal"), DEFAULT_THEME.normalWeight)]),
-        tileColor
-    };
-}
-
-/**
  * A treemap's labels and tiles (see above): each tile's name, and its value below it, at its top left
  * in the tile text's colour, the name in the strong weight; each tile's colour darkened where the text
  * needs it (tileFill). ECharts gives a tile's label a box of the tile's size. With `tileOf` (the tiles
@@ -151,38 +127,53 @@ function tileLookOf(v, { fontSize, readColor, parseColor }) {
  * TILE_MIN_CHARS characters or one line writes no label: the tooltip has it. Without `tileOf`, ECharts
  * cuts the labels.
  * @param {any} s  the treemap's series
- * @param {{ ink: string, floor: number, fontSize: number, padding: number, weights: [number, number], tileColor: (color: string) => string }} look
- *   ink: the text's colour; floor: the contrast it keeps; weights: the name's and the value's;
- *   tileColor: a colour as contrastOf reads it (hex or rgb()), or as it is; the ink is read so too, so a
- *   named or hsl() ink keeps its contrast
- * @param {((index: number, name: string) => { width: number, height: number } | null) | undefined} tileOf
+ * @param {(name: string) => string} v  a token's value
+ * @param {number} base  the chart's font size in px
+ * @param {((color: string) => string | null) | undefined} readColor
+ * @param {((color: string) => unknown) | undefined} parseColor
+ * @param {(((index: number, name: string) => { width: number, height: number } | null) & { metrics?: (key: string) => any }) | undefined} tileOf
  * @returns {{ label: any, data: any[] }}
  */
-function treemapLabels(s, { ink, floor, fontSize, padding, weights, tileColor }, tileOf) {
+function treemapLabels(s, v, base, readColor, parseColor, tileOf) {
+    const tileColor = (/** @type {string} */ color) => {
+        const shown = readColor?.(color) ?? color;
+        const rgba = parseColor?.(shown.trim());
+        return Array.isArray(rgba) && rgba.length >= 3 ? hexOf(rgba.slice(0, 3)) : shown;
+    };
+    const ink = v("--pk-chart-tile-text") || DEFAULT_THEME.tileText;
+    const floor = numberOr(v("--pk-chart-tile-contrast"), DEFAULT_THEME.tileContrast);
+    const fontSize = pxOf(v("--pk-chart-tile-size")) ?? base;
+    const padding = pxOf(v("--pk-chart-tile-padding")) ?? DEFAULT_THEME.tilePadding;
+    const weight = weightOr(v("--pk-chart-tile-weight"), weightOr(v("--pk-weight-strong"), DEFAULT_THEME.strongWeight));
     const format = typeof s.label?.formatter === "function" ? s.label.formatter : null;
     const line = tileLine(fontSize);
-    const rich = {
-        name: { fontSize, lineHeight: line, fontWeight: weights[0], color: ink },
-        value: { fontSize, lineHeight: line, fontWeight: weights[1], color: ink }
-    };
-    const words = (/** @type {string[]} */ lines) => [styled("name", lines[0]), ...lines.slice(1).map((t) => styled("value", t))].join("\n");
+    const style = (/** @type {number} */ fontWeight) => ({ fontSize, lineHeight: line, fontWeight, color: ink });
+    const rich = { name: style(weight), value: style(weightOr(v("--pk-weight-normal"), DEFAULT_THEME.normalWeight)) };
+    const words = (/** @type {string[]} */ lines) => lines.map((text, i) => styled(i ? "value" : "name", text)).join("\n");
     const label = { ...s.label, position: "insideTopLeft", padding, color: ink, rich, ...(format ? { formatter: (/** @type {any} */ p) => words(String(format(p)).split("\n")) } : {}) };
-    const bold = weights[0] >= 600 ? BOLD_WIDTH : 1;
+    // A caller can supply just the tile sizes. Keep the estimate for that case, with extra
+    // room for the name's bold weight. The renderer already measures it at that weight.
+    const measure = (/** @type {string} */ key, scale = 1) => {
+        const metrics = tileOf?.metrics?.(key);
+        return (/** @type {string} */ text) => metrics?.getTextRect?.(text)?.width || textWidth(text, fontSize) * scale;
+    };
+    const nameWidth = measure("name", weight >= 600 ? BOLD_WIDTH : 1);
+    const valueWidth = measure("value");
     const shownInk = tileColor(ink);
     const data = (Array.isArray(s.data) ? s.data : []).map((/** @type {any} */ d, /** @type {number} */ i) => {
         const own = d.itemStyle?.color;
         const item = typeof own === "string" ? { ...d, itemStyle: { ...d.itemStyle, color: tileFill(tileColor(own), shownInk, floor) } } : d;
-        const tile = format && tileOf ? tileOf(i, d.name) : null;
+        const tile = format && tileOf?.(i, d.name);
         if (!tile || !format) return item;
         const width = tile.width - 2 * padding;
         const [first, ...rest] = String(format(d)).split("\n");
         // ECharts gives the text the tile less the padding on every side, and leaves out a line that
         // does not fit that height whole
         const lines = Math.floor((tile.height - 2 * padding) / line);
-        const name = lines >= 1 ? fitText(first, width / bold, fontSize) : null;
+        const name = lines >= 1 ? fitText(first, width, nameWidth) : null;
         if (name === null) return { ...item, label: { ...d.label, show: false } };
         // the value below the name where its line fits whole, and the tile's height holds it
-        const value = rest.filter((t) => textWidth(t, fontSize) <= width).slice(0, lines - 1);
+        const value = rest.filter((t) => valueWidth(t) <= width).slice(0, lines - 1);
         const text = words([name, ...value]);
         return { ...item, label: { ...d.label, formatter: () => text } };
     });
@@ -426,7 +417,7 @@ function bottomLegend(option) {
  *   tooltip's formatter (pivotkit-react's DOM tooltip), left out for a chart without one (an SVG);
  *   readColor: a heatmap colour as one ECharts can mix, or null (see heatmapColors); parseColor:
  *   ECharts' colour parser (color.parse), so a treemap's tile in any colour ECharts reads (a name,
- *   hsl()) is measured against its text (tileLookOf); zoom: the view's
+ *   hsl()) is measured against its text (treemapLabels); zoom: the view's
  *   chart.zoom, for a chart on a screen (chart-zoom.js); without it every category is drawn; zoomAt:
  *   the slider's window from before; timeline: the categories run along a time line (the first window
  *   shows the latest); touch: a finger points (the slider takes --pk-target-touch); pixelOf: a value's
@@ -483,7 +474,7 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
         if (s.type === "treemap") {
             // the labels in the tile text's colour, a tile darkened where it needs (treemapLabels); the
             // tiles parted by the background's colour
-            return { ...s, itemStyle: { ...s.itemStyle, borderColor: surface, borderRadius: cell }, ...treemapLabels(s, tileLookOf(v, { fontSize, readColor, parseColor }), tileOf) };
+            return { ...s, itemStyle: { ...s.itemStyle, borderColor: surface, borderRadius: cell }, ...treemapLabels(s, v, fontSize, readColor, parseColor, tileOf) };
         }
         if (s.type === "heatmap") {
             // numbers only in cells large enough for them (heatmapCellLabels); the tooltip has every one

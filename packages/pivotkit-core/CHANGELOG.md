@@ -8,6 +8,8 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ### Fixed
 
+- Treemap tiles measure names and values in the chart's font before shortening them on screen and in
+  SVG reports ([#955](https://github.com/eizedev/pivotkit/issues/955)).
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
   JSON and CSV with `formulaGuard: false` keep them.
 - Cancel works between columns while the CSV and JSON readers find the types and convert the values.
