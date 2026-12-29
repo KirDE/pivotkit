@@ -21,6 +21,12 @@ test("English month names, short and long, any case, with a dot: the values in c
     assert.deepEqual(orderOf(["February", "Jan", "March", "January"]), ["Jan", "January", "February", "March"]);
 });
 
+test("spaces and a final dot are ignored for recognition only, and the whole column must match", () => {
+    assert.deepEqual(orderOf(["March", " Jan ", "Feb. "]), [" Jan ", "Feb. ", "March"]);
+    assert.equal(orderOf(["Jan", "Feb", "M.ar"]), undefined);
+    assert.equal(orderOf(["Jan", "Feb", "Mar", "unknown"]), undefined);
+});
+
 test("German month names: März, Mär, Mrz and Mai, Okt and Dez", () => {
     assert.deepEqual(orderOf(["Mai", "März", "Januar", "Dezember"]), ["Januar", "März", "Mai", "Dezember"]);
     assert.deepEqual(orderOf(["Okt", "Mär", "Dez", "Feb"]), ["Feb", "Mär", "Okt", "Dez"]);

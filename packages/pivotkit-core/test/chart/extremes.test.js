@@ -222,6 +222,17 @@ test("decorateOption: grouped bars (#913): a point's label stands over its own b
     assert.equal(highOf(out, 0).label.show, false, JSON.stringify(highOf(out, 0).label));
     // B's high is the tallest bar: its label stays above it
     assert.notEqual(highOf(out, 1).label.show, false);
+    // The host left a larger gap between narrower bars. The real layout has room for A (#954).
+    const bars = [-43, -3, 37].map((offset) => ({ offset, size: 6, bandWidth: 150 }));
+    const measured = (layout) => {
+        const barModel = { getSeriesByIndex: (i) => ({ getData: () => ({ getLayout: (key) => layout[i]?.[key] }) }) };
+        return decorateOption(toEChartsOption(r), style, { width: 360, height: 300, barModel });
+    };
+    assert.notEqual(highOf(measured(bars), 0).label.show, false);
+    // Missing or incomplete geometry of the last series must discard the partial measurement.
+    for (const last of [undefined, { ...bars[2], offset: NaN }, { ...bars[2], bandWidth: 0 }]) {
+        assert.equal(highOf(measured([bars[0], bars[1], last]), 0).label.show, false);
+    }
     // one column of bars (stacked) has no neighbours to avoid
     const stacked = decorateOption(toEChartsOption(computePivot(rows, { rows: ["Month"], cols: ["Team"], values: [{ field: "N", agg: "sum" }], sort: [], chart: { type: "bar", stacked: true, referenceLines: ON } })), style, { width: 360, height: 300 });
     assert.ok(stacked.series.some((s) => (s.markPoint?.data ?? []).some((d) => d.label.show !== false)));

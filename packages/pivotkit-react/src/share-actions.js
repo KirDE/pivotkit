@@ -1,5 +1,5 @@
 /*
- * What the Views menu's sharing does (toolbar-panels.jsx: ShareSection): copy a link, copy the view as
+ * What the Views menu's sharing does (views-panel.jsx: ViewsPanel): copy a link, copy the view as
  * JSON, download it as a view file, and load one that was pasted or chosen. Loaded with the menus
  * (menus.js), so the first load holds only what reads a link at the start (share.js); the report passes
  * what it knows (use-share-link.js: the share context), the menu its texts (with the menus' own).

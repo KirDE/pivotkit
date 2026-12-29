@@ -12,9 +12,63 @@ import { Icon } from "./icons.jsx";
 import { fill, plural } from "./labels.js";
 import { useLater } from "./levels.jsx";
 import { NumberField, Radio, fieldKeys, readNumber } from "./menu-fields.jsx";
-import { dayMs, dayText, isoDay, namedUntil, periodText, rangeShare, todayIn } from "./names.js";
+import { dayMs, dayText, isoDay, namedUntil, periodText, rangeShare, todayIn, yearText } from "./names.js";
 import { numberText } from "./numbers.js";
-import { dateFromInput, dateInputValue, dayOnOrBefore, rowsInRange, setAnchor, setQuickRange } from "./menu-ops.js";
+import { dateFromInput, dateInputValue, dayOnOrBefore, rowsInRange, setAnchor, setQuickRange, setYearsCombined } from "./menu-ops.js";
+
+/** Rows per dictionary code of a column. */
+export function countsOf(column) {
+    const counts = new Float64Array(column.dict.length);
+    for (let i = 0; i < column.codes.length; i++) {
+        if (column.codes[i] >= 0) {
+            counts[column.codes[i]]++;
+        }
+    }
+    return counts;
+}
+
+/** The years of a date column with their rows, ascending. */
+export function yearsOf(column, counts) {
+    const rows = new Map();
+    column.dict.forEach((v, code) => {
+        if (typeof v === "number") {
+            const y = new Date(v).getUTCFullYear();
+            rows.set(y, (rows.get(y) ?? 0) + counts[code]);
+        }
+    });
+    return [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([year, n]) => ({ year, rows: n }));
+}
+
+/**
+ * The years a cyclic grouping combines ("month of the year"): a toggle per year of the data with its
+ * rows; the years ticked are written as whole-year comparisons (the last one cannot go).
+ */
+export function YearsCombined({ ctx, years, on }) {
+    const { view, field, labels, locale, commit, note, noun } = ctx;
+    const all = years.map((y) => y.year);
+    const toggle = (year) => {
+        const next = on.includes(year) ? on.filter((y) => y !== year) : [...on, year].sort((a, b) => a - b);
+        commit(setYearsCombined(view, field, next, all), note);
+    };
+    return (
+        <>
+            <p className="pk-hint pk-years-hint">{fill(labels.yearsCombinedHint, { noun: plural(noun, 1, { lang: labels.lang, locale }) })}</p>
+            <div className="pk-years" role="group" aria-label={labels.yearsCombined} data-testid="years-combined">
+                {years.map((y) => {
+                    const pressed = on.includes(y.year);
+                    return (
+                        <button key={y.year} type="button" className="pk-year-chip" aria-pressed={pressed} disabled={pressed && on.length === 1} onClick={() => toggle(y.year)} data-testid={`year-${y.year}`}>
+                            {pressed ? <Icon name="check" size={12} /> : null}
+                            <span>{yearText(y.year, locale)}</span>
+                            <span className="pk-quick-rows">{fill(labels.quickRows, { rows: y.rows.toLocaleString(locale) })}</span>
+                        </button>
+                    );
+                })}
+            </div>
+            {on.length === 1 ? <p className="pk-hint">{fill(labels.yearsCombinedOne, { year: yearText(on[0], locale) })}</p> : null}
+        </>
+    );
+}
 
 /** The first letter as a sentence starts: "last {count} years" in a list of choices is "Last …". */
 const capital = (text, locale) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);

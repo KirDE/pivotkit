@@ -143,6 +143,26 @@ test("column names that differ only in case are one column, and that is reported
     assert.deepEqual(encode([{ a: 1 }]).issues, []);
 });
 
+test("case collisions count later spellings in the same row, even after a blank or a gap", () => {
+    const data = encode([
+        { Team: null, Count: 1, team: "A", TEAM: "B" },
+        {},
+        { TEAM: "C" },
+        { team: undefined, Team: "D" },
+        { Team: "E", team: null }
+    ]);
+    assert.deepEqual(data.column("Team").dict, ["B", "C", "D"]);
+    assert.deepEqual([...data.column("Team").codes], [0, -1, 1, 2, -1]);
+    assert.deepEqual(data.issues.map(({ code, params }) => [code, params.spelling, params.row]), [
+        ["columnCase", "team", undefined],
+        ["columnCaseValue", "team", 0],
+        ["columnCase", "TEAM", undefined],
+        ["columnCaseValue", "TEAM", 0],
+        ["columnCaseValue", "Team", 3],
+        ["columnCaseValue", "team", 4]
+    ]);
+});
+
 test("a case collision has a code: one column, a value of a row left out, a columnar column left out", () => {
     const rows = encode([{ A: 1, a: 2 }]);
     assert.deepEqual([...rows.column("a").values], [2]);

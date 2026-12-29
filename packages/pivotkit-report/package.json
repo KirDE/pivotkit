@@ -56,7 +56,7 @@
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/*.test.js\"",
     "types": "tsc -p .",
     "test:types": "tsc -p test/types",
-    "prepack": "npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
+    "prepack": "npm run types && node ../../scripts/finish-pack.js"
   },
   "peerDependencies": {
     "echarts": ">=6.1.0 <7"

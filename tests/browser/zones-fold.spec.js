@@ -3,7 +3,7 @@
 // zones taller on a phone, more fields in Rows on a desktop, a host's larger font size arriving late,
 // while the host's box keeps its height, so no resize of the report tells it. Normal motion, with the tickets data in a box of the host's height.
 import { encodeViewLink } from "pivotkit-core/link";
-import { drag, expect, test, toolbar, untilStable } from "./fixtures.js";
+import { TEXTS, drag, expect, test, textOf, toolbar, untilStable } from "./fixtures.js";
 
 /**
  * On a desktop the open shelves of the tickets data need less than a low report's 600 px, so that
@@ -89,7 +89,7 @@ test("desktop: zones that grow with more fields fold, though the box keeps its h
     // four fields added to Rows from the field list's menus: the Rows shelf takes another line of chips
     for (const field of ["Type", "Operating system", "Asset", "Inventory number"]) {
         await page.getByTestId(`field-menu-${field}`).click();
-        await page.getByRole("menuitem", { name: "Add to Rows" }).click();
+        await page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.rows }) }).click();
     }
     // the menu closed over the grown section: the pointer resting on it holds the fold (the next test),
     // as does the focus, back on the field list's menu button; once both are away, the zones fold
@@ -113,7 +113,7 @@ test("desktop: fields added and removed while the user works in the zones: the a
         await page.locator(".pk-add-menu").getByTestId(`add-pick-${field}`).click();
         await expect(page.getByTestId(`chip-menu-${field}`)).toBeFocused();
     }
-    await page.getByRole("button", { name: "Remove Asset" }).click();
+    await page.getByRole("button", { name: textOf("removeField", { field: "Asset" }) }).click();
     // the zones need more than the box now, but the user is still in them: they stay open
     await page.waitForTimeout(600);
     await expect(fold).toHaveAttribute("aria-expanded", "true");
@@ -323,5 +323,5 @@ test("desktop: zones the person folded fold again after a drop: their choice win
     // a drag opens them while it lasts; after the drop they are as the person chose
     await drag(page, page.locator('.pk-field[data-field="Status"]'), page.locator('[data-zone="cols"]'));
     await expect(fold).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("zones-sub")).toHaveText(/Columns: [^·]*Status/);
+    await expect(page.getByTestId("zones-sub")).toHaveText(new RegExp(`${RegExp.escape(TEXTS.zones.cols)}: [^·]*Status`));
 });
