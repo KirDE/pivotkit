@@ -1,9 +1,12 @@
 // pivotkit-react as hosts load it: its own dist file with React from the page (import map), the
 // React version of the CI job, a host that renders again all the time, and a shadow root.
-import { TEXTS, chipMenu, chips, drag, expect, openZones, test, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, openZones, test, textOf, toolbar } from "./fixtures.js";
 import { mountReport } from "./chart/report.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { HISTORY_LIMIT } from "../../packages/pivotkit-react/src/view-history.js";
+
+const undoneRemoval = (field) => textOf("toastUndone", { step: fill(TEXTS.steps.removed, { field }) });
 
 const wanted = process.env.PIVOTKIT_REACT === "19" ? /^19\./ : /^18\./;
 
@@ -104,11 +107,11 @@ test.describe("a host page that provides React", () => {
         const grip = page.locator('.pk-field[data-field="Channel"] .pk-handle');
         await grip.focus();
         await page.keyboard.press("Space");
-        await expect(status).toHaveText("Channel is not over a zone.");
+        await expect(status).toHaveText(textOf("dragOverNone", { field: "Channel" }));
         // a lost Space depended on when React ran the new report's effects: several remounts catch it
         for (let i = 0; i < 6; i++) {
             await page.keyboard.press("Escape");
-            await expect(status).toHaveText("Dragging Channel was cancelled.");
+            await expect(status).toHaveText(textOf("dragCancel", { field: "Channel" }));
             // the host mounts the report again; drag and drop's library is loaded already
             const old = await page.locator(".pk-root").elementHandle();
             await page.getByTestId("host-remount").click();
@@ -116,7 +119,7 @@ test.describe("a host page that provides React", () => {
             // the focus brings the library to the new report, and the Space right after it starts the drag
             await grip.focus();
             await page.keyboard.press("Space");
-            await expect(status, `remount ${i + 1}`).toHaveText("Channel is not over a zone.", { timeout: 2000 });
+            await expect(status, `remount ${i + 1}`).toHaveText(textOf("dragOverNone", { field: "Channel" }), { timeout: 2000 });
         }
     });
 
@@ -172,7 +175,7 @@ test.describe("a host page that provides React", () => {
             await page.getByTestId("chip-menu-Country").focus();
             await page.keyboard.press("Enter");
             await expect(page.locator(".pk-chip-menu .pk-levels")).toBeVisible();
-            await page.locator(".pk-chip-menu").getByRole("menuitem", { name: "Move to" }).focus();
+            await page.locator(".pk-chip-menu").getByRole("menuitem", { name: TEXTS.moveToTitle }).focus();
             await page.keyboard.press("Enter");
             await page.getByTestId("move-filters").focus();
             await page.keyboard.press("Enter");
@@ -181,7 +184,7 @@ test.describe("a host page that provides React", () => {
             await page.locator('[data-zone="rows"] .pk-chip[data-chip="Channel"] .pk-handle').focus();
             await page.keyboard.press("Space");
             await expect(page.locator('[data-testid="drag-status"]')).toHaveText("");
-            await page.getByRole("button", { name: "Remove Channel" }).click();
+            await page.getByRole("button", { name: textOf("removeField", { field: "Channel" }) }).click();
             await expect.poll(() => chips(page, "rows")).toEqual([]);
         });
     });
@@ -189,8 +192,8 @@ test.describe("a host page that provides React", () => {
     test("controlled and rendered again every 200 ms: undo keeps its steps, the rows are encoded once", async ({ page }) => {
         await page.goto("pages/host.html");
         await expect(page.locator(".pk-root")).toBeVisible();
-        await page.getByRole("button", { name: "Remove Country" }).click();
-        await page.getByRole("button", { name: "Remove Category" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Category" }) }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         // several renders of the host with a new array each time
         const before = Number(await page.getByTestId("host-renders").textContent());
@@ -200,7 +203,7 @@ test.describe("a host page that provides React", () => {
         await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
         await page.keyboard.press("ControlOrMeta+z");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: Country removed");
+        await expect(page.locator(".pk-toasts")).toContainText(undoneRemoval("Country"));
         await page.keyboard.press("ControlOrMeta+Shift+z");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         const encodes = await page.evaluate(() => performance.getEntriesByName("pivotkit:encode").length);
@@ -273,13 +276,13 @@ test.describe("inside a shadow root", () => {
         await expect(page.locator(".pk-popover")).toHaveCount(0);
         // a click inside the popover keeps it open (composed path, not the shadow host)
         await toolbar(page, "table-settings");
-        await page.getByText("Row subtotals").click();
+        await page.getByText(TEXTS.rowSubtotals).click();
         await expect(page.locator(".pk-popover")).toHaveCount(1);
         await page.keyboard.press("Escape");
         // the drill-down takes the focus and gives it back
         const cell = page.locator('[data-testid="pivot-table"] td.pk-clickable').first();
         await cell.click();
-        await expect(page.getByTestId("drill-panel").getByRole("button", { name: "Close" })).toBeFocused();
+        await expect(page.getByTestId("drill-panel").getByRole("button", { name: TEXTS.close })).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(cell).toBeFocused();
         // drag and drop
@@ -323,9 +326,9 @@ for (const intermediate of [false, true]) {
         // a change of chips can fold them where fonts are wider (CI's Linux), hiding the chips read here
         await page.goto("pages/host.html?manualecho&zonesopen");
         await openZones(page);
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await expect.poll(() => page.evaluate(() => window.__order.length)).toBe(1);
-        await page.getByRole("button", { name: "Remove Category" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Category" }) }).click();
         await expect.poll(() => page.evaluate(() => window.__order.length)).toBe(2);
         // Controlled rendering remains the host's responsibility, not an optimistic UI (#142).
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
@@ -335,7 +338,7 @@ for (const intermediate of [false, true]) {
         }
         await page.locator(".pk-status").click();
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: Category removed");
+        await expect(page.locator(".pk-toasts")).toContainText(undoneRemoval("Category"));
         // Drain pending host messages, including the Undo acknowledgement.
         if (!intermediate) await page.evaluate(() => window.__echoNext());
         await page.evaluate(() => window.__echoNext());
@@ -343,7 +346,7 @@ for (const intermediate of [false, true]) {
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: Country removed");
+        await expect(page.locator(".pk-toasts")).toContainText(undoneRemoval("Country"));
         await page.evaluate(() => window.__echoNext());
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         await page.keyboard.press("ControlOrMeta+Shift+z");
@@ -364,7 +367,7 @@ for (const [told, kept] of [[HISTORY_LIMIT, true], [HISTORY_LIMIT + 1, false]]) 
         const views = () => page.evaluate(() => window.__order.filter((o) => o === "view").length);
         // three steps: A (Country removed), B (Category removed), C (Region removed)
         for (const [n, field] of [[1, "Country"], [2, "Category"], [3, "Region"]]) {
-            await page.getByRole("button", { name: `Remove ${field}` }).click();
+            await page.getByRole("button", { name: textOf("removeField", { field }) }).click();
             await expect.poll(views).toBe(n);
         }
         // then Undo and Redo between B and C, each a view told, none of them A again
@@ -377,6 +380,6 @@ for (const [told, kept] of [[HISTORY_LIMIT, true], [HISTORY_LIMIT + 1, false]]) 
         await page.evaluate(() => window.__echoNext());
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(page.locator(".pk-toasts")).toContainText(kept ? "Undone: Category removed" : "Undone: change from outside the report");
+        await expect(page.locator(".pk-toasts")).toContainText(kept ? undoneRemoval("Category") : textOf("toastUndone", { step: TEXTS.steps.outside }));
     });
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computePivot, encode, findNode, numberRepeats, toGrid, validate } from "../src/index.js";
+import { CATALOG, computePivot, encode, findNode, numberRepeats, toGrid, validate } from "../src/index.js";
 import { toEChartsOption } from "../src/chart.js";
 import { SALES } from "./fixtures.js";
 import * as SHOW_AS_MODULE from "../src/show-as.js";
@@ -67,6 +67,55 @@ test("rank: ties share a rank, blanks are not ranked", () => {
     const d = encode([{ k: "a", v: 5 }, { k: "b", v: 5 }, { k: "c", v: 1 }]);
     const r = computePivot(d, { rows: ["k"], values: [{ field: "v", agg: "sum", showAs: "rankDescending" }] });
     assert.deepEqual(["a", "b", "c"].map((k) => r.display(findNode(r, "rows", [k]), r.colRoot, 0)), [1, 1, 3]);
+});
+
+test("a gap leaves a rank and a difference blank and carries the running sum across columns", () => {
+    const sparse = encode([{ k: "a", p: "X", v: -4 }, { k: "a", p: "Z", v: 4 }, { k: "b", p: "Y", v: 2 }]);
+    const types = ["differenceFromPrevious", "percentDifferenceFromPrevious", "runningTotal", "percentRunningTotal", "rankAscending"];
+    const r = computePivot(sparse, {
+        rows: ["k"], cols: ["p"],
+        values: types.map((type) => ({ field: "v", agg: "sum", showAs: { type, axis: "cols" } }))
+    });
+    const row = (k, type) => ["X", "Y", "Z"].map((p) => r.display(findNode(r, "rows", [k]), findNode(r, "cols", [p]), types.indexOf(type)));
+    // For Z the missing Y counts as zero, so a difference exists but a percent difference does not.
+    assert.deepEqual(row("a", "differenceFromPrevious"), [null, null, 4]);
+    assert.deepEqual(row("a", "percentDifferenceFromPrevious"), [null, null, null]);
+    assert.deepEqual(row("a", "runningTotal"), [-4, -4, 0]);
+    assert.deepEqual(row("b", "runningTotal"), [0, 2, 2]);
+    // The total of a is zero. The same columns have a different base for b.
+    assert.deepEqual(row("a", "percentRunningTotal"), [null, null, null]);
+    assert.deepEqual(row("b", "percentRunningTotal"), [0, 1, 1]);
+    assert.deepEqual(row("a", "rankAscending"), [1, null, 2]);
+    assert.deepEqual(row("b", "rankAscending"), [null, 1, null]);
+});
+
+test("a missing sales cell has no share and the running grand total is a whole", () => {
+    assert.equal(pivot("percentOfRowTotal").at(["West"], ["B"]), null);
+    assert.equal(pivot("percentRunningTotal").at([]), 1);
+});
+
+test("a running share without a base stays blank, including when calculated without a cache", () => {
+    const { percentRunningTotal } = SHOW_AS_MODULE.SHOW_AS;
+    const root = { parent: null, children: [] };
+    const child = { parent: root, index: 0 };
+    root.children.push(child);
+    const context = { rowNode: root, colNode: root, rowRoot: root, colRoot: root, raw: () => null, axis: "rows" };
+    assert.equal(percentRunningTotal.compute(null, context), null);
+    assert.equal(percentRunningTotal.compute(null, { ...context, rowNode: child }), null);
+});
+
+test("the calculation catalogue names the axis and additive choices and the grid gives each its format", () => {
+    assert.deepEqual(CATALOG.showAsAlongAxis, ["differenceFromPrevious", "percentDifferenceFromPrevious", "runningTotal", "percentRunningTotal", "rankAscending", "rankDescending"]);
+    assert.deepEqual(CATALOG.additiveShowAs, ["percentOfGrandTotal", "percentOfRowTotal", "differenceFromPrevious", "runningTotal"]);
+    const values = CATALOG.showAs.map((showAs) => ({ field: "Units", agg: "sum", showAs }));
+    const grid = toGrid(computePivot(data, { rows: ["Region"], values }));
+    const cells = grid.rows[grid.headerRows].slice(grid.rowHeaderColumns);
+    assert.deepEqual(Object.fromEntries(cells.map((cell, i) => [values[i].showAs, cell.format])), {
+        percentOfGrandTotal: "percent:1", percentOfRowTotal: "percent:1", percentOfColumnTotal: "percent:1",
+        percentOfParentRow: "percent:1", percentOfParentColumn: "percent:1",
+        differenceFromPrevious: "number:0", percentDifferenceFromPrevious: "percent:1",
+        runningTotal: "number:0", percentRunningTotal: "percent:1", rankAscending: "integer", rankDescending: "integer"
+    });
 });
 
 test("the grid ranks regions within each product and the subtotal columns against each other (#1579)", () => {

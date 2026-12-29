@@ -236,6 +236,33 @@ test("XLSX number formats show cells as the grid does", () => {
     assert.equal(pct3.get("B2").code, "#,##0.0%");
 });
 
+test("XLSX: compact scales and decimal places follow the digits, including non-Latin ones", () => {
+    const compact = (locale, v) => {
+        const view = { rows: ["k"], values: [{ field: "v", agg: "sum", format: "compact" }] };
+        const { cells } = sheetOf(toXlsx(gridOf([{ k: "a", v }], view, locale)));
+        const cell = cells.get("B2");
+        assert.equal(cell.v, v);
+        return cell.code;
+    };
+    assert.equal(compact("en-US-u-nu-arab", 1_234_000), '#,##0.0,,"M"');
+    assert.equal(compact("en-US-u-nu-mathbold", -1_200), '#,##0.0,"K"');
+    // Keep the locale's unit. A step of ten thousand still has no equivalent in Excel.
+    assert.equal(compact("ar-EG", 1_234_000), '#,##0.0,,"\u00a0مليون"');
+    assert.equal(compact("ja-JP-u-nu-arab", 12_345), "General");
+});
+
+test("XLSX: a numeric month stays numeric and a single digit can take two UTF-16 code units", () => {
+    const date = (locale) => {
+        const view = { rows: ["k"], values: [{ field: "d", agg: "max", format: "date" }] };
+        const { cells } = sheetOf(toXlsx(gridOf([{ k: "a", d: "2026-01-05" }], view, locale)));
+        return cells.get("B2").code;
+    };
+    assert.equal(date("de-DE-u-nu-arab"), 'dd"."mm"."yyyy');
+    assert.equal(date("de-DE-u-nu-hanidec"), 'dd"."mm"."yyyy');
+    assert.equal(date("de-DE-u-nu-mathbold"), 'dd"."mm"."yyyy');
+    assert.equal(date("en-US-u-nu-mathbold"), 'mmm d"," yyyy');
+});
+
 test("XLSX: dates before 1900-03-01 get Excel's serials, earlier than 1900 is text", () => {
     const { cells } = sheetOf(toXlsx(gridOf(
         [{ d: "1900-02-28" }, { d: "1900-03-01" }, { d: "1899-12-31" }, { d: "1900-01-01" }],
