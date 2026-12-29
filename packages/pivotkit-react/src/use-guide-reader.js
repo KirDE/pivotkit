@@ -28,11 +28,18 @@ export function useReader(root, layer, guide, card, act) {
         const control = () => stepElement(root, layer, step, true);
         const onKey = (/** @type {KeyboardEvent} */ e) => {
             const el = control();
-            if (e.key === "Escape" || (single && (e.key === "Enter" || e.key === " "))) {
+            const take = e.key === "Enter" || e.key === " ";
+            if (e.key === "Escape" || (single && take)) {
                 act.current.end();
-            } else if ((e.key === "Enter" || e.key === " ") && el && e.composedPath().includes(el) && !el.matches("button, input, select, textarea, a") && !(step.keep && last) && !step.gone) {
-                // a control that acts on its keys, not on a click (a number of the table)
-                act.current.next();
+            } else if (take && el && e.composedPath().includes(el)) {
+                if (step.apply && e.key === "Enter" && el.matches("input[type=radio]")) {
+                    // Space already clicks a radio. Let Enter take the same step.
+                    e.preventDefault();
+                    el.click();
+                } else if (!el.matches("button, input, select, textarea, a") && !(step.keep && last) && !step.gone) {
+                    // a control that acts on its keys, not on a click (a number of the table)
+                    act.current.next();
+                }
             }
         };
         const onDown = () => act.current.end();
