@@ -3,8 +3,12 @@
 // only); pie, donut and heatmap keep their item tooltip. The Display setting "All series" (#106,
 // chart.tooltip "axis") shows every series wherever the pointer is. Real pointer input: the positions
 // come from the chart's own layout (getItemLayout, convertToPixel), not from fixed fractions.
-import { expect, test, untilStable } from "../fixtures.js";
+import { fill } from "../../../packages/pivotkit-react/src/labels.js";
+import { TEXTS, expect, test, untilStable } from "../fixtures.js";
 import { ROWS, VIEW, EAST, NORTH, HARDWARE, SERVICES, SOFTWARE, VALUES, mount, pointOf, barMiddle, between, linePoint, sliceMiddle, cellMiddle, hover, settled, tooltipOf } from "./report.js";
+
+const totalLine = (value) => `${TEXTS.chartTotal} ${value}`;
+const sumRevenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
 
 /** The visual states of a bar (ECharts' "emphasis" when it lights up, "blur" when it fades). */
 const statesOf = (chartEl, series, index) =>
@@ -23,20 +27,20 @@ test.describe("the chart's tooltip follows the pointer", () => {
     test("stacked bars: a segment shows its series and the stack's total and lights up alone; the gap between bars the total only", async ({ page }) => {
         const chartEl = await mount(page, { type: "bar", stacked: true });
         await hover(page, await pointOf(chartEl, barMiddle, { series: HARDWARE, index: NORTH }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20", totalLine(60)]);
         // the hovered segment lights up; the other parts of its stack and its series elsewhere fade
         await expect.poll(() => statesOf(chartEl, HARDWARE, NORTH)).toContain("emphasis");
         expect(await statesOf(chartEl, SOFTWARE, NORTH)).not.toContain("emphasis");
         expect(await statesOf(chartEl, HARDWARE, 2)).toContain("blur");
         // the next segment up, at the same axis position: the tooltip follows
         await hover(page, await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         // the gap after North's bar: the total only
         await hover(page, await pointOf(chartEl, between, { index: NORTH, part: 0.4, value: 3 }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", totalLine(60)]);
         // East has no hardware: its total adds what it has
         await hover(page, await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: EAST }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["East", "Software 40", "Total 52"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["East", "Software 40", totalLine(52)]);
         // Software hidden in the legend: the total is the stack as it is drawn
         await chartEl.evaluate(async (el) => {
             const { getInstanceByDom } = await import("echarts/core");
@@ -44,14 +48,14 @@ test.describe("the chart's tooltip follows the pointer", () => {
         });
         await page.mouse.move(10, 10);
         await hover(page, await pointOf(chartEl, between, { index: NORTH, part: 0.4, value: 3 }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Total 30"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", totalLine(30)]);
     });
 
     test("the total line has the size of the other lines, also in a report with a larger font", async ({ page }) => {
         await page.addStyleTag({ content: "#tooltip-report .pk-root { --pk-font-size: 18px; }" });
         const chartEl = await mount(page, { type: "bar", stacked: true });
         await hover(page, await pointOf(chartEl, barMiddle, { series: HARDWARE, index: NORTH }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20", totalLine(60)]);
         const sizes = await chartEl.evaluate((el) => {
             const tip = [...el.children].find((c) => c.tagName === "DIV" && !c.querySelector("canvas"));
             return [...tip.firstElementChild.children].slice(1).map((row) => getComputedStyle(row.children[1]).fontSize);
@@ -85,7 +89,7 @@ test.describe("the chart's tooltip follows the pointer", () => {
         await expect.poll(() => tooltipOf(ranked)).toEqual(["North", "Hardware 1"]);
         const shares = await mount(page, { type: "bar", stacked: true }, { view: { values: [{ field: "Revenue", agg: "sum", showAs: { type: "percentOfRowTotal" } }] } });
         await hover(page, await pointOf(shares, barMiddle, { series: HARDWARE, index: NORTH }));
-        await expect.poll(async () => (await tooltipOf(shares)).at(-1)).toMatch(/^Total 100(\.0+)?%$/);
+        await expect.poll(async () => (await tooltipOf(shares)).at(-1)).toMatch(new RegExp(`^${RegExp.escape(TEXTS.chartTotal)} 100(\\.0+)?%$`));
     });
 
     test("lines: a point shows that point; the line between points every series, the one without a value left out", async ({ page }) => {
@@ -103,10 +107,10 @@ test.describe("the chart's tooltip follows the pointer", () => {
         const chartEl = await mount(page, { type: "area", stacked: true });
         // inside Hardware's fill, off its points: a quarter of the way from North to South, low
         await hover(page, await pointOf(chartEl, between, { index: NORTH, part: 0.25, value: 4 }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20", "Services 10", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20", "Services 10", "Software 30", totalLine(60)]);
         // Services' point at South sits on Hardware's: 15 + 5
         await hover(page, await pointOf(chartEl, linePoint, { index: 2, value: 20 }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["South", "Services 5", "Total 45"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["South", "Services 5", totalLine(45)]);
     });
 
     test("pie and donut: a slice shows that slice; a heatmap's cell that cell", async ({ page }) => {
@@ -114,7 +118,7 @@ test.describe("the chart's tooltip follows the pointer", () => {
         for (const type of ["pie", "donut"]) {
             const chartEl = await mount(page, { type }, { view: { cols: [] } });
             await hover(page, await pointOf(chartEl, sliceMiddle, { index: NORTH }));
-            await expect.poll(() => tooltipOf(chartEl), type).toEqual(["Sum of Revenue", "North 60"]);
+            await expect.poll(() => tooltipOf(chartEl), type).toEqual([sumRevenue, "North 60"]);
         }
         const chartEl = await mount(page, { type: "heatmap" });
         await hover(page, await pointOf(chartEl, cellMiddle, { x: SERVICES, y: NORTH }));
@@ -126,18 +130,18 @@ test.describe("the chart's tooltip follows the pointer", () => {
         for (const type of ["pie", "donut"]) {
             const chartEl = await mount(page, { type });
             await hover(page, await pointOf(chartEl, sliceMiddle, { index: NORTH }));
-            await expect.poll(() => tooltipOf(chartEl), type).toEqual(["Sum of Revenue", "North 60"]);
+            await expect.poll(() => tooltipOf(chartEl), type).toEqual([sumRevenue, "North 60"]);
         }
         const chartEl = await mount(page, { type: "heatmap" });
         await hover(page, await pointOf(chartEl, cellMiddle, { x: SERVICES, y: NORTH }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["Sum of Revenue", "North, Services 10"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual([sumRevenue, "North, Services 10"]);
     });
 
     test("a click on a bar opens its menu, Show the rows its rows, and the tooltip goes (#538, #53)", async ({ page }) => {
         const chartEl = await mount(page, { type: "bar", stacked: true });
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await hover(page, at);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         await page.mouse.click(at.x, at.y);
         await expect.poll(() => tooltipOf(chartEl)).toEqual([]);
         await page.getByTestId("point-rows").click();
@@ -155,19 +159,19 @@ test.describe("the chart's tooltip follows the pointer", () => {
         const chartEl = await mount(page, { type: "bar", stacked: true });
         const segment = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await hover(page, segment);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         // out of the chart in one move, as a tap elsewhere does, and back onto the same segment
         await page.mouse.move(5, 5);
         await expect.poll(() => tooltipOf(chartEl)).toEqual([]);
         await hover(page, segment);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
     });
 
     test("after Display › Legend › Bottom draws the chart again, the segment hovered before is named again (#576)", async ({ page }) => {
         const chartEl = await mount(page, { type: "bar", stacked: true });
         const report = page.locator("#tooltip-report");
         await hover(page, await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         await report.getByTestId("view-settings").click();
         await report.getByTestId("topic-legend").click();
         await report.getByTestId("legend-bottom").click();
@@ -181,23 +185,23 @@ test.describe("the chart's tooltip follows the pointer", () => {
         })).toBe(true);
         // the legend moved: the segment stands elsewhere
         await hover(page, await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
     });
 
     test("a redraw under a resting pointer: the segment is named again as soon as the pointer moves (#576)", async ({ page }) => {
         const chartEl = await mount(page, { type: "bar", stacked: true });
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await hover(page, at);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         // the same report in the dark theme: a new option, drawn in place, the pointer does not move
         await page.evaluate(() => window.__rerender({ theme: "dark" }));
         await expect(page.locator("#tooltip-report .pk-root")).toHaveAttribute("data-pk-theme", "dark");
         await settled(chartEl);
         // the tooltip of the old marks goes, or names the segment: never every series
-        expect([[], ["North", "Software 30", "Total 60"]]).toContainEqual(await tooltipOf(chartEl));
+        expect([[], ["North", "Software 30", totalLine(60)]]).toContainEqual(await tooltipOf(chartEl));
         // a pixel's move on the segment names it
         await page.mouse.move(at.x + 1, at.y);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
     });
 
     test("Display, Tooltip, All series: every series wherever the pointer is, the hovered one first and in the strong weight, with the total", async ({ page }) => {
@@ -210,7 +214,7 @@ test.describe("the chart's tooltip follows the pointer", () => {
         await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.tooltip)).toBe("axis");
         await page.keyboard.press("Escape");
         await hover(page, await pointOf(chartEl, barMiddle, { series: SERVICES, index: NORTH }));
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Services 10", "Hardware 20", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Services 10", "Hardware 20", "Software 30", totalLine(60)]);
         // the hovered series is set in the strong weight
         const weights = await chartEl.evaluate((el) => {
             const tip = [...el.children].find((c) => c.tagName === "DIV" && !c.querySelector("canvas"));
@@ -240,9 +244,10 @@ for (const [width, stacked] of [[1440, false], [390, false], [390, true]]) test(
     // every series, or the first ones and a line that says how many more: 15 in all; stacked, the
     // total last, and the cut line says the cut ones are in it
     const total = stacked ? shown.at(-1) : null;
-    if (stacked) expect(total).toBe(`Total ${names.reduce((sum, _, i) => sum + 10 + i, 0)}`);
+    if (stacked) expect(total).toBe(totalLine(names.reduce((sum, _, i) => sum + 10 + i, 0)));
     const lines = stacked ? shown.slice(0, -1) : shown;
-    const more = lines.at(-1).match(stacked ? /^\+(\d+) more \(in the total\)$/ : /^\+(\d+) more$/);
+    const [before, after] = (stacked ? TEXTS.chartMoreInTotal : TEXTS.chartMore).split("{count}");
+    const more = lines.at(-1).match(new RegExp(`^${RegExp.escape(before)}(\\d+)${RegExp.escape(after)}$`));
     expect(lines.length - 1 - (more ? 1 : 0) + (more ? Number(more[1]) : 0)).toBe(15);
     if (stacked && width === 390) expect(more, "a phone cuts the list").not.toBeNull();
     // ECharts slides the tooltip to its place: inside the chart once it is there
@@ -272,7 +277,7 @@ test("a host that renders again every 200 ms keeps the segment's tooltip under a
     await hover(page, await pointOf(chartEl, barMiddle, { series: 0, index: 0 }));
     await expect.poll(async () => (await tooltipOf(chartEl)).length).toBe(3);
     const shown = await tooltipOf(chartEl);
-    expect(shown[2]).toMatch(/^Total /);
+    expect(shown[2]).toMatch(new RegExp(`^${RegExp.escape(TEXTS.chartTotal)} `));
     // five renders of the host later, the pointer still on the segment
     const renders = Number(await page.getByTestId("host-renders").textContent());
     await expect.poll(async () => Number(await page.getByTestId("host-renders").textContent())).toBeGreaterThan(renders + 4);
@@ -287,7 +292,7 @@ test.describe("a touch screen", () => {
         const chartEl = await mount(page, { type: "bar", stacked: true });
         const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
         await page.touchscreen.tap(at.x, at.y);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         const [box, tip] = await chartEl.evaluate((el) => {
             const t = [...el.children].find((c) => c.tagName === "DIV" && !c.querySelector("canvas"));
             const r = (e) => e.getBoundingClientRect();
@@ -301,7 +306,7 @@ test.describe("a touch screen", () => {
         await page.goto("pages/host.html");
         const chartEl = await mount(page, type === "bar" ? { type: "bar", stacked: true } : { type: "heatmap" });
         const at = type === "bar" ? await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH }) : await pointOf(chartEl, cellMiddle, { x: SOFTWARE, y: NORTH });
-        const tip = type === "bar" ? ["North", "Software 30", "Total 60"] : ["Sum of Revenue", "North, Software 30"];
+        const tip = type === "bar" ? ["North", "Software 30", totalLine(60)] : [sumRevenue, "North, Software 30"];
         const panel = page.getByTestId("drill-panel");
         await page.touchscreen.tap(at.x, at.y);
         await expect.poll(() => tooltipOf(chartEl)).toEqual(tip);
@@ -343,7 +348,7 @@ test.describe("a touch screen", () => {
         const panel = page.getByTestId("drill-panel");
         const clicks = () => page.evaluate(() => window.__cellClicks.length);
         await page.touchscreen.tap(at.x, at.y);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         // no call, also a moment later
         await page.waitForTimeout(400);
         expect(await clicks()).toBe(0);
@@ -351,7 +356,7 @@ test.describe("a touch screen", () => {
         const box = await chartEl.boundingBox();
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 60);
         await page.touchscreen.tap(at.x, at.y);
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Software 30", totalLine(60)]);
         // no rows, also a moment later
         await page.waitForTimeout(400);
         await expect(panel).toHaveCount(0);
@@ -397,8 +402,9 @@ const CSP_CASES = [
         chart: { type: "bar", stacked: true },
         rows: [0.55, 0.8],
         check: (seen) => {
-            expect(seen).toContain("North | Total 60");
-            expect(seen.some((t) => /^North \| (Hardware 20|Services 10|Software 30) \| Total 60$/.test(t)), seen.join("\n")).toBe(true);
+            expect(seen).toContain(`North | ${totalLine(60)}`);
+            const segment = new RegExp(`^North \\| (Hardware 20|Services 10|Software 30) \\| ${RegExp.escape(totalLine(60))}$`);
+            expect(seen.some((t) => segment.test(t)), seen.join("\n")).toBe(true);
             expect(seen.some((t) => t.includes("|  |") || /Hardware $/.test(t)), seen.join("\n")).toBe(false);
         }
     },
@@ -421,14 +427,17 @@ const CSP_CASES = [
         name: "stacked area: the fill every series and the total",
         chart: { type: "area", stacked: true },
         rows: [0.8],
-        check: (seen) => expect(seen).toContain("North | Hardware 20 | Services 10 | Software 30 | Total 60")
+        check: (seen) => expect(seen).toContain(`North | Hardware 20 | Services 10 | Software 30 | ${totalLine(60)}`)
     },
     ...["pie", "donut"].map((type) => ({
         name: `${type}: a slice`,
         chart: { type },
         view: { cols: [] },
         rows: [0.5],
-        check: (seen) => expect(seen.some((t) => /^Sum of Revenue \| (North 60|South 45|East 52)$/.test(t)), seen.join("\n")).toBe(true)
+        check: (seen) => {
+            const slice = new RegExp(`^${RegExp.escape(sumRevenue)} \\| (North 60|South 45|East 52)$`);
+            expect(seen.some((t) => slice.test(t)), seen.join("\n")).toBe(true);
+        }
     }))
 ];
 

@@ -332,6 +332,7 @@ test("check-config on a drive that does not answer: it says so in time, and read
 test("a source on a drive that does not answer: requests by its id share the one lookup and are refused in time", async () => {
     const context = await contextOf((data) => writeFileSync(join(data, "pay.csv"), PAY), { sources: { other: { file: "data/other.csv", policy: { default: "show" } } } });
     writeFileSync(join(context.data, "other.csv"), FREE);
+    const { lookupMs } = sourceFileMeans;
     const means = hanging(join(context.data, "pay.csv"));
     let runs = 0;
     const { run } = context.computer;
@@ -345,6 +346,8 @@ test("a source on a drive that does not answer: requests by its id share the one
             }
             assert.equal(means.asked(), 1);
             assert.equal(runs, 0, "no worker waits for it");
+            // Keep the first drive stalled, but give real filesystem calls their usual deadline.
+            sourceFileMeans.lookupMs = lookupMs;
             assert.equal(typeof (await describe("other")), "number", "another source is not held up");
             assert.deepEqual(context.lines.filter((l) => /cannot be looked up/.test(l.msg)).map((l) => [l.source, l.cause]), [["pay", "TIMEOUT"]]);
         });

@@ -118,7 +118,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 - [Use signed tokens](reference/tokens.md#signed-tokens) or [tokens from another system](reference/tokens.md#external-issuers).
 - [Configure multiple issuers](reference/sign-in.md#issuers) or [sign in from the command line](reference/sign-in.md#sign-in-cli).
 - [Set access profiles](reference/rest.md#profiles) and [protect the REST service](security.md#rest).
-- [Connect data sources](reference/sources.md) and [offer saved views](reference/sources.md#views).
+- [Connect data sources](reference/sources.md) and [offer saved views](reference/named-views.md#views).
 - [Read an HTTP API](reference/sources.md#http) or [start from OpenAPI](reference/sources.md#openapi).
 - [Send rows to live reports](reference/records.md#records) and [offer parameter choices](reference/sources.md#http-options).
 - [Set live link access](reference/records.md#records-access) and [name groups](reference/records.md#records-group-titles).
