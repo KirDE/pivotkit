@@ -437,7 +437,7 @@ function namedAxes(yAxis, width, fontSize, grid) {
  * @param {{ height?: number, width?: number, categoryNames?: string[], axisLabels?: string,
  *   tooltipFormatter?: (context: { valueFormatter?: (v: unknown) => string, shareFormatter?: (v: number) => string, xNames?: string[], yNames?: string[], categoryNames?: string[] }) => unknown,
  *   readColor?: (color: string) => string | null, parseColor?: (color: string) => unknown, zoom?: string, zoomAt?: { start: number, end: number }, timeline?: boolean, touch?: boolean,
- *   metrics?: { getTextRect: (text: string) => { width: number } }, pixelOf?: (value: number) => number, tileOf?: (index: number, name: string) => { width: number, height: number } | null }} [size]
+ *   metrics?: { getTextRect: (text: string) => { width: number } }, barModel?: { getSeriesByIndex: (index: number) => any }, pixelOf?: (value: number) => number, tileOf?: (index: number, name: string) => { width: number, height: number } | null }} [size]
  *   height and width: the chart's size in px (the room around a pie, a heatmap's column names, the
  *   category axis); categoryNames: the categories' whole names (the tooltip's title when the axis
  *   writes them shorter); axisLabels: the view's chart.axisLabels; tooltipFormatter: builds the
@@ -451,10 +451,11 @@ function namedAxes(yAxis, width, fontSize, grid) {
  *   the model of the chart font for reference lines and high and low points (textWidth without it); pixelOf: a value's
  *   height in the drawn chart (ECharts' convertToPixel after a first draw), so the labels of the
  *   reference lines sit at their lines (lineLabels); tileOf: a treemap's tile in the drawn chart by
- *   its item (drawnTiles), so each label writes what fits its tile (treemapLabels)
+ *   its item (drawnTiles), so each label writes what fits its tile (treemapLabels). barModel is the
+ *   ECharts model after the first draw, for the width and position of grouped bars.
  * @returns {any}  the option; `axisEvery` (not ECharts') is n when the category axis writes every n-th label
  */
-export function decorateOption(option, style, { height = 480, width = 800, categoryNames, axisLabels, tooltipFormatter, readColor, parseColor, zoom, zoomAt, timeline = false, touch = false, metrics, pixelOf, tileOf } = {}) {
+export function decorateOption(option, style, { height = 480, width = 800, categoryNames, axisLabels, tooltipFormatter, readColor, parseColor, zoom, zoomAt, timeline = false, touch = false, metrics, pixelOf, tileOf, barModel } = {}) {
     const first = (a) => (Array.isArray(a) ? a[0] : a);
     const v = (name) => style.getPropertyValue(name).trim();
     // the size the core wrote the texts at (the theme's textSize, --pk-chart-text-size): the layout
@@ -530,7 +531,7 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     // the labels of the high and low points: inside the plot (the value axis reaches past them) and apart
     const valueKey = horizontalBars ? "xAxis" : "yAxis";
     const valueAxis = horizontalBars ? firstX : firstY;
-    const points = grid ? pointLabels(series, { width, height, grid, fontSize, measure, horizontal: horizontalBars, axis: valueAxis, pixelOf, legend: option.legend }) : null;
+    const points = grid ? pointLabels(series, { width, height, grid, fontSize, measure, horizontal: horizontalBars, axis: valueAxis, pixelOf, barModel, legend: option.legend }) : null;
     const heatmap = cellFrame && option.xAxis?.axisLabel;
     const axes = heatmap ? heatmapAxes(option, width, height, fontSize, cellFrame) : { xAxis: option.xAxis, yAxis: option.yAxis };
     if (points) {
