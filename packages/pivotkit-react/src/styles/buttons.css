@@ -1,0 +1,136 @@
+/* ---- buttons ---- */
+
+.pk-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    height: 2.35em;
+    padding: 0 0.8em;
+    border: 1px solid var(--pk-button-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background var(--pk-duration), border-color var(--pk-duration), box-shadow var(--pk-duration), transform var(--pk-duration);
+}
+
+.pk-btn:hover:not(:disabled, .pk-off) {
+    background: var(--pk-surface-3);
+    border-color: var(--pk-button-border-hover);
+}
+
+.pk-btn:active:not(:disabled, .pk-off) {
+    transform: translateY(1px);
+}
+
+/* off: a menu button whose entries are all off (pk-off) stays focusable, so its reason is heard */
+.pk-btn:disabled,
+.pk-btn.pk-off {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.pk-btn[aria-expanded="true"],
+.pk-btn.pk-pressable[aria-pressed="true"],
+.pk-btn.pk-pressable[data-pk-on] {
+    background: var(--pk-accent-soft);
+    border-color: var(--pk-accent);
+}
+
+.pk-btn.pk-primary {
+    background: var(--pk-primary-bg);
+    border-color: var(--pk-primary-bg);
+    color: var(--pk-primary-text);
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-btn.pk-primary:hover:not(:disabled) {
+    background: var(--pk-primary-hover-bg);
+}
+
+.pk-caret {
+    opacity: 0.6;
+    margin-left: -0.15em;
+}
+
+.pk-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2em;
+    height: 2em;
+    padding: 0;
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: transparent;
+    color: var(--pk-icon-button-text);
+    cursor: pointer;
+    transition: background var(--pk-duration), color var(--pk-duration);
+}
+
+/* hovered, or its menu or dialog open */
+.pk-icon-btn:hover,
+.pk-icon-btn[aria-haspopup][aria-expanded="true"] {
+    background: var(--pk-icon-button-hover-bg);
+    color: var(--pk-text);
+}
+
+.pk-link {
+    min-height: var(--pk-target);
+    padding: 0.15em 0.3em;
+    border: 0;
+    background: none;
+    color: var(--pk-accent);
+    font-weight: var(--pk-weight-strong);
+    cursor: pointer;
+    border-radius: var(--pk-radius-xs);
+}
+
+.pk-link:hover {
+    text-decoration: underline;
+}
+
+.pk-segmented {
+    display: inline-flex;
+    align-items: center;
+    padding: calc(var(--pk-space-1) * 1.5);
+    gap: var(--pk-space-1);
+    border-radius: calc(var(--pk-radius-sm) + var(--pk-space-1) * 1.5);
+    background: var(--pk-surface-3);
+}
+
+.pk-segmented > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    /* the group's height less its padding above and below */
+    height: calc(2.35em - 2 * 1.5 * var(--pk-space-1));
+    padding: 0 0.75em;
+    border: 0;
+    border-radius: var(--pk-radius-sm);
+    background: transparent;
+    color: var(--pk-muted);
+    cursor: pointer;
+    font-weight: var(--pk-weight-medium);
+    transition: background var(--pk-duration), color var(--pk-duration), box-shadow var(--pk-duration);
+}
+
+.pk-segmented > button:hover {
+    color: var(--pk-text);
+}
+
+.pk-segmented > button:is([aria-checked="true"], [aria-pressed="true"]) {
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    box-shadow: var(--pk-shadow);
+}
+
+.pk-segmented.pk-small > button {
+    height: 1.9em;
+    padding: 0 0.6em;
+}
+
+.pk-segmented.pk-small > .pk-muted {
+    padding: 0 0.5em;
+    font-size: var(--pk-small);
+}

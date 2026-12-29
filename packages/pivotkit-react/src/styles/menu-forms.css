@@ -1,0 +1,54 @@
+/* ---- menus: what is set, sharing, loading a view ---- */
+
+.pk-option.pk-accent,
+.pk-option.pk-accent .pk-option-icon {
+    color: var(--pk-accent);
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-menu-hint {
+    margin: 0;
+    padding: var(--pk-space-1) var(--pk-space-4) var(--pk-space-3);
+    font-size: var(--pk-small);
+}
+
+.pk-load-view .pk-hint {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.pk-load-view .pk-clear-input {
+    flex-basis: 100%;
+}
+
+/* the Data menu's "Paste data…": the hint and the field on lines of their own, "Show preview" at the
+   end (a row of cells on one line: the field's wrap="off") */
+.pk-paste > :not(button) {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+
+.pk-paste > button {
+    margin-left: auto;
+}
+
+.pk-chart-menu {
+    width: var(--pk-chart-menu-w);
+}
+
+/* the i next to a zone's title: as small as the title */
+.pk-zone-info {
+    margin-left: -0.3em;
+}
+
+/* the category axis names every n-th category only: said under the chart */
+.pk-axis-note {
+    flex: none;
+    margin: 0;
+    padding: var(--pk-space-1) var(--pk-space-6) var(--pk-space-3);
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    text-align: center;
+    pointer-events: none;
+}

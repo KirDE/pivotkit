@@ -1,8 +1,10 @@
 // The chart's zoom slider, legend toggle and 100 % stacks (#36), with real pointer input. The positions
 // come from the chart's own layout (getItemLayout, the legend's and the slider's elements), not from
 // fixed fractions.
-import { test, expect } from "../fixtures.js";
+import { TEXTS, expect, test, textOf } from "../fixtures.js";
 import { barMiddle, chartOf, inChart, inPage, mountReport, ROWS, settled, tooltipOf, VIEW } from "./report.js";
+
+const settings = (title) => `${TEXTS.chartSettings} › ${title}`;
 
 /** 40 countries with long names: a phone's chart cannot write each one. */
 const COUNTRIES = Array.from({ length: 40 }, (_, i) => ({ Country: `Country number ${String(i + 1).padStart(2, "0")}`, Units: 10 + ((i * 7) % 13) }));
@@ -82,7 +84,7 @@ test.describe("the chart's legend, zoom slider and 100 % stacks (#36)", () => {
         const at = await inPage(chartEl, await inChart(chartEl, legendEntry, "Services"));
         await page.mouse.click(at.x, at.y);
         await expect.poll(() => lastView(page).then((c) => c?.hidden)).toEqual(["Services"]);
-        await expect(report.locator(".pk-toasts")).toContainText("Services hidden");
+        await expect(report.locator(".pk-toasts")).toContainText(textOf("chartHidden", { name: "Services" }));
         await settled(chartEl);
         expect(await inChart(chartEl, selected)).toEqual({ Services: false });
         // a redraw (a narrower window) keeps it hidden
@@ -91,7 +93,7 @@ test.describe("the chart's legend, zoom slider and 100 % stacks (#36)", () => {
         expect(await inChart(chartEl, selected)).toEqual({ Services: false });
         // Chart settings, Entries lists it unchecked; a click there shows it again
         await chartMenu(report);
-        await expect(report.getByTestId("topic-state-series")).toContainText("2 of 3 shown");
+        await expect(report.getByTestId("topic-state-series")).toContainText(textOf("seriesShownOf", { shown: 2, count: 3 }));
         await report.getByTestId("topic-series").click();
         // one switch per series, as Layout's: the level stays open after each
         const list = report.getByTestId("level-series");
@@ -129,10 +131,10 @@ test.describe("the chart's legend, zoom slider and 100 % stacks (#36)", () => {
         const at = await inPage(chartEl, await inChart(chartEl, legendEntry, "North"));
         await page.mouse.click(at.x, at.y);
         await expect.poll(() => lastView(page).then((c) => c?.hidden)).toEqual(["North"]);
-        await expect(page.locator("#zoom-report .pk-toasts")).toContainText("North hidden");
+        await expect(page.locator("#zoom-report .pk-toasts")).toContainText(textOf("chartHidden", { name: "North" }));
         await page.mouse.click(at.x, at.y);
         await expect.poll(() => lastView(page).then((c) => c?.hidden)).toEqual([]);
-        await expect(page.locator("#zoom-report .pk-toasts")).toContainText("North shown");
+        await expect(page.locator("#zoom-report .pk-toasts")).toContainText(textOf("chartShown", { name: "North" }));
     });
 
     test("Display, Stacked to 100 %: every stack fills the axis; a segment's tooltip has its value, its share and the stack's total", async ({ page }) => {
@@ -146,7 +148,7 @@ test.describe("the chart's legend, zoom slider and 100 % stacks (#36)", () => {
         await report.getByTestId("chart-stack-percent").click();
         await expect.poll(() => lastView(page).then((c) => c?.stackPercent)).toBe(true);
         // a switch keeps its level open, as Entries does: Escape goes back, a second Escape closes
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Layout");
+        await expect(report.getByTestId("level-title")).toHaveText(settings(TEXTS.chartLayout));
         await expect(report.getByTestId("chart-stack-percent")).toHaveAttribute("aria-checked", "true");
         await expect(report.getByTestId("chart-stack-percent")).toBeFocused();
         await page.keyboard.press("Escape");
@@ -159,7 +161,7 @@ test.describe("the chart's legend, zoom slider and 100 % stacks (#36)", () => {
         const middle = await inPage(chartEl, await inChart(chartEl, barMiddle, { series: 0, index: 1 }));
         await page.mouse.move(middle.x - 6, middle.y + 5);
         await page.mouse.move(middle.x, middle.y, { steps: 3 });
-        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20 33.3%", "Total 60"]);
+        await expect.poll(() => tooltipOf(chartEl)).toEqual(["North", "Hardware 20 33.3%", `${TEXTS.chartTotal} 60`]);
         // Software hidden: North's hardware is 20 of 30, two thirds of the axis
         const legend = await inPage(chartEl, await inChart(chartEl, legendEntry, "Software"));
         await page.mouse.click(legend.x, legend.y);
@@ -281,11 +283,11 @@ test.describe("the chart type menu's Display settings in levels (#106)", () => {
         const report = page.locator("#zoom-report");
         await chartMenu(report);
         const axisRow = report.getByTestId("topic-axis");
-        await expect(axisRow).toContainText("Automatic");
+        await expect(axisRow).toContainText(TEXTS.axisLabelNames.auto);
         // into the Display list, down to Axis, and open it
         await axisRow.focus();
         await page.keyboard.press("Enter");
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Axis");
+        await expect(report.getByTestId("level-title")).toHaveText(settings(TEXTS.chartAxis));
         await expect(report.getByTestId("axis-auto")).toBeFocused();
         // down to the zoom slider's Off, and pick it
         await page.keyboard.press("End");
@@ -294,12 +296,12 @@ test.describe("the chart type menu's Display settings in levels (#106)", () => {
         await expect.poll(() => lastView(page).then((c) => c?.zoom)).toBe("off");
         // back on the first level, on Axis, which says what is set
         await expect(axisRow).toBeFocused();
-        await expect(report.getByTestId("topic-state-axis")).toContainText("zoom slider off");
+        await expect(report.getByTestId("topic-state-axis")).toContainText(`${TEXTS.zoom} ${TEXTS.zoomNames.off}`.toLowerCase());
         // Tooltip opens with the right arrow; Escape goes back to its row
         await page.keyboard.press("ArrowDown");
         await expect(report.getByTestId("topic-tooltip")).toBeFocused();
         await page.keyboard.press("ArrowRight");
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Tooltip");
+        await expect(report.getByTestId("level-title")).toHaveText(settings(TEXTS.tooltip));
         await page.keyboard.press("Escape");
         await expect(report.getByTestId("topic-tooltip")).toBeFocused();
         // Reference lines (#48) next, then Entries: a switch per series; Space and Enter flip one, the level stays with the focus on it
@@ -307,7 +309,7 @@ test.describe("the chart type menu's Display settings in levels (#106)", () => {
         await expect(report.getByTestId("topic-lines")).toBeFocused();
         await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Enter");
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Entries");
+        await expect(report.getByTestId("level-title")).toHaveText(settings(TEXTS.shownSeries));
         const hardware = report.getByRole("menuitemcheckbox", { name: "Hardware" });
         await expect(hardware).toBeFocused();
         await page.keyboard.press("Space");
@@ -316,7 +318,7 @@ test.describe("the chart type menu's Display settings in levels (#106)", () => {
         await expect(hardware).toHaveAttribute("aria-checked", "false");
         // down past Hardware's colour (#54) to Services
         await page.keyboard.press("ArrowDown");
-        await expect(report.getByRole("menuitem", { name: "Colour of Hardware" })).toBeFocused();
+        await expect(report.getByRole("menuitem", { name: textOf("colorOf", { name: "Hardware" }) })).toBeFocused();
         await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Enter");
         await expect.poll(() => lastView(page).then((c) => c?.hidden)).toEqual(["Hardware", "Services"]);
@@ -355,7 +357,7 @@ test.describe("the chart type menu's Display settings in levels (#106)", () => {
             const rows = await report.locator(".pk-popover [data-pk-level]").evaluateAll((els) => els.map((el) => el.dataset.testid));
             expect(rows).toEqual(["topic-valueLabels", "topic-legend", "topic-title", "topic-axis", "topic-tooltip", "topic-lines", "topic-series", "topic-layout"]);
             // no group titles of their own between the chart types and the rows
-            await expect(report.locator(".pk-popover .pk-section-title")).toHaveText(["Chart type"]);
+            await expect(report.locator(".pk-popover .pk-section-title")).toHaveText([TEXTS.chartType]);
             const fit = await report.locator(".pk-popover").evaluate((pop) => {
                 const scroller = [pop, ...pop.querySelectorAll("*")].find((el) => el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== "visible");
                 return scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
@@ -374,7 +376,7 @@ test.describe("the zoom slider by keyboard (#575)", () => {
         const report = page.locator("#zoom-report");
         const keys = report.getByTestId("chart-zoom-keys");
         const first = await inChart(chartEl, sliderOf);
-        await expect(keys).toHaveAttribute("aria-valuetext", `Categories 1 to ${first.end + 1} of 40`);
+        await expect(keys).toHaveAttribute("aria-valuetext", textOf("chartZoomWindow", { from: 1, to: first.end + 1, count: 40 }));
         // its value is the first category, up to the last place the window can start
         await expect(keys).toHaveAttribute("aria-valuemax", String(40 - first.end));
         await expect(keys).toHaveAttribute("aria-valuenow", "1");
@@ -393,7 +395,7 @@ test.describe("the zoom slider by keyboard (#575)", () => {
         expect(await keys.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
         await page.keyboard.press("ArrowRight");
         await expect.poll(async () => (await inChart(chartEl, sliderOf)).start).toBe(1);
-        await expect(keys).toHaveAttribute("aria-valuetext", `Categories 2 to ${first.end + 2} of 40`);
+        await expect(keys).toHaveAttribute("aria-valuetext", textOf("chartZoomWindow", { from: 2, to: first.end + 2, count: 40 }));
         await page.keyboard.press("End");
         await expect.poll(async () => (await inChart(chartEl, sliderOf)).end).toBe(39);
         await page.keyboard.press("Home");
@@ -402,7 +404,7 @@ test.describe("the zoom slider by keyboard (#575)", () => {
         await page.keyboard.press("Shift+ArrowRight");
         await page.keyboard.press("Shift+ArrowRight");
         await expect.poll(async () => (await inChart(chartEl, sliderOf)).end).toBe(first.end + 2);
-        await expect(keys).toHaveAttribute("aria-valuetext", `Categories 1 to ${first.end + 3} of 40`);
+        await expect(keys).toHaveAttribute("aria-valuetext", textOf("chartZoomWindow", { from: 1, to: first.end + 3, count: 40 }));
         await settled(chartEl);
         await expect(keys).toBeFocused();
         // the page did not scroll with the keys
@@ -421,7 +423,7 @@ test.describe("the zoom slider by keyboard (#575)", () => {
         await page.mouse.up();
         await stillAfterDrag(page, chartEl);
         const moved = await inChart(chartEl, sliderOf);
-        await expect(page.locator("#zoom-report").getByTestId("chart-zoom-keys")).toHaveAttribute("aria-valuetext", `Categories ${moved.start + 1} to ${moved.end + 1} of 40`);
+        await expect(page.locator("#zoom-report").getByTestId("chart-zoom-keys")).toHaveAttribute("aria-valuetext", textOf("chartZoomWindow", { from: moved.start + 1, to: moved.end + 1, count: 40 }));
     });
 
     test("the keyboard control covers the slider's track after the chart type turns it from under the axis to beside it and back", async ({ page }) => {

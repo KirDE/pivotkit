@@ -12,7 +12,7 @@
  */
 
 // renamed: a call of `use` reads as a React hook to the linter
-import { color, init, use as register } from "echarts/core";
+import { color, Model, init, use as register } from "echarts/core";
 import { BarChart, HeatmapChart, LineChart, PieChart, TreemapChart } from "echarts/charts";
 import { DataZoomSliderComponent, GridComponent, LegendComponent, MarkLineComponent, MarkPointComponent, TitleComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
@@ -21,7 +21,7 @@ register([BarChart, LineChart, PieChart, HeatmapChart, TreemapChart, GridCompone
 
 // color: ECharts' own colour parser (color.parse). What it gives nothing for, ECharts cannot mix: a
 // heatmap's colours on the screen (chart-decorate.js) and in pivotkit-report's SVG, which gets this module
-export { color, init };
+export { color, Model, init };
 export { toEChartsOption } from "pivotkit-core/chart";
 export { cleanChartOptions, mergeChartOptions } from "./chart-options.js";
 export { colorMapFor } from "./chart-colors.js";
