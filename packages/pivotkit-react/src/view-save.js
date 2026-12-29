@@ -1,5 +1,5 @@
 /*
- * Where Save and Save as write in the Views menu (toolbar-panels.jsx), from the view loaded and what
+ * Where Save and Save as write in the Views menu (views-panel.jsx), from the view loaded and what
  * the host allows. Pure, tested without a DOM; loads with the menus.
  *
  * - Save writes the loaded view under its name: a view of the browser store in its place, a user's

@@ -1,0 +1,105 @@
+/* ---- toolbar ---- */
+
+.pk-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--pk-space-3);
+    min-width: 0;
+}
+
+/* everything that can go into "More" is there and one line still does not hold the rest (useOverflow
+   in toolbar.jsx): two lines. The spacer goes, and the name of a loaded view comes last (toolbar.jsx),
+   in the room left on its line */
+.pk-toolbar.pk-wrap {
+    flex-wrap: wrap;
+}
+
+.pk-toolbar.pk-wrap .pk-grow {
+    display: none;
+}
+
+.pk-toolbar > * {
+    flex: none;
+}
+
+.pk-toolbar-pair {
+    display: inline-flex;
+    gap: var(--pk-space-3);
+}
+
+/* a little tighter than elsewhere: a wide report keeps every button in one line */
+.pk-toolbar .pk-btn {
+    gap: 0.4em;
+    padding-inline: 0.6em;
+}
+
+/* a narrow report: tighter still, and no caret (the button says it opens a menu), so Undo, Redo,
+   Export and More share one line on a phone, and the settings take less room beside the tabs */
+.pk-root[data-pk-size="narrow"] .pk-toolbar .pk-btn {
+    gap: 0.35em;
+    padding-inline: 0.55em;
+}
+
+/* a button with its icon alone where the toolbar is short of room (toolbar.jsx: useOverflow): the
+   help's "?", then Undo and Redo. As narrow as an icon button (a finger's width on a touch screen,
+   below); a narrow report keeps its own padding (above), which is more specific */
+.pk-toolbar .pk-help-short,
+.pk-toolbar .pk-btn-bare {
+    padding-inline: 0.35em;
+}
+
+.pk-root[data-pk-size="narrow"] .pk-toolbar .pk-caret,
+.pk-result-head[data-pk-short] .pk-caret {
+    display: none;
+}
+
+.pk-grow {
+    flex: 1;
+}
+
+/* the name of the view loaded, next to Views: it takes the room left and is cut with "…", never
+   below 4em, so a few letters always show; useOverflow (toolbar.jsx) counts that much of it, and
+   where it does not fit moves the next button of OVERFLOW_ORDER into "More", Views last. A dot while the view has
+   unsaved changes */
+.pk-toolbar > .pk-view-name {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.4em;
+    min-width: 4em;
+    max-width: 18em;
+    min-height: var(--pk-target);
+    padding: 0 0.3em;
+    border: 0;
+    border-radius: var(--pk-radius);
+    background: none;
+    color: var(--pk-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+/* in a toolbar in two lines it never starts a line of its own: the room left after "More" */
+.pk-toolbar.pk-wrap > .pk-view-name {
+    flex: 1 1 0;
+    max-width: none;
+}
+
+.pk-toolbar > .pk-view-name:hover {
+    color: var(--pk-text);
+    text-decoration: underline;
+}
+
+.pk-view-name-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.pk-view-changed {
+    flex: none;
+    width: 0.55em;
+    height: 0.55em;
+    border-radius: 50%;
+    background: var(--pk-accent);
+}

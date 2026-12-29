@@ -7,7 +7,7 @@
  * are rendered (virtual.js). The table keeps the focus where it was when a group is expanded or
  * collapsed: on the same toggle. A header of a field the host describes (fieldDefaults) carries the
  * description as its tooltip and accessible description. The text of a row field's name and of a
- * value's name is a button that sorts (view-ops.js: headerSortTarget); the cell's edges stay free.
+ * value's name is a button that sorts (header-sort.js: headerSortTarget); the cell's edges stay free.
  */
 
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +17,8 @@ import { cornerLabel, headerField, scopeOf } from "./header-cells.js";
 import { fieldLabel } from "pivotkit-core";
 import { fill } from "./labels.js";
 import { headerSortMark, refLabel, sortText } from "./names.js";
-import { headerSortTarget, itemKey, sortOf } from "./view-ops.js";
+import { headerSortTarget } from "./header-sort.js";
+import { itemKey, sortOf } from "./view-ops.js";
 import { VIRTUAL_FROM, rowLabelOf, sliceRows, windowOf } from "./virtual.js";
 import { useTableFit } from "./use-table-fit.js";
 import { HelpContext, guided } from "./help.js";
@@ -71,7 +72,7 @@ function firstValueCell(grid) {
  * header says its order, then what the next click does ("Sorted: largest Units first. Click: A to
  * Z"), the same for every kind of sort; any other header what a click does.
  * @param {any} view
- * @param {{ field: string, ref?: { field: string | null, agg: string }, column?: any[] }} target  headerSortTarget's
+ * @param {import("./header-sort.js").HeaderSortTarget} target
  * @param {any} next  nextHeaderSort's: the sort entry the click sets, null for the field's own order
  * @param {boolean} sorted  whether the header shows the order in use
  * @param {{ labels: any, field: string, column?: string, words: (s: any, options?: { state?: boolean }) => string }} texts

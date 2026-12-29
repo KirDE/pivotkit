@@ -60,7 +60,7 @@ async function deletionItems(options, dir, { shared, unknown }) {
         const reportsLine = days > 0 ? `reports older than ${countText(days, "day")} are deleted` : "no age limit for reports (output.maxAgeDays 0)";
         const draftsLine = draftDays > 0 ? `schedule drafts that wait for approval are deleted after ${countText(draftDays, "day")}` : "schedule drafts stay until a person approves or removes them";
         items.push(plain(`${reportsLine}; ${draftsLine}`));
-        // what the next start's sweep deletes (output.js expiredIn)
+        // what the next start's sweep deletes (output-retention.js expiredIn)
         const old = await expiredIn(dir, days, draftDays);
         const aged = old.filter((f) => !f.waiting);
         const drafts = aged.filter((f) => f.draft).length;

@@ -1,0 +1,159 @@
+/* a menu in levels (level-menu.jsx): the first level a summary, a topic's level in its place */
+.pk-levels {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--pk-space-2);
+    min-height: 0;
+}
+
+.pk-level-name,
+.pk-level-head {
+    display: flex;
+    align-items: center;
+    gap: var(--pk-space-3);
+    min-height: var(--pk-target);
+    padding: 0 var(--pk-space-2) 0 var(--pk-space-4);
+}
+
+.pk-level-name-text,
+.pk-level-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 1em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-level-head {
+    padding-left: 0;
+    border-bottom: 1px solid var(--pk-border);
+    padding-bottom: var(--pk-space-2);
+}
+
+.pk-level-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pk-space-1);
+    flex: none;
+}
+
+.pk-flip {
+    transform: scaleX(-1);
+}
+
+.pk-level-first,
+.pk-level-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* more of the list below its edge (levels.jsx useMoreBelow): its last line fades out, so it shows
+   that the list goes on (the mask's colour counts only for its opacity) */
+.pk-level-first[data-pk-more],
+.pk-level-body[data-pk-more] {
+    mask-image: linear-gradient(to bottom, currentColor calc(100% - 3.5em), transparent calc(100% - 0.5em));
+}
+
+.pk-level-search {
+    flex: none;
+    margin: 0 var(--pk-space-1);
+}
+
+.pk-level-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.pk-level-sep {
+    margin: var(--pk-space-2) 0;
+    border-top: 1px solid var(--pk-border);
+}
+
+/* the rule above rows that stand for a group (More's buttons that moved): as a group's, 3:1 */
+.pk-level-sep.pk-group-rule {
+    border-top-color: var(--pk-rule);
+}
+
+/* a topic's row: its title, what is set on the right, a chevron */
+.pk-topic-row .pk-option-text {
+    flex: none;
+    margin-right: auto;
+}
+
+.pk-topic-state {
+    display: flex;
+    gap: 0.3em;
+    min-width: 0;
+    color: var(--pk-muted);
+    font-weight: var(--pk-weight-normal);
+}
+
+.pk-topic-chevron {
+    flex: none;
+    color: var(--pk-muted);
+}
+
+/* a few choices side by side: their title, then the segments */
+.pk-topic-seg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pk-space-2) var(--pk-space-4);
+    min-height: 2.2em;
+    padding: var(--pk-space-1) 0 var(--pk-space-1) 0.45em;
+}
+
+.pk-topic-seg-title {
+    display: inline-flex;
+    flex: 1 0 auto;
+    align-items: center;
+    gap: 0.55em;
+}
+
+.pk-topic-seg .pk-segmented > button:focus-visible {
+    outline: var(--pk-focus-width) solid var(--pk-focus);
+    outline-offset: calc(-1 * var(--pk-focus-width));
+}
+
+/* a choice's example or hint: on its right */
+.pk-item-hint {
+    margin-left: auto;
+    padding-left: 1em;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    font-weight: var(--pk-weight-normal);
+    white-space: nowrap;
+}
+
+/* a search hit's path: beside the hit while both fit, else on a line of its own below it, at the
+   right, so a long hit and a long path never overlap (#1026) */
+.pk-search-hit {
+    flex-wrap: wrap;
+}
+
+.pk-search-hit .pk-item-hint {
+    white-space: normal;
+    text-align: end;
+}
+
+/* an item that would change nothing here: muted (still 4.5:1), its reason under it */
+.pk-option.pk-disabled {
+    color: var(--pk-muted);
+    cursor: default;
+}
+
+.pk-level-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-4);
+    padding: var(--pk-space-2) var(--pk-space-1);
+}
+
+.pk-filter-level {
+    padding: 0;
+}
