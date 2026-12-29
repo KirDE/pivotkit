@@ -14,7 +14,7 @@ import { computePivot, fieldLabel } from "pivotkit-core";
 import { LimitsContext, belowLimits } from "./limits-context.js";
 import { ClearInput } from "./clear-input.jsx";
 import { useFormName } from "./dom.js";
-import { LevelMenu } from "./level-menu.jsx";
+import { LevelMenu, MenuName } from "./level-menu.jsx";
 import { MenuItem, useAppliedText, useLater } from "./levels.jsx";
 import { FilterLevel } from "./filter-level.jsx";
 import { HelpContext } from "./help.js";
@@ -328,12 +328,9 @@ function MenuHead({ name, info, extra, labels }) {
         </>
     );
     return (
-        <div className="pk-level-name">
-            <span className="pk-level-name-text" data-testid="menu-head">
-                {name}
-            </span>
+        <MenuName name={name}>
             {info?.description || extra ? <InfoButton info={{ description: /** @type {any} */ (text) }} name={name} labels={labels} className="pk-menu-info" testId="menu-info" /> : null}
-        </div>
+        </MenuName>
     );
 }
 

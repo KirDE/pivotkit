@@ -6,6 +6,12 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, **Show me** marks the name at the top of a toolbar menu when the menu covers its
+  button. In a submenu the mark follows the title
+  ([#1161](https://github.com/eizedev/pivotkit/issues/1161)).
+
 ## [0.20.0] - 2026-12-28
 
 ### Added

@@ -19,7 +19,7 @@ import { Icon } from "./icons.jsx";
 import { fill, plural } from "./labels.js";
 import { ClearInput } from "./clear-input.jsx";
 import { HelpContext, guided } from "./help.js";
-import { Group } from "./popover.jsx";
+import { Group, LayerContext } from "./popover.jsx";
 import { SettingInfo } from "./section.jsx";
 import { ChoiceItem, MENU_ITEM, MenuItem, MenuList, useMoreBelow } from "./levels.jsx";
 import { rowName, searchEntries, searchHits } from "./menu-topics.js";
@@ -208,16 +208,27 @@ function SearchHits({ hits, more, labels, onPick, onOpen, close }) {
     );
 }
 
+/** The menu's name, with an optional explanation beside it. @param {{ name: string, children?: React.ReactNode }} props */
+export function MenuName({ name, children }) {
+    return (
+        <div className="pk-level-name">
+            <span className="pk-level-name-text" data-testid="menu-head">
+                {name}
+            </span>
+            {children}
+        </div>
+    );
+}
+
 /** The menu's first level shows its sections, or the matches for the current search. */
 function FirstLevel({ menu, box, query, setQuery, pick, open }) {
-    const { name, labels, topics, close, head, foot, search, filter, searchText } = menu;
+    const { name, labels, topics, close, foot, search, filter, searchText } = menu;
     const typed = search && query.trim() ? query : "";
     const shown = typed && filter ? filter(typed) : topics;
     const found = typed && !filter ? searchHits(searchEntries(topics, query), query, labels.lang) : null;
     const none = typed && filter && !shown.some((t) => !t.hidden && (t.groups ?? []).some((g) => g.choices.length));
     return (
         <>
-            {head}
             {search ? (
                 <label className="pk-search pk-level-search">
                     <Icon name="search" />
@@ -289,6 +300,7 @@ export function LevelMenu(props) {
     const [nav, setNav] = useState(/** @type {() => { stack: Array<{ level: string, from: string, hint?: string }>, focus: string | null }} */ () => (start ? { stack: [{ level: start, from: `row:${start}` }], focus: "level" } : { stack: [], focus: null }));
     // the outer menu, where this one is a nested section's level
     const within = useContext(Within);
+    const sheet = useContext(LayerContext).size === "narrow";
     const top = nav.stack.at(-1);
     const level = top?.level;
     const [query, setQuery] = useState("");
@@ -384,6 +396,8 @@ export function LevelMenu(props) {
                     <>
                         {/* a nested section's level: the outer menu's Back on its first level */}
                         {within ? <LevelHead labels={labels} titleId={titleId} title={within.title} onBack={within.back} backName={within.name} /> : null}
+                        {/* A toolbar sheet covers its button. Its name carries the origin ring of Show me. */}
+                        {props.head ?? (sheet && !within ? <MenuName name={name} /> : null)}
                         <FirstLevel menu={props} box={box} query={query} setQuery={setQuery} pick={pick} open={open} />
                     </>
                 )}

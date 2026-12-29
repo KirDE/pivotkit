@@ -160,7 +160,7 @@ async function walk(page, id, theme = "light") {
         if (originRing) expect({ ...originRing, colour: rgbOf(originRing.colour) }, `${id}: step ${n}: the origin's ring`).toEqual({ style: "dashed", colour: ORIGIN[theme], aroundMarked: false });
         // from the step after one that names an origin, every step draws its ring (#1452), but for one
         // that marks the origin or a control in it, and in a menu that covers the origin and has no head
-        // to carry the ring (an Export sheet on a phone)
+        // to carry the ring (a wide menu over its button in a short window)
         if (origin && !(await marked.evaluate(ringless))) await expect(page.getByTestId("help-origin"), `${id}: step ${n}: the origin's ring`).toHaveCount(1);
         origin ||= (await page.locator("[data-pk-guide-origin]").count()) > 0;
         // one step: no count
@@ -821,6 +821,28 @@ test("on a phone: the answer says first what is folded away or in More; opening 
     await openHelp(page);
     await page.getByTestId("help-share").click();
     await expect(page.getByTestId("help-steps").getByRole("listitem").first()).toHaveText("“Views” is under “More” now: open “More”, then “Views”.");
+});
+
+test("on a phone the origin ring follows the name of the toolbar sheet, then the nested title (#1161)", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await open(page);
+    const head = page.getByTestId("menu-head");
+    for (const [question, name] of [["export", TEXTS.exportLabel], ["share", TEXTS.more]]) {
+        await openHelp(page);
+        await page.getByTestId(`help-${question}`).click();
+        await page.getByTestId("help-show").click();
+        await page.getByTestId("help-do").click();
+        await expect(head).toHaveText(name);
+        await expect.poll(() => onOrigin(page, '.pk-sheet [data-testid="menu-head"]')).toBe(true);
+        await expect.poll(() => judge(page)).toBe("ok");
+        if (question === "share") {
+            await page.getByTestId("help-do").click();
+            await expect(head).toHaveCount(0);
+            await expect.poll(() => onOrigin(page, '.pk-sheet [data-testid="level-title"]')).toBe(true);
+        }
+        await page.keyboard.press("Escape");
+        await expect(page.getByTestId("help-origin")).toHaveCount(0);
+    }
 });
 
 test("on a phone: Show me finds the entry behind the rows of Start over, Data and Views in More (#1414)", async ({ page }) => {
