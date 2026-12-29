@@ -1,8 +1,9 @@
 /*
  * "Show me" of a help topic in the report (help-show.js plans its steps): it marks one control at a
  * time, in the order a reader clicks them, with a card at it - "Step 2 of 3", what to do there, and
- * "Do it for me" (the guide clicks the control) or, at the last step, "Done". The reader's click on the
- * marked control, or Enter on it, takes the step; nothing that changes the report happens otherwise.
+ * "Do it for me" (the guide clicks the control) until the last step. There, "Done" ends the guide
+ * without acting. A step with `apply` offers the click as well. A change to the report takes the
+ * reader's own action or a click on "Do it for me".
  * One strong ring per step, on the control to click now. The control a menu opens from (the origin: a
  * field's chip, a toolbar button) keeps a quieter ring of its own (dashed, of less contrast) to the
  * end, from the step after it was clicked: never on the marked control. In a bottom sheet, which
@@ -84,6 +85,9 @@ function useMarked(root, layer, guide, act) {
             act.current.skip();
             return undefined;
         }
+        // WebKit does not draw an inset shadow on a radio. Mark its whole label and keep the
+        // focus, description and click on the input itself.
+        let ring = /** @type {Element | null} */ (null);
         let found = /** @type {HTMLElement | null} */ (null);
         let since = performance.now();
         const clicked = new Set();
@@ -94,36 +98,20 @@ function useMarked(root, layer, guide, act) {
                 return;
             }
             const el = stepElement(root, layer, step, true);
-            if (found && !el && step.via) {
-                // gone with its menu's first level (the reader saves a view): waits, opens it again
-                found.removeAttribute(MARK);
-                found = null;
-                since = performance.now();
-                setMarked({ el: null, guide });
-            } else if (found && !el) {
-                // a step done once its control goes (a view named and saved) takes the next one
-                if (step.gone) {
-                    act.current.next();
-                } else {
-                    act.current.end();
-                }
+            if (found && !el && !step.via) {
+                // A step done once its control goes (a view named and saved) takes the next one.
+                if (step.gone) act.current.next();
+                else act.current.end();
                 return;
             }
-            // drawn anew (the settings' button of the tab just switched to): the mark goes with it
-            if (el && found && el !== found) {
-                if (step.select) {
-                    found.removeAttribute(MARK);
-                }
-                found = null;
-            }
-            if (el && !found) {
+            if (found !== el) {
+                // Follow a redrawn control or wait for the menu to reopen after a save.
+                if (!step.target) (ring ?? found)?.removeAttribute(MARK);
                 found = el;
-                // a control found by its selector gets the mark the others draw themselves
-                if (step.select) {
-                    el.setAttribute(MARK, "");
-                }
+                ring = step.select && el ? el.closest(".pk-radio") ?? el : null;
+                ring?.setAttribute(MARK, "");
                 setMarked({ el, guide });
-                return;
+                since = performance.now();
             }
             if (!el && step.via) {
                 // the menu closed (a view saved): opened again by its buttons, the last one that shows,
@@ -159,9 +147,7 @@ function useMarked(root, layer, guide, act) {
         return () => {
             mo.disconnect();
             clearInterval(timer);
-            if (step.select) {
-                found?.removeAttribute(MARK);
-            }
+            ring?.removeAttribute(MARK);
         };
         // a new step, or the report's layer: the steps are fixed while the guide runs
     }, [root, layer, guide, step, act]);
@@ -229,21 +215,21 @@ function originBox(marked, origin, zones) {
  * comes into view; the card describes it for a screen reader that comes back to it. An element of the
  * page stays as the page made it.
  * @param {HTMLElement | null} marked
- * @param {boolean} hostTarget
+ * @param {import("./use-help.js").GuideStep} step
  * @param {string} textId  the card's text
  */
-function useDescribed(marked, hostTarget, textId) {
+function useDescribed(marked, step, textId) {
     useEffect(() => {
         if (!marked) {
             return undefined;
         }
-        if (!marked.closest(".pk-popover")) {
+        if (step.apply || !marked.closest(".pk-popover")) {
             marked.focus({ preventScroll: true });
         }
         // in a menu to its middle: the edge of a long menu fades out (levels.jsx: useMoreBelow); in
         // a bottom sheet's to its top, under the card above the sheet
         marked.scrollIntoView?.({ block: marked.closest(".pk-sheet") ? "start" : marked.closest(".pk-popover") ? "center" : "nearest", inline: "nearest" });
-        if (hostTarget) {
+        if (step.target) {
             return undefined;
         }
         const described = marked.getAttribute("aria-describedby");
@@ -255,7 +241,7 @@ function useDescribed(marked, hostTarget, textId) {
                 marked.setAttribute("aria-describedby", described);
             }
         };
-    }, [marked, hostTarget, textId]);
+    }, [marked, step, textId]);
 }
 
 /** Scrolls a control into the window where it is not in it. @param {HTMLElement} el */
@@ -395,12 +381,16 @@ const boxStyle = ({ top, left, width, height }) => ({ top, left, width, height }
 
 /**
  * The card of a guide of several steps: its arrow at the control, "Step 2 of 3" and the step (shown at
- * once, so the card has its size from the start, and said a moment later), and Do it for me or Done.
+ * once, so the card has its size from the start, and said a moment later), and the buttons for this step.
  * @param {{ cardRef: React.MutableRefObject<HTMLDivElement | null>, topLayer: object, style: object, place: any, parent: string | undefined,
- *   stepOf: string, text: string, said: string, lang: string | undefined, textId: string, last: boolean, t: any, onDo: (() => void) | null, onEnd: () => void }} props
+ *   stepOf: string, text: string, said: string, step: import("./use-help.js").GuideStep, textId: string, last: boolean, t: any, onDo: () => void, onEnd: () => void }} props
  */
-function StepsCard({ cardRef, topLayer, style, place, parent, stepOf, text, said, lang, textId, last, t, onDo, onEnd }) {
-    const keep = (/** @type {React.MouseEvent} */ e) => e.preventDefault();
+function StepsCard({ cardRef, topLayer, style, place, parent, stepOf, text, said, step, textId, last, t, onDo, onEnd }) {
+    const button = (/** @type {boolean} */ done) => (
+        <button type="button" className="pk-btn pk-guide-btn" onMouseDown={(e) => e.preventDefault()} onClick={done ? onEnd : onDo} data-testid={done ? "help-done" : "help-do"}>
+            {done ? t.done : t.doIt}
+        </button>
+    );
     return (
         <div ref={cardRef} {...topLayer} className="pk-guide-card pk-guide-steps" data-pk-parent={parent} style={style} data-testid="help-card">
             {place?.side ? <span className={`pk-guide-arrow pk-guide-arrow-${place.side}`} style={place.side === "right" || place.side === "left" ? { top: place.arrow } : { left: place.arrow }} aria-hidden="true" /> : null}
@@ -410,20 +400,16 @@ function StepsCard({ cardRef, topLayer, style, place, parent, stepOf, text, said
                         {stepOf}
                     </span>
                 ) : null}
-                <span lang={lang} data-testid="help-card-text">
+                <span lang={step.lang} data-testid="help-card-text">
                     {text}
                 </span>
             </p>
-            <p id={textId} role="status" className="pk-sr" lang={lang}>
+            <p id={textId} role="status" className="pk-sr" lang={step.lang}>
                 {said ? [stepOf, said].filter(Boolean).join(". ") : ""}
             </p>
             {/* a press keeps the focus on the marked control, and its menu open (data-pk-parent); a step
                 the reader does in a form (naming a view) has no Do it for me */}
-            {last || onDo ? (
-                <button type="button" className="pk-btn pk-guide-btn" onMouseDown={keep} onClick={last ? onEnd : (onDo ?? undefined)} data-testid={last ? "help-done" : "help-do"}>
-                    {last ? t.done : t.doIt}
-                </button>
-            ) : null}
+            {!step.gone && (!last || step.apply) && button(false)} {last && button(true)}
         </div>
     );
 }
@@ -453,7 +439,7 @@ export function GuideCard({ guide, root, zones, onStep, onEnd }) {
     const marked = useMarked(root, layer, guide, act);
     const origin = useOrigin(guide, marked);
     useReader(root, layer, guide, card, act);
-    useDescribed(marked, Boolean(step.target), textId);
+    useDescribed(marked, step, textId);
     const place = usePlace(marked, root, layer, card, origin, zones, Boolean(step.target), act);
     // the control's own words fill `{name}`: what it shows, else its name for a screen reader
     const text = marked && !step.target && step.text.includes("{name}") ? fill(step.text, { name: nameOf(marked) }) : step.text;
@@ -496,11 +482,11 @@ export function GuideCard({ guide, root, zones, onStep, onEnd }) {
                     stepOf={count > 1 ? fill(t.stepOf, { n: guide.at + 1, m: count }) : ""}
                     text={text}
                     said={said}
-                    lang={step.lang}
+                    step={step}
                     textId={textId}
                     last={last}
                     t={t}
-                    onDo={step.gone ? null : () => marked.click()}
+                    onDo={() => marked.click()}
                     onEnd={onEnd}
                 />
             )}

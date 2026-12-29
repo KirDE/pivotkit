@@ -41,7 +41,11 @@ export function useReader(root, layer, guide, card, act) {
             if ((card.current && e.composedPath().includes(card.current)) || !el) {
                 return;
             }
-            if (!e.composedPath().includes(el)) {
+            // End after a radio's click. A render in capture can restore its old checked state
+            // before React reads the change, even for a count the reader chose instead.
+            if (step.apply) {
+                setTimeout(act.current.end);
+            } else if (!e.composedPath().includes(el)) {
                 act.current.end();
             } else if (!(step.keep && last) && !step.gone) {
                 act.current.next();

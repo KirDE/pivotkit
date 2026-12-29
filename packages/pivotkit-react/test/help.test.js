@@ -102,7 +102,9 @@ test("Show me's steps: a field's chip, the entry of its menu, to the last one th
     // the zones folded away (a phone): opening them is a step of its own, first
     assert.deepEqual(short(showPlan("filter", state(view, { features: { ...FEATURES, zonesFolded: true } })))[0], ['[data-testid="layout-summary"]', "prep"]);
     assert.deepEqual(short(showPlan("filter-rule", state(view))).at(-1), ["topic-filter"]);
-    assert.deepEqual(short(showPlan("top-n", state(view))).at(-1), ["topic-top"]);
+    const top = showPlan("top-n", state(view));
+    assert.deepEqual(short(top).slice(-2), [["topic-top"], ['[data-testid="top-10"]']]);
+    assert.equal(top.steps.at(-1).apply, true);
     // one value: its entry "Largest … first" right in the menu, exactly one row; more: the row Sort by value
     assert.deepEqual([short(showPlan("sort-value", state(view))).at(-1), showPlan("sort-value", state(view)).measure], [["sort-value-desc-0"], { field: "Units", agg: "sum" }]);
     const two = { ...view, values: [...view.values, { field: "Units", agg: "average" }] };

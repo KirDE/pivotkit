@@ -279,7 +279,7 @@ test("a question opens its answer as a level with Back: steps, Show me, the docs
     await page.getByTestId("help-top-n").click();
     await expect(page.getByTestId("help-title")).toHaveText("How do I show only the top 10?");
     await expect(page.getByTestId("help-title")).toBeFocused();
-    await expect(page.getByTestId("help-steps").getByRole("listitem")).toHaveText(["Click a field in Rows: its menu opens.", "Choose “Top items”, then “Top 10” or a count of your own."]);
+    await expect(page.getByTestId("help-steps").getByRole("listitem")).toHaveText(["Click a field in Rows: its menu opens.", "Choose “Top items”.", "Apply “Top 10” or another count."]);
     await expect(page.getByTestId("help-show")).toHaveText(HELP_TEXTS.en.showMe);
     const docs = page.getByTestId("help-docs");
     await expect(docs).toHaveAttribute("href", /\/use\/filters\/#top-n$/);
@@ -655,6 +655,64 @@ for (const [size, viewport] of [["1280 px", { width: 1280, height: 900 }], ["390
         }
     }
 }
+
+/** Walk to the actual choice, with the last card's words from the answer. */
+async function showTopTen(page) {
+    await openHelp(page);
+    await page.getByTestId("help-top-n").click();
+    const answer = await page.getByTestId("help-steps").getByRole("listitem").last().textContent();
+    await page.getByTestId("help-show").click();
+    await page.getByTestId("help-do").click();
+    await expect(page.getByTestId("topic-top")).toHaveAttribute("data-pk-guided", "");
+    await page.getByTestId("help-do").click();
+    await expect(page.locator("[data-pk-guided]").getByTestId("top-10")).toBeEnabled();
+    await expect(page.getByTestId("top-10")).toBeFocused();
+    await expect(page.getByTestId("help-card-text")).toHaveText(answer);
+}
+
+for (const lang of ["en", "de"]) {
+    test(`Top 10: Show me offers the last click without applying it, and Undo takes it back, ${lang} (#1174)`, async ({ page }) => {
+        await open(page, `&lang=${lang}`, "sales");
+        await showTopTen(page);
+        const act = page.getByTestId("help-do");
+        const ten = page.getByTestId("top-10");
+        await expect(ten).not.toBeChecked();
+        await expect(page.getByTestId("help-done")).toHaveText(HELP_TEXTS[lang].done);
+        await expect(act).toHaveText(HELP_TEXTS[lang].doIt);
+        await expect(page.getByTestId("undo")).toBeDisabled();
+        await act.click();
+        await expect(ten).toBeChecked();
+        await expect(page.getByTestId("help-card")).toHaveCount(0);
+        await expect(page.getByTestId("top-badge")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        await page.getByTestId("undo").click();
+        await expect(page.getByTestId("top-badge")).toHaveCount(0);
+        await expect(page.getByTestId("undo")).toBeDisabled();
+    });
+}
+
+test("Top 10: the reader can choose another count and Done leaves it alone (#1174)", async ({ page }) => {
+    await open(page, "", "sales");
+    await showTopTen(page);
+    const three = page.getByTestId("top-3");
+    await three.check();
+    await expect(page.getByTestId("help-card")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await showTopTen(page);
+    await page.getByTestId("help-done").click();
+    await expect(page.getByTestId("help-card")).toHaveCount(0);
+    await expect(three).toBeChecked();
+});
+
+test("Top 10: Space applies the marked choice and ends the guide (#1174)", async ({ page }) => {
+    await open(page, "", "sales");
+    await showTopTen(page);
+    await page.keyboard.press("Space");
+    await expect(page.getByTestId("top-10")).toBeChecked();
+    await expect(page.getByTestId("help-card")).toHaveCount(0);
+});
 
 test("sorting by the numbers: Show me's last step marks the one entry the step names, Largest … first (H1 of the review)", async ({ page }) => {
     await open(page);

@@ -8,6 +8,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Changed
 
+- The **Top 10** guide now reaches the count. Choose **Do it for me** to apply it or **Done**
+  to end the guide without changing it ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
+
 - German menus, notes and help give instructions in one form, the infinitive: “„CSV“ wählen” instead of
   “Wähle „CSV“” ([#849](https://github.com/eizedev/pivotkit/issues/849), thanks @KirDE).
 
