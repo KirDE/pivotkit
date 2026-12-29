@@ -5,7 +5,15 @@
 // elsewhere, a pick that would change nothing disabled with its reason, Values taking a field again,
 // Filters asking for the field's filter first. After a pick the focus is on the new chip and the zones'
 // status line says what happened. Real pointer and keyboard input, the sales data.
-import { animationsSettled, chips, drag, expect, pinFont, test } from "./fixtures.js";
+import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { animationsSettled, chips, drag, expect, pinFont, test, TEXTS, textOf } from "./fixtures.js";
+
+const { rows, cols, values: valueZone, filters } = TEXTS.zones;
+const moveNote = textOf("addMoves", { zone: cols });
+const valueName = (field, agg) => fill(TEXTS.core.valueName, { field, agg: TEXTS.core.aggregators[agg] });
+const sumRevenue = valueName("Revenue", "sum");
+const added = (field, zone) => fill(TEXTS.steps.added, { field, zone });
 
 /** The data-testid of the element in focus (inside the report, shadow roots included). */
 const focused = (page) => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.className);
@@ -44,9 +52,9 @@ test.describe("+ Add in each zone", () => {
     test("its name says the zone, it sits right after the title and the i, and its menu is titled and searched by the field list's search", async ({ page }) => {
         await open(page);
         const add = page.getByTestId("add-field-rows");
-        await expect(add).toHaveAccessibleName("Add a field to Rows");
-        await expect(add).toHaveAttribute("title", "Add a field to Rows");
-        await expect(add).toHaveText(/Add/);
+        await expect(add).toHaveAccessibleName(textOf("addFieldTo", { zone: rows }));
+        await expect(add).toHaveAttribute("title", textOf("addFieldTo", { zone: rows }));
+        await expect(add).toContainText(TEXTS.addField);
         await expect(add).toHaveAttribute("aria-haspopup", /menu|dialog/);
         // right after the zone's i, --pk-add-gap apart, on the same line as the title
         const place = await page.locator('[data-zone="rows"]').evaluate((zone) => {
@@ -58,7 +66,7 @@ test.describe("+ Add in each zone", () => {
         expect(Math.abs(place.between - place.gap)).toBeLessThanOrEqual(1);
         expect(Math.abs(place.titleMid - place.addMid)).toBeLessThanOrEqual(2);
         const menu = await addMenu(page, "rows");
-        await expect(menu.getByTestId("menu-head")).toHaveText("Add to Rows");
+        await expect(menu.getByTestId("menu-head")).toHaveText(textOf("addTo", { zone: rows }));
         // every field of the data, each with its type
         await expect(menu.locator('[role="menuitem"]')).toHaveCount(9);
         await expect(menu.getByTestId("add-pick-Month")).toHaveClass(/pk-add-type-date/);
@@ -73,7 +81,7 @@ test.describe("+ Add in each zone", () => {
         expect(await chips(page, "rows")).toEqual(["Region", "Country", "Product"]);
         // the focus on the new chip, and the status line says it
         await expect(page.getByTestId("chip-menu-Product")).toBeFocused();
-        await expect(page.getByTestId("zones-status")).toHaveText("Product added to Rows");
+        await expect(page.getByTestId("zones-status")).toHaveText(added("Product", rows));
     });
 
     test("a field placed elsewhere shows its zone and moves; a pick that changes nothing is disabled with its reason", async ({ page }) => {
@@ -81,15 +89,15 @@ test.describe("+ Add in each zone", () => {
         const menu = await addMenu(page, "rows");
         // Category is in Columns: its badge says so, and a screen reader hears that it moves
         const category = menu.getByTestId("add-pick-Category");
-        await expect(category.locator(".pk-tag")).toHaveText("Columns");
-        await expect(category).toHaveAccessibleDescription(/Moves it from Columns/);
+        await expect(category.locator(".pk-tag")).toHaveText(cols);
+        await expect(category).toHaveAccessibleDescription(new RegExp(RegExp.escape(moveNote)));
         // and the line under its name says it too
-        await expect(menu.getByTestId("add-pick-Category-note")).toHaveText("Moves it from Columns.");
+        await expect(menu.getByTestId("add-pick-Category-note")).toHaveText(moveNote);
         await expect(menu.getByTestId("add-pick-Category-note")).toBeVisible();
         // Region is in Rows: disabled, with its reason, and a click changes nothing
         const region = menu.getByTestId("add-pick-Region");
         await expect(region).toHaveAttribute("aria-disabled", "true");
-        await expect(menu.getByTestId("add-pick-Region-reason")).toHaveText("Already in Rows.");
+        await expect(menu.getByTestId("add-pick-Region-reason")).toHaveText(textOf("addAlready", { zone: rows }));
         // a real click on it (Playwright waits for an aria-disabled element to be enabled otherwise)
         await region.click({ force: true });
         await expect(menu).toBeVisible();
@@ -98,7 +106,7 @@ test.describe("+ Add in each zone", () => {
         expect(await chips(page, "rows")).toEqual(["Region", "Country", "Category"]);
         expect(await chips(page, "cols")).toEqual([]);
         await expect(page.getByTestId("chip-menu-Category")).toBeFocused();
-        await expect(page.getByTestId("zones-status")).toHaveText("Category moved from Columns to Rows");
+        await expect(page.getByTestId("zones-status")).toHaveText(textOf("movedFrom", { field: "Category", from: cols, zone: rows }));
     });
 
     test("Values takes a field again as a second value; the new chip gets the focus", async ({ page }) => {
@@ -106,16 +114,16 @@ test.describe("+ Add in each zone", () => {
         const menu = await addMenu(page, "values");
         const revenue = menu.getByTestId("add-pick-Revenue");
         await expect(revenue).not.toHaveAttribute("aria-disabled", "true");
-        await expect(revenue).toHaveAccessibleDescription(/Adds a second value of it/);
-        await expect(menu.getByTestId("add-pick-Revenue-note")).toHaveText("Adds a second value of it.");
+        await expect(revenue).toHaveAccessibleDescription(new RegExp(RegExp.escape(TEXTS.addSecond)));
+        await expect(menu.getByTestId("add-pick-Revenue-note")).toHaveText(TEXTS.addSecond);
         await revenue.click();
         // told apart: the second is numbered, on its chip and in the table's header
-        expect(await chips(page, "values")).toEqual(["Sum of Revenue", "Sum of Revenue (2)"]);
-        await expect(page.locator('[data-testid="pivot-table"] thead')).toContainText("Sum of Revenue (2)");
+        expect(await chips(page, "values")).toEqual([sumRevenue, `${sumRevenue} (2)`]);
+        await expect(page.locator('[data-testid="pivot-table"] thead')).toContainText(`${sumRevenue} (2)`);
         // the second one, not the first
         const second = page.locator('[data-zone="values"] .pk-chip').nth(1).locator(".pk-chip-label");
         await expect(second).toBeFocused();
-        await expect(page.getByTestId("zones-status")).toHaveText("Sum of Revenue (2) added to Values");
+        await expect(page.getByTestId("zones-status")).toHaveText(added(`${sumRevenue} (2)`, valueZone));
     });
 
     test("Filters asks for the field's filter first: Back returns to the list, Apply places the field with its choice", async ({ page }) => {
@@ -136,9 +144,9 @@ test.describe("+ Add in each zone", () => {
         await expect(menu).toBeHidden();
         expect(await chips(page, "filters")).toEqual(["Channel"]);
         // the chip names the channels it keeps (#1299)
-        await expect(page.getByTestId("chip-menu-Channel")).toHaveText(`Channel: ${values.slice(1).map((v) => v.trim()).join(", ")}`);
+        await expect(page.getByTestId("chip-menu-Channel")).toHaveText(textOf("filterKept", { field: "Channel", items: values.slice(1).map((v) => v.trim()).join(", ") }));
         await expect(page.getByTestId("chip-menu-Channel")).toBeFocused();
-        await expect(page.getByTestId("zones-status")).toHaveText("Channel added to Filters");
+        await expect(page.getByTestId("zones-status")).toHaveText(added("Channel", filters));
     });
 
     test("a date lands as its grouping: Month in Columns by month is not 'already in Rows', and a pick moves that grouping", async ({ page }) => {
@@ -150,7 +158,7 @@ test.describe("+ Add in each zone", () => {
         const menu = await addMenu(page, "rows");
         const month = menu.getByTestId("add-pick-Month");
         await expect(month).not.toHaveAttribute("aria-disabled", "true");
-        await expect(month).toHaveAccessibleDescription(/Moves it from Columns/);
+        await expect(month).toHaveAccessibleDescription(new RegExp(RegExp.escape(moveNote)));
         await month.click();
         expect(await chips(page, "rows")).toContain(grouping);
         expect(await chips(page, "cols")).not.toContain(grouping);
@@ -187,10 +195,10 @@ test.describe("+ Add in each zone", () => {
 
     test("German: its name and text", async ({ page }) => {
         await open(page, { url: "?data=sales&lang=de" });
-        await expect(page.getByTestId("add-field-rows")).toHaveAccessibleName("Ein Feld zum Bereich Zeilen hinzufügen");
+        await expect(page.getByTestId("add-field-rows")).toHaveAccessibleName(fill(LABELS.de.addFieldTo, { zone: LABELS.de.zones.rows }));
         const menu = await addMenu(page, "rows");
-        await expect(menu.getByTestId("menu-head")).toHaveText("Zum Bereich Zeilen hinzufügen");
-        await expect(menu.getByTestId("add-pick-Region-reason")).toHaveText("Bereits im Bereich Zeilen.");
+        await expect(menu.getByTestId("menu-head")).toHaveText(fill(LABELS.de.addTo, { zone: LABELS.de.zones.rows }));
+        await expect(menu.getByTestId("add-pick-Region-reason")).toHaveText(fill(LABELS.de.addAlready, { zone: LABELS.de.zones.rows }));
     });
 
     test.describe("a touch screen", () => {
@@ -237,8 +245,8 @@ test.describe("an empty report on a phone", () => {
         await expect(page.getByTestId("layout-summary")).toHaveAttribute("aria-expanded", "true");
         await expect(page.getByTestId("add-field-rows")).toBeVisible();
         // its steps name + Add
-        await expect(page.getByTestId("empty-state")).toContainText("Click + Add next to Rows");
-        await expect(page.locator('[data-zone="rows"] .pk-zone-hint')).toHaveText("Add or drop a field to group rows");
+        await expect(page.getByTestId("empty-state")).toContainText(TEXTS.emptySteps[0]);
+        await expect(page.locator('[data-zone="rows"] .pk-zone-hint')).toHaveText(TEXTS.zoneHints.rows);
         await page.getByTestId("add-field-rows").click();
         await page.locator(".pk-add-menu").getByTestId("add-pick-Region").click();
         await expect(page.getByTestId("chip-menu-Region")).toBeFocused();
@@ -270,7 +278,7 @@ test.describe("+ Add at the edges", () => {
         const menu = report.locator(".pk-add-menu");
         const site = menu.getByTestId("add-pick-Site");
         await expect(site).toHaveAttribute("aria-disabled", "true");
-        await expect(menu.getByTestId("add-pick-Site-reason")).toHaveText("Rows holds at most 2 fields. Remove one first.");
+        await expect(menu.getByTestId("add-pick-Site-reason")).toHaveText(textOf("zoneFull", { zone: rows, max: 2 }));
         await site.click({ force: true });
         await expect(menu).toBeVisible();
         expect(await report.locator('[data-zone="rows"] .pk-chip').evaluateAll((els) => els.map((e) => e.getAttribute("data-chip")))).toEqual(["Team", "Owner"]);
@@ -295,7 +303,7 @@ test.describe("+ Add at the edges", () => {
         await report.getByTestId("add-field-rows").click();
         const menu = report.locator(".pk-add-menu");
         await expect(menu.locator('[role="menuitem"]')).toHaveCount(0);
-        await expect(menu.getByTestId("add-empty")).toHaveText("The data has no columns.");
+        await expect(menu.getByTestId("add-empty")).toHaveText(TEXTS.emptyFields);
     });
 });
 
@@ -309,10 +317,11 @@ test("the same words twice: the status line says them each time", async ({ page 
     // Units into Values, removed, and into Values again: the same words both times
     await (await addMenu(page, "values")).getByTestId("add-pick-Units").click();
     await expect.poll(() => page.evaluate(() => window.__said.length)).toBe(1);
-    await page.getByRole("button", { name: "Remove Sum of Units" }).click();
+    await page.getByRole("button", { name: textOf("removeField", { field: valueName("Units", "sum") }) }).click();
     await (await addMenu(page, "values")).getByTestId("add-pick-Units").click();
     await expect.poll(() => page.evaluate(() => window.__said.length)).toBe(2);
-    expect(await page.evaluate(() => window.__said)).toEqual(["Sum of Units added to Values", "Sum of Units added to Values"]);
+    const message = added(valueName("Units", "sum"), valueZone);
+    expect(await page.evaluate(() => window.__said)).toEqual([message, message]);
 });
 
 test("an i closed while the pointer rests on it stays closed until the pointer leaves it", async ({ page }) => {
@@ -393,7 +402,7 @@ test.describe("shelves", () => {
         await expect(page.locator('[data-zone="filters"] .pk-zone-hint')).toBeVisible();
         // the section's hint mentions Add
         await page.getByTestId("zones-info").hover();
-        await expect(page.locator(".pk-info-pop")).toContainText("or use Add in each one");
+        await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.zonesHint);
     });
 
     test("wide, many fields: a full shelf keeps its half of the grid and its chips wrap inside it", async ({ page }) => {
@@ -456,7 +465,7 @@ test("a chip removed: the shelf that slides under the resting pointer opens no d
     expect(b.values.y).toBeGreaterThan(b.rows.y + b.rows.h - 1);
     expect(b.rows.h).toBeGreaterThan(56);
     const last = (await chips(page, "rows")).at(-1);
-    const remove = page.getByRole("button", { name: `Remove ${last}` });
+    const remove = page.getByRole("button", { name: textOf("removeField", { field: last }) });
     const info = page.getByTestId("zone-info-values");
     // where the "i" of Values lands: removed once, measured, put back
     await remove.focus();
@@ -537,7 +546,7 @@ test.describe("drag and drop on shelves", () => {
         await page.waitForTimeout(100);
         // the section folds again after the drop; opened, it shows the new value
         await page.getByTestId("layout-summary").click();
-        expect(await chips(page, "values")).toEqual(["Sum of Revenue", "Count of Product"]);
+        expect(await chips(page, "values")).toEqual([sumRevenue, valueName("Product", "count")]);
     });
 
     test("390: a field dragged from the drawer lands on a shelf", async ({ page }) => {

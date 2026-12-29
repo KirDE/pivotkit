@@ -3,13 +3,14 @@
 // drawer, and the host's fieldList (field-list on the element). The list as a drop target: observed
 // once for a drag.
 import { test as plain } from "@playwright/test";
-import { chips, drag, expect, test, watchConsole } from "./fixtures.js";
+import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
+import { chips, drag, expect, test, TEXTS, watchConsole } from "./fixtures.js";
 
 test("« collapses the field list to a rail and the rail opens it again; the focus stays on the button in its place", async ({ page }) => {
     await page.goto("?data=sales");
     const collapse = page.getByTestId("collapse-fields");
     await expect(collapse).toHaveAttribute("aria-expanded", "true");
-    await expect(collapse).toHaveAccessibleName("Collapse the field list");
+    await expect(collapse).toHaveAccessibleName(TEXTS.collapseFields);
     await collapse.focus();
     await page.keyboard.press("Enter");
     const rail = page.getByTestId("field-rail");
@@ -33,7 +34,7 @@ test("the rail's search button opens the list with the focus in the search field
     await page.goto("?data=sales");
     await page.getByTestId("collapse-fields").click();
     const search = page.getByTestId("rail-search");
-    await expect(search).toHaveAccessibleName("Search fields");
+    await expect(search).toHaveAccessibleName(TEXTS.searchFields);
     await search.click();
     await expect(page.getByTestId("field-search")).toBeFocused();
     await page.keyboard.type("coun");
@@ -59,8 +60,8 @@ test("while a chip is dragged the rail says it removes it, for the eye and a scr
     await page.mouse.down();
     await page.mouse.move(chip.x + 32, chip.y + 12, { steps: 4 });
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 3, { steps: 16 });
-    await expect(page.getByTestId("rail-status")).toHaveText("Drop here to remove");
-    await expect(rail).toContainText("Drop here to remove");
+    await expect(page.getByTestId("rail-status")).toHaveText(TEXTS.dropToRemove);
+    await expect(rail).toContainText(TEXTS.dropToRemove);
     await page.mouse.up();
     await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
     await expect(page.getByTestId("rail-status")).toHaveText("");
@@ -95,10 +96,10 @@ test("Enlarge hides the rail too; a phone keeps its drawer without «", async ({
 test("in German; the host's field-list decides over the stored choice, the user can still open it", async ({ page }) => {
     await page.goto("pages/element-two.html");
     const tickets = page.locator("#tickets");
-    await expect(tickets.getByTestId("collapse-fields")).toHaveAccessibleName("Feldliste einklappen");
+    await expect(tickets.getByTestId("collapse-fields")).toHaveAccessibleName(LABELS.de.collapseFields);
     await page.evaluate(() => document.getElementById("tickets").setAttribute("field-list", "collapsed"));
     await expect(tickets.getByTestId("field-rail")).toBeVisible();
-    await expect(tickets.getByTestId("expand-fields")).toHaveAccessibleName("Feldliste anzeigen");
+    await expect(tickets.getByTestId("expand-fields")).toHaveAccessibleName(LABELS.de.expandFields);
     await expect(page.locator("#sales").getByTestId("field-list")).toBeVisible();
     await tickets.getByTestId("expand-fields").click();
     await expect(tickets.getByTestId("field-list")).toBeVisible();
