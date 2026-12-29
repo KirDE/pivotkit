@@ -232,11 +232,60 @@ test.describe("keyboard and focus", () => {
         const grip = (name) => page.locator(`[data-zone="cols"] .pk-chip[data-chip="${name}"] .pk-handle`);
         await drag(page, grip("Region"), page.locator(".pk-panel"));
         await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
-        await expect(grip("Category")).toBeFocused();
+        await expect(page.getByTestId("chip-menu-Category")).toBeFocused();
         // the last chip of Columns: the zone has it
         await drag(page, grip("Category"), page.locator(".pk-panel"));
         await expect.poll(() => chips(page, "cols")).toEqual([]);
         await expect(page.locator('[data-zone="cols"]')).toBeFocused();
+    });
+
+    test("a drop on the field list from the first place focuses the next chip's menu, like its x (#1402)", async ({ page }) => {
+        await page.goto("?data=sales");
+        const region = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle');
+        await region.focus();
+        await drag(page, region, page.locator(".pk-panel"));
+        await expect.poll(() => chips(page, "rows")).toEqual(["Country"]);
+        await expect(page.getByTestId("chip-menu-Country")).toBeFocused();
+    });
+
+    test("a mouse move to another zone keeps the grip focused when the host returns the view later (#1402)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen");
+        const region = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle');
+        await region.focus();
+        await drag(page, region, page.getByTestId("chip-menu-Category"));
+        await expect(region).toBeFocused();
+        await page.evaluate(() => window.__echoNext());
+        await expect.poll(() => chips(page, "cols")).toEqual(["Region", "Category"]);
+        await expect(page.locator('[data-zone="cols"] .pk-chip[data-chip="Region"] .pk-handle')).toBeFocused();
+    });
+
+    test("a drop on the field list waits for the host and leaves focus outside the shadow root (#1402)", async ({ page }) => {
+        await page.goto("pages/host.html?manualecho&zonesopen&shadow");
+        const panel = page.locator(".pk-panel");
+        const grip = page.locator('[data-zone="rows"] .pk-handle').first();
+        await grip.focus();
+        await drag(page, grip, panel);
+        await page.evaluate(() => window.__echoNext());
+        await expect(page.getByTestId("chip-menu-Country")).toBeFocused();
+        await grip.focus();
+        await drag(page, grip, panel);
+        const outside = page.locator("#outside");
+        await outside.focus();
+        await page.evaluate(() => window.__echoNext());
+        await expect.poll(() => chips(page, "rows")).toEqual([]);
+        await expect(outside).toBeFocused();
+    });
+
+    test("the moved chip takes focus even if a repeated value reuses its grip (#1402)", async ({ page }) => {
+        const sum = { field: "Revenue", agg: "sum" };
+        const view = { rows: ["Region"], values: [sum, { ...sum, showAs: "percentOfGrandTotal" }] };
+        await page.goto(`?data=sales&empty#pivot-playground=${encodeViewLink(view)}`);
+        const values = page.locator('[data-zone="values"] .pk-handle');
+        await values.first().focus();
+        await drag(page, values.first(), page.locator('[data-zone="cols"]'));
+        await expect(values).toHaveCount(1);
+        await expect.poll(() => chips(page, "cols")).toEqual(["Revenue"]);
+        await expect(page.locator('[data-zone="cols"] .pk-handle')).toBeFocused();
     });
 
     test("a keyboard drag is cancelled when the window is resized or the focus goes to a field outside the report; the keys are the field's again", async ({ page }) => {

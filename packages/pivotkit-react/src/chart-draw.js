@@ -8,7 +8,7 @@
 
 import { chartThemeFrom, listSeparator } from "pivotkit-core";
 import { storedName, toEChartsOption } from "pivotkit-core/chart";
-import { color, init } from "echarts/core";
+import { color, Model, init } from "echarts/core";
 import { cleanChartOptions } from "./chart-options.js";
 import { colorMapFor } from "./chart-colors.js";
 import { chartStyle, drawOption } from "./chart-decorate.js";
@@ -250,8 +250,10 @@ export function drawChart(instance, root, chart, refs) {
         refs.warned.current = chartOptions;
         console.warn(`pivotkit: chartOptions entries left out (only plain JSON, and no markup, addresses or text templates): ${clean.problems.slice(0, 5).join("; ")}${clean.problems.length > 5 ? `; and ${clean.problems.length - 5} more` : ""}`);
     }
+    // The host can set the font family. A reference line or a point sets its size on the label itself.
+    const metrics = new Model({ ...option.textStyle, .../** @type {object} */ (clean?.options?.textStyle), fontSize: option.textStyle.fontSize });
     // the report's marks, the host's chartOptions over them, the reference lines' labels at their lines
-    const drawn = drawOption(instance, option, style, doc, { categoryNames: series?.categories, axisLabels: result.view.chart.axisLabels, ...refs.keeper.zoomOf(result, series?.categories ?? [], doc), tooltip, parseColor: color.parse }, clean?.options);
+    const drawn = drawOption(instance, option, style, doc, { categoryNames: series?.categories, axisLabels: result.view.chart.axisLabels, ...refs.keeper.zoomOf(result, series?.categories ?? [], doc), tooltip, metrics, parseColor: color.parse }, clean?.options);
     refs.keeper.drawn(drawn.dataZoom);
     refs.tokens?.drawn(root, style.names);
     return { lines, shown, axisEvery: drawn.axisEvery };
