@@ -2,7 +2,6 @@
     "docs": {
         "pages": {
             "docs/concepts/charts.md": [315],
-            "docs/concepts/limits.md": [431],
             "docs/getting-started/kubernetes.md": [491],
             "docs/learn.md": [458],
             "docs/model-data.md": [548],
@@ -16,7 +15,7 @@
             "docs/security.md": [923],
             "docs/use/charts.md": [488]
         },
-        "totalLines": 27090
+        "totalLines": 27068
     },
     "functions": {
         "complexity": {

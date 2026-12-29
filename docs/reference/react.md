@@ -844,7 +844,7 @@ Up to 100,000 rows, a change stays within a frame or two, so the engine runs on 
 Web Worker would add copying the columns and the grid between threads, for no visible gain.
 
 Above 100,000 rows, the first table takes longer, and the page is frozen while the report builds it.
-At 1,000,000 rows ([measured in three browsers](../concepts/limits.md#measured-in-the-browser) with
+At 1,000,000 rows ([measured in three browsers](../concepts/performance.md) with
 `npm run bench:browser`) the first table takes 1 to 2.5 s, a filter or a field then about 0.1 s,
 and the chart up to 0.15 s.
 
