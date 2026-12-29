@@ -1,6 +1,6 @@
 /*
  * The small menu at a clicked bar, point or slice of the chart (#53): "Show the rows" first, then
- * "Only …" and "Without …" for the category's item and the series' item (menu-ops.js pointActions).
+ * "Only …" and "Without …" for the category's item and the series' item (point-actions.js).
  * A filter is one step that Undo takes back, and the chip shows it. Opened at the point the click hit
  * (an anchor PivotReport places there); the arrow keys move, Enter picks, Escape closes. A double
  * click on the chart goes straight to the rows. Loaded with the menus (menus.js).
@@ -10,7 +10,7 @@ import React, { useContext, useEffect, useMemo } from "react";
 import { listSeparator } from "pivotkit-core";
 import { fill } from "./labels.js";
 import { LimitsContext } from "./limits-context.js";
-import { pointActions } from "./menu-ops.js";
+import { pointActions } from "./point-actions.js";
 import { Group, Option, Popover } from "./popover.jsx";
 
 /**

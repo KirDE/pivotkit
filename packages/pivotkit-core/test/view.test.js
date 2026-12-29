@@ -138,6 +138,24 @@ test("filter, sort and collapsed entries are checked against the field types", (
     assert.deepEqual(n.filters[0].items, [3, 4]);
 });
 
+test("normalize uses section order even when the view lists the keys in reverse", () => {
+    const value = { field: "Price", agg: "average" };
+    const { view, issues } = normalize({
+        fieldLabels: { Region: "Area", Units: "Quantity" },
+        sort: [{ field: "Region", by: "value", column: ["many"] }],
+        values: [value],
+        cols: ["Units"],
+        rows: ["Region"]
+    }, data, { limits: { columns: 1 } });
+    // The sort uses the first measure for the whole row when the column item is invalid.
+    assert.deepEqual(view.sort, [{ field: "Region", by: "value", order: "asc", value }]);
+    assert.deepEqual(view.fieldLabels, { Region: "Area" });
+    assert.deepEqual(issues.map((i) => [i.path, i.code]), [
+        ["sort[0].column[0]", "itemType"],
+        ["fieldLabels", "tooMany"]
+    ]);
+});
+
 test("derived fields cannot shadow columns or chain", () => {
     const { errors } = validate({
         derived: [

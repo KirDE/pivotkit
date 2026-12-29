@@ -4,8 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { CATALOG, DESCRIBE_LABELS } from "pivotkit-core";
 import { PivotReport } from "pivotkit-react";
 import { HELP_TEXTS, LABELS } from "pivotkit-react/labels";
+import { CHART_TYPE_NAMES } from "../src/chart-types.js";
 import { HELP_TEXTS as panelTexts, HELP_TOPICS } from "../src/help-topics.js";
 import { NOTICE_IDS, TIP_IDS } from "../src/tip-state.js";
 
@@ -35,6 +37,19 @@ test("the package exports the component and the tip ids, and the report's labels
     assert.deepEqual(Object.keys(LABELS), ["en", "de"]);
     // the first load's texts and the menus' (loaded with the menus) in one object
     assert.deepEqual([LABELS.en.zones.rows, LABELS.en.cancel, LABELS.de.showAsNames.runningTotal], ["Rows", "Cancel", "Laufende Summe"]);
+});
+
+test("the picker and describeView name every chart type in each built-in language (#930)", () => {
+    for (const [lang, words] of Object.entries(LABELS)) {
+        const short = words.chartTypes;
+        const long = DESCRIBE_LABELS[lang].chartTypes;
+        assert.deepEqual(Object.keys(short), CHART_TYPE_NAMES);
+        assert.deepEqual(Object.keys(long), CATALOG.chartTypes);
+        for (const type of CHART_TYPE_NAMES) assert.ok(short[type]?.trim(), `${lang} choice ${type}`);
+        for (const type of CATALOG.chartTypes) assert.ok(short[type] && long[type]?.trim(), `${lang} chart ${type}`);
+        assert.ok(!Object.isFrozen(short));
+        assert.ok(Object.isFrozen(long));
+    }
 });
 
 test("pivotkit-react/labels gives a host the help's texts and every built-in question, read-only", () => {

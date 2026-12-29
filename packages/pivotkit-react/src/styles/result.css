@@ -1,0 +1,236 @@
+/* ---- result ---- */
+
+/* a view's unused parts (unused.jsx): a notice (.pk-note) that folds, its lines in plain words, the
+   technical path small below each */
+.pk-note.pk-issues {
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    padding-right: 0.3em;
+}
+
+.pk-issues > .pk-icon {
+    flex: none;
+    margin-top: 0.3em;
+}
+
+.pk-issues > details {
+    flex: 1;
+    min-width: 0;
+}
+
+.pk-issues summary {
+    padding: 0.15em 0;
+    font-weight: var(--pk-weight-strong);
+    cursor: pointer;
+}
+
+.pk-issues ul {
+    margin: 0.2em 0 0.3em;
+    padding-left: 1.2em;
+}
+
+.pk-issues li + li {
+    margin-top: 0.35em;
+}
+
+.pk-issues-more {
+    margin: 0 0 0.3em 1.2em;
+}
+
+.pk-issues-path {
+    display: block;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    overflow-wrap: anywhere;
+}
+
+.pk-issues-x {
+    flex: none;
+    width: var(--pk-target);
+    height: var(--pk-target);
+}
+
+/* on top of the result: the tabs Table and Chart, then the settings of the view shown, Enlarge and
+   Full screen; a rule under the row, the tab shown stands on it. Without room for their whole names
+   the buttons take their short form (data-pk-short); on a phone without room even for that, the
+   tabs drop their icons (view-tabs.jsx); without room even then beside the tabs, the buttons
+   move together to a line above them (wrap-reverse), at the right, and wrap among themselves
+   when even that line is too short; no button is cut (#706). The Tab order stays tabs
+   first, then the buttons, as on one line */
+.pk-result-head {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    /* wrap-reverse swaps the cross axis: flex-start is the foot of the line, on the rule */
+    align-items: flex-start;
+    gap: var(--pk-space-3);
+    min-width: 0;
+    margin-bottom: calc(-1 * var(--pk-space-2));
+    border-bottom: 1px solid var(--pk-border);
+}
+
+.pk-result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: inherit;
+    margin-inline-start: auto;
+}
+
+/* a button never shrinks below its text: on a touch screen its min-width (44 px) would otherwise be
+   all a squeezed row leaves it, and its text would be cut */
+.pk-result-actions > .pk-btn {
+    flex: none;
+    margin-bottom: calc(var(--pk-space-2) + 1px);
+}
+
+.pk-tabs {
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    gap: var(--pk-space-2);
+}
+
+.pk-tab {
+    position: relative;
+    top: 1px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    min-height: max(var(--pk-target), 2.35em);
+    padding: 0 1.1em;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: var(--pk-radius-sm) var(--pk-radius-sm) 0 0;
+    background: var(--pk-tab-bg);
+    color: var(--pk-tab-text);
+    font: inherit;
+    font-weight: var(--pk-weight-strong);
+    cursor: pointer;
+    transition: color var(--pk-duration);
+}
+
+.pk-tab:hover {
+    color: var(--pk-text);
+}
+
+.pk-tab[aria-selected="true"] {
+    border-color: var(--pk-border);
+    background: var(--pk-tab-selected-bg);
+    color: var(--pk-tab-selected-text);
+}
+
+.pk-tab[aria-selected="true"]::after {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    left: -1px;
+    height: var(--pk-tab-mark);
+    border-radius: var(--pk-radius-xs) var(--pk-radius-xs) 0 0;
+    background: var(--pk-tab-mark-color);
+    content: "";
+}
+
+/* a phone: the tabs, Settings and the two icons share one line where they fit */
+.pk-root[data-pk-size="narrow"] .pk-tab {
+    gap: 0.35em;
+    padding: 0 0.5em;
+}
+
+.pk-root[data-pk-size="narrow"] .pk-result-head {
+    gap: var(--pk-space-2);
+}
+
+/* the short form of the buttons (view-tabs.jsx): a narrow report, or a row without room for their
+   whole names */
+.pk-result-head[data-pk-short] .pk-result-actions > .pk-btn {
+    gap: 0.35em;
+    padding-inline: 0.5em;
+}
+
+.pk-result-head .pk-btn.pk-small-btn {
+    height: max(var(--pk-target), 1.9em);
+}
+
+.pk-enlarged-fields {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Enlarge: the result fills the report; the field list, the zones, the tips and the notes step aside */
+.pk-root[data-pk-enlarged] .pk-layout {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.pk-root[data-pk-enlarged] :is(.pk-panel-slot, .pk-zone-section, .pk-tips, .pk-issues, .pk-drawer-scrim) {
+    display: none;
+}
+
+/* The result can be taller than its minimum. Let useFitHeight observe changes of the minimum
+   itself, outside the space one can scroll to. */
+.pk-least {
+    position: absolute;
+    bottom: 100%;
+    height: var(--pk-result-least);
+    visibility: hidden;
+}
+
+.pk-result {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: var(--pk-result-least);
+    /* what is taller than the area scrolls inside it: the empty report's start help, a message, in a
+       report lower than they are (a host's height); the table scrolls in its own box (.pk-table-wrap)
+       and fills the area, so this never scrolls with it */
+    overflow: auto;
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface);
+}
+
+.pk-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em 1.2em;
+    min-height: 2.4em;
+    align-items: center;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+/* "5,110 of 15,344 rows" stays one piece; the line wraps between its parts, not inside one */
+.pk-row-count {
+    white-space: nowrap;
+}
+
+/* the whole row label of the focused value in a virtual table, whose labels are cut to one line */
+.pk-row-label {
+    min-width: 0;
+    color: var(--pk-text);
+    overflow-wrap: anywhere;
+}
+
+/* read by a screen reader, left out of a selection: a table copied into a spreadsheet keeps its empty
+   cells empty */
+.pk-no-copy {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.pk-message {
+    display: flex;
+    gap: 0.8em;
+    align-items: flex-start;
+    margin: auto;
+    max-width: 34em;
+    padding: 1.2em;
+}
+
+.pk-error {
+    color: var(--pk-danger);
+}

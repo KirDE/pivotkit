@@ -1,0 +1,146 @@
+/* ---- motion ---- */
+
+@keyframes pk-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.85);
+    }
+}
+
+@keyframes pk-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(calc(-1 * var(--pk-space-2))) scale(0.98);
+    }
+}
+
+@keyframes pk-sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+}
+
+@keyframes pk-slide-in {
+    from {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes pk-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes pk-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes pk-rise {
+    from {
+        opacity: 0;
+        transform: translateY(var(--pk-space-4));
+    }
+}
+
+@keyframes pk-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(var(--pk-space-6)) scale(0.96);
+    }
+}
+
+@keyframes pk-flash {
+    30% {
+        background: var(--pk-drop);
+        border-color: var(--pk-accent);
+    }
+}
+
+@keyframes pk-float {
+    50% {
+        transform: translateX(var(--pk-space-5));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* nothing moves: no animation (a short one still shows its first frame, a popover scaled down), and
+       no transition at all (a duration here would also apply to every element without a transition of
+       its own, transition-property being "all" by default: a popover shown from visibility: hidden
+       stayed hidden for a frame and could not take the focus). No code waits for their end events:
+       the zone's flash clears on its end and, without one, only stays set (zones.jsx). */
+    .pk-root *,
+    .pk-root *::before,
+    .pk-root *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+@media (forced-colors: active) {
+    /* an entry that does nothing now (aria-disabled): the system's colour for that, as a native
+       disabled button gets */
+    .pk-option.pk-disabled {
+        color: GrayText;
+    }
+
+    .pk-zone,
+    .pk-section-fold,
+    .pk-chip,
+    .pk-chip.pk-zone-fill:not(:hover),
+    .pk-zone-fill,
+    .pk-btn {
+        border: 1px solid CanvasText;
+    }
+
+    /* the tab shown: its accent line is a background, which forced colours drop; a frame instead */
+    .pk-tab[aria-selected="true"] {
+        border: var(--pk-stroke-thick) solid Highlight;
+        border-bottom: 0;
+    }
+
+    /* a tab not shown: its transparent border would turn into a frame too */
+    .pk-tab:not([aria-selected="true"]) {
+        border-color: Canvas;
+    }
+
+    /* the sort marks: an svg keeps its author colour in forced colours (preserve-parent-color), so the
+       grey and the sort colour would stay; the system's text colour instead. The glyph (up-down or
+       the mark of the order) and the bold stroke still tell a sorted header apart. As specific as
+       the hover rule above (four classes), so it wins at rest, sorted and on hover */
+    .pk-root .pk-th-sort.pk-th-sort .pk-th-arrow,
+    .pk-root .pk-chip.pk-chip .pk-sort-glyph {
+        color: CanvasText;
+    }
+
+    /* "Show me"'s rings are box shadows, which forced colours drop (#1138): an outline in the system's
+       highlight instead, inside the control as the ring is (the origin's is an outline already) */
+    .pk-root [data-pk-guided],
+    .pk-guide-ring {
+        outline: var(--pk-guide-width) solid Highlight;
+        outline-offset: calc(-1 * var(--pk-guide-width));
+    }
+
+    /* with the keyboard focus: a second line inside it (a double outline twice as wide) */
+    .pk-root [data-pk-guided]:focus-visible {
+        outline: calc(2 * var(--pk-guide-width)) double Highlight;
+        outline-offset: calc(-2 * var(--pk-guide-width));
+    }
+}
+
+.pk-search input:focus-visible {
+    outline: none;
+}
+
+/* a described field: the "i" stands close to the badges and the menu, so the name keeps its room */
+.pk-field > .pk-info {
+    margin-inline: calc(-1 * var(--pk-space-1) * 1.5) calc(-1 * var(--pk-space-2));
+}
+
+/* a narrow report: a chip keeps its room for its name and badges; the description is at the top of
+   its menu, which a tap on the chip opens */
+.pk-root[data-pk-size="narrow"] .pk-chip-info {
+    display: none;
+}

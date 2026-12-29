@@ -33,7 +33,7 @@ test("the questions in six groups, the twelve asked most marked first, every tex
     assert.deepEqual(HELP_TOPICS.filter((t) => t.top).map((t) => t.id), FIRST);
     assert.ok(FIRST.length <= HELP_LIST);
     // the questions added with the list's level "All questions" (#919)
-    assert.deepEqual(HELP_TOPICS.filter((t) => !t.top).map((t) => t.id), ["find-field", "filter-rule", "number-ranges", "subtotals", "grand-totals", "expand-collapse", "swap", "chart-type", "value-labels", "legend", "chart-title", "reference-line", "chart-image", "summarize", "number-format", "highlight", "rename", "export-csv", "print", "undo", "start-over", "full-screen"]);
+    assert.deepEqual(HELP_TOPICS.filter((t) => !t.top).map((t) => t.id), ["find-field", "move-field", "remove-field", "filter-rule", "number-ranges", "subtotals", "grand-totals", "expand-collapse", "swap", "chart-type", "value-labels", "legend", "chart-title", "reference-line", "chart-image", "summarize", "number-format", "highlight", "rename", "export-csv", "print", "undo", "start-over", "full-screen"]);
     // offered only where the report does so, or where its data has a field of that type
     assert.deepEqual(HELP_TOPICS.filter((t) => t.needs).map((t) => [t.id, t.needs]), [["date-range", "date"], ["group-dates", "date"], ["number-ranges", "number"], ["drill-down", "drillDown"], ["share", "share"], ["load-data", "import"], ["full-screen", "fullScreen"]]);
     assert.equal(new Set(HELP_TOPICS.map((t) => t.id)).size, HELP_TOPICS.length, "topic ids are unique");
@@ -138,6 +138,29 @@ test("Show me's steps: a field's chip, the entry of its menu, to the last one th
     assert.equal(showPlan("add-field", state(empty, { fields: ['Say "hi"'] })).steps[0].select, '[data-testid="field-menu-Say \\"hi\\""]');
     // a line break, which a CSV header can hold, as CSS escapes it
     assert.equal(showPlan("add-field", state(empty, { fields: ["Two\nlines"] })).steps[0].select, '[data-testid="field-menu-Two\\a lines"]');
+});
+
+test("move or remove a field: the first chip in any zone, then the command for the reader to choose (#1174)", () => {
+    const views = {
+        rows: { rows: ["Product"] },
+        cols: { cols: ["Product"] },
+        values: { values: [{ field: "Units", agg: "sum" }] },
+        filters: { filters: [{ field: "Product", type: "in", items: ["A"] }] }
+    };
+    for (const [id, key] of [["move-field", "topic-move"], ["remove-field", "menu-remove"]]) {
+        for (const [zone, view] of Object.entries(views)) {
+            const plan = showPlan(id, state(view, { features: { ...FEATURES, zonesFolded: true } }));
+            assert.deepEqual(short(plan), [['[data-testid="layout-summary"]', "prep"], [CHIP(zone), "origin"], [key]]);
+            assert.equal(plan.steps.at(-1).say, 2);
+        }
+        assert.equal(showPlan(id, state({})).none, "noAxis");
+    }
+    // A row count can be removed, but there is no field to move.
+    const count = { field: null, agg: "count" };
+    const counts = state({ values: [count, ...views.values.values] });
+    assert.deepEqual(short(showPlan("move-field", counts))[0], [`${CHIP("values")}#1`, "origin"]);
+    assert.deepEqual(short(showPlan("remove-field", counts))[0], [CHIP("values"), "origin"]);
+    assert.equal(showPlan("move-field", state({ values: [count] })).none, "noAxis");
 });
 
 test("Show me leads to the field search, opening the drawer or rail first (#1174)", () => {
@@ -545,7 +568,7 @@ test("the list: the twelve asked most in their groups, every question under All 
     assert.deepEqual(builtIns.sections.flatMap((s) => ids(s.topics)), FIRST);
     assert.equal(builtIns.more, true);
     // All questions: every one, in its group, in the groups' order
-    assert.deepEqual(helpSections(HELP_TOPICS).map((s) => [s.key, s.topics.length]), [["fields", 2], ["filter", 7], ["table", 5], ["chart", 7], ["values", 5], ["export", 8]]);
+    assert.deepEqual(helpSections(HELP_TOPICS).map((s) => [s.key, s.topics.length]), [["fields", 4], ["filter", 7], ["table", 5], ["chart", 7], ["values", 5], ["export", 8]]);
     // the host's own first: they take the list's first places, in their groups
     const mine = Array.from({ length: 3 }, (_, i) => own({ id: `q${i}`, question: `Own question ${i}?`, group: i === 1 ? "filter" : undefined }));
     const topics = helpTopicsOf({ own: mine });
@@ -609,6 +632,12 @@ test("the search matches the starts of words, umlauts folded both ways, the shor
 test("search puts whole words in a question first, then a phrase in the keywords (#1174)", () => {
     const found = (query, lang = "en") => helpList(HELP_TOPICS, query, lang).sections.flatMap((s) => ids(s.topics));
     assert.deepEqual(found("share"), ["share", "percent"]);
+    assert.deepEqual(found("remove"), ["remove-field", "filter"]);
+    assert.deepEqual(found("delete"), ["remove-field"]);
+    assert.deepEqual(found("löschen", "de"), ["remove-field"]);
+    assert.equal(found("entfernen", "de")[0], "remove-field");
+    assert.equal(found("move")[0], "move-field");
+    assert.equal(found("verschieben", "de")[0], "move-field");
     assert.deepEqual(found("data bars"), ["highlight", "value-labels"]);
     assert.deepEqual(found("DATA-bars"), ["highlight", "value-labels"]);
     // Prefixes and words in any order still match. Ties keep their order in and across groups.

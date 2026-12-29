@@ -351,6 +351,13 @@ test("every file dist/index.js imports for its effects is listed in sideEffects"
     }
 });
 
+test("chart choices load with their language, the long names only with the HTML report (#930)", () => {
+    const code = Object.entries(groups).map(([group, files]) => [group, text(files)]);
+    for (const [word, group] of [["Horizontal bars", "initial"], ["Gestapelte Balken", "lang"], ["combo chart", "report"], ["Balkendiagramm", "report"]]) {
+        assert.deepEqual(code.filter(([, js]) => js.includes(word)).map(([name]) => name), [group], word);
+    }
+});
+
 test("the German first-load texts and the tips' table are no part of the first load: each is a group of its own", () => {
     // "Pivot-Bericht" is the report's name in German, "Pivot report" in English
     assert.ok(text(groups.lang).includes("Pivot-Bericht"), "the German texts' chunk lacks them");
