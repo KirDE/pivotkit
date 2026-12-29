@@ -74,7 +74,7 @@ const never = () => () => {};
 const searchHere = () => (typeof location !== "undefined" ? location.search : null);
 
 /**
- * The latest value in a ref, set after each render (filter-level.jsx useLatest): an effect reads the
+ * The latest value in a ref, set after each render (filter-rules.jsx useLatest): an effect reads the
  * page's current getToken and onServerState without running again for a new function.
  * @template T
  * @param {T} value
