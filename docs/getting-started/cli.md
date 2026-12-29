@@ -149,14 +149,14 @@ Other filters are JSON as a view writes them. This one keeps the rows with Reven
 pivotkit render sales.csv --rows Region --values sum:Revenue --filter '{"field":"Revenue","type":"compare","op":">","value":1000}' -o big-orders.html
 ```
 
-See [the layout flags](../reference/cli.md#layout-flags).
+See [the layout flags](../reference/cli-layout.md#layout-flags).
 
 For a workbook, `--sheet` picks the sheet. Without it, the CLI takes the first visible sheet.
 `pivotkit describe book.xlsx` lists the sheets. The view file names the sheet. In the report,
 **Views**, **Open view file** opens the view file on the same file and sheet, so you can go on there.
 
 Field names with spaces and the units of `--group`, `--filter` and `--map` are in
-[a view from the data's fields](../reference/cli.md#a-view-from-the-datas-fields).
+[a view from the data's fields](../reference/cli-layout.md).
 
 ## 4. Render a report from the browser's files { #your-own-report }
 
@@ -255,7 +255,7 @@ and fish, see [the reference](../reference/cli.md#completion).
 ## Next
 
 - Every command, option, exit code and message: [pivotkit-cli reference](../reference/cli.md).
-- A column renamed since the view was made: [`--map Old=New`](../reference/cli.md#map).
+- A column renamed since the view was made: [`--map Old=New`](../reference/cli-layout.md#map).
 - A server's sources instead of files: [With a server](../reference/cli.md#with-a-server).
 - The same from your own code, in Node or the browser: [getting started with reports](report.md).
 - A print template with your logo and layout: [print template](../reference/print-template.md).
