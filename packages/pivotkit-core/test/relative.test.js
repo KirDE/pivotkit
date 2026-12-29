@@ -78,3 +78,27 @@ test("normalize: directions, units, a count only where it counts, flags and anch
     assert.equal(normalize({ formatting: { weekStart: 7 } }, data).view.formatting.weekStart, 7);
     assert.equal(normalize({}, data).view.formatting.weekStart, 1);
 });
+
+test("rolling hours, weeks, quarters and years count from the reference minute", () => {
+    const next = { now: "2023-11-30T06:45", direction: "next", calendar: false };
+    assert.deepEqual(range("hour", 19, next), { from: next.now, to: "2023-12-01T01:45" });
+    assert.deepEqual(range("week", 5, next), { from: next.now, to: "2024-01-04T06:45" });
+    assert.deepEqual(range("quarter", 2, next), { from: next.now, to: "2024-05-30T06:45" });
+    assert.deepEqual(range("year", 1, { now: next.now, calendar: false }), { from: "2022-11-30T06:45", to: next.now });
+});
+
+test("this week starts on the chosen weekday even if the reference falls before it", () => {
+    const options = { now: "2026-03-10T08:30", direction: "this", weekStart: 5 };
+    assert.deepEqual(range("week", 1, options), { from: "2026-03-06", to: "2026-03-12" });
+    assert.deepEqual(range("week", 3, { ...options, calendar: false, includeCurrent: false }), { from: "2026-03-06", to: "2026-03-12" });
+});
+
+test("a rolling week outside the Date range keeps every earlier row on the requested side", () => {
+    const dates = ["-271821-04-20", "-271821-04-21", "-271821-04-22"];
+    const d = encode(dates.map((date) => ({ date })), { types: { date: "date" } });
+    const options = { now: "-271821-04-21", calendar: false };
+    assert.equal(range("week", 1, options), null);
+    const filters = [{ field: "date", type: "relative", unit: "week", count: 1, calendar: false }];
+    const r = computePivot(d, { rows: ["date"], values: [{ agg: "count" }], filters }, { now: options.now, strict: true });
+    assert.deepEqual(r.rowRoot.children.map((row) => row.key), [Date.parse("-271821-04-20"), Date.parse("-271821-04-21")]);
+});

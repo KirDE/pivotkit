@@ -19,9 +19,19 @@ test("the values of a field with their row counts, in label order and blank last
     assert.equal(fieldItems(data, "Region", { labels: { blank: "(leer)" } }).items.at(-1).label, "(leer)");
 });
 
+test("a list that fits the limit exactly, including its blank, is complete", () => {
+    const list = fieldItems(data, " region ", { limits: { items: 4 } });
+    assert.equal(list.field, "Region");
+    assert.deepEqual(list.items.map((item) => item.value), ["North", "South", "West", null]);
+    assert.equal(list.truncated, false);
+});
+
 test("a derived field of the view lists its groups, and its values filter the pivot", () => {
     const view = { derived: [{ name: "Month", field: "Date", by: "yearMonth" }] };
-    const r = fieldItems(data, "Month", { view });
+    const r = fieldItems(data, " Month ", { view });
+    assert.equal(r.field, "Month");
+    // The source name Date fits the host limit, but the derived name Month does not.
+    assert.equal(fieldItems(data, "Month", { view, limits: { name: 4 } }), null);
     assert.deepEqual(r.items.map((i) => [i.label, i.count]), [["Dec 2025", 1], ["Jan 2026", 2], ["Feb 2026", 2], ["Mar 2026", 2], ["Apr 2026", 1]]);
     // an item value names the group in an include filter
     const pivot = computePivot(data, { ...view, rows: ["Month"], filters: [{ field: "Month", type: "include", items: [r.items[1].value] }] });
@@ -71,7 +81,8 @@ test("a rule on a number's label reads it with the locale's mark and with a dot,
 test("an unknown field gives null; data that is not encoded throws", () => {
     assert.equal(fieldItems(data, "Nope"), null);
     assert.equal(fieldItems(data, 42), null);
-    assert.throws(() => fieldItems([], "Region"), (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT");
+    assert.throws(() => fieldItems([], "Region"), (e) => e instanceof PivotkitError && e.code === "INVALID_ARGUMENT" && /^fieldItems\(/.test(e.message));
+    assert.throws(() => fieldItems(data, "Region", 0), { code: "INVALID_OPTION", message: /^fieldItems:/ });
 });
 
 test("kept: the items the field's own rules keep; picks and conditions on totals are not counted", () => {
