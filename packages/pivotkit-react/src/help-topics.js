@@ -211,7 +211,8 @@ export const HELP_TOPICS = Object.freeze([
         steps: [
             ZONES_FOLDED,
             { en: "Click a field in {rows}: its menu opens.", de: "Auf ein Feld im Bereich {rows} klicken, um sein Menü zu öffnen." },
-            { en: "Choose “{topItems}”, then “{top10}” or a count of your own.", de: "„{topItems}“ wählen und dann „{top10}“ oder eine eigene Anzahl." }
+            { en: "Choose “{topItems}”.", de: "„{topItems}“ wählen." },
+            { en: "Apply “{top10}” or another count.", de: "„{top10}“ oder eine eigene Anzahl wählen." }
         ],
         docs: "use/filters.md#top-n"
     },

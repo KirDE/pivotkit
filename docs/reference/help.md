@@ -86,9 +86,10 @@ question, a wrong `own` none of its own.
   entry of its level. Each step marks one control with `data-pk-guided`, a ring of its own
   (`--pk-guide-ring`), and gives it the focus. While it has the keyboard focus, the focus ring shows
   inside the guide's ring (a double outline in forced colours). A card in the top layer says the
-  step: "Step 2 of 3" (`role="status"`), what to do, and **Do it for me** (a click on the control) or, at the last step,
-  **Done**. The reader's click on the control, or Enter, takes the step. Nothing changes the report
-  otherwise. Escape, Done, a click elsewhere or the control going away ends it. The marked control's
+  step, such as "Step 2 of 3" (`role="status"`), and what to do. **Do it for me** clicks the control.
+  The last step has **Done** instead. For **Top 10** it has both, so the reader can apply the count
+  or finish without applying it. The reader can also take a step by clicking the control or pressing Enter.
+  Escape, Done, a click elsewhere or the control going away ends the guide. The marked control's
   `aria-describedby` names the card's text. The control a menu opens from gets
   `data-pk-guide-origin`, and from the next step to the end a quieter ring over it: dashed, thinner
   and of less contrast (`--pk-guide-origin`), so each step has one strong ring, on the control to

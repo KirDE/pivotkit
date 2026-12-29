@@ -8,6 +8,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Changed
 
+- The **Top 10** guide now reaches the count. Choose **Do it for me** to apply it or **Done**
+  to end the guide without changing it ([#1174](https://github.com/eizedev/pivotkit/issues/1174)).
+
 - When a number can use either decimal mark, the import note says where to change it if the
   choice is under the column name (`dataImport.markInHeader`)
   ([#1693](https://github.com/eizedev/pivotkit/issues/1693)).

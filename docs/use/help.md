@@ -26,6 +26,7 @@ fields, filtering and sorting, the table, charts, values, export and more.
 ??? info "More about Show me"
     - Nothing in the report changes until you click, or until you choose **Do it for me**. A step
       that changes the report, such as **Add to Rows**, says so on its card. **Undo** takes it back.
+    - At **Top 10**, choose **Do it for me** to apply the filter or **Done** to leave the count as it is.
     - The control a menu opens from, such as the field's chip, keeps a quieter, dashed ring from the
       next step to the end, so the control to click is the one with the strong ring. The rest of the
       report is dimmed. Where the menu covers the chip, on a phone or in a short window, the

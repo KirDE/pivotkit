@@ -44,6 +44,7 @@ import { CARD } from "./help-topics.js";
  *   control's closest match of the selector (the whole chip, the field's row), else the control
  * @property {string} [from]  the zone of the origin: a bottom sheet's head names it beside the menu's name
  * @property {true} [prep]  it opens what the next step's control is in: skipped where that shows already
+ * @property {true} [apply]  also offer a click on the last control, alongside Done
  * @property {true} [keep]  the last step, where the reader picks one or more: a click there does not end it
  * @property {string[]} [via]  the buttons that open the menu again where it closed meanwhile (a view saved)
  * @property {true} [gone]  done once its control goes (the level that names a view, saved or left)
@@ -235,7 +236,7 @@ const PLANS = Object.freeze({
     "remove-field": chipAction({ key: "menu-remove" }, ALL_ZONES, "noAxis"),
     filter: (state) => onChip(state, firstChip(state.view), "noAxis", [{ key: "topic-filter", say: 2 }, { select: `.pk-popover ${testId("level-filter")} .pk-values`, say: 3, keep: true }]),
     "filter-rule": chipAction({ key: "topic-filter" }, ["rows", "cols"], "noAxis"),
-    "top-n": (state) => onChip(state, firstChip(state.view, ["rows"]), "noRows", [{ key: "topic-top", say: 2 }]),
+    "top-n": (state) => onChip(state, firstChip(state.view, ["rows"]), "noRows", [{ key: "topic-top", say: 2 }, { select: testId("top-10"), say: 3, apply: true }]),
     "sort-value": sortValue,
     // the units with the whole level: centring its menu would scroll the line on the data's range
     // above it under the level's head (#1163)
