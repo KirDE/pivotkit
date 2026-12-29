@@ -8,6 +8,8 @@ All notable changes to `pivotkit-cli` are documented in this file. The format is
 
 ### Changed
 
+- `render --numbers shown` counts values rounded to zero directly in the grid, so large CSV and
+  JSON exports use less time and memory ([#1691](https://github.com/eizedev/pivotkit/issues/1691)).
 - **Breaking:** `render --url` warns when the server reports a cell cut to Excel's limit (`cellsCut`).
   With `--strict` it exits 1 and writes no file
   ([#1685](https://github.com/eizedev/pivotkit/issues/1685)).

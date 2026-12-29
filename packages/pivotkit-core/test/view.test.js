@@ -151,6 +151,17 @@ test("derived fields cannot shadow columns or chain", () => {
     assert.deepEqual(errors.map((e) => [e.path, e.code]), [["derived[0]", "groupingNameTaken"], ["derived[2]", "groupingNoSource"], ["derived[3]", "binSize"]]);
 });
 
+test("issue paths keep whole characters in top-level, nested and field label keys (#904)", () => {
+    const prefix = "x".repeat(99);
+    const key = `${prefix}😀!`;
+    const { issues } = normalize({ [key]: true, values: [{ field: "Units", agg: "sum", [key]: true }], fieldLabels: { [key]: "Label" } }, data);
+    assert.deepEqual(issues.map((i) => [i.code, i.path]), [
+        ["unknownKey", prefix],
+        ["unknownKey", `values[0].${prefix}`],
+        ["unknownField", `fieldLabels.${prefix}`]
+    ]);
+});
+
 test("issue messages quote the same short text as their parameters (#904)", () => {
     const long = "x".repeat(900_000);
     const short = "x".repeat(99) + "…";

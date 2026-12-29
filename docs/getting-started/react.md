@@ -277,7 +277,7 @@ All props are listed in the [pivotkit-react reference](../reference/react.md).
 
 - `react`, `react-dom`, `pivotkit-core`, `pivotkit-core/export` and `pivotkit-core/link`
 - `pivotkit-core/templates`, with the menus
-- `pivotkit-core/import`, with [`allowImport`](../reference/react.md#prop-allowimport), on the first
+- `pivotkit-core/import`, with [`allowImport`](../reference/react-files.md#prop-allowimport), on the first
   use of loading data
 - `pivotkit-report`, on the first HTML report, SVG or print of the Export menu
 - `@dnd-kit/dom`, on the first sign of a drag

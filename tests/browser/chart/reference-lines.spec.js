@@ -1,8 +1,12 @@
 // A chart's reference lines (#48): an average and a trend per series, a target, drawn on bars, lines and
 // areas (ECharts' markLine), named in the tooltip and the text alternative, set in Display -> Reference
 // lines. And the high and low points (#574, ECharts' markPoint), set in the same level. Real pointer input; the positions come from the chart's own layout (convertToPixel).
-import { expect, test } from "../fixtures.js";
+import { TEXTS, expect, test, textOf } from "../fixtures.js";
 import { barMiddle, chartHeight, chartOf, hover, mountReport, pointOf, tooltipOf } from "./report.js";
+
+const ref = TEXTS.core.referenceLines;
+const linesTitle = `${TEXTS.chartSettings} › ${TEXTS.referenceLines}`;
+const targetTitle = `${linesTitle} › ${ref.target}`;
 
 /**
  * Revenue per month and product. A climbs by 10 a month (10, 20, 30, 40: average 25, trend 10 to 40),
@@ -62,7 +66,7 @@ const drawnLines = (chartEl) =>
 async function openLines(report) {
     await report.getByTestId("view-settings").click();
     await report.getByTestId("topic-lines").click();
-    await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Reference lines");
+    await expect(report.getByTestId("level-title")).toHaveText(linesTitle);
 }
 
 /** The middle of a legend entry's text in the page, from the legend's own drawing. */
@@ -88,7 +92,7 @@ async function legendEntry(chartEl, name) {
 async function openTarget(report) {
     await openLines(report);
     await report.getByTestId("line-target").click();
-    await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Reference lines › Target");
+    await expect(report.getByTestId("level-title")).toHaveText(targetTitle);
 }
 
 /** Whether two boxes overlap (by more than a pixel). */
@@ -137,9 +141,9 @@ test.describe("reference lines", () => {
             const lines = await drawnLines(chartEl);
             const [y25, y5, y80] = [await valueAt(chartEl, 25), await valueAt(chartEl, 5), await valueAt(chartEl, 80)];
             const at = (y) => lines.find((l) => Math.abs(l.y1 - y) < 1 && Math.abs(l.y2 - y) < 1 && l.x2 - l.x1 > 100);
-            expect(at(y25)?.label).toBe("Average 25");
-            expect(at(y5)?.label).toBe("Average 5");
-            expect(at(y80)?.label).toBe("Target 80");
+            expect(at(y25)?.label).toBe(`${ref.average} 25`);
+            expect(at(y5)?.label).toBe(`${ref.average} 5`);
+            expect(at(y80)?.label).toBe(`${ref.target} 80`);
             expect([at(y25).dash, at(y80).dash]).toEqual(["dashed", "solid"]);
             // the colours: A's and B's series tokens, the target the reference token
             expect(await asRgb(page, at(y25).stroke)).toBe(await tokenColor(page, "--pk-chart-1"));
@@ -152,33 +156,35 @@ test.describe("reference lines", () => {
             });
             expect(y80).toBeGreaterThanOrEqual(top);
             // the text alternative names them
-            await expect(page.locator("#lines-report").getByTestId("chart-summary")).toContainText("Reference lines: Average (A) 25; Average (B) 5; Target 80.");
+            const linesText = `${ref.average} (A) 25; ${ref.average} (B) 5; ${ref.target} 80`;
+            await expect(page.locator("#lines-report").getByTestId("chart-summary")).toContainText(textOf("chartLines", { lines: linesText }));
         });
     }
 
     test("the tooltip names the lines at the category: the bar's own and the target; between bars every line", async ({ page }) => {
         const chartEl = await mount(page, { type: "bar", referenceLines: { average: true, trend: true, target: 80 } });
         await hover(page, await pointOf(chartEl, barMiddle, { series: A, index: MARCH }));
-        await expect.poll(async () => (await tooltipOf(chartEl)).slice(1)).toEqual(["A 30", "Average (A) 25", "Trend (A) 30", "Target 80"]);
+        await expect.poll(async () => (await tooltipOf(chartEl)).slice(1)).toEqual(["A 30", `${ref.average} (A) 25`, `${ref.trend} (A) 30`, `${ref.target} 80`]);
         // the gap above March's bars: every series and every line, the trends at March
         await hover(page, await pointOf(chartEl, atValue, { index: MARCH, value: 60 }));
-        await expect.poll(async () => (await tooltipOf(chartEl)).slice(1)).toEqual(["A 30", "B 7", "Average (A) 25", "Average (B) 5", "Trend (A) 30", "Trend (B) 4.8", "Target 80"]);
+        await expect.poll(async () => (await tooltipOf(chartEl)).slice(1)).toEqual(["A 30", "B 7", `${ref.average} (A) 25`, `${ref.average} (B) 5`, `${ref.trend} (A) 30`, `${ref.trend} (B) 4.8`, `${ref.target} 80`]);
     });
 
     test("a stack: the lines of its total; a stack of averages none, and the menu says why", async ({ page }) => {
         let chartEl = await mount(page, { type: "bar", stacked: true, referenceLines: { average: true, trend: false, target: null } });
         const y30 = await valueAt(chartEl, 30);
         const lines = await drawnLines(chartEl);
-        expect(lines.map((l) => l.label)).toEqual(["Average 30"]);
+        expect(lines.map((l) => l.label)).toEqual([`${ref.average} 30`]);
         expect(Math.abs(lines[0].y1 - y30)).toBeLessThan(1);
         chartEl = await mount(page, { type: "bar", stacked: true, referenceLines: { average: true, trend: true, target: 20 } }, { view: { values: [{ field: "Revenue", agg: "average" }] } });
         expect(await drawnLines(chartEl)).toEqual([]);
-        await expect(page.locator("#lines-report").getByTestId("chart-summary")).not.toContainText("Reference lines");
+        const summary = new RegExp(TEXTS.chartLines.split("{lines}").map(RegExp.escape).join(".+"));
+        await expect(page.locator("#lines-report").getByTestId("chart-summary")).not.toContainText(summary);
         const report = page.locator("#lines-report");
         await openLines(report);
         // each line off, with the reason under it, as Layout's
         await expect(report.getByTestId("line-average")).toHaveAttribute("aria-disabled", "true");
-        await expect(report.getByTestId("line-average-reason")).toHaveText("These lines need a total. Switch to Bars, not stacked, to draw them.");
+        await expect(report.getByTestId("line-average-reason")).toHaveText(TEXTS.linesNotes.noTotal);
         await expect(report.getByTestId("line-target")).toHaveAttribute("aria-disabled", "true");
     });
 
@@ -210,7 +216,7 @@ test.describe("reference lines", () => {
         const near = (a, b) => Math.abs(a[0] - b[0]) < 1 && Math.abs(a[1] - b[1]) < 1;
         const a = [0, 1, 2].map((i) => lines.find((l) => near([l.x1, l.y1], at[i]) && near([l.x2, l.y2], at[i + 1])));
         expect(a.every(Boolean), JSON.stringify(lines)).toBe(true);
-        expect(a.map((l) => [l.dash, l.label])).toEqual([["dotted", ""], ["dotted", ""], ["dotted", "Trend"]]);
+        expect(a.map((l) => [l.dash, l.label])).toEqual([["dotted", ""], ["dotted", ""], ["dotted", ref.trend]]);
         expect(lines.filter((l) => l.label)).toHaveLength(2);
     });
 
@@ -219,7 +225,7 @@ test.describe("reference lines", () => {
         const x80 = await valueAt(chartEl, 80, true);
         const lines = await drawnLines(chartEl);
         const target = lines.find((l) => Math.abs(l.x1 - x80) < 1 && Math.abs(l.x2 - x80) < 1);
-        expect(target?.label).toBe("Target 80");
+        expect(target?.label).toBe(`${ref.target} 80`);
         expect(Math.abs(target.y2 - target.y1)).toBeGreaterThan(100);
         const right = await chartEl.evaluate(async (el) => {
             const { getInstanceByDom } = await import("echarts/core");
@@ -233,31 +239,31 @@ test.describe("reference lines", () => {
         const chartEl = await mount(page, { type: "bar" });
         const report = page.locator("#lines-report");
         await report.getByTestId("view-settings").click();
-        await expect(report.getByTestId("topic-state-lines")).toHaveText("Off");
+        await expect(report.getByTestId("topic-state-lines")).toHaveText(TEXTS.linesOff);
         await report.getByTestId("topic-lines").click();
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Reference lines");
+        await expect(report.getByTestId("level-title")).toHaveText(linesTitle);
         await report.getByTestId("line-average").click();
         await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.referenceLines)).toEqual({ average: true, trend: false, target: null, extremes: false });
         // a switch keeps its level open: the next one is there to click
         await expect(report.getByTestId("line-average")).toHaveAttribute("aria-checked", "true");
         await report.getByTestId("line-trend").click();
         // the Target row says it has none and opens its form
-        await expect(report.getByTestId("line-target")).toContainText("No target");
+        await expect(report.getByTestId("line-target")).toContainText(TEXTS.targetNone);
         await report.getByTestId("line-target").click();
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Reference lines › Target");
+        await expect(report.getByTestId("level-title")).toHaveText(targetTitle);
         const target = report.getByTestId("chart-target");
         await target.click();
         await page.keyboard.type("80");
         await page.keyboard.press("Enter");
         await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.referenceLines)).toEqual({ average: true, trend: true, target: 80, extremes: false });
-        await expect.poll(async () => (await drawnLines(chartEl)).map((l) => l.label).filter(Boolean).sort()).toEqual(["Average 25", "Average 5", "Target 80", "Trend", "Trend"]);
+        await expect.poll(async () => (await drawnLines(chartEl)).map((l) => l.label).filter(Boolean).sort()).toEqual([`${ref.average} 25`, `${ref.average} 5`, `${ref.target} 80`, ref.trend, ref.trend].sort());
         // a text that is no number is not applied
         await target.fill("lots");
-        await expect(report.locator(".pk-inline-form", { has: page.getByTestId("chart-target") }).getByRole("button", { name: "Apply" })).toBeDisabled();
+        await expect(report.locator(".pk-inline-form", { has: page.getByTestId("chart-target") }).getByRole("button", { name: TEXTS.apply })).toBeDisabled();
         await expect(target).toHaveAttribute("aria-invalid", "true");
         // the × takes the target off
         await target.fill("80");
-        await report.locator(".pk-inline-form", { has: page.getByTestId("chart-target") }).getByRole("button", { name: "Clear" }).click();
+        await report.locator(".pk-inline-form", { has: page.getByTestId("chart-target") }).getByRole("button", { name: TEXTS.clearText }).click();
         await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.referenceLines.target)).toBe(null);
         // "Remove the target" once there is one
         await target.fill("26");
@@ -270,7 +276,7 @@ test.describe("reference lines", () => {
         await expect(report.getByTestId("line-target")).toBeFocused();
         await report.getByTestId("level-back").click();
         await expect(report.getByTestId("topic-lines")).toBeFocused();
-        await expect(report.getByTestId("topic-state-lines")).toContainText("Average, Trend");
+        await expect(report.getByTestId("topic-state-lines")).toContainText([ref.average, ref.trend].join(", "));
         // a pie has no value axis: no row for lines; its Tooltip row holds the share (#54)
         await report.getByTestId("chart-pie").click();
         await report.getByTestId("view-settings").click();
@@ -282,7 +288,7 @@ test.describe("reference lines", () => {
         await openLines(report);
         await expect(report.getByTestId("line-average")).not.toHaveAttribute("aria-disabled", "true");
         await expect(report.getByTestId("line-trend")).toHaveAttribute("aria-disabled", "true");
-        await expect(report.getByTestId("line-trend-reason")).toContainText("A trend needs dates on Rows");
+        await expect(report.getByTestId("line-trend-reason")).toContainText(TEXTS.linesNotes.noTime);
     });
 
     test("Display › Reference lines by keyboard: Enter opens it, Space and Enter flip a switch and keep the level, the Target row opens its form, Escape goes back", async ({ page }) => {
@@ -292,7 +298,7 @@ test.describe("reference lines", () => {
         const row = report.getByTestId("topic-lines");
         await row.focus();
         await page.keyboard.press("Enter");
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Reference lines");
+        await expect(report.getByTestId("level-title")).toHaveText(linesTitle);
         await expect(report.getByTestId("line-average")).toBeFocused();
         await page.keyboard.press("Space");
         await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.referenceLines.average)).toBe(true);
@@ -321,7 +327,7 @@ test.describe("reference lines", () => {
         await expect(report.getByTestId("line-target")).toContainText("35");
         await page.keyboard.press("Escape");
         await expect(row).toBeFocused();
-        await expect(report.getByTestId("topic-state-lines")).toContainText("Average, Trend, Target");
+        await expect(report.getByTestId("topic-state-lines")).toContainText([ref.average, ref.trend, ref.target].join(", "));
         // Escape on the first level closes the menu
         await page.keyboard.press("Escape");
         await expect(report.locator(".pk-popover")).toHaveCount(0);
@@ -334,7 +340,7 @@ test.describe("reference lines", () => {
             await page.mouse.click(at.x, at.y);
             await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.hidden)).toEqual(["B"]);
             // the target stays; side by side A's average too, stacked the total's (A alone: 25)
-            await expect.poll(async () => (await drawnLines(chartEl)).map((l) => l.label).filter(Boolean).sort()).toEqual(["Average 25", "Target 26"]);
+            await expect.poll(async () => (await drawnLines(chartEl)).map((l) => l.label).filter(Boolean).sort()).toEqual([`${ref.average} 25`, `${ref.target} 26`].sort());
             // A hidden as well: no series shown, no lines
             const a = await legendEntry(chartEl, "A");
             await page.mouse.click(a.x, a.y);
@@ -376,10 +382,10 @@ test.describe("reference lines", () => {
     test("a stack with a part below zero: no average or trend of its total, and the menu says why", async ({ page }) => {
         const rows = ROWS.map((r) => (r.Product === "B" && r.Date === "2026-03-15" ? { ...r, Revenue: -5 } : r));
         const chartEl = await mount(page, { type: "bar", stacked: true, referenceLines: { average: true, trend: true, target: 30 } }, { rows });
-        expect((await drawnLines(chartEl)).map((l) => l.label).filter(Boolean)).toEqual(["Target 30"]);
+        expect((await drawnLines(chartEl)).map((l) => l.label).filter(Boolean)).toEqual([`${ref.target} 30`]);
         const report = page.locator("#lines-report");
         await openLines(report);
-        await expect(report.getByTestId("line-average-reason")).toContainText("below zero");
+        await expect(report.getByTestId("line-average-reason")).toContainText(TEXTS.linesNotes.negative);
         await expect(report.getByTestId("line-average")).toHaveAttribute("aria-disabled", "true");
         await expect(report.getByTestId("line-target")).not.toHaveAttribute("aria-disabled", "true");
     });
@@ -388,7 +394,7 @@ test.describe("reference lines", () => {
         await mount(page, { type: "bar" }, { view: { cols: [], values: [{ field: "Revenue", agg: "sum", showAs: { type: "percentOfGrandTotal" } }] } });
         const report = page.locator("#lines-report");
         await openTarget(report);
-        await expect(report.getByTestId("target-hint")).toHaveText("A percentage: type 25% or 0.25.");
+        await expect(report.getByTestId("target-hint")).toHaveText(TEXTS.targetPercent);
         await report.getByTestId("chart-target").click();
         await page.keyboard.type("30%");
         await page.keyboard.press("Enter");
@@ -407,7 +413,7 @@ test.describe("reference lines", () => {
     test("with the table shown, the settings beside the tabs are the table's: the lines are in Chart settings (#580)", async ({ page }) => {
         const report = page.locator("#lines-report");
         await mount(page, { type: "bar", stacked: true, referenceLines: { average: true, trend: false, target: null } }, { view: { display: "table" } });
-        await expect(report.getByTestId("view-settings")).toHaveText(/Table settings/);
+        await expect(report.getByTestId("view-settings")).toHaveText(new RegExp(RegExp.escape(TEXTS.tableSettings)));
         await report.getByTestId("view-settings").click();
         await expect(report.getByTestId("topic-totals")).toBeVisible();
         await expect(report.getByTestId("topic-lines")).toHaveCount(0);
@@ -432,7 +438,7 @@ test.describe("reference lines", () => {
         }, { rows: ROWS, view: { ...VIEW, values: [], display: "chart", chart: { type: "bar" } } });
         // at once, before ECharts has loaded and drawn
         await openLines(report);
-        await expect(report.getByTestId("lines-note")).toHaveText("The lines show here once the chart is drawn.");
+        await expect(report.getByTestId("lines-note")).toHaveText(TEXTS.linesNotes.table);
         await expect(report.getByTestId("line-average")).toHaveCount(1);
     });
 
@@ -440,20 +446,20 @@ test.describe("reference lines", () => {
         const report = page.locator("#lines-report");
         await mount(page, { type: "bar", stacked: true }, { view: { values: [{ field: "Revenue", agg: "average" }] } });
         await openLines(report);
-        await expect(report.getByTestId("line-average-reason")).toHaveText("These lines need a total. Switch to Bars, not stacked, to draw them.");
+        await expect(report.getByTestId("line-average-reason")).toHaveText(TEXTS.linesNotes.noTotal);
         await report.getByTestId("level-back").click();
         await report.getByTestId("chart-bar").click();
         await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.stacked)).toBe(false);
         await openLines(report);
         await expect(report.getByTestId("line-average")).not.toHaveAttribute("aria-disabled", "true");
-        await expect(report.getByText("These lines need a total. Switch to Bars, not stacked, to draw them.")).toHaveCount(0);
+        await expect(report.getByText(TEXTS.linesNotes.noTotal)).toHaveCount(0);
     });
 
     test("a target kept from before over values in different units can be removed", async ({ page }) => {
         const report = page.locator("#lines-report");
         await mount(page, { type: "bar", referenceLines: { average: false, trend: false, target: 30 } }, { view: { cols: [], values: [{ field: "Revenue", agg: "sum" }, { agg: "count" }] } });
         await openLines(report);
-        await expect(report.getByTestId("line-target-reason")).toContainText("different units");
+        await expect(report.getByTestId("line-target-reason")).toContainText(TEXTS.linesNotes.mixedUnits);
         await expect(report.getByTestId("line-target")).toHaveAttribute("aria-disabled", "true");
         await report.getByTestId("target-remove").click();
         await expect.poll(() => page.evaluate(() => window.__views.at(-1)?.chart.referenceLines.target)).toBe(null);
@@ -466,7 +472,7 @@ test.describe("reference lines", () => {
         const field = report.getByTestId("chart-target");
         await field.click();
         await page.keyboard.type("25");
-        await expect(report.getByTestId("target-warning")).toHaveText("25 is 2,500%. Type 25% for 25%.");
+        await expect(report.getByTestId("target-warning")).toHaveText(textOf("targetPercentHigh", { typed: "25", shown: "2,500%", share: "25%" }));
         const warning = await report.getByTestId("target-warning").getAttribute("id");
         expect((await field.getAttribute("aria-describedby")).split(" ")).toContain(warning);
         await page.keyboard.type("%");
@@ -474,7 +480,7 @@ test.describe("reference lines", () => {
         await page.keyboard.press("Escape");
         await mount(page, { type: "bar" }, { view: { cols: [], values: [{ field: "Revenue", agg: "sum", format: "percent100" }] } });
         await openTarget(report);
-        await expect(report.getByTestId("target-hint")).toHaveText("A percentage: type 25 or 25%.");
+        await expect(report.getByTestId("target-hint")).toHaveText(TEXTS.targetPercent100);
         await report.getByTestId("chart-target").click();
         await page.keyboard.type("25");
         await expect(report.getByTestId("target-warning")).toHaveCount(0);
@@ -539,7 +545,9 @@ test.describe("high and low points (#574)", () => {
                     if (a !== b) expect(overlap(a.box, b.box), `${a.label} over ${b.label}`).toBe(false);
                 }
             }
-            await expect(page.locator("#lines-report").getByTestId("chart-summary")).toContainText("Highest 40 at Apr 2026 / A; lowest 10 at Jan 2026 / A. Highest 7 at Mar 2026 / B; lowest 3 at Apr 2026 / B.");
+            const highestA = textOf("chartExtremes", { max: 40, maxAt: "Apr 2026 / A", min: 10, minAt: "Jan 2026 / A" });
+            const highestB = textOf("chartExtremes", { max: 7, maxAt: "Mar 2026 / B", min: 3, minAt: "Apr 2026 / B" });
+            await expect(page.locator("#lines-report").getByTestId("chart-summary")).toContainText(`${highestA} ${highestB}`);
         });
     }
 
@@ -577,14 +585,14 @@ test.describe("high and low points (#574)", () => {
         const report = page.locator("#lines-report");
         await openLines(report);
         await expect(report.getByTestId("line-extremes")).toHaveAttribute("aria-disabled", "true");
-        await expect(report.getByTestId("line-extremes-reason")).toHaveText("These lines need a total. Switch to Bars, not stacked, to draw them.");
+        await expect(report.getByTestId("line-extremes-reason")).toHaveText(TEXTS.linesNotes.noTotal);
         await page.keyboard.press("Escape");
         // bars side by side: off, then on by a click in the level, which stays open
         chartEl = await mount(page, { type: "bar" });
         expect((await drawnPoints(chartEl)).points).toEqual([]);
         await openLines(report);
         await report.getByTestId("line-extremes").click();
-        await expect(report.getByTestId("level-title")).toHaveText("Chart settings › Reference lines");
+        await expect(report.getByTestId("level-title")).toHaveText(linesTitle);
         await expect(report.getByTestId("line-extremes")).toHaveAttribute("aria-checked", "true");
         await expect.poll(async () => (await drawnPoints(chartEl)).points.map((p) => p.label).sort()).toEqual(["▲ 40", "▲ 7", "▼ 10", "▼ 3"]);
         ({ points } = await drawnPoints(chartEl));
@@ -608,7 +616,7 @@ test("under a strict Content-Security-Policy the lines draw and the tooltip name
     }, { rows: ROWS, view: { ...VIEW, chart: { type: "bar", referenceLines: { average: true, trend: false, target: 80 } } } });
     const chartEl = el.getByTestId("pivot-chart");
     await expect(chartEl.locator("canvas").first()).toBeVisible();
-    await expect(el.getByTestId("chart-summary")).toContainText("Target 80");
+    await expect(el.getByTestId("chart-summary")).toContainText(`${ref.target} 80`);
     // every row of every tooltip ECharts writes, kept as it is written: the sweep may end where none shows
     await chartEl.evaluate((node) => {
         const seen = new Set();
@@ -627,6 +635,6 @@ test("under a strict Content-Security-Policy the lines draw and the tooltip name
             await page.mouse.move(x, box.y + box.height * 0.5);
         }
         return page.evaluate(() => [...window.__lineRows]);
-    }).toContain("Target 80");
+    }).toContain(`${ref.target} 80`);
     expect(await page.evaluate(() => window.__violations)).toEqual([]);
 });
