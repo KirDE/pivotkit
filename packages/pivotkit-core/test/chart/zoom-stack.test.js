@@ -115,6 +115,25 @@ test("100 % stacked: hidden series are not in the shares; a category without a s
     assert.equal(signed.yAxis.min, -100);
 });
 
+test("100 % stacked: the value axis follows the visible parts when the only negative series is hidden and shown again", () => {
+    const data = encode([
+        { Region: "North", Category: "A", Revenue: 30 },
+        { Region: "North", Category: "B", Revenue: -10 },
+        { Region: "North", Category: "C", Revenue: 0 }
+    ]);
+    for (const chart of [{ type: "bar" }, { type: "bar", horizontal: true }, { type: "area" }]) {
+        const option = (hidden) => toEChartsOption(pivot({ ...chart, stacked: true, stackPercent: true, hidden }, VIEW, data));
+        const axis = chart.horizontal ? "xAxis" : "yAxis";
+        const positive = option(["B"]);
+        assert.deepEqual(positive.series[0].data[0], { value: 100, raw: 30 });
+        assert.deepEqual(positive.series[2].data[0], { value: 0, raw: 0 });
+        assert.deepEqual([positive[axis].min, positive[axis].max], [0, 100]);
+        const signed = option([]);
+        assert.deepEqual(signed.series.map((s) => s.data[0].value), [75, -25, 0]);
+        assert.equal(signed[axis].min, -100);
+    }
+});
+
 test("zoom: a slider under a long axis it cannot label, labels laid out for the window; none in a file", () => {
     const option = toEChartsOption(computePivot(COUNTRIES, { ...LONG_AXIS, chart: { type: "bar" } }));
     // no zoom asked for (an SVG, a printed report): every category, every n-th label
