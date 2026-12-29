@@ -146,8 +146,7 @@ export function formatBytes(bytes, locale) {
         i++;
     }
     const text = numberFormat(locale, { maximumFractionDigits: i === 0 ? 0 : 1 }).format(value);
-    // Only whole bytes can round to zero. The formatted digits need not be ASCII.
-    return `${bytes <= -0.5 ? "-" : ""}${text} ${units[i]}`;
+    return `${bytes < 0 && /[1-9]/.test(text) ? "-" : ""}${text} ${units[i]}`;
 }
 
 function plain(value) {
