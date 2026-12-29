@@ -8,6 +8,7 @@ All notable changes to `pivotkit-report` are documented in this file. The format
 
 ### Fixed
 
+- HTML reports name the time zone of the generated time in the details and in `{{generated}}`.
 - HTML and SVG leave out the direction characters U+206A to U+206F, as pivotkit-core's exports do.
 
 ## [0.13.0] - 2026-12-28
