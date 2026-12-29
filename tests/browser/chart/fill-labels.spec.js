@@ -92,6 +92,7 @@ test("treemap at 390 px: at least 20 of the 24 tiles keep their names (#955)", a
     const rows = countries.map((Country, i) => ({ Country, Orders: 150 - 2 * i }));
     await mountReport(page, { id: "fill-report", rows, view: { rows: ["Country"], values: [{ field: "Orders", agg: "sum" }], display: "chart", chart: { type: "treemap" } }, height: 700 });
     const tiles = await drawnTiles(await chartOf(page, "fill-report", "treemap"));
+    expect(tiles).toHaveLength(24);
     // The width estimate showed 20 names. Count full names and prefixes with an ellipsis.
     const names = tiles.filter(({ name, words }) => {
         const first = words[0]?.text ?? "";

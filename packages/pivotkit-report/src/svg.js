@@ -177,7 +177,7 @@ export function cleanSvg(svg) {
  * "auto" picks; rows and columns swapped for the chart where it says so), the theme's colours from
  * `style`, the axis labels laid out for the size, at most `maxCategories` categories.
  * @param {import("pivotkit-core").PivotResult} result
- * @param {{ echarts: { init: Function, color?: { parse?: (color: string) => unknown } }, style: { getPropertyValue(name: string): string }, width: number, height: number,
+ * @param {{ echarts: { init: Function, Model?: new (style: any) => { getTextRect: (text: string) => { width: number } }, color?: { parse?: (color: string) => unknown } }, style: { getPropertyValue(name: string): string }, width: number, height: number,
  *   locale: string, labels?: object, limits?: object, now?: any, maxCategories: number, colorMap?: Record<string, string> }} options
  * @returns {{ svg: string, categories: number, of: number }}
  */
@@ -185,16 +185,16 @@ export function chartSvg(result, { echarts, style, width, height, locale, labels
     const view = result.view;
     const plan = chartPlan(view, result.encoded);
     // its issues are the result's own, read there: no item is looked up again
-    const drawn = plan.swap ? computePivot(result.encoded, swapAxes(view), { locale, limits, ...(now !== undefined ? { now } : {}), itemHints: () => false }) : result;
+    const drawn = plan.swap ? computePivot(result.encoded, swapAxes(view), { locale, limits, now, itemHints: () => false }) : result;
     const series = toSeries(drawn, { labels, limits, maxCategories });
-    const option = toEChartsOption(drawn, { theme: chartThemeFrom(style), locale, labels, limits, maxCategories, series, chart: plan.chart, ...(colorMap ? { colorMap } : {}) });
+    const option = toEChartsOption(drawn, { theme: chartThemeFrom(style), locale, labels, limits, maxCategories, series, chart: plan.chart, colorMap });
     // a heatmap colour ECharts' parser does not read (oklch(), rgb() with spaces) would turn the cells
     // black: the light default stands in for it. Every other colour is written into the SVG as it is
     const parse = echarts.color?.parse;
     const readColor = typeof parse === "function" ? (/** @type {string} */ c) => (parse(c.trim()) ? c : null) : undefined;
     const marked = (/** @type {((v: number) => number) | undefined} */ pixelOf, /** @type {ReturnType<typeof drawnTiles>} */ tileOf = undefined) => {
         // axisEvery is the report's own note, not ECharts'
-        const decorated = decorateOption(option, style, { width, height, categoryNames: series.categories, axisLabels: view.chart.axisLabels, readColor, parseColor: parse, pixelOf, tileOf });
+        const decorated = decorateOption(option, style, { width, height, categoryNames: series.categories, axisLabels: view.chart.axisLabels, readColor, parseColor: parse, metrics: echarts.Model && new echarts.Model(option.textStyle), pixelOf, tileOf });
         delete decorated.axisEvery;
         return decorated;
     };

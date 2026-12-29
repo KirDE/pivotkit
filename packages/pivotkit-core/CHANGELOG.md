@@ -6,8 +6,20 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Added
+
+- `decorateOption` can take a text model in `metrics` to fit labels on reference lines and high and
+  low points ([#955](https://github.com/eizedev/pivotkit/issues/955)).
+
+### Changed
+
+- `encode` uses less temporary storage when it checks an array of rows for column names that
+  differ only in case ([#187](https://github.com/eizedev/pivotkit/issues/187)).
+
 ### Fixed
 
+- Negative `bytes` keep their minus sign in locales that use digits other than 0–9, except when
+  the amount rounds to zero ([#1757](https://github.com/eizedev/pivotkit/issues/1757)).
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
   JSON and CSV with `formulaGuard: false` keep them.
 - Cancel works between columns while the CSV and JSON readers find the types and convert the values.

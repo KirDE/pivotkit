@@ -5,11 +5,17 @@
  * its limit takes no more.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { suggestDateUnit } from "pivotkit-core";
+import { activeIn } from "./dom.js";
 import { fill } from "./labels.js";
 import { groupingName } from "./names.js";
 import { addField, filterZoneFields, moveField, removeAt, same, setSort, zoneMax } from "./view-ops.js";
+
+/**
+ * @typedef {{ zone: string, index: number, count: number, from: Element, focusMoved?: import("./dnd.jsx").DropTarget["focusMoved"] }} ChipDeparture
+ *   The place a chip leaves, the count expected there and the control that had focus.
+ */
 
 /**
  * @param {{ view: import("pivotkit-core").View, encoded: import("pivotkit-core").Encoded, labels: any, limits: object | undefined,
@@ -81,27 +87,33 @@ export function usePlacing({ view, encoded, labels, limits, locale, commit, fiel
         () => ({ fields: /** @type {import("pivotkit-core").SchemaField[]} */ (fields.fields), placed, nameOf, info, placeName, onAdd: addTo, filterDraft, fullText: zoneFullText }),
         [fields.fields, placed, nameOf, info, placeName, addTo, filterDraft, zoneFullText]
     );
-    const onDrop = useCallback(
-        (src, target) => {
-            noteDrag();
-            if (target.zone === "panel") {
-                if (src.kind !== "field") {
-                    commit(removeAt(view, src.zone, src.index), { step: "removed", removed: true, field: src.label ?? src.field });
-                }
-                return;
-            }
-            if (src.kind === "field") {
-                addTo(src.field, target.zone, target.index);
-            } else {
-                const zone = /** @type {any} */ (target.zone);
-                const note = src.zone !== zone ? { step: "moved", field: src.label ?? src.field, zone } : { step: "reordered", zone };
-                // into Values: a new value, counted or summed by the field's settings as one from the field list
-                commit(moveField(view, src.zone, src.index, zone, target.index, { type: typeOf(src.field), defaults: zone === "values" && src.field ? defaultsOf(src.field) : undefined }), note);
-            }
-        },
-        [view, typeOf, commit, addTo, defaultsOf, noteDrag]
-    );
+    // A controlled view can arrive several renders after the drop or removal. Zones moves focus
+    // when the new chips are in the DOM, only for a step the report accepted.
+    const focusAfterRef = useRef(/** @type {ChipDeparture | null} */ (null));
+    function change(src, next, note, from, focusMoved = undefined) {
+        const { zone, index, count } = src;
+        // A table header carries no count. Its source is always an axis or Values.
+        focusAfterRef.current = from && { zone, index, count: (count ?? view[zone].length) - 1, from, focusMoved };
+        if (!commit(next, note)) focusAfterRef.current = null;
+    }
+    function remove(src, from = activeIn(root.current) ?? root.current) {
+        change(src, removeAt(view, src.zone, src.index), { step: "removed", removed: true, field: src.label ?? src.field }, from);
+    }
+    function onDrop(src, target) {
+        noteDrag();
+        const { zone, index, from, focusMoved } = target;
+        if (zone === "panel") {
+            if (src.kind !== "field") remove(src, from);
+        } else if (src.kind === "field") {
+            addTo(src.field, zone, index);
+        } else {
+            const note = src.zone !== zone ? { step: "moved", field: src.label ?? src.field, zone } : { step: "reordered", zone };
+            // into Values: a new value, counted or summed by the field's settings as one from the field list
+            const next = moveField(view, src.zone, src.index, zone, index, { type: typeOf(src.field), defaults: zone === "values" && src.field ? defaultsOf(src.field) : undefined });
+            change(src, next, note, focusMoved ? from : null, focusMoved);
+        }
+    }
     /** A click on a table header: the field's new sort, a step Undo takes back as the chip menu's. */
     const sortFromHeader = useCallback((field, sort) => commit(setSort(view, field, sort), { step: "sort", field: nameOf(field) }), [view, commit, nameOf]);
-    return { addTo, filterField, filterTarget, closeFilter, adding, onDrop, sortFromHeader };
+    return { addTo, filterField, filterTarget, closeFilter, adding, onDrop, remove, focusAfterRef, sortFromHeader };
 }

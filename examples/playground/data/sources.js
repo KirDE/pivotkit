@@ -1,9 +1,9 @@
 // The five real data sets of the playground: where each comes from, the request that fetched its
 // snapshot, and how the response becomes the array of plain objects (one per row) that pivotkit takes.
 // `npm run docs:data` (scripts/docs-data.js) runs these requests once and writes the snapshots next to
-// this file; the playground and its browser tests read the snapshots, never the APIs. The "Learn with
-// real data" page of the documentation site shows the marked sections of this file, so the mapping
-// that made the snapshot is the one people copy to query the source live.
+// this file. The playground and its browser tests read the snapshots and never call the APIs.
+// docs/embed/query-examples.md shows the marked sections, so people querying the sources live
+// can copy the mapping that made each snapshot.
 //
 // Plain JavaScript without imports: it runs in Node (the script, the tests) and in a browser.
 

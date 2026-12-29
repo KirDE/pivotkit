@@ -69,6 +69,29 @@ test("every text of a chart is at least 14 px, and a host's --pk-chart-text-size
     }
 });
 
+test("reference lines (#955): the whole name fits in a narrow SVG in both orientations", async () => {
+    // At 340 px the dash and the words take less than 30 % by the renderer's measure, more by the estimate.
+    for (const horizontal of [false, true]) {
+        const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }], chart: { type: "bar", horizontal, referenceLines: { average: true, target: 15 } } };
+        const options = { format: "svg", size: { width: 340, height: 400 }, ...FIXED };
+        const names = async (engine) => svgTexts((await render(view, SALES, { ...options, echarts: engine })).text).map((text) => text.trim()).filter((text) => /^(Average|Target) /.test(text));
+        assert.deepEqual(await names(echarts), ["Average 8", "Target 15"]);
+        // A host can supply a module with just the renderer. It still uses the estimate.
+        assert.deepEqual(await names({ init: echarts.init }), []);
+    }
+});
+
+test("high and low points (#955): the narrower digits in a grouped chart leave room for both highs", async () => {
+    const rows = [1000, 1300, 1600, 1900].flatMap((value, i) => [
+        { Month: i, Team: "A", Revenue: value },
+        { Month: i, Team: "B", Revenue: value + 1 }
+    ]);
+    const view = { rows: ["Month"], cols: ["Team"], values: [{ field: "Revenue", agg: "sum", format: "number:2" }], chart: { type: "bar", referenceLines: { extremes: true } } };
+    const r = await render(view, rows, { format: "svg", echarts, size: { width: 470, height: 400 }, ...FIXED });
+    const texts = svgTexts(r.text).map((text) => text.trim());
+    for (const value of ["1,900.00", "1,901.00", "1,000.00"]) assert.ok(texts.includes(value), texts.join(" | "));
+});
+
 test("reference lines (#48): an SVG and the HTML report draw them with their labels, the target in --pk-chart-reference", async () => {
     // North 10, South 12, West 4, (blank) 6 units: average 8, a target of 15 above every bar
     const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }], chart: { type: "bar", referenceLines: { average: true, trend: true, target: 15 } } };
