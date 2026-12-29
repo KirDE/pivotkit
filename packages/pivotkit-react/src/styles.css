@@ -4563,6 +4563,11 @@
     gap: var(--pk-space-4);
 }
 
+/* Cancel this column's gap exactly so the control above the dock stays inside the report. */
+.pk-root[data-pk-size="narrow"] .pk-toast-dock {
+    margin-top: calc(-1 * var(--pk-space-4));
+}
+
 .pk-root[data-pk-size="narrow"] .pk-result {
     --pk-result-least: var(--pk-result-least-narrow);
 }
@@ -4582,7 +4587,8 @@
             padding-block: var(--pk-space-1);
         }
 
-        & .pk-zone:has(.pk-zone-hint) .pk-zone-head {
+        & .pk-zone:has(.pk-zone-hint) .pk-zone-head,
+        & .pk-zone-section {
             min-height: 0;
         }
 
@@ -4590,11 +4596,49 @@
             display: none;
         }
 
+        /* Keep the tabs in the report as fields pile up, also after a switch to Chart. */
+        & .pk-zones {
+            overflow: auto;
+        }
+
+        & .pk-result:has(.pk-chart) {
+            flex-basis: var(--pk-result-least);
+        }
+
         & .pk-empty {
             gap: var(--pk-space-5);
             margin-top: 0;
             padding: var(--pk-space-6);
         }
+    }
+}
+
+/* When there is no room for one row, let the shelves scroll above Show table (#1682).
+   Keep the table and the tip measurable so a resize can bring both back (use-fit-height.js). */
+.pk-show-table {
+    display: none;
+}
+
+.pk-main[data-pk-defer] .pk-tips {
+    height: 0;
+    overflow: clip;
+    visibility: hidden;
+
+    /* Postpone the announcement too. Keep the live region itself mounted. */
+    & + .pk-sr p {
+        display: none;
+    }
+}
+
+.pk-main[data-pk-cramped] {
+    & .pk-result {
+        visibility: hidden;
+    }
+
+    & .pk-show-table {
+        display: flex;
+        flex: none;
+        justify-content: center;
     }
 }
 

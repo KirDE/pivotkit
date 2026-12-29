@@ -68,6 +68,7 @@ export function useFitHeight(root, main, grow, checkLow) {
             // The span tracks the CSS minimum even in a taller result. A render can replace any of
             // these nodes, or change the fold without a resize. Compare them without reading layout.
             const parts = [el, m, ...m.children, m.querySelector(".pk-least")];
+            if (el.dataset.pkBuilding !== undefined) parts.push(m.querySelector("thead"), m.querySelector("[data-tip=cells]"));
             const next = [...parts, el.dataset.pkSize, el.dataset.pkLayout, el.dataset.pkEnlarged];
             if (w.seen.length === next.length && w.seen.every((v, i) => v === next[i])) {
                 return;
@@ -86,6 +87,27 @@ export function useFitHeight(root, main, grow, checkLow) {
 }
 
 /**
+ * A phone needs room for a header and one row. Give the table the tip's place first, then
+ * offer to fold the zones. Count the room the button and tip take now so a resize can bring
+ * them back in reverse order.
+ * @param {HTMLElement} main
+ * @param {HTMLElement} result
+ */
+function fitTable(main, result) {
+    const button = /** @type {HTMLElement | null} */ (main.querySelector(".pk-show-table"));
+    const head = result.querySelector("thead");
+    const tip = /** @type {HTMLElement | null} */ (main.querySelector("[data-tip=cells]:only-child"));
+    let spare = Infinity;
+    if (button && head) {
+        const back = button.offsetHeight ? button.offsetHeight + parseFloat(getComputedStyle(main).rowGap) : 0;
+        const room = result.clientHeight + back + (tip?.parentElement?.clientHeight ?? 0);
+        spare = room - head.offsetHeight - (result.querySelector("tr[data-r]")?.clientHeight ?? 0);
+    }
+    main.toggleAttribute("data-pk-cramped", spare < 0);
+    main.toggleAttribute("data-pk-defer", tip !== null && spare < tip.offsetHeight);
+}
+
+/**
  * Measures the least height (see useFitHeight) and sets it when it changed.
  * @param {HTMLElement | null} el
  * @param {HTMLElement | null} m
@@ -98,6 +120,7 @@ function measureFit(el, m, f, grow) {
     if (!el || !m || !result) {
         return false;
     }
+    fitTable(m, result);
     // Read the CSS value rather than the span's offsetHeight: a fraction of a pixel rounds up.
     const least = parseFloat(getComputedStyle(result).getPropertyValue("--pk-result-least")) || 0;
     // the content of the column with the result at its least height; the rest of the root around it

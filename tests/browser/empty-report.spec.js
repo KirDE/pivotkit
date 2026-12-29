@@ -1,7 +1,8 @@
 // The empty report in a height of the host's (#1547): where its zones stand one below the other, each
 // is one line, so the first step is in view without scrolling, and the first result after it. Wide
 // reports, and those that grow, keep the zones' hints, the picture and the tip.
-import { chips, drag, expect, test, untilStable } from "./fixtures.js";
+import { de } from "../../packages/pivotkit-react/src/labels-de.js";
+import { TEXTS, chips, drag, expect, test, untilStable } from "./fixtures.js";
 
 /** What of the start screen and the zones is in view, once the report has settled. */
 const layout = (page) =>
@@ -68,6 +69,89 @@ test.describe("a touch screen", () => {
         await page.goto(`?empty&height=${HEIGHT}&lang=de`);
         await expect(page.getByTestId("empty-state")).toBeVisible();
         expect(await layout(page)).toMatchObject({ stepInView: true, cut: 0, hints: 0 });
+    });
+
+    const add = async (page, zone, field) => {
+        await page.getByTestId(`add-field-${zone}`).click();
+        await page.locator(".pk-add-menu").getByTestId(`add-pick-${field}`).click();
+    };
+
+    test("390 px, German: Show table waits for a click, folds the zones and brings back the tip (#1682)", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 1100 });
+        await page.goto(`?data=sales&empty&height=${HEIGHT}&lang=de`);
+        const show = page.getByRole("button", { name: de.showTable });
+        const summary = page.getByTestId("layout-summary");
+        const tip = page.locator('[data-tip="cells"]');
+        const spoken = page.getByTestId("tips-live").getByRole("paragraph");
+        await expect(page.getByTestId("empty-state")).toBeVisible();
+        await expect(show).toBeHidden();
+        await add(page, "rows", "Region");
+        await add(page, "values", "Revenue");
+        await expect(summary).toHaveAttribute("aria-expanded", "true");
+        await expect(show).toBeInViewport({ ratio: 1 });
+        await expect(tip).toBeHidden();
+        await expect(spoken).toHaveCount(0);
+        await show.press("Enter");
+        await expect(summary).toBeFocused();
+        await expect(summary).toHaveAttribute("aria-expanded", "false");
+        await expect(show).toBeHidden();
+        await expect(tip).toBeVisible();
+        await expect(spoken).toHaveText(await tip.locator(".pk-tip-text").innerText());
+        await expect(page.getByTestId("pivot-table").locator("tbody td").first()).toBeInViewport({ ratio: 1 });
+        await summary.click();
+        await expect(show).toBeVisible();
+        // More room for the first row, still too little for the tip as well.
+        await page.locator(".pk-root").evaluate((root) => (root.style.height = "760px"));
+        await expect(show).toBeHidden();
+        await expect(page.getByTestId("pivot-table").locator("tbody td").first()).toBeInViewport({ ratio: 1 });
+        await expect(tip).toBeHidden();
+        await page.locator(".pk-root").evaluate((root) => (root.style.height = "1000px"));
+        await expect(show).toBeHidden();
+        await expect(tip).toBeVisible();
+        await expect(summary).toHaveAttribute("aria-expanded", "true");
+    });
+
+    test("a chart keeps room for its tabs while more fields are added on a phone (#1709)", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 1100 });
+        await page.goto("?data=sales&empty&height=790&lang=de");
+        await add(page, "rows", "Region");
+        await add(page, "values", "Revenue");
+        await page.getByTestId("show-chart").tap();
+        const chart = page.getByTestId("pivot-chart");
+        await expect(chart).toBeVisible();
+        for (const field of ["Country", "Category", "Product", "Channel"]) await add(page, "rows", field);
+        await expect(chart).toBeInViewport({ ratio: 1 });
+        const table = page.getByTestId("show-table");
+        await expect(table).toBeInViewport({ ratio: 1 });
+        await table.tap();
+        await expect(table).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("button", { name: de.showTable })).toBeVisible();
+    });
+
+    test("many fields scroll above Show table while the zones stay open", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 1100 });
+        await page.goto(`?data=sales&empty&height=${HEIGHT}&lang=en`);
+        await add(page, "rows", "Region");
+        await add(page, "values", "Revenue");
+        const show = page.getByRole("button", { name: TEXTS.showTable });
+        await expect(show).toBeInViewport({ ratio: 1 });
+        const bottom = () => untilStable(() => show.evaluate((button) => Math.round(button.getBoundingClientRect().bottom)));
+        const edge = await bottom();
+        for (const field of ["Country", "Category", "Product", "Channel"]) await add(page, "rows", field);
+        const shelves = page.locator(".pk-zones");
+        await expect.poll(() => shelves.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+        await shelves.evaluate((el) => (el.scrollTop = el.scrollHeight));
+        await expect(page.getByTestId("add-field-values")).toBeInViewport({ ratio: 1 });
+        expect(await bottom()).toBe(edge);
+        // The tab taking focus must stay in the report while the fold button is away.
+        await page.getByTestId("show-chart").tap();
+        await expect(show).toBeHidden();
+        await expect(page.getByTestId("pivot-chart")).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId("show-table")).toBeInViewport({ ratio: 1 });
+        await page.getByTestId("show-table").tap();
+        await expect(show).toBeInViewport({ ratio: 1 });
+        await show.tap();
+        await expect(page.getByTestId("layout-summary")).toHaveAttribute("aria-expanded", "false");
     });
 });
 

@@ -83,6 +83,7 @@ export const en = {
     stateCalendarDesc: "calendar order, reversed",
     toolbar: "Report toolbar",
     table: "Table",
+    showTable: "Show table",
     chart: "Chart",
     // the table and the chart side by side (#51): the tab, and the divider between them
     both: "Both",

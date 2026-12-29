@@ -13,6 +13,10 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- On a phone, when a report built from an empty one has too little room for the table, **Show table**
+  folds the zones. The zones scroll above the button as you add fields. In Chart the tabs stay in reach
+  ([#1682](https://github.com/eizedev/pivotkit/issues/1682), [#1709](https://github.com/eizedev/pivotkit/issues/1709)).
+
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),

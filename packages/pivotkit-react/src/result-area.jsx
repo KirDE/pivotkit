@@ -59,7 +59,7 @@ function ResultSection({ id, shown, waiting, loadingIndicator, error, start, lab
 }
 
 /**
- * @param {{ id: string, hintId: string, view: import("pivotkit-core").View, labels: any, locale: string, size: string, themeName: string,
+ * @param {{ id: string, onShowTable: (() => void) | null, hintId: string, view: import("pivotkit-core").View, labels: any, locale: string, size: string, themeName: string,
  *   root: React.MutableRefObject<HTMLDivElement | null>, big: any, waiting: boolean, loadingIndicator: React.ReactNode, encoded: import("pivotkit-core").Encoded, viewKey: string,
  *   pivot: ReturnType<typeof import("./use-pivot-result.js").usePivotResult>, chart: ReturnType<typeof import("./use-chart-state.js").useChartState>,
  *   chartHost: { chartOptions: any, colorMap: any }, drill: ReturnType<typeof import("./use-drill.js").useDrill>,
@@ -70,7 +70,7 @@ function ResultSection({ id, shown, waiting, loadingIndicator, error, start, lab
  *   value; showInfo: the fields' "i"; onSort: a table header's sort; empty: the start screen's props but its labels;
  *   source: the import UI's line of the data shown, or null; recover: what the note of an error in the result offers
  */
-export function ResultArea({ id, hintId, view, labels, locale, size, themeName, root, big, waiting, loadingIndicator, encoded, viewKey, pivot, chart, chartHost, drill, fields, showInfo, onSort, steps, empty, source, recover }) {
+export function ResultArea({ id, onShowTable, hintId, view, labels, locale, size, themeName, root, big, waiting, loadingIndicator, encoded, viewKey, pivot, chart, chartHost, drill, fields, showInfo, onSort, steps, empty, source, recover }) {
     // the whole label of the row in use while the table is virtual (table.jsx: onRowLabel)
     const [rowLabel, setRowLabel] = useState(/** @type {string | null} */ (null));
     const chartEl = pivot.chartResult ? (
@@ -79,12 +79,23 @@ export function ResultArea({ id, hintId, view, labels, locale, size, themeName, 
     const tableEl = pivot.grid ? (
         <PivotTable grid={pivot.grid} view={view} labels={pivot.context.labels} version={viewKey} hintId={view.values.length ? hintId : undefined} onRowLabel={setRowLabel} infoOf={fields.infoOf} showInfo={showInfo} typeOf={fields.typeOf} ownOrder={fields.ownOrder} onSort={onSort} onToggle={steps.onToggle} onCell={(cell) => drill.openCell(cell)} />
     ) : null;
+    // The fold button takes the focus when Show table goes away.
+    const show = () => {
+        const button = /** @type {HTMLButtonElement | null} */ (root.current?.querySelector(".pk-section-fold"));
+        button?.focus({ preventScroll: true });
+        onShowTable?.();
+    };
     return (
         <>
             {/* side by side needs a wide report (#51) */}
             <ViewTabs view={view} labels={labels} panelId={id} narrow={size === "narrow"} shown={pivot.shown} both={size === "wide"} big={big} plan={pivot.plan} encoded={encoded} lineChecks={chart.lineChecks} locale={locale} chartSeries={pivot.series} chartColors={{ chart: chart.chartRef }} {...steps.tabs} />
             <ResultSection id={id} shown={pivot.shown} waiting={waiting} loadingIndicator={loadingIndicator} error={pivot.error} start={pivot.start} labels={labels} locale={locale} table={tableEl} chart={chartEl} empty={empty} viewKey={viewKey} encoded={encoded} recover={recover} />
             <StatusLine result={pivot.result} ranges={pivot.context.ranges} labels={labels} locale={locale} rowLabel={pivot.tableOnScreen ? rowLabel : null} source={source} />
+            {onShowTable && pivot.tableOnScreen && !big.enlarged ? (
+                <button type="button" className="pk-btn pk-primary pk-show-table" onClick={show}>
+                    {labels.showTable}
+                </button>
+            ) : null}
         </>
     );
 }
