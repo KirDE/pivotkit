@@ -12,11 +12,11 @@ const rows = [["Peru", 1], ["Italy", 2], ["India", 3]];
 const text = rows.map(([Country, Sales]) => JSON.stringify({ Country, Sales })).join("\n");
 const workbook = (values) => makeXlsx({ sheets: [{ name: "Sales", rows: [["Country", "Sales"], ...values] }] });
 
-// Enough rows for both readers to report progress between the first and last row.
+// Enough rows for both readers to report progress at least twice between the first and last row.
 checkReader(jsonLinesReader, {
     file: new File([text], "sales.jsonl"),
     broken: new File(['{"Country":'], "broken.jsonl"),
-    large: () => new File([(text + "\n").repeat(6_000)], "large.jsonl")
+    large: () => new File([(text + "\n").repeat(12_000)], "large.jsonl")
 });
 checkReader(xlsxReader, {
     file: new File([workbook(rows)], "sales.xlsx"),
@@ -82,11 +82,15 @@ function checkReader(plugin, { file, broken, large, sheet }) {
     test(`${name}: stop during parsing after the file has been read`, async () => {
         const reader = await plugin.load();
         const controller = new AbortController();
+        let after = 0;
         const onProgress = ({ phase, done, total }) => {
-            if (phase === "parse" && done > 0 && done < total) controller.abort();
+            if (controller.signal.aborted) after++;
+            else if (phase === "parse" && done > 0 && done < total) controller.abort();
         };
         await assert.rejects(reader.read(large(), { onProgress, signal: controller.signal }), { name: "AbortError" });
         assert.ok(controller.signal.aborted);
+        // a reader that parses the rest before it looks at the signal reports again
+        assert.equal(after, 0);
     });
 }
 
