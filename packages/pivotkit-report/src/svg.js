@@ -185,9 +185,9 @@ export function chartSvg(result, { echarts, style, width, height, locale, labels
     const view = result.view;
     const plan = chartPlan(view, result.encoded);
     // its issues are the result's own, read there: no item is looked up again
-    const drawn = plan.swap ? computePivot(result.encoded, swapAxes(view), { locale, limits, ...(now !== undefined ? { now } : {}), itemHints: () => false }) : result;
+    const drawn = plan.swap ? computePivot(result.encoded, swapAxes(view), { locale, limits, now, itemHints: () => false }) : result;
     const series = toSeries(drawn, { labels, limits, maxCategories });
-    const option = toEChartsOption(drawn, { theme: chartThemeFrom(style), locale, labels, limits, maxCategories, series, chart: plan.chart, ...(colorMap ? { colorMap } : {}) });
+    const option = toEChartsOption(drawn, { theme: chartThemeFrom(style), locale, labels, limits, maxCategories, series, chart: plan.chart, colorMap });
     // a heatmap colour ECharts' parser does not read (oklch(), rgb() with spaces) would turn the cells
     // black: the light default stands in for it. Every other colour is written into the SVG as it is
     const parse = echarts.color?.parse;
