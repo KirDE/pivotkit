@@ -2,6 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHistory, emptyView } from "../src/index.js";
 
+test("undo and redo stop at the ends, and a redone step can be undone again", () => {
+    const h = createHistory({ rows: ["Region"] });
+    assert.equal(h.canRedo, false);
+    assert.deepEqual(h.undo(), { rows: ["Region"] });
+    h.push({ rows: ["Product"] });
+    assert.deepEqual(h.undo(), { rows: ["Region"] });
+    assert.deepEqual(h.redo(), { rows: ["Product"] });
+    assert.deepEqual(h.redo(), { rows: ["Product"] });
+    assert.deepEqual(h.undo(), { rows: ["Region"] });
+});
+
 test("undo, redo, reset and the limit", () => {
     const start = { ...emptyView(), rows: ["Region"] };
     const h = createHistory(start, { limit: 3 });
@@ -21,12 +32,11 @@ test("undo, redo, reset and the limit", () => {
     for (let i = 0; i < 10; i++) {
         h.push({ ...start, sort: [{ field: "Region", by: "label", order: i % 2 ? "asc" : "desc" }] });
     }
-    let steps = 0;
-    while (h.canUndo) {
-        h.undo();
-        steps++;
+    for (const order of ["desc", "asc", "desc"]) {
+        assert.equal(h.canUndo, true);
+        assert.deepEqual(h.undo().sort, [{ field: "Region", by: "label", order }]);
     }
-    assert.equal(steps, 3);
+    assert.equal(h.canUndo, false);
 });
 
 test("the history keeps copies", () => {
@@ -52,13 +62,14 @@ test("the methods work when taken off the object; Infinity keeps every step; a l
     for (let i = 0; i < 150; i++) {
         all.push({ ...start, rows: [`r${i}`] });
     }
-    let steps = 0;
-    while (all.canUndo) {
-        all.undo();
-        steps++;
+    // Undo all 150 steps, more than the default 100, even if a broken canUndo never turns false.
+    for (let i = 149; i >= 0; i--) {
+        assert.equal(all.canUndo, true);
+        assert.deepEqual(all.undo().rows, i === 0 ? [] : [`r${i - 1}`]);
     }
-    assert.equal(steps, 150, "more than the default 100");
+    assert.equal(all.canUndo, false);
+    assert.throws(() => createHistory(start, 0), { code: "INVALID_OPTION", message: /^createHistory:/ });
     for (const limit of [Number.NaN, "many", {}]) {
-        assert.throws(() => createHistory(start, { limit }), { code: "INVALID_OPTION" }, String(limit));
+        assert.throws(() => createHistory(start, { limit }), { code: "INVALID_OPTION", message: /^createHistory:/ }, String(limit));
     }
 });

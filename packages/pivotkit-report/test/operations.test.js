@@ -470,6 +470,44 @@ test("render_view with inline: the text beside the file keeps to env.limits too"
     }
 });
 
+test("counting zeros in a CSV needs room for the CSV alone (#1691)", () => {
+    const rows = [{ Region: "North", Sales: 0.001 }, { Region: "South", Sales: 2 }];
+    const grid = toGrid(computePivot(encode(rows), { rows: ["Region"], values: [{ field: "Sales", agg: "sum" }] }));
+    const csv = inlineOf(grid, "csv", { inline: {} }, { exportText: 45 });
+    assert.equal(csv.inline.zeros, 1);
+    assert.match(csv.inline.text, /North,0\r?\n/);
+    assert.throws(() => inlineOf(grid, "csv", { inline: {} }, { exportText: 10 }), (e) => e.code === "LIMIT_EXCEEDED");
+    assert.throws(() => inlineOf(grid, "json", { inline: {} }, { exportText: 45 }), (e) => e.code === "LIMIT_EXCEEDED");
+});
+
+test("the file's count follows its render options even when the inline text has a different precision (#1691)", async () => {
+    const data = encode([{ Region: "North", Sales: 0.0000005 }, { Region: "South", Sales: 2 }]);
+    const view = { version: 2, rows: ["Region"], values: [{ field: "Sales", agg: "sum", format: "number:6" }] };
+    const run = (numbers, file) => OPERATIONS.render_view.run(
+        { source: "sales", view, format: "csv", numbers, inline: { numbers } },
+        { data: async () => ({ data, name: "sales.csv" }), renderOptions: { numbers: file }, countShownZeros: true }
+    );
+    const full = await run("shown", "full");
+    assert.equal(full.shownZeros, undefined);
+    assert.equal(full.inline.zeros, 1);
+    const shown = await run("full", "shown");
+    assert.match(new TextDecoder().decode(shown.file.bytes), /North,0\r?\n/);
+    assert.equal(shown.shownZeros, 1);
+    assert.equal(shown.inline.zeros, 0);
+});
+
+test("inline zeros follow each column's precision, including totals and repeated measures (#1691)", () => {
+    const rows = [{ Region: "North", Sales: -0.001 }, { Region: "South", Sales: 0 }];
+    const values = ["percent:1", "percent100:1", "currency:JPY", "currency:KWD", "number:2", "compact"].map((format) => ({ field: "Sales", agg: "sum", format }));
+    const grid = toGrid(computePivot(encode(rows), { rows: ["Region"], values }));
+    const shown = inlineOf(grid, "json", { inline: {} }).inline;
+    const amounts = [-0.001, 0, 0, -0.001, 0, -0.001];
+    assert.deepEqual(JSON.parse(shown.text).rows.map((r) => r.values), [amounts, [0, 0, 0, 0, 0, 0], amounts]);
+    assert.equal(shown.zeros, 6);
+    assert.equal(inlineOf(grid, "csv", { inline: {} }).inline.zeros, 6);
+    assert.equal(inlineOf(grid, "json", { inline: { numbers: "full" } }).inline.zeros, 0);
+});
+
 test("render_view with inline: the file as asked (full by default) and beside it the text for a reader, with the values shown as 0", async () => {
     const rows = [...Array.from({ length: 64 }, (_, i) => ({ Product: ["A", "B"][(i >> 2) % 2], Amount: [0.1, 0.2][i % 2] })), { Product: "C", Amount: 1e-9 }];
     const amounts = { data: async () => ({ data: encode(rows), name: "amounts.csv", notes: [] }) };

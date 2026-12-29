@@ -34,3 +34,10 @@ test("the example plugin's errors and limits name the file", async () => {
     aborted.abort();
     await assert.rejects(readFile(jsonl(cycles), { plugins: [jsonLinesReader], signal: aborted.signal }), (e) => e.name === "AbortError");
 });
+
+test("the example plugin passes on the decimal mark of a column read as numbers", async () => {
+    const file = new File(['{"Sales":"1,234"}\n{"Sales":"5,678"}\n'], "sales.jsonl");
+    const read = (decimal) => readFile(file, { plugins: [jsonLinesReader], types: { Sales: "number" }, decimal });
+    assert.deepEqual((await read({ Sales: "," })).data, [[1.234, 5.678]]);
+    assert.deepEqual((await read({ Sales: "." })).data, [[1234, 5678]]);
+});

@@ -1,9 +1,12 @@
 // pivotkit-react as hosts load it: its own dist file with React from the page (import map), the
 // React version of the CI job, a host that renders again all the time, and a shadow root.
-import { TEXTS, chipMenu, chips, drag, expect, openZones, test, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, openZones, test, textOf, toolbar } from "./fixtures.js";
 import { mountReport } from "./chart/report.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { HISTORY_LIMIT } from "../../packages/pivotkit-react/src/view-history.js";
+
+const undoneRemoval = (field) => textOf("toastUndone", { step: fill(TEXTS.steps.removed, { field }) });
 
 const wanted = process.env.PIVOTKIT_REACT === "19" ? /^19\./ : /^18\./;
 
@@ -11,6 +14,45 @@ test("the playground runs on the React of this job", async ({ page }) => {
     await page.goto("?data=sales");
     await expect(page.locator(".pk-root")).toBeVisible();
     expect(await page.evaluate(() => window.__pivotkitReact)).toMatch(wanted);
+});
+
+test.describe("a host with props outside JSON (#848)", () => {
+    test.use({ ignoreConsole: [/^pivotkit: (labels|fieldDefaults|limits|importLimits) is not JSON$/] });
+
+    test("the report stays visible and names each unreadable prop once, without the value", async ({ page }) => {
+        const warnings = [];
+        page.on("console", (m) => {
+            if (m.type() === "warning" && m.text().startsWith("pivotkit:")) warnings.push(m.text());
+        });
+        await page.goto("pages/host.html");
+        await page.evaluate(async () => {
+            const React = await import("react");
+            const { createRoot } = await import("react-dom/client");
+            const { PivotReport } = await import("pivotkit-react");
+            const el = document.createElement("section");
+            el.id = "host-props";
+            document.body.prepend(el);
+            const root = createRoot(el);
+            const cycle = {};
+            cycle.self = cycle;
+            const data = [{ Region: "North", Units: 12 }];
+            const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
+            const bad = { labels: { report: 1n }, fieldDefaults: { Region: { label: cycle } }, limits: { rows: 1n }, importLimits: { rows: cycle } };
+            window.showHost = (loading) => root.render(React.createElement(PivotReport, { data, view, loading, ...bad }));
+            window.showHost(true);
+        });
+        await expect.poll(() => warnings).toEqual(["pivotkit: labels is not JSON"]);
+        await page.evaluate(() => window.showHost(false));
+        const table = page.locator("#host-props").getByTestId("pivot-table");
+        await expect(table).toContainText("12");
+        const expected = ["fieldDefaults", "importLimits", "labels", "limits"].map((name) => `pivotkit: ${name} is not JSON`);
+        await expect.poll(() => [...warnings].sort()).toEqual(expected);
+        await page.evaluate(() => window.showHost(true));
+        await expect(table).toHaveCount(0);
+        await page.evaluate(() => window.showHost(false));
+        await expect(table).toContainText("12");
+        expect([...warnings].sort()).toEqual(expected);
+    });
 });
 
 test.describe("a host page that provides React", () => {
@@ -104,11 +146,11 @@ test.describe("a host page that provides React", () => {
         const grip = page.locator('.pk-field[data-field="Channel"] .pk-handle');
         await grip.focus();
         await page.keyboard.press("Space");
-        await expect(status).toHaveText("Channel is not over a zone.");
+        await expect(status).toHaveText(textOf("dragOverNone", { field: "Channel" }));
         // a lost Space depended on when React ran the new report's effects: several remounts catch it
         for (let i = 0; i < 6; i++) {
             await page.keyboard.press("Escape");
-            await expect(status).toHaveText("Dragging Channel was cancelled.");
+            await expect(status).toHaveText(textOf("dragCancel", { field: "Channel" }));
             // the host mounts the report again; drag and drop's library is loaded already
             const old = await page.locator(".pk-root").elementHandle();
             await page.getByTestId("host-remount").click();
@@ -116,7 +158,7 @@ test.describe("a host page that provides React", () => {
             // the focus brings the library to the new report, and the Space right after it starts the drag
             await grip.focus();
             await page.keyboard.press("Space");
-            await expect(status, `remount ${i + 1}`).toHaveText("Channel is not over a zone.", { timeout: 2000 });
+            await expect(status, `remount ${i + 1}`).toHaveText(textOf("dragOverNone", { field: "Channel" }), { timeout: 2000 });
         }
     });
 
@@ -124,13 +166,85 @@ test.describe("a host page that provides React", () => {
         // one pattern: two would read as a value and its options
         // Chromium and WebKit name the blocked file "Failed to load resource", Firefox "Loading failed for the module"
         test.use({ ignoreConsole: [/^(pivotkit: drag and drop did not load, fields move through their menus only: |Failed to load resource: |\[JavaScript Warning: "Loading failed for the module with source “[^”]+\/(vendor\/dnd-kit-dom|chunks\/dnd-run-[^/”]+)\.js”\.")/] });
+        const chunk = /\/chunks\/dnd-run-[^/]+\.js$/;
+        const loadWarning = (message) => message.text().startsWith("pivotkit: drag and drop did not load");
+
+        test("leaving while drag and drop loads gives no warning from the old report (#1760)", async ({ page }) => {
+            // The browser can report its own cancelled request. PivotKit should warn only for a real failure.
+            const warnings = [];
+            page.on("console", (message) => {
+                if (loadWarning(message)) warnings.push(message.text());
+            });
+            let release = () => undefined;
+            const held = new Promise((done) => (release = done));
+            await page.route(chunk, async (route) => {
+                await held;
+                await route.continue();
+            }, { times: 1 });
+            await page.goto("pages/host.html");
+            try {
+                const asked = page.waitForRequest(chunk);
+                await page.locator('.pk-field[data-field="Channel"]').hover();
+                await asked;
+                await page.goto("pages/host.html");
+            } finally {
+                release();
+            }
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+            expect(warnings).toEqual([]);
+        });
+
+        test("leaving can also start the load when a field moves under the pointer (#1760)", async ({ page }) => {
+            const warnings = [];
+            page.on("console", (message) => {
+                if (loadWarning(message)) warnings.push(message.text());
+            });
+            await page.goto("pages/host.html");
+            // A resize can deliver pointerover after beforeunload, before the old page is hidden.
+            await page.locator('.pk-field[data-field="Channel"]').evaluate((field) => {
+                window.addEventListener("beforeunload", () => field.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })), { once: true });
+            });
+            await page.goto("pages/host.html");
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+            expect(warnings).toEqual([]);
+        });
+
+        test("a real load failure still warns when the reader stays on the page (#1760)", async ({ page }) => {
+            await page.goto("pages/host.html");
+            // A real click lets the host ask before leaving.
+            await page.getByTestId("show-table").click();
+            let held;
+            const requested = new Promise((resolve) => {
+                held = resolve;
+            });
+            await page.route(chunk, (route) => held(route), { times: 1 });
+            await page.locator('.pk-field[data-field="Channel"]').hover();
+            const file = await requested;
+            const leaving = page.waitForEvent("dialog").then(async (question) => {
+                await question.dismiss();
+                return question.type();
+            });
+            await page.evaluate(() => {
+                window.addEventListener("beforeunload", (event) => {
+                    event.preventDefault();
+                    event.returnValue = "Stay?";
+                }, { once: true });
+                location.reload();
+            });
+            expect(await leaving).toBe("beforeunload");
+            const failed = page.waitForEvent("console", loadWarning);
+            await file.abort();
+            await failed;
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+        });
+
         test("when its file did not load, a press or focus tries again after a pause, not every pointer move, and dragging works", async ({ page }) => {
             // the chunk itself: a failed static import inside it stays failed in WebKit until a reload
             let asks = 0;
-            await page.route(/\/chunks\/dnd-run-[^/]+\.js$/, (route) => (++asks === 1 ? route.abort() : route.continue()));
+            await page.route(chunk, (route) => (++asks === 1 ? route.abort() : route.continue()));
             await page.goto("pages/host.html");
             await expect(page.locator(".pk-root")).toBeVisible();
-            const failed = page.waitForEvent("console", (m) => m.text().startsWith("pivotkit: drag and drop did not load"));
+            const failed = page.waitForEvent("console", loadWarning);
             await page.locator('.pk-field[data-field="Channel"]').hover();
             await failed;
             const grip = page.locator('.pk-field[data-field="Product"] .pk-handle');
@@ -172,7 +286,7 @@ test.describe("a host page that provides React", () => {
             await page.getByTestId("chip-menu-Country").focus();
             await page.keyboard.press("Enter");
             await expect(page.locator(".pk-chip-menu .pk-levels")).toBeVisible();
-            await page.locator(".pk-chip-menu").getByRole("menuitem", { name: "Move to" }).focus();
+            await page.locator(".pk-chip-menu").getByRole("menuitem", { name: TEXTS.moveToTitle }).focus();
             await page.keyboard.press("Enter");
             await page.getByTestId("move-filters").focus();
             await page.keyboard.press("Enter");
@@ -181,7 +295,7 @@ test.describe("a host page that provides React", () => {
             await page.locator('[data-zone="rows"] .pk-chip[data-chip="Channel"] .pk-handle').focus();
             await page.keyboard.press("Space");
             await expect(page.locator('[data-testid="drag-status"]')).toHaveText("");
-            await page.getByRole("button", { name: "Remove Channel" }).click();
+            await page.getByRole("button", { name: textOf("removeField", { field: "Channel" }) }).click();
             await expect.poll(() => chips(page, "rows")).toEqual([]);
         });
     });
@@ -189,8 +303,8 @@ test.describe("a host page that provides React", () => {
     test("controlled and rendered again every 200 ms: undo keeps its steps, the rows are encoded once", async ({ page }) => {
         await page.goto("pages/host.html");
         await expect(page.locator(".pk-root")).toBeVisible();
-        await page.getByRole("button", { name: "Remove Country" }).click();
-        await page.getByRole("button", { name: "Remove Category" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Category" }) }).click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         // several renders of the host with a new array each time
         const before = Number(await page.getByTestId("host-renders").textContent());
@@ -200,7 +314,7 @@ test.describe("a host page that provides React", () => {
         await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
         await page.keyboard.press("ControlOrMeta+z");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: Country removed");
+        await expect(page.locator(".pk-toasts")).toContainText(undoneRemoval("Country"));
         await page.keyboard.press("ControlOrMeta+Shift+z");
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         const encodes = await page.evaluate(() => performance.getEntriesByName("pivotkit:encode").length);
@@ -273,13 +387,13 @@ test.describe("inside a shadow root", () => {
         await expect(page.locator(".pk-popover")).toHaveCount(0);
         // a click inside the popover keeps it open (composed path, not the shadow host)
         await toolbar(page, "table-settings");
-        await page.getByText("Row subtotals").click();
+        await page.getByText(TEXTS.rowSubtotals).click();
         await expect(page.locator(".pk-popover")).toHaveCount(1);
         await page.keyboard.press("Escape");
         // the drill-down takes the focus and gives it back
         const cell = page.locator('[data-testid="pivot-table"] td.pk-clickable').first();
         await cell.click();
-        await expect(page.getByTestId("drill-panel").getByRole("button", { name: "Close" })).toBeFocused();
+        await expect(page.getByTestId("drill-panel").getByRole("button", { name: TEXTS.close })).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(cell).toBeFocused();
         // drag and drop
@@ -323,9 +437,9 @@ for (const intermediate of [false, true]) {
         // a change of chips can fold them where fonts are wider (CI's Linux), hiding the chips read here
         await page.goto("pages/host.html?manualecho&zonesopen");
         await openZones(page);
-        await page.getByRole("button", { name: "Remove Country" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Country" }) }).click();
         await expect.poll(() => page.evaluate(() => window.__order.length)).toBe(1);
-        await page.getByRole("button", { name: "Remove Category" }).click();
+        await page.getByRole("button", { name: textOf("removeField", { field: "Category" }) }).click();
         await expect.poll(() => page.evaluate(() => window.__order.length)).toBe(2);
         // Controlled rendering remains the host's responsibility, not an optimistic UI (#142).
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
@@ -335,7 +449,7 @@ for (const intermediate of [false, true]) {
         }
         await page.locator(".pk-status").click();
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: Category removed");
+        await expect(page.locator(".pk-toasts")).toContainText(undoneRemoval("Category"));
         // Drain pending host messages, including the Undo acknowledgement.
         if (!intermediate) await page.evaluate(() => window.__echoNext());
         await page.evaluate(() => window.__echoNext());
@@ -343,7 +457,7 @@ for (const intermediate of [false, true]) {
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         await expect.poll(() => chips(page, "cols")).toEqual(["Category"]);
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(page.locator(".pk-toasts")).toContainText("Undone: Country removed");
+        await expect(page.locator(".pk-toasts")).toContainText(undoneRemoval("Country"));
         await page.evaluate(() => window.__echoNext());
         await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
         await page.keyboard.press("ControlOrMeta+Shift+z");
@@ -364,7 +478,7 @@ for (const [told, kept] of [[HISTORY_LIMIT, true], [HISTORY_LIMIT + 1, false]]) 
         const views = () => page.evaluate(() => window.__order.filter((o) => o === "view").length);
         // three steps: A (Country removed), B (Category removed), C (Region removed)
         for (const [n, field] of [[1, "Country"], [2, "Category"], [3, "Region"]]) {
-            await page.getByRole("button", { name: `Remove ${field}` }).click();
+            await page.getByRole("button", { name: textOf("removeField", { field }) }).click();
             await expect.poll(views).toBe(n);
         }
         // then Undo and Redo between B and C, each a view told, none of them A again
@@ -377,6 +491,6 @@ for (const [told, kept] of [[HISTORY_LIMIT, true], [HISTORY_LIMIT + 1, false]]) 
         await page.evaluate(() => window.__echoNext());
         await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(page.locator(".pk-toasts")).toContainText(kept ? "Undone: Category removed" : "Undone: change from outside the report");
+        await expect(page.locator(".pk-toasts")).toContainText(kept ? undoneRemoval("Category") : textOf("toastUndone", { step: TEXTS.steps.outside }));
     });
 }

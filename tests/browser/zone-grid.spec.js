@@ -4,7 +4,8 @@
 // chip added to a zone moves no cell, so the drop targets stay where they are. Each zone has a light
 // frame at rest. Real layout measurements in the playground with the sales data.
 import { LIGHT_TOKENS } from "pivotkit-report";
-import { chips, expect, pinFont, test } from "./fixtures.js";
+import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
+import { chips, expect, pinFont, test, TEXTS, textOf } from "./fixtures.js";
 import { rgb } from "./report-contrast.js";
 
 async function open(page, { width, height = 900, lang = "en" }) {
@@ -160,12 +161,12 @@ test.describe("each zone's frame and hint", () => {
 
     test("Filters says in a few words what it is for, in English and German; an empty zone is one line", async ({ page }) => {
         await open(page, { width: 1440 });
-        await expect(page.locator('[data-zone="filters"] .pk-zone-hint')).toHaveText("Add or drop a field to filter");
+        await expect(page.locator('[data-zone="filters"] .pk-zone-hint')).toHaveText(TEXTS.zoneHints.filters);
         const { zones: z } = await cells(page);
         expect(Math.abs(z.filters.h - z.cols.h)).toBeLessThan(0.5);
         expect(z.filters.h).toBeLessThan(56);
         await open(page, { width: 1440, lang: "de" });
-        await expect(page.locator('[data-zone="filters"] .pk-zone-hint')).toHaveText("Ein Feld hinzufügen oder hierher ziehen, um zu filtern");
+        await expect(page.locator('[data-zone="filters"] .pk-zone-hint')).toHaveText(LABELS.de.zoneHints.filters);
     });
 });
 
@@ -175,25 +176,26 @@ test("1280: a chip moved by the keyboard in a Rows of two lines starts over its 
     const { zones: z } = await cells(page);
     // Region on the first line, Country on the second: the zone's centre lies near Region's
     expect(z.rows.h).toBeGreaterThan(56);
+    const over = (position) => textOf("dragOverAt", { field: "Region", zone: TEXTS.zones.rows, position, count: 2 });
     const live = page.locator('[data-testid="drag-status"]');
     const region = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] .pk-handle');
     await region.focus();
     await page.keyboard.press("Space");
-    await expect(live).toHaveText("Region is over Rows, position 1 of 2.");
+    await expect(live).toHaveText(over(1));
     await page.keyboard.press("Escape");
     await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
     // picked up and put down at once: it stays where it was
     await region.focus();
     await page.keyboard.press("Space");
-    await expect(live).toHaveText("Region is over Rows, position 1 of 2.");
+    await expect(live).toHaveText(over(1));
     await page.keyboard.press("Space");
     await expect.poll(() => chips(page, "rows")).toEqual(["Region", "Country"]);
     // the first arrow key goes to the next place from its own
     await region.focus();
     await page.keyboard.press("Space");
-    await expect(live).toHaveText("Region is over Rows, position 1 of 2.");
+    await expect(live).toHaveText(over(1));
     await page.keyboard.press("ArrowRight");
-    await expect(live).toHaveText("Region is over Rows, position 2 of 2.");
+    await expect(live).toHaveText(over(2));
     await page.keyboard.press("Space");
     await expect.poll(() => chips(page, "rows")).toEqual(["Country", "Region"]);
 });
