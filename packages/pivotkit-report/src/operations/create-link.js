@@ -1,13 +1,13 @@
 import { toViewFile, validate, withLinkFragment } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { defineOperation } from "./definition.js";
 import { OperationError } from "./errors.js";
 import { checkViewOrLayout, viewOrLayout } from "./layout.js";
 import { FINDINGS, GROUP_MAX, LAYOUT, SOURCE, USES, VIEW, object } from "./schemas.js";
 import { viewFindings } from "./view-findings.js";
 import { checkOptions, readView, sourceData, unreadable, usesOf } from "./view-input.js";
 
-export const CREATE_LINK = defineOperation({
+/** @type {import("../operations.js").Operation} */
+export const CREATE_LINK = {
     name: "create_link",
     title: "Create a link to a view",
     description: "Makes a link that opens the view (or a layout: a view by field names) in the source's report page, where the person sees the data with their own rights. Works only for sources whose list_sources entry says link: true. The view is checked first; a view with errors gets no link. Where the entry names linkParams, the link carries those params (such as a customer) in the page's query string, and create_link takes no others. access narrows who may open a live link: only the person who makes it (me), every signed-in person (signedIn) or a group of the sign-in (group). It is advisory, not a data boundary: where the server offers signedIn, the link without its access part opens for every signed-in person, and each reader still sees only what their own rights allow.",
@@ -51,4 +51,4 @@ export const CREATE_LINK = defineOperation({
         }
         return { result: { ok: true, url: withLinkFragment(target.url, target.key ?? null, text), findings, uses: usesOf(read.view, source.data, env) } };
     }
-});
+};

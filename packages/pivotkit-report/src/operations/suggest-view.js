@@ -1,12 +1,12 @@
 import { normalize, toViewFile, validate } from "pivotkit-core";
-import { defineOperation } from "./definition.js";
 import { findingText } from "./findings.js";
 import { describedFor, noteFinding, viewOfLayout } from "./layout.js";
 import { FINDINGS, LAYOUT, SOURCE, USES, object } from "./schemas.js";
 import { viewFindings } from "./view-findings.js";
 import { checkOptions, isEncoded, sourceData, usesOf, viewOnly } from "./view-input.js";
 
-export const SUGGEST_VIEW = defineOperation({
+/** @type {import("../operations.js").Operation} */
+export const SUGGEST_VIEW = {
     name: "suggest_view",
     title: "Suggest a draft view",
     description: "Makes a draft view from a source's fields, marked as a draft: rows the first text field with few values, columns a date grouped by its span (by quarter where the server does not show the date; or the next such text field), values the first number that is no identifier, summed. A layout replaces the parts it gives (values: [{ field, agg: \"average\" }]). The rules read types and counts, not meaning: check the draft with the user before render_view.",
@@ -48,4 +48,4 @@ export const SUGGEST_VIEW = defineOperation({
         });
         return { result: { ok: !findings.some((f) => f.severity === "error"), findings, view, name: findingText(name), picks: built.picks.map((p) => ({ ...p, text: findingText(p.text) })), uses: usesOf(built.view, source.data, env) } };
     }
-});
+};
