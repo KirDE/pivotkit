@@ -21,7 +21,7 @@ of All questions, of a question and of the shortcuts do not show it.
 | `helpLink` | The link last on the help's first level, below the list and All questions: an address; `{ url, text }`, with `text` one text for every language or `{ en, de }`, at most 200 characters; `false` for none. Without it, or without `url`, the address follows `docsUrl`: a base URL is that base, `false` none, else the pivotkit docs. Without `text` it reads "Documentation"; in German "Dokumentation (Englisch)" where it points to the pivotkit docs, else "Dokumentation". Only an http(s) address, or a relative one that stays on the page's host, becomes a link. A wrong address or text gives none, said once in the console. |
 | `helpTopics` | `{ builtIn, own }`. `builtIn`: `true` (default) every built-in question, `false` none, a list of ids only those. `own`: the host's own questions, listed before the built-in ones. |
 
-The built-in questions' ids, by group: `add-field` (Fields); `filter`, `date-range`, `top-n`, `sort-value`, `group-dates`, `filter-rule`,
+The built-in questions' ids, by group: `add-field`, `find-field` (Fields); `filter`, `date-range`, `top-n`, `sort-value`, `group-dates`, `filter-rule`,
 `number-ranges` (Filter and sort); `drill-down`, `subtotals`, `grand-totals`, `expand-collapse`,
 `swap` (Table); `chart`, `chart-type`, `value-labels`, `legend`, `chart-title`, `reference-line`,
 `chart-image` (Chart); `percent`, `summarize`, `number-format`, `highlight`, `rename` (Values);

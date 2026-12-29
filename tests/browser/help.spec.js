@@ -892,6 +892,23 @@ test("where there is nothing to show, one sentence says so instead of Show me", 
     await expect(page.getByTestId("help-docs")).toBeVisible();
 });
 
+test("searching for a field in help leads to a search that takes typing in the drawer (#1174)", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await open(page, "", "sales");
+    await openHelp(page);
+    await page.getByTestId("help-search").fill("search fields");
+    await page.getByTestId("help-find-field").click();
+    await page.getByTestId("help-show").click();
+    await page.getByTestId("help-do").click();
+    await expect(page.getByTestId("field-search")).toBeFocused();
+    await page.keyboard.type("regio");
+    const fields = page.getByTestId("field-list").locator("[data-field]");
+    await expect(fields).toHaveCount(1);
+    await expect(fields).toHaveAttribute("data-field", "Region");
+    await page.getByTestId("help-done").click();
+    await expect(page.getByTestId("field-search")).toHaveValue("regio");
+});
+
 test("the field list folded to its rail: opening it is Show me's first step for adding a field", async ({ page }) => {
     await open(page);
     await page.getByTestId("collapse-fields").click();
