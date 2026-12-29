@@ -102,6 +102,7 @@ A loaded file is user input. Every reader follows these rules:
 - Refuse what a table never needs: macros, `<!DOCTYPE`, encrypted or old binary workbooks.
 - Say what to do instead.
 - Build the table with `createTable` in `import-table.js`. Every format is cleaned the same way.
+- `import-values.js` cleans cells and infers and converts column types. `import-errors.js` holds the shared errors and notes.
 - Start no worker of your own. A strict CSP blocks `blob:` workers.
 - Errors are `INVALID_FILE` with `details.reason`, or `LIMIT_EXCEEDED` with `details.file`.
 - A new rule that reads text as a number or a date comes with a table test of its edge cases: a
