@@ -49,8 +49,10 @@ fields, filtering and sorting, the table, charts, values, export and more.
     - With the keyboard, the marked control has the focus: **Enter** takes the step. **Escape**
       ends it.
     - A control that does nothing now, such as **Reset** at the start view, is not marked. The
-      answer says why. Where the report has nothing to show yet, such as no field in Rows, the
-      answer says so too.
+      answer says why. If a field is missing from Rows, Columns or Values, follow **How do I add
+      a field?** where offered. **Back** or **Escape** returns to the question you were reading.
+      **Show me** guides you to **Add to Values** if you need a value, otherwise to **Add to Rows**.
+      After adding the field, open the original question again.
 
 ??? info "More about the help"
     - When no question matches the search, **Clear the search to see all questions** empties it.

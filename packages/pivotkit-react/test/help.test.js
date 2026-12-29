@@ -123,6 +123,7 @@ test("Show me's steps: a field's chip, the entry of its menu, to the last one th
     // nothing placed: the field list's first field, its row the origin, into Rows; the date into Filters
     const empty = {};
     assert.deepEqual(short(showPlan("add-field", state(empty))), [['[data-testid="field-menu-Region"]', "origin"], ["field-rows-Region"]]);
+    assert.deepEqual(short(showPlan("add-field", state(empty), "values")).at(-1), ["field-values-Region"]);
     assert.deepEqual([showPlan("add-field", state(empty)).steps[0].origin, showPlan("add-field", state(empty)).steps[0].say], ["[data-field]", CARD.notPlaced]);
     assert.deepEqual(short(showPlan("date-range", state(empty))), [['[data-testid="field-menu-Date"]', "origin"], ["field-filter-Date"]]);
     // the field list in its drawer (a phone) or on its rail: opened first, by its own button
@@ -178,7 +179,7 @@ test("a field the question needs that is in the data, not in Rows or Columns: th
     assert.equal(dates.field, "Date");
     // its row's menu, Add to Rows (a change, by the reader's click or "Do it for me"), then its chip, the last of Rows
     assert.deepEqual(short(dates), [['[data-testid="field-menu-Date"]', "origin"], ["field-rows-Date"], [`${CHIP("rows")}#1`, "origin"], ["topic-group"], [GROUP_LEVEL, "keep"]]);
-    assert.deepEqual(dates.steps[1].say, CARD.addToRows);
+    assert.deepEqual(dates.steps[1].say, CARD.addToZone);
     // on a phone: the field list first, and the zones before the chip
     const phone = showPlan("group-dates", state(view, { features: { ...FEATURES, fieldsHidden: "drawer", zonesFolded: true } }));
     assert.deepEqual(short(phone).map((s) => s[0]), ['[data-pk-opener="fields"]', '[data-testid="field-menu-Date"]', "field-rows-Date", '[data-testid="layout-summary"]', `${CHIP("rows")}#1`, "topic-group", GROUP_LEVEL]);

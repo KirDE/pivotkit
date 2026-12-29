@@ -126,7 +126,7 @@ export const CARD = Object.freeze({
     click: { en: "Click “{name}”.", de: "Auf „{name}“ klicken." },
     chartType: { en: "Pick a chart type under “{chartType}”.", de: "Unter „{chartType}“ eine Art wählen." },
     nameView: { en: "Give the view a name and save it.", de: "Der Ansicht einen Namen geben und sie speichern." },
-    addToRows: { en: "Choose “{addToRows}”. This adds the field to your report.", de: "„{addToRows}“ wählen. Das fügt das Feld dem Bericht hinzu." },
+    addToZone: { en: "Choose “{addToZone}”. This adds the field to your report.", de: "„{addToZone}“ wählen. Das fügt das Feld dem Bericht hinzu." },
     openFields: { en: "Click “{name}”: the field list opens.", de: "Auf „{name}“ klicken, um die Feldliste zu öffnen." },
     zones: ZONES_FOLDED,
     tableFirst: TABLE_FIRST,
@@ -143,7 +143,7 @@ export const HELP_TOPICS = Object.freeze([
         keywords: { en: "drag drop place put field list", de: "ziehen ablegen platzieren feldliste" },
         steps: [
             { en: "Drag a field from the field list into {rows}, {columns} or {values}.", de: "Ein Feld aus der Feldliste in einen der Bereiche {rows}, {columns} oder {values} ziehen." },
-            { en: "Without dragging: open “{optionsFor}” (⋯) next to the field and choose “{addToRows}”.", de: "Ohne Ziehen geht es auch. „{optionsFor}“ (⋯) neben dem Feld öffnen und „{addToRows}“ wählen." }
+            { en: "Without dragging: open “{optionsFor}” (⋯) next to the field and choose “{addToZone}”.", de: "Ohne Ziehen geht es auch. „{optionsFor}“ (⋯) neben dem Feld öffnen und „{addToZone}“ wählen." }
         ],
         docs: "use/fields.md#adding-fields"
     },
@@ -524,17 +524,29 @@ export const HELP_TOPICS = Object.freeze([
     }
 ]);
 
+// Collect the names in the built-in steps once. A step can use a label by its own key.
+// The cards' {name} is filled later from the marked control.
+/** @type {Set<string>} */
+const STEP_NAMES = new Set();
+for (const { steps } of HELP_TOPICS) {
+    for (const { en, de } of steps) {
+        for (const [, key] of `${en} ${de}`.matchAll(/\{(\w+)\}/g)) STEP_NAMES.add(key);
+    }
+}
+
 /**
  * The names a step may use, from the report's labels with the menus' texts: what each control shows.
  * @param {any} labels
  * @param {string} field  the field a step is about, for "Options for {field}"
  * @param {string} [value]  the value a sort goes by, for "Largest {value} first"
  * @param {string} [mod]  "⌘" on a Mac, else the language's Ctrl key: the keys of Undo and of pasting data
+ * @param {"rows" | "values"} [target]  where the guide adds a field
  */
-export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
+export function helpNames(labels, field, value = "…", mod = labels.ctrlKey, target = "rows") {
     const zone = (z) => fill(labels.addTo, { zone: labels.zones[z] });
     const words = labels.core?.referenceLines ?? {};
-    return {
+    /** @type {Record<string, string>} */
+    const names = {
         rows: labels.zones.rows,
         columns: labels.zones.cols,
         values: labels.zones.values,
@@ -546,79 +558,39 @@ export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
         searchFields: labels.searchFields,
         optionsFor: fill(labels.fieldMenu, { field }),
         showMe: HELP_TEXTS[labels.lang === "de" ? "de" : "en"].showMe,
-        addToRows: zone("rows"),
+        addToZone: zone(target),
         addToFilters: zone("filters"),
         filter: labels.filterTopic,
-        rulesTitle: labels.rulesTitle,
-        addRuleTotal: labels.addRuleTotal,
-        undo: labels.undo,
-        redo: labels.redo,
         undoKeys: `${mod}Z`,
         pasteKeys: `${mod}V`,
         quickChoices: labels.quickTitle,
         topItems: labels.topN,
         top10: fill(labels.topBadge, { count: 10 }),
-        sortByValue: labels.sortByValue,
         sortLargest: fill(labels.sortValueDesc, { value }),
         sortSmallest: fill(labels.sortValueAsc, { value }),
-        showAs: labels.showAs,
         grandTotal: labels.showAsNames?.percentOfGrandTotal,
         group: labels.groupTopic,
-        bins: labels.bins,
-        binSize: labels.binSize,
-        aggregation: labels.aggregation,
         sum: labels.core?.aggregators?.sum,
-        format: labels.format,
         currency: labels.formats?.currency,
-        conditional: labels.conditional,
-        colorScale: labels.colorScale,
-        dataBar: labels.dataBar,
-        rename: labels.rename,
-        table: labels.table,
-        tableSettings: labels.tableSettings,
-        rowSubtotals: labels.rowSubtotals,
-        colSubtotals: labels.colSubtotals,
-        grandTotalRow: labels.grandTotalRow,
-        grandTotalColumn: labels.grandTotalColumn,
-        expandAll: labels.expandAll,
-        collapseAll: labels.collapseAll,
-        swap: labels.swap,
-        chart: labels.chart,
-        both: labels.both,
-        chartSettings: labels.chartSettings,
-        chartType: labels.chartType,
         lines: labels.chartTypes?.line,
-        valueLabels: labels.valueLabels,
         valueLabelValue: labels.valueLabelNames?.value,
-        legend: labels.legend,
         legendOff: labels.legendNames?.off,
-        chartTitle: labels.chartTitle,
-        chartAxis: labels.chartAxis,
-        referenceLines: labels.referenceLines,
         average: words.average,
         trend: words.trend,
-        drillTitle: labels.drillTitle,
-        exportLabel: labels.exportLabel,
         xlsx: labels.exportXlsx,
         // alone where the host leaves the unchanged CSV out (help-panel.jsx)
         csv: labels.exportCsv,
         csvForExcel: labels.exportCsvForExcel,
         csvUnchanged: labels.exportCsvUnchanged,
         html: labels.exportHtml,
-        exportChart: labels.exportChart,
         png: labels.exportPng,
         svg: labels.exportSvg,
-        print: labels.exportPrint,
-        views: labels.views,
-        saveView: labels.saveView,
-        copyLink: labels.copyLink,
-        data: labels.data,
-        loadData: labels.loadData,
-        startOver: labels.startOver,
-        reset: labels.reset,
-        newEmpty: labels.newEmpty,
-        fullScreen: labels.fullScreen
+        print: labels.exportPrint
     };
+    for (const key of STEP_NAMES) {
+        if (!Object.hasOwn(names, key) && Object.hasOwn(labels, key)) names[key] = labels[key];
+    }
+    return names;
 }
 
 /**
