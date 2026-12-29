@@ -373,6 +373,27 @@ test("retype: a column made a number reads in its values' notation, and notes of
     assert.deepEqual(codes(both).filter((c) => c === "DECIMAL_MARK" || c === "VALUES_NOT_CONVERTED"), ["DECIMAL_MARK", "VALUES_NOT_CONVERTED"]);
 });
 
+test("readFile picks decimal marks by final column name or position, with the same values and notes as retype", async () => {
+    const file = text("a.csv", 'Sales,,Kg,Code\n"1,234",,"1,5",X\n"-5,678",,"2,5",Y\n');
+    const original = await readFile(file);
+    const decimal = { sales: ",", KG: ".", Code: "," };
+    const byName = await readFile(file, { decimal });
+    assert.deepEqual(byName.columns, ["Sales", "Kg", "Code"]);
+    assert.deepEqual(byName.data, [[1.234, -5.678], [null, null], ["X", "Y"]]);
+    assert.deepEqual(byName, retype(original, {}, { decimal }));
+    assert.deepEqual(await readFile(file, { decimal: [",", "."] }), byName);
+    assert.deepEqual(await readFile(file, { decimal: { Sales: ";" } }), original);
+});
+
+test("readFile uses a mark only for a number column, including one picked with types", async () => {
+    const file = text("a.json", '[{"Code":"1,234","Sales":"1,234"},{"Code":"5,678","Sales":2.5}]');
+    const decimal = [",", ","];
+    const types = { Sales: "number" };
+    const table = await readFile(file, { types, decimal });
+    assert.deepEqual(table.data, [["1,234", "5,678"], [1.234, 2.5]]);
+    assert.deepEqual(table, retype(await readFile(file), types, { decimal }));
+});
+
 test("retype with decimal: a caller picks a number column's mark; the note stays, with the mark picked and the example's two numbers", async () => {
     const t = await readFile(text("a.csv", 'Sales,Kg\n"1,234","1,5"\n"-5,678",\n'));
     assert.deepEqual(col(t, "Sales"), [1234, -5678]);
