@@ -253,10 +253,10 @@ Measured in Node 26 on arm64. Numbers of `rows` to `cacheEntries` added on 2026-
   `work` bounds what they cost.
 - `cacheEntries`: A derived column takes 12 bytes per row, so 16 entries of a million rows stay at
   about 200 MB.
-- `fileBytes`, `importCells`: A loaded table keeps each value twice until it is encoded, as read and
-  as typed. The encoded columns keep it once more. A CSV file of 100 MiB or 10 million values is
-  about what a tab handles without slowing to a crawl. A workbook's shared strings and formats take
-  memory too, so they count. [Measured](../reference/plugins.md#pivotkit-xlsx): 94,000 rows x 20 columns.
+- `fileBytes` bounds the file. `importCells` counts values, including Excel's shared strings and formats.
+  Even before encoding the table, [a 100 MB workbook](../reference/plugins.md#pivotkit-xlsx) took
+  585 to 787 MB of extra resident memory to preview in three browsers (2026-12-29, Windows 11,
+  Intel Core Ultra 9 285, 64 GB).
 - `textLength`: Excel's own limit per cell. Longer text in a CSV file is more likely an error.
 - `repeatedText`: Cells that name one text share it in memory. A copy or a CSV file of the table holds
   it once per cell, up to about 2.3 GB at the default. 500,000 rows with ten labels of 55 characters
