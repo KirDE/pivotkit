@@ -6,6 +6,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Changed
+
+- `encode` uses less temporary storage when it checks an array of rows for column names that
+  differ only in case ([#187](https://github.com/eizedev/pivotkit/issues/187)).
+
 ### Fixed
 
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
