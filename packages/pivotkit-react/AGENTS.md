@@ -56,6 +56,7 @@ One module is the only place for each of these:
 | Focus, Tab and Escape in a shadow root | `dom.js` |
 | Unique form field names | `useFormName` in `dom.js` |
 | Menu filters to core filters | `view-ops.js` (`ruleOp`, `opOf`, `pickFilter`) |
+| Filter level and its sections | `filter-level.jsx`, `filter-summary.jsx`, `quick-choices.jsx`, `filter-rules.jsx` |
 
 ## First load and lazy chunks
 
