@@ -92,7 +92,9 @@ question, a wrong `own` none of its own.
   `data-pk-guide-origin`, and from the next step to the end a quieter ring over it: dashed, thinner
   and of less contrast (`--pk-guide-origin`), so each step has one strong ring, on the control to
   click. Where the menu covers it (a bottom sheet, a short window) that ring goes around the menu's
-  head or level title, with the zone after it. The rest of the report is dimmed
+  head or level title, with the zone after it. On a phone the first level of a toolbar menu shows
+  the button’s name, for example **Export**. A submenu has its own title in its place.
+  The rest of the report is dimmed
   (`--pk-guide-dim`), except in forced colours. An element of the page is not marked: the report
   draws the same ring over it (`help-ring`). Do it for me and Done take a pointer; by the keyboard,
   Enter on the marked control takes the step and Escape ends it.
