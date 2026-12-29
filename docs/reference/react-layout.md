@@ -383,14 +383,14 @@ the layout:
 
 ## Popovers and the host page
 
-Menus, bottom sheets and the "i" popups opened by a click open in the browser's top layer
+Menus, bottom sheets and the "i" popups open in the browser's top layer
 (`popover="manual"`).
 
 - They show above the host page's own layout, whatever its z-indexes, such as a fixed navigation
   drawer at 1200 or an app bar.
 - The page's boxes never clip them.
 - They stay in the report's DOM, and the report places them against the window.
-- A description shown on hover of an "i" outside a menu stays in the report's layer. One inside a
+- A description shown on hover or focus also opens above the host page. One inside a
   menu opens above the menu.
 
 A browser without the Popover API stacks them by `--pk-layer-z`:
