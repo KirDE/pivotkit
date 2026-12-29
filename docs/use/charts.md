@@ -221,7 +221,7 @@ Click a bar, a point, a slice or a heatmap cell, and a small menu opens at it:
   inner field: **Only Software** keeps Software in every region.
 - A filter from the menu is the field's pick, as in its [filter](filters.md). The field's chip shows
   it, and **Undo** takes it back. A text rule or a top N on the field stays as it is.
-- The menu offers no entry that would leave nothing to show.
+- The menu leaves out filters that would hide everything or need more items than the field's [limit](../concepts/limits.md).
 - A double click opens the rows at once. On a slice it does nothing as a slice has no rows of its own.
 - The [grey Other slice](#many-slices) and treemap tiles show a tooltip but open no menu.
 - The arrow keys move through the menu, Enter picks an entry, and Escape closes it.

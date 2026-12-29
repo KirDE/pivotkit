@@ -231,7 +231,10 @@ const LINE_WORDS_SHARE = 0.3;
 /** Room (px) between the plot and a reference line's label right of it. */
 const LINE_LABEL_GAP = 6;
 
-/** The words of a reference line's label, without its sample: its name and value (a trend's name). */
+/** The first point of a trend holds its label. */
+const headOf = (/** @type {any} */ d) => (Array.isArray(d) ? d[0] : d);
+/** The sample and the words as drawn, without ECharts markup. */
+const lineText = (/** @type {any} */ item, words = wordsOf(item)) => `${LINE_SAMPLES[/** @type {keyof typeof LINE_SAMPLES} */ (item.lineStyle?.type)] ?? ""} ${words}`;
 const wordsOf = (/** @type {any} */ item) => String(item.label.formatter()).replace(/^\{s\|[^}]*\} /, "");
 
 /**
@@ -241,12 +244,11 @@ const wordsOf = (/** @type {any} */ item) => String(item.label.formatter()).repl
  * alike. Without the names the samples' dashes tell the kinds.
  * @param {any[]} items  the lines' markLine items (their first point for a trend)
  * @param {number} width
- * @param {number} fontSize
+ * @param {(text: string) => number} measure
  * @returns {Map<any, string>}
  */
-function briefWords(items, width, fontSize) {
-    const sampleOf = (/** @type {any} */ item) => LINE_SAMPLES[/** @type {keyof typeof LINE_SAMPLES} */ (item.lineStyle?.type)] ?? "";
-    const named = items.every((item) => textWidth(`${sampleOf(item)} ${wordsOf(item)}`, fontSize) <= width * LINE_WORDS_SHARE);
+function briefWords(items, width, measure) {
+    const named = items.every((item) => measure(lineText(item)) <= width * LINE_WORDS_SHARE);
     return new Map(items.map((item) => [item, named ? wordsOf(item) : String(item.brief ?? item.name ?? "")]));
 }
 
@@ -255,17 +257,16 @@ function briefWords(items, width, fontSize) {
  * briefWords gives, its line's name where every label fits, else the value.
  * @param {any[]} series
  * @param {number} width
- * @param {number} fontSize
+ * @param {(text: string) => number} measure
  */
-function uprightWords(series, width, fontSize) {
-    const head = (/** @type {any} */ d) => (Array.isArray(d) ? d[0] : d);
-    const brief = briefWords(series.flatMap((s) => (s.markLine?.data ?? []).map(head)), width, fontSize);
-    return series.map((s) => (s.markLine ? { ...s, markLine: { ...s.markLine, data: s.markLine.data.map((/** @type {any} */ d) => withWords(d, /** @type {string} */ (brief.get(head(d))))) } } : s));
+function uprightWords(series, width, measure) {
+    const brief = briefWords(series.flatMap((s) => (s.markLine?.data ?? []).map(headOf)), width, measure);
+    return series.map((s) => (s.markLine ? { ...s, markLine: { ...s.markLine, data: s.markLine.data.map((/** @type {any} */ d) => withWords(d, /** @type {string} */ (brief.get(headOf(d))))) } } : s));
 }
 
 /** A reference line's markLine item with its label writing `words` after its sample. */
 const withWords = (/** @type {any} */ d, /** @type {string} */ words) => {
-    const head = Array.isArray(d) ? d[0] : d;
+    const head = headOf(d);
     const label = { ...head.label, formatter: () => lineLabelText(head.lineStyle?.type, words) };
     return Array.isArray(d) ? [{ ...head, label }, d[1]] : { ...head, label };
 };
@@ -282,29 +283,26 @@ const withWords = (/** @type {any} */ d, /** @type {string} */ words) => {
  * label that would sit more than one and a half lines from its line; the tooltip has every value. A
  * trend on bars ends at the middle of the last bar: its label moves right by half a bar's band.
  * @param {any[]} series  the decorated series
- * @param {{ width: number, height: number, grid: any, fontSize: number, pixelOf?: (value: number) => number }} chart
+ * @param {{ width: number, height: number, grid: any, fontSize: number, measure: (text: string) => number, pixelOf?: (value: number) => number }} chart
  * @returns {{ series: any[], room: number } | null}
  */
-function lineLabels(series, { width, height, grid, fontSize, pixelOf }) {
-    /** @type {{ item: any, si: number, di: number, value: number, trend: boolean }[]} */
+function lineLabels(series, { width, height, grid, fontSize, measure, pixelOf }) {
+    /** @type {{ item: any, value: number }[]} */
     const labels = [];
-    series.forEach((s, si) =>
-        (s.markLine?.data ?? []).forEach((/** @type {any} */ d, /** @type {number} */ di) => {
-            const head = Array.isArray(d) ? d[0] : d;
+    series.forEach((s) =>
+        (s.markLine?.data ?? []).forEach((/** @type {any} */ d) => {
+            const head = headOf(d);
             if (head.label?.show === false) return;
             const value = Array.isArray(d) ? d[1].coord[1] : d.yAxis;
-            if (typeof value === "number") labels.push({ item: head, si, di, value, trend: Array.isArray(d) });
+            if (typeof value === "number") labels.push({ item: head, value });
         })
     );
     if (!labels.length) {
         return null;
     }
-    const narrow = width < LINE_VALUE_MIN_WIDTH;
     // the widest label: its sample, a space and its words
-    /** @type {Map<any, string>} the words of each label on a narrow chart */
-    const brief = narrow ? briefWords(labels.map((l) => l.item), width, fontSize) : new Map();
-    const textOf = (/** @type {any} */ item) => `${LINE_SAMPLES[/** @type {keyof typeof LINE_SAMPLES} */ (item.lineStyle?.type)] ?? ""} ${brief.get(item) ?? wordsOf(item)}`;
-    const widest = Math.max(...labels.map((l) => textWidth(textOf(l.item), fontSize)));
+    const brief = width < LINE_VALUE_MIN_WIDTH ? briefWords(labels.map((l) => l.item), width, measure) : null;
+    const widest = Math.max(...labels.map(({ item }) => measure(lineText(item, brief?.get(item)))));
     // without the real heights: the values' span (the data, a stack's tops, 0 and the lines) on a coarse scale
     const numbers = series.flatMap((s) => (s.data ?? []).filter((/** @type {unknown} */ v) => typeof v === "number"));
     const tops = series.some((s) => s.stack) ? (series[0]?.data ?? []).map((/** @type {unknown} */ _, /** @type {number} */ i) => series.reduce((sum, s) => sum + (typeof s.data?.[i] === "number" && s.data[i] > 0 ? s.data[i] : 0), 0)) : [];
@@ -327,21 +325,20 @@ function lineLabels(series, { width, height, grid, fontSize, pixelOf }) {
         offsets.set(l.item, placed - y);
         below = placed;
     }
-    const placed = series.map((s, si) =>
+    const placed = series.map((s) =>
         s.markLine
             ? {
                   ...s,
                   markLine: {
                       ...s.markLine,
-                      data: s.markLine.data.map((/** @type {any} */ d, /** @type {number} */ di) => {
-                          const head = Array.isArray(d) ? d[0] : d;
-                          const l = labels.find((x) => x.si === si && x.di === di);
-                          if (!l) return d;
-                          const dy = offsets.get(head) ?? 0;
-                          const far = narrow && dy > line * 1.5;
-                          const label = { ...head.label, offset: [l.trend ? band : 0, dy], ...(far ? { show: false } : {}) };
+                      data: s.markLine.data.map((/** @type {any} */ d) => {
+                          const head = headOf(d);
+                          const dy = offsets.get(head);
+                          if (dy === undefined) return d;
+                          const far = brief && dy > line * 1.5;
+                          const label = { ...head.label, offset: [Array.isArray(d) ? band : 0, dy], ...(far ? { show: false } : {}) };
                           const item = Array.isArray(d) ? [{ ...head, label }, d[1]] : { ...head, label };
-                          return narrow ? withWords(item, /** @type {string} */ (brief.get(head))) : item;
+                          return brief ? withWords(item, /** @type {string} */ (brief.get(head))) : item;
                       })
                   }
               }
@@ -440,7 +437,7 @@ function namedAxes(yAxis, width, fontSize, grid) {
  * @param {{ height?: number, width?: number, categoryNames?: string[], axisLabels?: string,
  *   tooltipFormatter?: (context: { valueFormatter?: (v: unknown) => string, shareFormatter?: (v: number) => string, xNames?: string[], yNames?: string[], categoryNames?: string[] }) => unknown,
  *   readColor?: (color: string) => string | null, parseColor?: (color: string) => unknown, zoom?: string, zoomAt?: { start: number, end: number }, timeline?: boolean, touch?: boolean,
- *   pixelOf?: (value: number) => number, tileOf?: (index: number, name: string) => { width: number, height: number } | null }} [size]
+ *   metrics?: { getTextRect: (text: string) => { width: number } }, pixelOf?: (value: number) => number, tileOf?: (index: number, name: string) => { width: number, height: number } | null }} [size]
  *   height and width: the chart's size in px (the room around a pie, a heatmap's column names, the
  *   category axis); categoryNames: the categories' whole names (the tooltip's title when the axis
  *   writes them shorter); axisLabels: the view's chart.axisLabels; tooltipFormatter: builds the
@@ -450,13 +447,14 @@ function namedAxes(yAxis, width, fontSize, grid) {
  *   hsl()) is measured against its text (tileLookOf); zoom: the view's
  *   chart.zoom, for a chart on a screen (chart-zoom.js); without it every category is drawn; zoomAt:
  *   the slider's window from before; timeline: the categories run along a time line (the first window
- *   shows the latest); touch: a finger points (the slider takes --pk-target-touch); pixelOf: a value's
+ *   shows the latest); touch: a finger points (the slider takes --pk-target-touch); metrics:
+ *   the model of the chart font for reference lines and high and low points (textWidth without it); pixelOf: a value's
  *   height in the drawn chart (ECharts' convertToPixel after a first draw), so the labels of the
  *   reference lines sit at their lines (lineLabels); tileOf: a treemap's tile in the drawn chart by
  *   its item (drawnTiles), so each label writes what fits its tile (treemapLabels)
  * @returns {any}  the option; `axisEvery` (not ECharts') is n when the category axis writes every n-th label
  */
-export function decorateOption(option, style, { height = 480, width = 800, categoryNames, axisLabels, tooltipFormatter, readColor, parseColor, zoom, zoomAt, timeline = false, touch = false, pixelOf, tileOf } = {}) {
+export function decorateOption(option, style, { height = 480, width = 800, categoryNames, axisLabels, tooltipFormatter, readColor, parseColor, zoom, zoomAt, timeline = false, touch = false, metrics, pixelOf, tileOf } = {}) {
     const first = (a) => (Array.isArray(a) ? a[0] : a);
     const v = (name) => style.getPropertyValue(name).trim();
     // the size the core wrote the texts at (the theme's textSize, --pk-chart-text-size): the layout
@@ -519,10 +517,12 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     const grid = option.grid ? { left: 12, right: 24, bottom: option.visualMap ? HEATMAP_GRID_BOTTOM : 12, containLabel: true, ...option.grid } : undefined;
     // the values past the end of horizontal bars keep their room on the right (valueLabelRoom)
     if (grid) grid.right += valueLabelRoom(series, fontSize);
+    // The sample and the words of a reference line share the chart font, as do the high and low points.
+    const measure = (/** @type {string} */ text) => metrics?.getTextRect?.(text)?.width || textWidth(text, fontSize);
     // the labels of lying reference lines: right of the plot, kept apart, with room
-    const lines = grid && firstY?.type === "value" ? lineLabels(series, { width, height, grid, fontSize, pixelOf }) : null;
+    const lines = grid && firstY?.type === "value" ? lineLabels(series, { width, height, grid, fontSize, measure, pixelOf }) : null;
     // upright lines (horizontal bars) have a row each above the plot; a narrow chart writes their names where they fit
-    if (grid && !lines && width < LINE_VALUE_MIN_WIDTH) series = uprightWords(series, width, fontSize);
+    if (grid && !lines && width < LINE_VALUE_MIN_WIDTH) series = uprightWords(series, width, measure);
     if (lines) {
         grid.right += lines.room;
         series = lines.series;
@@ -530,7 +530,7 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     // the labels of the high and low points: inside the plot (the value axis reaches past them) and apart
     const valueKey = horizontalBars ? "xAxis" : "yAxis";
     const valueAxis = horizontalBars ? firstX : firstY;
-    const points = grid ? pointLabels(series, { width, height, grid, fontSize, horizontal: horizontalBars, axis: valueAxis, pixelOf, legend: option.legend }) : null;
+    const points = grid ? pointLabels(series, { width, height, grid, fontSize, measure, horizontal: horizontalBars, axis: valueAxis, pixelOf, legend: option.legend }) : null;
     const heatmap = cellFrame && option.xAxis?.axisLabel;
     const axes = heatmap ? heatmapAxes(option, width, height, fontSize, cellFrame) : { xAxis: option.xAxis, yAxis: option.yAxis };
     if (points) {

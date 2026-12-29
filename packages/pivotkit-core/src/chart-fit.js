@@ -2,7 +2,8 @@
  * The room decorateOption (chart-style.js) makes for labels next to the marks: a pie's labels outside
  * it, the values at the end of horizontal bars, the ticks of a narrow value axis and the labels of
  * the high and low points (pointLabels). Internal:
- * "pivotkit-core/chart" does not export this module. Widths are estimated (chart-measure.js).
+ * "pivotkit-core/chart" does not export this module. Widths use the estimates of chart-measure.js
+ * except where the renderer measures a point label.
  */
 
 import { DEFAULT_THEME } from "./defaults.js";
@@ -425,12 +426,12 @@ function intoPlot(pos, box, { width, top, bottom, lift }) {
  *   estimated on the same plot.
  * Horizontal bars: each bar has a band of its own, so only the axis's reach is set.
  * @param {any[]} series  the decorated series
- * @param {{ width: number, height: number, grid: any, fontSize: number, horizontal: boolean, axis: any, pixelOf?: (value: number) => number, legend?: { selected?: Record<string, boolean> } }} chart
+ * @param {{ width: number, height: number, grid: any, fontSize: number, measure: (text: string) => number, horizontal: boolean, axis: any, pixelOf?: (value: number) => number, legend?: { selected?: Record<string, boolean> } }} chart
  *   axis: the value axis, with the reach the reference lines gave it; legend: the option's (its selected: false hides a series)
  * @returns {{ series: any[], dataMin?: number, dataMax?: number } | null}  null without points
  */
-export function pointLabels(series, { width, height, grid, fontSize, horizontal, axis, pixelOf, legend }) {
-    /** @type {{ si: number, di: number, d: any, value: number, index: number, text: string }[]} */
+export function pointLabels(series, { width, height, grid, fontSize, measure, horizontal, axis, pixelOf, legend }) {
+    /** @type {{ si: number, di: number, d: any, value: number, index: number, width: number }[]} */
     const items = [];
     series.forEach((s, si) =>
         (s.markPoint?.data ?? []).forEach((/** @type {any} */ d, /** @type {number} */ di) => {
@@ -438,7 +439,7 @@ export function pointLabels(series, { width, height, grid, fontSize, horizontal,
             const value = horizontal ? at[0] : at[1];
             const index = horizontal ? at[1] : at[0];
             const text = typeof d.text === "string" ? d.text : "";
-            if (typeof value === "number" && typeof index === "number") items.push({ si, di, d, value, index, text });
+            if (typeof value === "number" && typeof index === "number") items.push({ si, di, d, value, index, width: measure(text) });
         })
     );
     if (!items.length) {
@@ -460,7 +461,7 @@ export function pointLabels(series, { width, height, grid, fontSize, horizontal,
     // the plot along the value axis, less the category labels' line, a fifth smaller for the nice ticks
     const plot = Math.max(40, (horizontal ? width - left - right - CATEGORY_LABEL_WIDTH : height - top - bottom - line - AXIS_LABEL_ROOM) * PLOT_SHARE);
     // a label's room along the value axis: its distance, half the dot and its height (or width)
-    const room = (/** @type {typeof items[number]} */ i) => (typeof i.d.label?.distance === "number" ? i.d.label.distance : POINT_LABEL_DISTANCE) + POINT_DOT + (horizontal ? textWidth(i.text, fontSize) : line);
+    const room = (/** @type {typeof items[number]} */ i) => (typeof i.d.label?.distance === "number" ? i.d.label.distance : POINT_LABEL_DISTANCE) + POINT_DOT + (horizontal ? i.width : line);
     const unit = span / plot;
     let dataMax = typeof axis?.dataMax === "number" ? axis.dataMax : undefined;
     let dataMin = typeof axis?.dataMin === "number" ? axis.dataMin : undefined;
@@ -516,7 +517,7 @@ export function pointLabels(series, { width, height, grid, fontSize, horizontal,
         const y = yOf(i.value);
         // the outline adds to the text's box on every side
         const tall = line + 2 * POINT_HALO;
-        const w = textWidth(i.text, fontSize) + 2 * POINT_HALO;
+        const w = i.width + 2 * POINT_HALO;
         const gap = (typeof i.d.label?.distance === "number" ? i.d.label.distance : POINT_LABEL_DISTANCE) + POINT_DOT;
         if (pos === "right") return { x0: x + gap, x1: x + gap + w, y0: y - tall / 2, y1: y + tall / 2 };
         if (pos === "left") return { x0: x - gap - w, x1: x - gap, y0: y - tall / 2, y1: y + tall / 2 };

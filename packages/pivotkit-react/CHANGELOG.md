@@ -19,6 +19,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - When a field has more values than the filter can list, both menus say so. They hide **Only**,
   disable **Select none** and omit item counts for picks and rules
   ([#1836](https://github.com/eizedev/pivotkit/issues/1836)).
+- A chart measures the labels of its reference lines and high and low points in the chart font.
+  More labels fit in a narrow chart ([#955](https://github.com/eizedev/pivotkit/issues/955)).
 - Parameter titles in the note about a copied link leave out the direction characters U+206A to U+206F
   ([#1692](https://github.com/eizedev/pivotkit/issues/1692)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit

@@ -2,7 +2,7 @@
 // then "Only …" and "Without …" for its category and its series. A filter is one step: the chip shows
 // it and Undo takes it back. A double click opens the rows at once. The keys work in the menu.
 import { TEXTS, expect, test, textOf } from "../fixtures.js";
-import { HARDWARE, NORTH, SOFTWARE, barMiddle, cellMiddle, hover, inChart, linePoint, mount, pointOf, sliceMiddle, tooltipOf } from "./report.js";
+import { HARDWARE, NORTH, ROWS, SOFTWARE, VIEW, barMiddle, cellMiddle, chartOf, hover, inChart, linePoint, mount, mountReport, pointOf, sliceMiddle, tooltipOf } from "./report.js";
 
 const onlyName = (item, field) => `${textOf("pointOnly", { item })} ${field}`;
 // textContent joins the two lines of each filter entry without the space in its accessible name.
@@ -89,6 +89,21 @@ test.describe("the menu at a clicked point of the chart", () => {
         await expect(menu(page)).toHaveCount(0);
         await hover(page, await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH }));
         await expect.poll(() => tooltipOf(chartEl)).not.toEqual([]);
+    });
+
+    test("when neither field fits the item limit and rows are off, a click leaves tooltips working", async ({ page }) => {
+        await mountReport(page, { id: "limited", rows: ROWS, view: { ...VIEW, chart: { type: "bar" } }, height: 560, props: { drillDown: false, limits: { items: 2 } } });
+        const chartEl = await chartOf(page, "limited", "bar");
+        const at = await pointOf(chartEl, barMiddle, { series: SOFTWARE, index: NORTH });
+        await page.mouse.click(at.x, at.y);
+        // The anchor moves when the click has waited out a possible double click.
+        await expect(page.locator("#limited .pk-point-anchor")).toHaveAttribute("style", /left:/);
+        const next = await pointOf(chartEl, barMiddle, { series: HARDWARE, index: NORTH });
+        await expect.poll(async () => {
+            await hover(page, next);
+            return tooltipOf(chartEl);
+        }).toEqual(["North", "Hardware 20"]);
+        await expect(menu(page)).toHaveCount(0);
     });
 
     test("Only keeps the one region as a filter, and Undo takes it back", async ({ page }) => {

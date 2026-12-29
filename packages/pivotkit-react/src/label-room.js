@@ -1,6 +1,6 @@
 /**
  * The room of the table's row label columns (#584). A table that fits its box keeps its labels at
- * their natural width. A wider one caps them: table.jsx measures how much room the value columns
+ * their natural width. A wider one caps them: use-table-fit.js measures how much room the value columns
  * leave, and this is the one cap that shares it out.
  */
 
