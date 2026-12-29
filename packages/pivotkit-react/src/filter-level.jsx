@@ -42,6 +42,7 @@ import {
     conditionKind,
     dateFromInput,
     isNumberField,
+    ruleItems,
     ruleTotals,
     keepsBlanks,
     quickChoice,
@@ -1055,19 +1056,10 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
         return ruleTotals(encoded, view, field, by, totalRules, limits);
     }, [encoded, view, field, info, limits]); // eslint-disable-line react-hooks/exhaustive-deps
     // what each rule on the items keeps, by itself
-    const itemResults = useMemo(() => {
-        const out = new Map();
-        for (const r of itemRules) {
-            const kept = itemsOf(encoded, field, { view: { ...view, filters: [r] }, locale, labels: labels.core, limits });
-            out.set(r, kept ? kept.items.filter((i) => i.kept).length : 0);
-        }
-        // the quick choice alone, for the items it leaves out
-        if (quick.filters.length && itemRules.length) {
-            const kept = itemsOf(encoded, field, { view: { ...view, filters: quick.filters }, locale, labels: labels.core, limits });
-            out.set("quick", new Set(kept ? kept.items.filter((i) => !i.kept).map((i) => keyOf(i.value)) : []));
-        }
-        return out;
-    }, [encoded, view, field, locale, labels, limits]); // eslint-disable-line react-hooks/exhaustive-deps
+    const { counts: itemResults, choice, itemRules: ruleCount } = useMemo(() => {
+        const list = (filters) => itemsOf(encoded, field, { view: { ...view, filters }, locale, labels: labels.core, limits })?.items ?? [];
+        return ruleItems(view, field, itemRules, quick.filters, info?.items ?? [], list);
+    }, [encoded, view, field, locale, labels, limits, info]); // eslint-disable-line react-hooks/exhaustive-deps
     if (!info || !totals) {
         return null;
     }
@@ -1086,12 +1078,11 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     const yearsText = fk.cyclic && years.length > 1 ? combinedYearsText(yearsOn, years.map((y) => y.year), labels, locale) : null;
     const quickWords = quick.id === "yearsCombined" ? yearsText : quick.filters.length ? relativeText(quick.filters[0], labels, locale, timeZone, undefined, span, view.formatting?.weekStart) : null;
     // the items: picked, kept by the quick choice and the rules on items, shown after the rules on totals
-    const outByQuick = /** @type {Set<string> | undefined} */ (itemResults.get("quick")) ?? (quick.filters.length ? new Set(info.items.filter((i) => !i.kept).map((i) => keyOf(i.value))) : new Set());
     const kept = info.items.filter((i) => i.kept && selected.has(keyOf(i.value)));
     const shown = totalRules.length ? kept.filter((i) => totals.shown.has(keyOf(i.value))).length : kept.length;
     const unpicked = all.length - picked.length;
-    const byQuick = info.items.filter((i) => selected.has(keyOf(i.value)) && outByQuick.has(keyOf(i.value))).length;
-    const byRules = info.items.filter((i) => selected.has(keyOf(i.value)) && !i.kept).length - byQuick;
+    const byQuick = choice.filter((i) => !i.kept && selected.has(keyOf(i.value))).length;
+    const byRules = picked.length - kept.length - byQuick;
     const byTotals = kept.length - shown;
     /** The totals from the lowest to the highest item, as the table writes them: "the totals go from 6.8 (Jan) to 22.3 (Aug)". */
     const spread = (map, by) => {
@@ -1200,7 +1191,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
             setOpenPicks(false);
         }
     };
-    const summary = { shown, total: all.length, noun, unpicked, byQuick, byRules, byTotals, itemRules: itemRules.length, totalRules: totalRules.length, rows: totals.rows, rowsAll: encoded.length, span, yearsText, empty, quickWords, rules: rules.length, canReset: unpicked > 0 || anyRule };
+    const summary = { shown, total: all.length, noun, unpicked, byQuick, byRules, byTotals, itemRules: ruleCount, totalRules: totalRules.length, rows: totals.rows, rowsAll: encoded.length, span, yearsText, empty, quickWords, rules: rules.length, canReset: unpicked > 0 || anyRule };
     const outOf = (i) => i.kept === false;
     const quickSection = fk.quick && span && column && counts ? { id: "quick", title: labels.quickTitle, body: <QuickChoices ctx={ctx} quick={quick} anchor={anchor} setAnchorLocal={setAnchorLocal} span={span} column={column} counts={counts} moreOpen={moreOpen} setMoreOpen={setMoreOpen} /> } : fk.cyclic && years.length > 1 && years.length <= 12 ? { id: "years", title: labels.yearsCombined, body: <YearsCombined ctx={ctx} years={years} on={yearsOn} /> } : null;
     return (

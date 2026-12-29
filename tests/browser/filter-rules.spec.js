@@ -4,7 +4,8 @@
 // snapshot with plain JavaScript, relative to today as the browser sees it (the data is in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test, textOf } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const eol = unpack(JSON.parse(readFileSync(new URL("../../examples/playground/data/endoflife.json", import.meta.url), "utf8")));
@@ -309,6 +310,31 @@ test.describe("the Filter level of a date field", () => {
             await page.keyboard.press("Escape");
         }
     });
+});
+
+test("a loaded blank rule and a quick range have separate counts (#1716)", async ({ page }) => {
+    await page.goto("pages/host.html");
+    await page.evaluate(async () => {
+        const React = await import("react");
+        const { createRoot } = await import("react-dom/client");
+        const { PivotReport } = await import("pivotkit-react");
+        const section = document.createElement("section");
+        document.body.append(section);
+        const data = ["2023-02-02", "2024-02-02", "2025-03-05", "2024-04-03", null].map((Date) => ({ Date, Units: 1 }));
+        const filters = [
+            { field: "Date", type: "blank" },
+            { field: "Date", type: "relative", unit: "year", count: 2, anchor: "latest", blanks: "include" }
+        ];
+        const view = { rows: ["Date"], values: [{ field: "Units", agg: "sum" }], filters };
+        createRoot(section).render(React.createElement(PivotReport, { data, view, height: 720 }));
+    });
+    await openZones(page);
+    await page.getByTestId("chip-menu-Date").click();
+    await page.getByTestId("topic-filter").click();
+    const why = page.getByTestId("filter-summary-why");
+    // Only 2023 lies outside the range. The blank rule removes the three dates inside it.
+    const quick = textOf("relativeTo", { text: fill(TEXTS.relative.years, { count: 2 }), end: 2025 });
+    await expect(why).toHaveText(`${textOf("summaryQuick", { count: 1, quick })} · ${fill(TEXTS.summaryRules.one, { items: 3 })}`);
 });
 
 for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`signed expanded-year rules remain visible and editable #97: ${theme}, ${width}`, async ({ page }) => {
