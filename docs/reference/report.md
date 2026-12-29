@@ -281,6 +281,8 @@ A request with both a `view` and a `layout`, or neither, is `INVALID_INPUT`.
 - `echarts`, `limits`, `locale`, `timeZone`, `now`
 - `renderOptions`: a front end's own render options. Pass `rowCount: false` where your policy
   withholds the row count.
+- `countShownZeros: true` asks `render_view` for `shownZeros` beside the file when it writes CSV or JSON
+  with `numbers: "shown"`. This counts non-zero values rounded to zero without requesting inline text.
 - `exposesItems(field, code)`: whether a finding (`itemCase`, `itemUnknown`, `sortNoItems`) may tell
   the caller about the items of a field. A front end with an exposure policy needs it, beside
   `exposeFindings` on the result. Without it, every field's items are looked up; with it, only `true`
