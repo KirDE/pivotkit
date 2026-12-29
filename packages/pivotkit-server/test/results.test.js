@@ -44,6 +44,40 @@ test("REST: inline csv rounds as the view shows; the saved file and the file rou
     }
 });
 
+test("REST file: a cut Excel cell is named only when every field the view uses is shown (#1685)", async () => {
+    const orders = Array.from({ length: 400 }, (_, i) => `${"ORD-".repeat(25)}${i},1`);
+    const dir = workspace({ "orders.csv": ["Order,Amount", ...orders].join("\n") });
+    const policy = { default: "show", fields: { Amount: "values" }, results: true };
+    const origin = "https://app.example.com";
+    const server = await restServer({ sources: { orders: { file: "data/orders.csv", policy } }, rest: { cors: { origins: [origin] } }, baseDir: dir });
+    try {
+        const list = { field: "Order", agg: "listUnique" };
+        const warnings = async (format, values) => {
+            const file = await call(`${server.api}/views/render/file`, { headers: { origin }, body: { source: "orders", layout: { values }, format } });
+            assert.equal(file.status, 200);
+            const header = file.headers.get("Pivotkit-Warnings");
+            if (header === null) {
+                return null;
+            }
+            assert.match(file.headers.get("access-control-expose-headers") ?? "", /\bpivotkit-warnings\b/i);
+            const parsed = JSON.parse(header);
+            assert.ok(Array.isArray(parsed));
+            return parsed;
+        };
+        assert.equal(await warnings("csv", [list]), null);
+        assert.equal(await warnings("xlsx", [{ field: "Order", agg: "count" }]), null);
+        assert.equal(await warnings("xlsx", [list, { field: "Amount", agg: "sum" }]), null);
+        assert.deepEqual(await warnings("xlsx", [list]), [
+            { code: "cellsCut", count: 1, message: "1 cell was cut to 32,767 characters, Excel's limit (first: B2). The whole text is in csv." }
+        ]);
+        assert.deepEqual(await warnings("xlsx", [list, list]), [
+            { code: "cellsCut", count: 2, message: "2 cells were cut to 32,767 characters, Excel's limit (first: B2). The whole text is in csv." }
+        ]);
+    } finally {
+        await server.close();
+    }
+});
+
 test("REST: a value shown as 0 that is not 0 is said in the message; options a format ignores are said too", async () => {
     const dir = workspace({ "tiny.csv": "Product,Amount\nA,0.000000001\nB,2\n" });
     const server = await restServer({ sources: { tiny: { file: "data/tiny.csv", policy: { default: "show" } } }, rest: { inline: true }, output: { dir: "out" }, baseDir: dir });

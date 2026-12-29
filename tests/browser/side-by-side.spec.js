@@ -2,7 +2,7 @@
 // and the arrow keys move, a settings button per part; a narrower report shows the table and offers
 // the tabs Table and Chart only.
 import { encodeViewLink, readViewLink } from "pivotkit-core/link";
-import { expect, test } from "./fixtures.js";
+import { TEXTS, expect, test, textOf } from "./fixtures.js";
 
 const VIEW = { rows: ["Region"], cols: ["Category"], values: [{ field: "Revenue", agg: "sum" }] };
 const open = (page, view = VIEW) => page.goto(`?data=sales&lang=en&empty#pivot-playground=${encodeViewLink(view)}`);
@@ -47,8 +47,8 @@ test("Both shows the table and the chart side by side; the divider moves; each p
     await page.getByTestId("show-table").click();
     await page.getByTestId("show-both").click();
     await expect(divider).toHaveAttribute("aria-valuenow", "40");
-    await expect(divider).toHaveAttribute("aria-valuetext", "Table 40 %, chart 60 %");
-    await expect(page.getByTestId("enlarge")).toHaveAttribute("title", "Enlarge the table and the chart");
+    await expect(divider).toHaveAttribute("aria-valuetext", textOf("splitValue", { table: 40, chart: 60 }));
+    await expect(page.getByTestId("enlarge")).toHaveAttribute("title", TEXTS.enlargeBoth);
     // the link keeps display both
     await page.reload();
     await expect(page.getByTestId("side-by-side")).toBeVisible();

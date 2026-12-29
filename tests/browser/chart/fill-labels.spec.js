@@ -183,13 +183,19 @@ test.describe("a touch screen", () => {
     });
 });
 
-test("grouped bars (#913): a high or low point's label crosses no other bar and no other label", async ({ page }) => {
-    await page.setViewportSize({ width: 560, height: 900 });
+for (const [width, series] of [[560], [800, { barGap: "10%", barCategoryGap: "45%" }]]) {
+    test(`grouped bars (${series ? "custom gaps #954" : "#913"}): a high or low point's label crosses no other bar and no other label`, async ({ page }) => {
+        await checkGroupedBars(page, width, series);
+    });
+}
+
+async function checkGroupedBars(page, width, series) {
+    await page.setViewportSize({ width, height: 900 });
     await page.goto("pages/host.html");
     // four teams by four priorities, counted: a light grey and a pale blue series among them
     const counts = [[215, 192, 60, 124], [230, 140, 75, 105], [82, 64, 56, 70], [215, 175, 170, 172]];
     const rows = counts.flatMap((row, t) => row.flatMap((n, p) => Array.from({ length: n }, () => ({ Team: `Team ${t + 1}`, Priority: ["High", "Low", "Medium", "Urgent"][p] }))));
-    await mountReport(page, { id: "fill-report", rows, view: { rows: ["Team"], cols: ["Priority"], values: [{ field: "Team", agg: "count" }], display: "chart", chart: { type: "bar", referenceLines: { average: true, trend: false, target: null, extremes: true } } }, theme: "light", height: 520, props: { colorMap: { Low: "#d0d4da", Medium: "#9ecbff" } } });
+    await mountReport(page, { id: "fill-report", rows, view: { rows: ["Team"], cols: ["Priority"], values: [{ field: "Team", agg: "count" }], display: "chart", chart: { type: "bar", referenceLines: { average: true, trend: false, target: null, extremes: true } } }, theme: "light", height: 520, props: { chartOptions: series ? { series } : undefined, colorMap: { Low: "#d0d4da", Medium: "#9ecbff" } } });
     const chartEl = await chartOf(page, "fill-report", "bar");
     const drawn = await inChart(chartEl, (chart) => {
         const model = chart.getModel();
@@ -220,7 +226,7 @@ test("grouped bars (#913): a high or low point's label crosses no other bar and 
         for (const b of others) expect(cover(l, b), `${l.text} across a bar of series ${b.series} at ${b.index}`).toBe(false);
         for (const o of drawn.labels) if (o !== l) expect(cover(l, o), `${l.text} over ${o.text}`).toBe(false);
     }
-});
+}
 
 for (const type of ["treemap", "heatmap"]) {
     for (const [from, to] of [

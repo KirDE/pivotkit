@@ -25,7 +25,7 @@ Measurements in Chromium, Firefox and WebKit on one Mac go up to 1,000,000 rows:
   freezes while pivotkit builds the table.
 - After that, a filter, a field or the chart took about 0.15 s at most.
 
-[Measured in the browser](concepts/limits.md#measured-in-the-browser) has the details. It also says
+[Measured in the browser](concepts/performance.md) has the details. It also says
 what was not measured, such as loading a file.
 
 A million rows is the default `rows` limit, for data the browser loads itself. A live report gets at
@@ -41,7 +41,7 @@ Beyond the rows, the [limits](concepts/limits.md#limits) guard six more things:
 - the size of the table: `cells`
 - the text of an exported file: `exportText`
 
-For more rows, see [more than a million rows](concepts/limits.md#more-than-a-million-rows).
+For more rows, see [more than a million rows](concepts/performance.md#more-than-a-million-rows).
 
 ## My data is on a server. Does pivotkit fetch it?
 
@@ -106,7 +106,7 @@ default time zone is UTC. Pass one of these:
 - the attribute `time-zone="local"`
 - the zone the dates belong to
 
-See [Time zones](concepts/limits.md#time-zones).
+See [Time zones](concepts/dates.md#dates-and-time-zones).
 
 ## Why do I see only four quarters (or twelve months) for several years?
 

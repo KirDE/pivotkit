@@ -839,6 +839,11 @@
     cursor: pointer;
 }
 
+/* In the narrower medium panel the row's gap already separates the name from its zone mark. */
+.pk-root[data-pk-size="medium"] .pk-field-name {
+    padding-right: 0;
+}
+
 /* a long name takes two lines, then ends in "…" (the whole name is its title); it wraps between its
    words only (fields.jsx: wordsOf), a word longer than the line ends in "…" instead of breaking */
 .pk-field-title {
