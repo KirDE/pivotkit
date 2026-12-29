@@ -1,0 +1,70 @@
+/* ---- before a view for other data is loaded (the Views menu) ---- */
+
+.pk-load-check {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-3);
+    padding: var(--pk-space-1) var(--pk-space-3) var(--pk-space-2);
+}
+
+.pk-load-check-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    font-weight: var(--pk-weight-strong);
+}
+
+.pk-load-check-title .pk-icon {
+    color: var(--pk-accent);
+}
+
+.pk-load-check-lines {
+    margin: 0;
+    padding-left: 1.4em;
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+    overflow-wrap: anywhere;
+}
+
+.pk-load-check-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pk-space-3);
+}
+
+/* a long source name wraps inside its button instead of leaving the panel */
+.pk-load-check-actions .pk-btn {
+    height: auto;
+    min-height: 2.35em;
+    max-width: 100%;
+    padding-block: 0.3em;
+    white-space: normal;
+    text-align: left;
+}
+
+/* a menu's panel (lazy-menus.jsx): its parts stand in the popover as if it were not there */
+.pk-menu-panel {
+    display: contents;
+}
+
+.pk-menu-loading {
+    padding: var(--pk-space-4);
+}
+
+/* a menu that could not be loaded: what happened and "Try again" */
+.pk-menu-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pk-space-4);
+    padding: var(--pk-space-4);
+    color: var(--pk-danger);
+}
+
+/* a link for other data, above the result until the user decides */
+.pk-link-check {
+    border: 1px solid var(--pk-accent);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface-2);
+    padding: var(--pk-space-2);
+}

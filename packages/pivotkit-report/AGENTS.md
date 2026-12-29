@@ -31,7 +31,7 @@ npx playwright test tests/browser/report-               # after a stylesheet or 
 
 ## Tokens and contrast
 
-- `src/tokens.js` is a kept copy of pivotkit-react's `styles.css` values.
+- `src/tokens.js` is a kept copy of pivotkit-react's `src/styles/tokens.css` values.
 - `test/tokens.test.js` compares them, and `DEFAULT_THEME` with them.
 - `test/contrast.test.js` holds both themes to WCAG AA.
 - A host's dark colours go over the dark ones as `darkTokens`, on a dark screen only.

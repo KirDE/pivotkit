@@ -1,0 +1,82 @@
+/* ---- text fields with a clear button (clear-input.jsx) ---- */
+
+.pk-clear-input {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 6em;
+}
+
+.pk-clear-input > input,
+.pk-clear-input > textarea {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+}
+
+/* room for the x inside the field */
+.pk-inline-form .pk-clear-input > input,
+.pk-condition .pk-clear-input > input {
+    padding-right: calc(var(--pk-target) + var(--pk-space-3));
+}
+
+.pk-clear-input > textarea {
+    box-sizing: border-box;
+    min-height: 6em;
+    padding: 0.45em calc(var(--pk-target) + var(--pk-space-4)) 0.45em 0.6em;
+    border: 1px solid var(--pk-input-border);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    font: inherit;
+    font-family: var(--pk-font-mono);
+    font-size: var(--pk-small);
+    resize: vertical;
+}
+
+.pk-clear-input > textarea:focus {
+    outline: none;
+    border-color: var(--pk-accent);
+    box-shadow: 0 0 0 var(--pk-glow-width) var(--pk-accent-soft);
+}
+
+/* the browser's own clear button of a search field: the report has its own */
+.pk-clear-input > input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+}
+
+.pk-clear-x {
+    position: absolute;
+    right: var(--pk-space-1);
+    display: inline-grid;
+    place-items: center;
+    width: var(--pk-target);
+    height: var(--pk-target);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--pk-muted);
+    cursor: pointer;
+    transition: background var(--pk-duration), color var(--pk-duration);
+}
+
+.pk-clear-multi > .pk-clear-x {
+    top: var(--pk-space-2);
+    right: var(--pk-space-2);
+}
+
+.pk-clear-x:hover {
+    background: var(--pk-surface-3);
+    color: var(--pk-text);
+}
+
+/* the search fields are short: the x sits at their end */
+.pk-search .pk-clear-input {
+    min-width: 0;
+}
+
+.pk-search .pk-clear-x {
+    right: calc(-1 * var(--pk-space-3));
+}
