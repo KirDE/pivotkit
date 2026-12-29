@@ -37,6 +37,33 @@ test("closest: a swap of two neighbours is one edit; the first of two equally cl
     assert.equal(closest("Region", [null, 7, "Region"]), "Region");
 });
 
+test("a missing or extra letter is one edit, but a swap must match both letters", () => {
+    assert.equal(closest("city", ["cit"]), "cit");
+    assert.equal(closest("city", ["citys"]), "citys");
+    assert.equal(closest("city", ["cities"]), null);
+    assert.equal(closest("ab", ["bc"]), null);
+    assert.equal(closest("ab", ["ca"]), null);
+});
+
+test("closest includes the last allowed candidate and the longest allowed name, on both sides", () => {
+    const name = "x".repeat(HINT_LIMITS.length);
+    assert.equal(closest(name, [name]), name);
+    assert.equal(closest(name + "x", [name]), null);
+    assert.equal(closest(name, [name + "x"]), null);
+    const names = Array(HINT_LIMITS.candidates - 1).fill("unrelated");
+    assert.equal(closest("City", [...names, "City"]), "City");
+    assert.equal(closest("City", [...names, "unrelated", "City"]), null);
+});
+
+test("an exact folded match wins over a near match and ends the search", () => {
+    function* names() {
+        yield "Cit";
+        yield " CITY ";
+        assert.fail("read past the exact match");
+    }
+    assert.equal(closest("City", names()), " CITY ");
+});
+
 test("an aggregator named as other tools name it is not accepted, but hinted: avg, mean, cnt", () => {
     const data = encode([{ R: "a", U: 1 }]);
     for (const [given, hint] of [["avg", "average"], ["Mean", "average"], ["cnt", "count"]]) {

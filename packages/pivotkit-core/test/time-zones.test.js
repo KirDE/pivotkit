@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { computePivot, encode, toGrid } from "../src/index.js";
+import { computePivot, encode, isDateMs, MAX_DATE_MS, toGrid } from "../src/index.js";
 import { parseIso } from "../src/time.js";
 
 const index = new URL("../src/index.js", import.meta.url).href;
@@ -97,6 +97,38 @@ test("fractions of a millisecond are cut, as Date.parse does, so the last instan
     const text = "2026-01-30T23:59:59.9996";
     assert.deepEqual(parseIso(text), { ms: Date.parse(`${text}Z`), offsetMinutes: null });
     assert.equal(encode([{ d: text }]).column("d").type, "date");
+});
+
+test("ISO calendar dates must match the entire trimmed input, including a signed six-digit year", () => {
+    for (const text of ["2026-03-04", "0099-12-31", "0100-01-01", "0000-02-29", "-000001-01-01", "+010000-12-31"]) {
+        assert.deepEqual(parseIso(` ${text} `), { ms: Date.parse(`${text}T00:00:00Z`), offsetMinutes: null });
+    }
+    for (const text of ["x2026-03-04", "2026-03-04x", "-000000-03-04", "+2026-03-04", "2026-00-01", "2026-03-00", "0100-02-29"]) {
+        assert.equal(parseIso(text), null, text);
+    }
+});
+
+test("ISO offsets keep the clock as written and record the signed minutes separately", () => {
+    const ms = Date.UTC(2026, 11, 31, 23, 59);
+    for (const [zone, offsetMinutes] of [["", null], ["Z", 0], ["-05", -300], ["-03:30", -210], ["+2359", 1439]]) {
+        assert.deepEqual(parseIso(`2026-12-31T23:59${zone}`), { ms, offsetMinutes });
+    }
+    for (const zone of ["+24", "-00:60", "+0061", "+0", "-1:30"]) {
+        assert.equal(parseIso(`2026-12-31T23:59${zone}`), null, zone);
+    }
+});
+
+test("the bounds of a Date include both endpoints and apply after the ISO offset too", () => {
+    for (const ms of [0, -MAX_DATE_MS, MAX_DATE_MS]) {
+        assert.equal(isDateMs(ms), true);
+        assert.deepEqual(parseIso(new Date(ms).toISOString()), { ms, offsetMinutes: 0 });
+    }
+    for (const invalid of ["0", null, NaN, -MAX_DATE_MS - 1, MAX_DATE_MS + 1]) {
+        assert.equal(isDateMs(invalid), false);
+    }
+    assert.equal(parseIso("+275760-09-13T00:00-00:01"), null);
+    assert.equal(parseIso("-271821-04-20T00:00+00:01"), null);
+    assert.deepEqual(parseIso("+275760-09-13T00:00+00:01"), { ms: MAX_DATE_MS, offsetMinutes: 1 });
 });
 
 test("relative date ranges read today in the data's zone, not the machine's", () => {

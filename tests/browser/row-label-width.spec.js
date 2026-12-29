@@ -11,7 +11,8 @@
 // sized for are the same on every machine.
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chips, expect, pinFont, test } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { TEXTS, chips, expect, pinFont, test, textOf } from "./fixtures.js";
 import { dropFiles } from "./import-helpers.js";
 import { mountReport } from "./chart/report.js";
 
@@ -39,6 +40,7 @@ function servicesCsv(n, products, costCenters = 4, services = SERVICES) {
 }
 
 const ROWS = ["serviceName", "productNumber", "deploymentRegion", "environmentType", "supportTier"];
+const sumOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
 
 /**
  * Loads the CSV into the playground and puts the fields into Rows, Columns and Values by their menus.
@@ -51,10 +53,10 @@ async function report(page, csv, { rows = ROWS, cols = [], values = ["monthlyCos
     await dropFiles(page, page.getByTestId("pivot-table"), [{ name: "services.csv", type: "text/csv", text: csv }]);
     await page.getByTestId("import-apply").click();
     await expect(page.getByTestId("import-dialog")).toHaveCount(0);
-    for (const [zone, fields] of [["Rows", rows], ["Columns", cols], ["Values", values]]) {
+    for (const [zone, fields] of [[TEXTS.zones.rows, rows], [TEXTS.zones.cols, cols], [TEXTS.zones.values, values]]) {
         for (const field of fields) {
             await page.getByTestId(`field-menu-${field}`).click();
-            await page.getByRole("menuitem", { name: `Add to ${zone}`, exact: true }).click();
+            await page.getByRole("menuitem", { name: textOf("addTo", { zone }), exact: true }).click();
         }
     }
     await expect.poll(() => chips(page, "rows")).toHaveLength(rows.length);
@@ -130,7 +132,7 @@ test.describe("at 1440 x 900", () => {
         // 0.3 % of it
         expect(box.table).toBeLessThan(box.wrap * 0.92);
         const labels = await labelLayout(page);
-        expect(labels.map((l) => l.text)).toEqual(expect.arrayContaining([...ROWS, "Sum of cost", "paymentGateway Total"]));
+        expect(labels.map((l) => l.text)).toEqual(expect.arrayContaining([...ROWS, sumOf("cost"), fill(TEXTS.core.total, { label: "paymentGateway" })]));
         expect(labels.filter((l) => l.broken.length > 0).map((l) => `${l.text}: ${l.broken}`)).toEqual([]);
         expect(labels.filter((l) => l.lines > 1).map((l) => l.text)).toEqual([]);
         expect(labels.filter((l) => l.cut).map((l) => l.text)).toEqual([]);
@@ -249,7 +251,8 @@ test.describe("at 390 x 844 (a phone)", () => {
         await settled(page);
         const box = await tableBox(page);
         expect(box.table).toBeLessThanOrEqual(box.wrap + 0.5);
-        const name = (await labelLayout(page)).find((l) => l.text === "Sum of monthlyCost");
+        const monthlyCost = sumOf("monthlyCost");
+        const name = (await labelLayout(page)).find((l) => l.text === monthlyCost);
         // "Sum of" and "monthlyCost": two lines at most, not a narrow column of three
         expect(name.broken).toEqual([]);
         expect(name.lines).toBeLessThanOrEqual(2);
