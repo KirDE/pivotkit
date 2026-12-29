@@ -151,12 +151,12 @@ test("a result that fails while the focus has dropped to the page takes the focu
     await page.locator(".pk-table td").first().click();
     await breakTable(page, true);
     // the tabs clicked from script: the focus stays on the page's body, where it dropped
-    await page.evaluate(() => {
+    await page.evaluate(({ chart, table }) => {
         document.activeElement?.blur();
         const tab = (name) => [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === name);
-        tab("Chart").click();
-        requestAnimationFrame(() => tab("Table").click());
-    });
+        tab(chart).click();
+        requestAnimationFrame(() => tab(table).click());
+    }, { chart: textOf("chart"), table: textOf("table") });
     await expect(page.getByTestId("result-failed")).toBeFocused();
 });
 
