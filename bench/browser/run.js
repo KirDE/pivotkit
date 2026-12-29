@@ -23,6 +23,7 @@ import { parseArgs } from "node:util";
 import * as esbuild from "esbuild";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { options as packageOptions } from "../../packages/pivotkit-react/build.js";
+import { wrongRows } from "./check-rows.js";
 import { filePath } from "./file-path.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -164,8 +165,9 @@ async function run(browser, engine, url, name, n) {
         const rendered = await heap(cdp);
         if (cdp) result.heap = { dataMB: (withData - empty) / 1e6, reportMB: (rendered - withData) / 1e6, totalMB: rendered / 1e6 };
         // the table shows every row of the data set: a check that the result is the one asked for
-        if (!result.render.error && dataset === "sales" && result.render.rowCount !== `${n.toLocaleString("en-US")} rows`) {
-            result.wrong = `row count "${result.render.rowCount}", expected ${n} rows`;
+        if (!result.render.error && dataset === "sales") {
+            const wrong = wrongRows(result.render.rowCount, n);
+            if (wrong) result.wrong = `row count ${wrong}`;
         }
         if (interact && !result.render.error) result.steps = await steps(page, n, result);
     } catch (error) {
@@ -191,9 +193,8 @@ async function steps(page, n, result) {
     const west = page.locator(".pk-value", { hasText: "West" });
     const count = Number((await west.locator(".pk-count").textContent()).replace(/,/g, ""));
     out["take a value out of a filter"] = await step(page, "changed", () => west.locator("input").uncheck());
-    if (out["take a value out of a filter"].rowCount !== `${(n - count).toLocaleString("en-US")} rows`) {
-        result.wrong = `after the filter: "${out["take a value out of a filter"].rowCount}", expected ${n - count} rows`;
-    }
+    const wrong = wrongRows(out["take a value out of a filter"].rowCount, n, n - count);
+    if (wrong) result.wrong = `after the filter: ${wrong}`;
     await page.keyboard.press("Escape");
     await page.getByTestId("field-menu-Channel").click();
     out["add a field"] = await step(page, "changed", () => page.getByRole("menuitem", { name: "Add to Rows" }).click());
