@@ -1,6 +1,6 @@
 // Loading files in the browser tests: a file as the page gets it, a drop of files onto the report,
 // a paste on it, the Data menu and its file chooser, the field list's names. Shared by the specs that load data.
-import { expect, twoFrames } from "./fixtures.js";
+import { expect, TEXTS, twoFrames } from "./fixtures.js";
 
 /** A file for the page: its name, type and content (text, or bytes as base64). */
 export const fileOf = (name, type, content) => ({ name, type, ...(typeof content === "string" ? { text: content } : { base64: Buffer.from(content).toString("base64") }) });
@@ -49,7 +49,7 @@ export async function pasteOn(target, text, html = "") {
 }
 
 /** The paste key as the report writes it on this platform: ⌘V on a Mac, else `ctrl` ("Ctrl+V", German "Strg+V"). */
-export const pasteKey = (page, ctrl = "Ctrl+V") => page.evaluate((c) => (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : c), ctrl);
+export const pasteKey = (page, ctrl = `${TEXTS.ctrlKey}V`) => page.evaluate((c) => (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : c), ctrl);
 
 /** The field names of the field list. */
 export const fieldNames = (scope) => scope.locator(".pk-field-list [data-field]").evaluateAll((els) => els.map((e) => e.getAttribute("data-field")));

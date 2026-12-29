@@ -1,10 +1,11 @@
 // A donut's outside labels (#151): whole at the first draw and after the value labels change to the
 // value, its share or both, in both themes, at a desktop's and a phone's width; gone once they are off.
-import { test, expect, reviewShot } from "../fixtures.js";
+import { test, expect, pinFont, reviewShot } from "../fixtures.js";
 
 for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test(`outside donut labels at first draw and after value changes: ${theme}, ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("pages/host.html");
+    await pinFont(page);
     await page.evaluate(async (theme) => {
         const React = await import("react");
         const { createRoot } = await import("react-dom/client");

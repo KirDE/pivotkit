@@ -655,6 +655,16 @@ test("describeView cuts names, labels and filter values in its words at 80 chara
     assert.deepEqual([d.rows.fields[0], d.values[0].label, d.filters[0].value], [field, label, value]);
 });
 
+test("describeView and describeSource leave a whole character before the ellipsis (#904)", () => {
+    const prefix = "x".repeat(DESCRIBE_LIMITS.text - 2);
+    const value = `${prefix}😀!`;
+    const rows = encode([{ Region: value }]);
+    const d = describeView({ version: 2, filters: [{ field: "Region", type: "text", op: "equals", value }] }, rows);
+    assert.ok(d.filters[0].text.includes(`"${prefix}…"`));
+    assert.equal(d.filters[0].value, value);
+    assert.deepEqual(describeSource(rows).fields[0].items, [`${prefix}…`]);
+});
+
 // #1034: the messages quote the names as the view has them
 test("describeView: its errors and warnings quote names without control, invisible or direction characters", () => {
     const d = describeView({ version: 2, rows: ["Nope\u202E", "Gone\u200B\u0007"], values: [{ field: "Units", agg: "sum" }] }, data);

@@ -10,9 +10,9 @@
  * - The header is found below a title block, values are cleaned and typed by import-table.js.
  */
 
-import { ROW_STEP, bytesOf, createAsyncTable, fileError, fileName, limitError, readOptions } from "./import-table.js";
-import { decodeText } from "./import-text.js";
-import { localeDecimal, pause } from "./util.js";
+import { ROW_STEP, createAsyncTable, fileError, limitError } from "./import-table.js";
+import { readText } from "./import-text.js";
+import { localeDecimal } from "./util.js";
 
 const CANDIDATES = [",", ";", "\t", "|"];
 /** Characters of the start of a file the separator is guessed from. */
@@ -159,13 +159,12 @@ export function detectSeparator(text, start, preferred) {
  *   detection; one that is not a single character, a quote or a line break is not used
  * @returns {Promise<import("./import-table.js").ImportTable>}
  */
-export async function read(file, options) {
-    const o = readOptions(options);
-    const name = fileName(file, o);
-    o.signal?.throwIfAborted();
-    const bytes = await bytesOf(file, o.limits, name);
-    o.onProgress?.({ phase: "read", done: bytes.length, total: bytes.length });
-    const { text, encoding } = decodeText(bytes, name);
+export function read(file, options) {
+    return readText(file, options, parse);
+}
+
+/** @type {import("./import-text.js").ParseText} */
+async function parse({ text, encoding }, name, o, rowStep) {
     o.signal?.throwIfAborted();
 
     let start = 0;
@@ -192,11 +191,8 @@ export async function read(file, options) {
             table.row(fields);
             return ++rows >= ROW_STEP;
         }, where);
-        o.onProgress?.({ phase: "parse", done: at, total: text.length });
-        if (at < text.length) {
-            await pause();
-            o.signal?.throwIfAborted();
-        }
+        const turn = rowStep(at, text.length, at < text.length);
+        if (turn) await turn;
     }
     o.signal?.throwIfAborted();
     return table.finish(o.types);
