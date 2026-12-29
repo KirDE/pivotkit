@@ -12,7 +12,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { toViewFile } from "pivotkit-core";
-import { animationsSettled, chips, drag, expect, tableRows, test, textOf, toolbar } from "./fixtures.js";
+import { animationsSettled, chips, drag, expect, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { en as importEn } from "../../packages/pivotkit-react/src/import-labels.js";
 import { SHEET_BOOKS, makeXlsx } from "../../packages/pivotkit-xlsx/test/make-xlsx.js";
 import { fieldNames, fileOf, pickThroughMenu } from "./import-helpers.js";
 import { removeTempDirs, tempDir } from "../temp-dir.js";
@@ -24,6 +26,14 @@ const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 const quarters = fileOf("quarters.xlsx", XLSX, SHEET_BOOKS.quarters());
 const months = fileOf("months.xlsx", XLSX, SHEET_BOOKS.months());
 
+const sourceSheet = (name, sheet) => fill(importEn.sourceSheet, { name, sheet });
+
+/** The selected sheet in a multi-sheet book. Only the number of sheets varies. */
+const sheetNote = (sheet) => new RegExp(fill(importEn.notes.SHEETS, { sheet }).split("{count}").map(RegExp.escape).join("\\d+"));
+
+/** Cancel shows neither explanation for a view left unopened, whatever the view and sheet names. */
+const NOT_OPENED = new RegExp([importEn.sheetRefused, importEn.sheetOther].map((text) => text.split(/\{(?:name|sheet)\}/).map(RegExp.escape).join(".+")).join("|"));
+
 /** Loads a file through the Data menu; picks `sheet` in the preview (a native select) when given. */
 async function load(page, file, sheet) {
     await pickThroughMenu(page, page, file);
@@ -31,7 +41,7 @@ async function load(page, file, sheet) {
     await expect(dialog.getByTestId("import-apply")).toBeVisible();
     if (sheet) {
         await dialog.getByTestId("import-sheet").selectOption({ label: sheet });
-        await expect(dialog.locator("li[data-code='SHEET']")).toContainText(`“${sheet}”`);
+        await expect(dialog.locator("li[data-code='SHEET']")).toContainText(sheetNote(sheet));
     }
     await dialog.getByTestId("import-apply").click();
     await expect(dialog).toHaveCount(0);
@@ -51,14 +61,14 @@ async function saveView(page, row, value, name) {
     await page.getByTestId("save-as").click();
     await page.getByTestId("saved-view-name").fill(name);
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText(`View “${name}” saved`);
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name }));
 }
 
 test("sheet 3, a saved view, reload, the same workbook again: opening the view reads sheet 3 and shows it", async ({ page }) => {
     await page.goto("?data=sales&import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await load(page, quarters, "Q3");
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q3”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q3"));
     await saveView(page, "Product", "Revenue", "Q3 products");
     // the stored view names its sheet
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pivotkit:views:playground")));
@@ -68,21 +78,21 @@ test("sheet 3, a saved view, reload, the same workbook again: opening the view r
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     // the preview starts on the first sheet: loaded as it is
     await load(page, quarters);
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q1”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q1"));
     await expect.poll(() => fieldNames(page)).toEqual(["Region", "Units"]);
     await toolbar(page, "views");
     const entry = page.getByTestId("saved-view-Q3 products");
     await expect(entry).toHaveCount(1);
-    await expect(entry).toContainText("Sheet “Q3”");
+    await expect(entry).toContainText(textOf("viewSheet", { sheet: "Q3" }));
     await entry.click();
     // the sheet is read again from the same file, then the view is shown on it
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q3”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q3"));
     await expect.poll(() => chips(page, "rows")).toEqual(["Product"]);
     // the view was opened, no data loaded: no bar says so
     await expect(page.getByTestId("load-bar")).toHaveCount(0);
     // the sums of Q3's rows in the value dropped last, at the end of Values (the playground's start
     // view shows a revenue also as an amount, before it)
-    await expect.poll(async () => (await tableRows(page)).map((r) => [r[0], r.at(-1)])).toEqual([["Alpha", "35"], ["Beta", "70"], ["Grand Total", "105"]]);
+    await expect.poll(async () => (await tableRows(page)).map((r) => [r[0], r.at(-1)])).toEqual([["Alpha", "35"], ["Beta", "70"], [TEXTS.core.grandTotal, "105"]]);
     await expect(page.getByTestId("view-name")).toContainText("Q3 products");
     // the view file downloaded from it names the sheet too
     await toolbar(page, "views");
@@ -102,25 +112,25 @@ test("sheets with the same columns: a view of the same name on each sheet is kep
     await page.getByTestId("save-as").click();
     await page.getByTestId("saved-view-name").fill("By region");
     await page.getByTestId("saved-view-name").press("Enter");
-    await expect(page.locator(".pk-toasts")).toContainText("View “By region” saved");
+    await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "By region" }));
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pivotkit:views:playground")));
     expect(stored.filter((f) => f.name === "By region").map((f) => f.source.params.sheet).sort()).toEqual(["Jan", "Mar"]);
 
     await page.reload();
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await load(page, months);
-    await expect(page.getByTestId("source-line")).toHaveText("months.xlsx, sheet “Jan”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("months.xlsx", "Jan"));
     await toolbar(page, "views");
     const entries = page.getByTestId("saved-view-By region");
     await expect(entries).toHaveCount(2);
-    await expect(entries).toContainText(["Sheet “Mar”", "Sheet “Jan”"]);
-    await entries.filter({ hasText: "Sheet “Mar”" }).click();
-    await expect(page.getByTestId("source-line")).toHaveText("months.xlsx, sheet “Mar”, only in this browser");
-    await expect.poll(async () => (await tableRows(page)).sort()).toEqual([["East", "300"], ["Grand Total", "400"], ["North", "100"]]);
+    await expect(entries).toContainText([textOf("viewSheet", { sheet: "Mar" }), textOf("viewSheet", { sheet: "Jan" })]);
+    await entries.filter({ hasText: textOf("viewSheet", { sheet: "Mar" }) }).click();
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("months.xlsx", "Mar"));
+    await expect.poll(async () => (await tableRows(page)).sort()).toEqual([["East", "300"], [TEXTS.core.grandTotal, "400"], ["North", "100"]].sort());
     // reading the sheet was a data step: Undo shows the sheet before it again (the view is the same)
     await page.getByTestId("undo").click();
-    await expect(page.getByTestId("source-line")).toHaveText("months.xlsx, sheet “Jan”, only in this browser");
-    await expect.poll(async () => (await tableRows(page)).sort()).toEqual([["Grand Total", "3"], ["North", "1"], ["South", "2"]]);
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("months.xlsx", "Jan"));
+    await expect.poll(async () => (await tableRows(page)).sort()).toEqual([[TEXTS.core.grandTotal, "3"], ["North", "1"], ["South", "2"]].sort());
 });
 
 test("a saved view's sheet stands on a line under its name, also with long names in a phone-wide menu, left of its buttons, and is part of its name (#1466)", async ({ page }) => {
@@ -135,7 +145,7 @@ test("a saved view's sheet stands on a line under its name, also with long names
     await page.setViewportSize({ width: 375, height: 760 });
     await toolbar(page, "views");
     const entry = page.getByTestId(`saved-view-${name}`);
-    const line = `Sheet “${sheet}”`;
+    const line = textOf("viewSheet", { sheet });
     await expect(entry).toContainText(line);
     await animationsSettled(page);
     // the boxes of the name's text, of the sheet's and of the delete button beside the entry
@@ -171,23 +181,23 @@ test("a view whose sheet the workbook no longer has says so in plain words and k
     await load(page, older);
     await toolbar(page, "views");
     await page.getByTestId("saved-view-Q3 products").click();
-    await expect(page.locator(".pk-toasts")).toContainText("“Q3 products” was made for the sheet “Q3”, which quarters.xlsx does not have.");
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q1”, only in this browser");
+    await expect(page.locator(".pk-toasts")).toContainText(fill(importEn.sheetMissing, { name: "Q3 products", sheet: "Q3", file: "quarters.xlsx" }));
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q1"));
 });
 
 test("Open view file… with a view file made on another sheet of the workbook shown: that sheet is read, then the view", async ({ page }) => {
     await page.goto("?data=sales&import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await load(page, quarters);
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q1”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q1"));
     const file = toViewFile({ version: 2, rows: ["Product"], values: [{ field: "Revenue", agg: "sum" }] }, { name: "From a colleague", source: { id: "quarters.xlsx#0123456789abcdef", name: "quarters.xlsx", params: { sheet: "Q3" } } });
     await toolbar(page, "views");
     await page.getByTestId("load-view").click();
     await page.getByTestId("load-view-text").fill(JSON.stringify(file));
     await page.getByTestId("load-view-apply").click();
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q3”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q3"));
     await expect.poll(() => chips(page, "rows")).toEqual(["Product"]);
-    await expect.poll(async () => (await tableRows(page)).map((r) => r.slice(0, 2))).toEqual([["Alpha", "35"], ["Beta", "70"], ["Grand Total", "105"]]);
+    await expect.poll(async () => (await tableRows(page)).map((r) => r.slice(0, 2))).toEqual([["Alpha", "35"], ["Beta", "70"], [TEXTS.core.grandTotal, "105"]]);
 });
 
 test("a draft view the command line made for a workbook's sheet opens in the report on that sheet, as a view of this file", async ({ page }) => {
@@ -199,19 +209,19 @@ test("a draft view the command line made for a workbook's sheet opens in the rep
     await page.goto("?data=sales&import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await load(page, fileOf("book.xlsx", XLSX, SHEET_BOOKS.sales()));
-    await expect(page.getByTestId("source-line")).toHaveText("book.xlsx, sheet “Readme”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("book.xlsx", "Readme"));
     await toolbar(page, "views");
     await page.getByTestId("load-view").click();
     await page.getByTestId("load-view-text").fill(JSON.stringify(draft));
     await page.getByTestId("load-view-apply").click();
     // no question about other data: the sheet the draft names is read, then the draft shown
-    await expect(page.getByTestId("source-line")).toHaveText("book.xlsx, sheet “2025”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("book.xlsx", "2025"));
     await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
     await expect.poll(() => chips(page, "cols")).toEqual(["Order date by month"]);
     await expect(page.getByTestId("view-name")).toContainText("Draft: Sum of Units by Region and Order date by month");
     // the same table as the command line renders from the draft: each region's total and the grand total
     const csv = execFileSync(process.execPath, [cli, "render", "-", "--data", "book.xlsx", "-f", "csv"], { cwd: dir, encoding: "utf8", input: JSON.stringify(draft) });
-    const totals = csv.trim().split(/\r?\n/).map((line) => line.split(",")).filter((cells) => ["North", "South", "East", "West", "Grand Total"].includes(cells[0])).map((cells) => [cells[0], cells.at(-1)]);
+    const totals = csv.trim().split(/\r?\n/).map((line) => line.split(",")).filter((cells) => ["North", "South", "East", "West", TEXTS.core.grandTotal].includes(cells[0])).map((cells) => [cells[0], cells.at(-1)]);
     expect(totals).toHaveLength(5);
     await expect.poll(async () => (await tableRows(page)).filter((r) => totals.some(([name]) => name === r[0])).map((r) => [r[0], r.at(-1)])).toEqual(totals);
 });
@@ -286,16 +296,16 @@ test("a sheet the reader has notes on is not loaded by itself: the preview shows
     await load(page, fileOf("notes.xlsx", XLSX, book));
     await openViewFile(page, "Messy units", "notes.xlsx", "Messy");
     const dialog = page.getByTestId("import-dialog");
-    await expect(dialog.getByTestId("import-for-view")).toHaveText("Opening “Messy units” needs the sheet “Messy”.");
-    await expect(dialog.getByTestId("import-notes")).toContainText("Column 2 has no name; it is named “Column 2”.");
+    await expect(dialog.getByTestId("import-for-view")).toHaveText(fill(importEn.sheetForView, { name: "Messy units", sheet: "Messy" }));
+    await expect(dialog.getByTestId("import-notes")).toContainText(fill(importEn.notes.COLUMN_UNNAMED, { position: 2, to: "Column 2" }));
     await expect(dialog.getByTestId("import-apply")).toBeFocused();
     // nothing is loaded yet
-    await expect(page.getByTestId("source-line")).toHaveText("notes.xlsx, sheet “Plain”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("notes.xlsx", "Plain"));
     await dialog.getByTestId("import-apply").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId("source-line")).toHaveText("notes.xlsx, sheet “Messy”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("notes.xlsx", "Messy"));
     await expect.poll(() => chips(page, "rows")).toEqual(["Region"]);
-    await expect.poll(async () => (await tableRows(page)).sort()).toEqual([["Grand Total", "10"], ["North", "4"], ["South", "6"]]);
+    await expect.poll(async () => (await tableRows(page)).sort()).toEqual([[TEXTS.core.grandTotal, "10"], ["North", "4"], ["South", "6"]].sort());
     await expect(page.getByTestId("view-name")).toContainText("Messy units");
 });
 
@@ -309,13 +319,13 @@ test("in the preview of a view's sheet, another sheet picked does not load by it
     await expect(dialog.getByTestId("import-notes")).toBeVisible();
     // "Other" has no notes: picked here, it waits for Load data
     await dialog.getByTestId("import-sheet").selectOption({ label: "Other" });
-    await expect(dialog.locator("li[data-code='SHEET']")).toContainText("“Other”");
+    await expect(dialog.locator("li[data-code='SHEET']")).toContainText(sheetNote("Other"));
     await expect(dialog.getByTestId("import-apply")).toBeEnabled();
-    await expect(page.getByTestId("source-line")).toHaveText("notes.xlsx, sheet “Plain”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("notes.xlsx", "Plain"));
     await dialog.getByTestId("import-apply").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId("source-line")).toHaveText("notes.xlsx, sheet “Other”, only in this browser");
-    await expect(page.locator(".pk-toasts")).toContainText("“Messy units” was not opened: it was made for the sheet “Messy”.");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("notes.xlsx", "Other"));
+    await expect(page.locator(".pk-toasts")).toContainText(fill(importEn.sheetOther, { name: "Messy units", sheet: "Messy" }));
     await expect.poll(() => fieldNames(page)).toEqual(["Team", "Hours"]);
     await expect.poll(() => chips(page, "rows")).toEqual([]);
     await expect(page.getByTestId("view-name")).toHaveCount(0);
@@ -334,13 +344,13 @@ test("Cancel while the sheet of a view is read leaves the sheet and the view sho
     await expect(dialog).toHaveCount(0);
     // the read of the sheet was stopped
     await expect.poll(() => readsStopped(page)).toBe(true);
-    await expect(page.getByTestId("source-line")).toHaveText("big.xlsx, sheet “Small”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("big.xlsx", "Small"));
     await expect.poll(() => fieldNames(page)).toEqual(["Region", "Units"]);
     await expect(page.getByTestId("view-name")).toHaveCount(0);
-    await expect(page.locator(".pk-toasts")).not.toContainText("was not opened");
+    await expect(page.locator(".pk-toasts")).not.toContainText(NOT_OPENED);
     // the view is dropped: loading that sheet by hand afterwards does not open it
     await load(page, fileOf("big.xlsx", XLSX, book), "Big");
-    await expect(page.getByTestId("source-line")).toHaveText("big.xlsx, sheet “Big”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("big.xlsx", "Big"));
     await expect.poll(() => chips(page, "rows")).toEqual([]);
     await expect(page.getByTestId("view-name")).toHaveCount(0);
 });
@@ -355,10 +365,10 @@ test("another file dropped while the sheet of a view is read: its preview takes 
     await expect.poll(() => page.evaluate(() => window.__acted)).toBe(true);
     const dialog = page.getByTestId("import-dialog");
     await expect(dialog).toHaveCount(1);
-    await expect(dialog).toContainText("Load teams.csv");
+    await expect(dialog).toContainText(fill(importEn.previewTitle, { name: "teams.csv" }));
     await dialog.getByTestId("import-apply").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId("source-line")).toHaveText("teams.csv, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(fill(importEn.sourceLine, { name: "teams.csv" }));
     await expect.poll(() => fieldNames(page)).toEqual(["Team", "Hours"]);
     // the read of the sheet was stopped, and the view is not opened on the file loaded instead
     await expect.poll(() => readsStopped(page)).toBe(true);
@@ -377,21 +387,21 @@ test("a sheet without rows: the preview says so and Load data stays off; Cancel 
     await expect(dialog.getByTestId("import-apply")).toBeDisabled();
     await dialog.getByTestId("import-cancel").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId("source-line")).toHaveText("empty.xlsx, sheet “Data”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("empty.xlsx", "Data"));
     await expect(page.getByTestId("view-name")).toHaveCount(0);
-    await expect(page.locator(".pk-toasts")).not.toContainText("was not opened");
+    await expect(page.locator(".pk-toasts")).not.toContainText(NOT_OPENED);
 });
 
 test("a host that refuses the sheet of a view (onDataLoad returns false): the sheet shown stays, the view is not opened, a note says so", async ({ page }) => {
     await page.goto("pages/host.html?import");
     await expect(page.getByTestId("pivot-table")).toBeVisible();
     await load(page, quarters);
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q1”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q1"));
     await page.evaluate(() => (window.__refuseSheet = "Q3"));
     await openViewFile(page, "From a colleague", "quarters.xlsx", "Q3", ["Product"], "Revenue");
-    await expect(page.locator(".pk-toasts")).toContainText("“From a colleague” was not opened: the sheet “Q3” was not loaded.");
+    await expect(page.locator(".pk-toasts")).toContainText(fill(importEn.sheetRefused, { name: "From a colleague", sheet: "Q3" }));
     await expect(page.getByTestId("import-dialog")).toHaveCount(0);
-    await expect(page.getByTestId("source-line")).toHaveText("quarters.xlsx, sheet “Q1”, only in this browser");
+    await expect(page.getByTestId("source-line")).toHaveText(sourceSheet("quarters.xlsx", "Q1"));
     await expect.poll(() => fieldNames(page)).toEqual(["Region", "Units"]);
     const loads = await page.evaluate(() => window.__loads.map((l) => [l.cause, l.sheet]));
     expect(loads).toEqual([["load", "Q1"], ["load", "Q3"]]);

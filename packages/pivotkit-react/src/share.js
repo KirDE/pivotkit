@@ -184,7 +184,8 @@ export const paramsText = (entries, titles) =>
  */
 function titleOf(titles, name) {
     const title = titles && typeof titles === "object" && Object.hasOwn(titles, name) ? /** @type {any} */ (titles)[name] : null;
-    const text = typeof title === "string" ? Array.from(title.replace(/[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "").replace(/\s+/g, " ").trim()).slice(0, 80).join("") : "";
+    // Kept equal to the core’s direction controls by server.test.js. files.js belongs to the menus bundle.
+    const text = typeof title === "string" ? Array.from(title.replace(/[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f]/gu, "").replace(/\s+/g, " ").trim()).slice(0, 80).join("") : "";
     return text || name;
 }
 

@@ -36,6 +36,7 @@ One module is the only place for each of these:
 
 | Concern | Module |
 | --- | --- |
+| Sort target, current order and next order of a table header | `header-sort.js` |
 | Chart types | `chart-types.js` |
 | Tips | `tips.js` (`TIPS`) |
 | The help's questions | `help-topics.js` |
@@ -44,6 +45,7 @@ One module is the only place for each of these:
 | Menu topics, levels and search | `menu-topics.js` |
 | Chart settings topics | `chart-topics.js` |
 | Row folding choices in the Table and Chart settings | `menu-fold.js` |
+| Actions on a chart point | `point-actions.js` |
 | Toolbar overflow into "More" | `overflow.js` (`OVERFLOW_ORDER`, `MORE_GROUPS`) |
 | Tabs Table and Chart with their settings | `view-tabs.jsx` |
 | Explaining a setting (the "i") | `SettingInfo` in `section.jsx` |
@@ -160,6 +162,7 @@ Visual values come from `--pk-*` tokens. A host can then match its design withou
 ## Adding a language
 
 1. First-load texts in `src/labels-<lang>.js`, added in `deferred.js`, loaded in `deferred-late.js`.
+   The picker and a view's description take their chart names from pivotkit-core's `chart-type-names.js`.
 2. Menu texts in `src/menu-labels-<lang>.js`.
 3. Its loader in `MENU_TEXTS_OF` (`menu-texts.js`).
 4. The entry `"menu-texts-<lang>"` in `build.js`.

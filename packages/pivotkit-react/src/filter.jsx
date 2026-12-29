@@ -128,9 +128,11 @@ export function FilterBody({ view: current, base, field, encoded, locale, labels
     const limits = useContext(LimitsContext);
     const info = useMemo(() => itemsOf(encoded, field, { view, locale, labels: labels.core, limits }), [encoded, field, view, locale, labels, limits]);
     const all = useMemo(() => (info ? info.items.map((i) => i.value) : []), [info]);
-    const [selected, setSelected] = useState(() => new Set(selectedItems(view, field, all).map(keyOf)));
-    const label = filtersOf(view, field, ["text"])[0];
-    const [op, setOp] = useState(label ? ruleOp(label) : "");
+    const [initial] = useState(() => new Set(selectedItems(view, field, all).map(keyOf)));
+    const [selected, setSelected] = useState(initial);
+    const [label, setLabel] = useState(() => filtersOf(view, field, ["text"])[0] ?? null);
+    const initialOp = label ? ruleOp(label) : "";
+    const [op, setOp] = useState(initialOp);
     const stored = label?.value ?? "";
     const shownText = isNumberField(encoded, field) ? numberItemText(stored, locale) : stored;
     const [text, setText] = useState(shownText);
@@ -138,8 +140,15 @@ export function FilterBody({ view: current, base, field, encoded, locale, labels
         return null;
     }
     const name = fieldLabel(field, labels.core);
-    // the view Apply makes: the values ticked and the condition
-    const applied = () => setLabelFilter(setItemFilter(view, field, all.filter((v) => selected.has(keyOf(v))), all), field, op ? { op, value: text === shownText ? stored : isNumberField(encoded, field) ? storedNumberText(text, locale) : text, on: textOn(encoded, field) } : null);
+    // ValueList sends a new Set on an edit. The original pick may name values outside the list.
+    const applied = () => {
+        const next = selected === initial ? view : setItemFilter(view, field, all.filter((v) => selected.has(keyOf(v))), all);
+        if (op === initialOp && text === shownText) {
+            return next;
+        }
+        const value = text === shownText ? stored : isNumberField(encoded, field) ? storedNumberText(text, locale) : text;
+        return setLabelFilter(next, field, op ? { op, value, on: textOn(encoded, field) } : null, label);
+    };
     const apply = () => {
         const next = applied();
         close();
@@ -182,8 +191,9 @@ export function FilterBody({ view: current, base, field, encoded, locale, labels
                         onChange={setText}
                         // the condition goes at once (one undo step); the values chosen stay a draft
                         onClear={() => {
-                            if (!base && filtersOf(view, field, ["text"]).length) {
-                                commit(setLabelFilter(view, field, null), { step: "filter", field: name });
+                            if (!base && label) {
+                                commit(setLabelFilter(view, field, null, label), { step: "filter", field: name });
+                                setLabel(null);
                             }
                         }}
                         clearLabel={labels.clearText}

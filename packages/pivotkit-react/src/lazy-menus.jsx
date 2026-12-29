@@ -9,9 +9,9 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { activeIn } from "./dom.js";
 import { lazy } from "./lazy.js";
 import { MENU_TEXTS_OF } from "./menu-texts.js";
+import { focusPopover } from "./popover.jsx";
 
 /** The menus' panels (menus.js), imported once (lazy.js). */
 const panels = lazy(() => import("./menus.js"));
@@ -98,16 +98,6 @@ function Loading({ text }) {
     );
 }
 
-/** The first option (or the element marked to take the focus) of the popover around `el`. */
-function focusFirst(el) {
-    const popover = el.closest(".pk-popover");
-    const now = activeIn(el);
-    if (popover && (now === popover || !now || !popover.contains(now))) {
-        const first = /** @type {HTMLElement | null} */ (popover.querySelector("[data-autofocus], [data-pk-option], button:not([disabled])"));
-        first?.focus({ preventScroll: true });
-    }
-}
-
 /**
  * One panel of menus.js with its props, or the help's list (HelpPanel, help-module.js: loaded with the menus).
  * @param {{ name: "AxisMenu" | "FilterMenu" | "ValueMenu" | "AddMenu" | "ChartSettingsPanel" | "TableSettingsPanel" | "MorePanel" | "ViewsPanel" | "ExportPanel" | "LoadCheck" | "FilterPopover" | "DrillPanel" | "DataMenu" | "PointMenu" | "ResultFailed" | "HelpPanel", loadingText?: string, failedText?: string, props: Record<string, any> }} props
@@ -163,7 +153,7 @@ export function MenuPanel({ name, loadingText, failedText, props }) {
     useEffect(() => {
         // loaded after the popover opened, or failed: the focus goes into the panel, as on an open
         if (box.current && ((mod && late.current) || failed)) {
-            focusFirst(box.current);
+            focusPopover(box.current.closest(".pk-popover"));
         }
     }, [mod, failed]);
     const shown = mod ?? (kept ? menusNow() : null);
