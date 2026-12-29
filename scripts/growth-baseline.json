@@ -16,7 +16,7 @@
             "docs/security.md": [923],
             "docs/use/charts.md": [488]
         },
-        "totalLines": 27090
+        "totalLines": 27059
     },
     "functions": {
         "complexity": {
@@ -40,7 +40,6 @@
             "packages/pivotkit-react/src/filter-level.jsx Function 'FilterLevel'": [56],
             "packages/pivotkit-react/src/import-ui.jsx Function 'ImportDialog'": [32],
             "packages/pivotkit-react/src/menu-topics.js Function 'chartTopics'": [57],
-            "packages/pivotkit-react/src/popover.jsx Arrow function": [27],
             "packages/pivotkit-react/src/popover.jsx Function 'MenuButton'": [27],
             "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [26],
             "packages/pivotkit-react/src/table.jsx Arrow function": [29],
@@ -110,7 +109,7 @@
             "packages/pivotkit-react/src/filter-level.jsx Function 'RuleEditor'": [209],
             "packages/pivotkit-react/src/import-ui.jsx Function 'ImportDialog'": [257],
             "packages/pivotkit-react/src/info.jsx Function 'InfoButton'": [145],
-            "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [205],
+            "packages/pivotkit-react/src/popover.jsx Function 'Popover'": [194],
             "packages/pivotkit-react/src/quick-choices.jsx Function 'QuickChoices'": [321],
             "packages/pivotkit-react/src/table.jsx Function 'PivotTable'": [321],
             "packages/pivotkit-react/src/toolbar-panels.jsx Function 'ViewsPanel'": [136],

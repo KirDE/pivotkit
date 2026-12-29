@@ -153,7 +153,7 @@ test("in More: Help first, then a letter jumps to the next entry that starts wit
     for (const [key, id] of [["v", "more-views"], ["h", "more-help"], ["s", "show-tips"], ["s", "show-explanations"], ["s", "reset-tips"], ["s", "more-start-over"], ["d", "more-data"]]) {
         await page.keyboard.press(key);
         await expect(page.getByTestId(id)).toBeFocused();
-        // longer than the menu takes letters for one word (600 ms, levels.jsx)
+        // longer than the menu takes letters for one word (600 ms, menu-keys.js)
         await page.clock.fastForward(700);
     }
     // the help opens its own dialog (#919)
