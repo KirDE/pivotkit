@@ -2,8 +2,7 @@
  * The room decorateOption (chart-style.js) makes for labels next to the marks: a pie's labels outside
  * it, the values at the end of horizontal bars, the ticks of a narrow value axis and the labels of
  * the high and low points (pointLabels). Internal:
- * "pivotkit-core/chart" does not export this module. Widths use the estimates of chart-measure.js
- * except where the renderer measures a point label.
+ * "pivotkit-core/chart" does not export this module. Widths are estimated (chart-measure.js).
  */
 
 import { DEFAULT_THEME } from "./defaults.js";
@@ -297,38 +296,18 @@ const BAR_GAP = 0.3;
 const BAR_CATEGORY_GAP = 0.2;
 
 /**
- * The bars as ECharts laid them out after a first draw. Its offset is the bar's left edge from
- * the middle of the category. Use one layout for the whole group, including a host's barWidth,
- * barGap and barCategoryGap. If a visible bar is missing, estimate the whole group as before.
- * @param {Map<string, number[]>} columns  the visible series in each column
- * @param {({ offset: number, width: number } | null)[]} slots
- * @param {{ getSeriesByIndex: (index: number) => any }} model
- */
-function drawnBarBand(columns, slots, model) {
-    let band = 0;
-    for (const members of columns.values()) {
-        const data = model.getSeriesByIndex(members[0])?.getData();
-        if (!data?.getLayout) return 0;
-        const width = data.getLayout("size");
-        const offset = data.getLayout("offset");
-        band = data.getLayout("bandWidth");
-        if (![offset, width, band].every(Number.isFinite) || width < 0 || band <= 0) return 0;
-        for (const i of members) slots[i] = { offset, width };
-    }
-    return band;
-}
-
-/**
- * Use the drawn bars, or estimate them with ECharts' default gaps and each series' barMaxWidth.
- * Per series index, the offset of the bar's left edge from the band's middle and its width; null for a
+ * Where ECharts draws each series' bars within a category's band of `band` px, as its bar layout does
+ * with its default barGap and barCategoryGap (BAR_GAP, BAR_CATEGORY_GAP) and the series' barMaxWidth: a
+ * host's barGap, barCategoryGap or barWidth (chartOptions) moves the bars, and the point labels placed
+ * here may then cross a bar or be left out. The layout is estimated, not read from the drawn bars:
+ * per series index, the offset of the bar's left edge from the band's middle and its width; null for a
  * series that is no bar, or hidden in the legend. Stacked bars share one column.
  * @param {any[]} series  the decorated series (barMaxWidth set by decorateOption)
  * @param {number} band
  * @param {{ selected?: Record<string, boolean> }} [legend]  the option's (selected false: hidden)
- * @param {{ getSeriesByIndex: (index: number) => any }} [model]
- * @returns {{ slots: ({ offset: number, width: number } | null)[], band: number }}
+ * @returns {({ offset: number, width: number } | null)[]}
  */
-function barSlots(series, band, legend, model) {
+function barSlots(series, band, legend) {
     /** @type {Map<string, number[]>} each column with its series */
     const columns = new Map();
     series.forEach((s, i) => {
@@ -336,12 +315,10 @@ function barSlots(series, band, legend, model) {
         const key = s.stack ? `stack:${s.stack}` : `own:${i}`;
         columns.set(key, [...(columns.get(key) ?? []), i]);
     });
-    /** @type {({ offset: number, width: number } | null)[]} */
-    const slots = series.map(() => null);
-    const drawn = model && drawnBarBand(columns, slots, model);
-    if (drawn) return { slots, band: drawn };
     const n = columns.size;
     const auto = n ? Math.max(0, (band * (1 - BAR_CATEGORY_GAP)) / (n + (n - 1) * BAR_GAP)) : 0;
+    /** @type {({ offset: number, width: number } | null)[]} */
+    const slots = series.map(() => null);
     const widths = [...columns.values()].map((members) => {
         const max = Math.min(...members.map((i) => (typeof series[i].barMaxWidth === "number" ? series[i].barMaxWidth : Infinity)));
         return Math.min(auto, max);
@@ -352,7 +329,7 @@ function barSlots(series, band, legend, model) {
         for (const i of members) slots[i] = { offset, width: widths[k] };
         offset += widths[k] * (1 + BAR_GAP);
     });
-    return { slots, band };
+    return slots;
 }
 
 /**
@@ -448,12 +425,12 @@ function intoPlot(pos, box, { width, top, bottom, lift }) {
  *   estimated on the same plot.
  * Horizontal bars: each bar has a band of its own, so only the axis's reach is set.
  * @param {any[]} series  the decorated series
- * @param {{ width: number, height: number, grid: any, fontSize: number, measure: (text: string) => number, horizontal: boolean, axis: any, barModel?: { getSeriesByIndex: (index: number) => any }, pixelOf?: (value: number) => number, legend?: { selected?: Record<string, boolean> } }} chart
+ * @param {{ width: number, height: number, grid: any, fontSize: number, horizontal: boolean, axis: any, pixelOf?: (value: number) => number, legend?: { selected?: Record<string, boolean> } }} chart
  *   axis: the value axis, with the reach the reference lines gave it; legend: the option's (its selected: false hides a series)
  * @returns {{ series: any[], dataMin?: number, dataMax?: number } | null}  null without points
  */
-export function pointLabels(series, { width, height, grid, fontSize, measure, horizontal, axis, pixelOf, legend, barModel }) {
-    /** @type {{ si: number, di: number, d: any, value: number, index: number, width: number }[]} */
+export function pointLabels(series, { width, height, grid, fontSize, horizontal, axis, pixelOf, legend }) {
+    /** @type {{ si: number, di: number, d: any, value: number, index: number, text: string }[]} */
     const items = [];
     series.forEach((s, si) =>
         (s.markPoint?.data ?? []).forEach((/** @type {any} */ d, /** @type {number} */ di) => {
@@ -461,7 +438,7 @@ export function pointLabels(series, { width, height, grid, fontSize, measure, ho
             const value = horizontal ? at[0] : at[1];
             const index = horizontal ? at[1] : at[0];
             const text = typeof d.text === "string" ? d.text : "";
-            if (typeof value === "number" && typeof index === "number") items.push({ si, di, d, value, index, width: measure(text) });
+            if (typeof value === "number" && typeof index === "number") items.push({ si, di, d, value, index, text });
         })
     );
     if (!items.length) {
@@ -483,7 +460,7 @@ export function pointLabels(series, { width, height, grid, fontSize, measure, ho
     // the plot along the value axis, less the category labels' line, a fifth smaller for the nice ticks
     const plot = Math.max(40, (horizontal ? width - left - right - CATEGORY_LABEL_WIDTH : height - top - bottom - line - AXIS_LABEL_ROOM) * PLOT_SHARE);
     // a label's room along the value axis: its distance, half the dot and its height (or width)
-    const room = (/** @type {typeof items[number]} */ i) => (typeof i.d.label?.distance === "number" ? i.d.label.distance : POINT_LABEL_DISTANCE) + POINT_DOT + (horizontal ? i.width : line);
+    const room = (/** @type {typeof items[number]} */ i) => (typeof i.d.label?.distance === "number" ? i.d.label.distance : POINT_LABEL_DISTANCE) + POINT_DOT + (horizontal ? textWidth(i.text, fontSize) : line);
     const unit = span / plot;
     let dataMax = typeof axis?.dataMax === "number" ? axis.dataMax : undefined;
     let dataMin = typeof axis?.dataMin === "number" ? axis.dataMin : undefined;
@@ -520,13 +497,13 @@ export function pointLabels(series, { width, height, grid, fontSize, measure, ho
     }
     // the boxes of the labels: x by category (the plot's width over the categories), y by value
     const categories = Math.max(1, ...series.map((s) => (Array.isArray(s.data) ? s.data.length : 0)));
-    const estimate = Math.max(1, width - left - right - VALUE_LABEL_ROOM) / categories;
+    const band = Math.max(1, width - left - right - VALUE_LABEL_ROOM) / categories;
     const extent = [Math.min(low, dataMin ?? low), Math.max(high, dataMax ?? high)];
     const yOf = (/** @type {number} */ v) => (pixelOf ? pixelOf(v) : ((extent[1] - v) / (extent[1] - extent[0] || 1)) * plot);
     /** @typedef {{ x0: number, x1: number, y0: number, y1: number }} Box */
     const overlap = (/** @type {Box} */ a, /** @type {Box} */ b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
     // a point stands over the middle of its bar: grouped bars stand side by side in the band
-    const { slots, band } = barSlots(series, estimate, legend, barModel);
+    const slots = barSlots(series, band, legend);
     const xOf = (/** @type {number} */ si, /** @type {number} */ index) => (index + 0.5) * band + (slots[si] ? /** @type {any} */ (slots[si]).offset + /** @type {any} */ (slots[si]).width / 2 : 0);
     const bars = groupedBars(series, slots, band, yOf);
     const dots = items.map((i) => {
@@ -539,7 +516,7 @@ export function pointLabels(series, { width, height, grid, fontSize, measure, ho
         const y = yOf(i.value);
         // the outline adds to the text's box on every side
         const tall = line + 2 * POINT_HALO;
-        const w = i.width + 2 * POINT_HALO;
+        const w = textWidth(i.text, fontSize) + 2 * POINT_HALO;
         const gap = (typeof i.d.label?.distance === "number" ? i.d.label.distance : POINT_LABEL_DISTANCE) + POINT_DOT;
         if (pos === "right") return { x0: x + gap, x1: x + gap + w, y0: y - tall / 2, y1: y + tall / 2 };
         if (pos === "left") return { x0: x - gap - w, x1: x - gap, y0: y - tall / 2, y1: y + tall / 2 };
