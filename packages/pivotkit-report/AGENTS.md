@@ -31,7 +31,7 @@ npx playwright test tests/browser/report-               # after a stylesheet or 
 
 ## Tokens and contrast
 
-- `src/tokens.js` is a kept copy of pivotkit-react's `src/styles/tokens.css` values.
+- `src/tokens.js` is a kept copy of pivotkit-react's `styles.css` values.
 - `test/tokens.test.js` compares them, and `DEFAULT_THEME` with them.
 - `test/contrast.test.js` holds both themes to WCAG AA.
 - A host's dark colours go over the dark ones as `darkTokens`, on a dark screen only.
@@ -46,10 +46,9 @@ npx playwright test tests/browser/report-               # after a stylesheet or 
 ## Operations
 
 `src/operations.js` (`pivotkit-report/operations`) holds the public types and the one table of operations, `OPERATIONS`.
-Each module in `src/operations/` that defines an operation exports a plain object of type `Operation`.
-When `operations.js` builds the table, it calls `defineOperation` on every entry to check the input
-before `run` and freeze the entry. The same directory holds the errors, findings, schemas, layouts
-and view guide. `operations.js` re-exports their public names.
+Each entry has a module in `src/operations/` (`render-view.js` for `render_view`, for example).
+`definition.js` wraps each `run` with `checkInput`. The same directory
+holds the errors, findings, schemas, layouts and view guide. `operations.js` re-exports their public names.
 
 - Operations have no file system and no network. A front end passes them in `env`.
 - A front end puts a returned `file` where it belongs.
@@ -57,8 +56,7 @@ and view guide. `operations.js` re-exports their public names.
 
 A new operation needs:
 
-1. A module with words, input and output JSON Schema, `http` route and `run` (see `render-view.js`).
-   Add its object to `entries` in `src/operations.js`.
+1. An entry in `OPERATIONS`, with words, input and output JSON Schema, `http` route and `run`.
 2. Tests in `test/operations.test.js`.
 3. Its words and example in pivotkit-server's `src/rest/routes.js`.
 4. `node scripts/openapi.js` to write `docs/openapi.json` again.
