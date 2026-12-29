@@ -6,6 +6,7 @@
 import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { SEARCH_HITS } from "../../packages/pivotkit-react/src/menu-topics.js";
+import { mountReport } from "./chart/report.js";
 import { animationsSettled, chipMenu, chips, expect, openLevel, openZones, pinFont, tableRows, test, textOf, TEXTS, toolbar } from "./fixtures.js";
 
 const level = (name, topic) => textOf("levelTitle", { name, topic });
@@ -20,6 +21,39 @@ const aria = (role, name, state = "") => JSON.stringify([role, JSON.stringify(na
 
 /** The data-testid of the focused element, inside a shadow root too. */
 const focused = (page) => page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+
+for (const width of [1920, 390]) {
+    test(`Start over ${width === 390 ? "inside More" : "in the toolbar"}: the same descriptions and Turkish type-ahead (#843)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.clock.setFixedTime(new Date("2026-01-01T10:00:00Z"));
+        await page.goto("pages/host.html");
+        const labels = { lang: "tr", reset: "İlk görünüm", newEmpty: "İçi boş rapor" };
+        await mountReport(page, { id: "keys", height: 650, rows: [{ Units: 1 }], view: { values: [{ field: "Units", agg: "sum" }] }, props: { labels } });
+        const report = page.locator("#keys");
+        await toolbar(report, "start-over");
+        await expect(report.getByTestId("start-over")).toHaveCount(width === 390 ? 0 : 1);
+        const reset = report.getByRole("menuitem", { name: labels.reset, exact: true });
+        const empty = report.getByRole("menuitem", { name: labels.newEmpty, exact: true });
+        await expect(reset).toBeFocused();
+        await expect(reset).toBeDisabled();
+        await expect(reset).toHaveAccessibleDescription(TEXTS.resetAlready);
+        await expect(empty).toHaveAccessibleDescription(TEXTS.newHint);
+        // In Turkish, İ lowercases to i. One letter moves on, two narrow the match.
+        await page.keyboard.press("i");
+        await expect(empty).toBeFocused();
+        await page.keyboard.press("l");
+        await expect(reset).toBeFocused();
+        await page.clock.setFixedTime(new Date("2026-01-01T10:00:01Z"));
+        await page.keyboard.press("i");
+        await expect(empty).toBeFocused();
+        await page.keyboard.press("i");
+        await expect(reset).toBeFocused();
+        await page.keyboard.press("End");
+        await expect(empty).toBeFocused();
+        await page.keyboard.press("Home");
+        await expect(reset).toBeFocused();
+    });
+}
 
 test.describe("a field's menu by keyboard", () => {
     test("arrow keys, type-ahead, a level by the right arrow, back by Escape and the left arrow, Escape closes, Tab moves on", async ({ page }) => {
