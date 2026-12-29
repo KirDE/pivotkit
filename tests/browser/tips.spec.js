@@ -183,3 +183,18 @@ test("More, Tips and help (the report's help): Show tips off hides every tip, Sh
     await expect(sw).toBeChecked();
     await expect(page.getByTestId("tip-cells")).toBeVisible();
 });
+
+test("opening a cell's rows hides the cells tip for the rest of the session", async ({ page }) => {
+    await page.goto("?data=sales");
+    const tip = page.getByTestId("tip-cells");
+    const panel = page.getByTestId("drill-panel");
+    await expect(tip).toBeVisible();
+    await page.getByTestId("pivot-table").locator("td.pk-clickable").first().click();
+    await expect(panel).toBeVisible();
+    await expect(tip).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(tip).toHaveCount(0);
+    await page.reload();
+    await expect(tip).toBeVisible();
+});
