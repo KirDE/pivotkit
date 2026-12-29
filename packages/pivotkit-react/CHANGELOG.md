@@ -13,6 +13,9 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ### Fixed
 
+- A description shown on hover or focus in the field list, a zone or a chip stays above the
+  page's fixed bars in browsers with the Popover API
+  ([#223](https://github.com/eizedev/pivotkit/issues/223)).
 - On narrow touch screens the Table and Chart tabs use less padding so that their buttons fit
   beside them in a padded host, including a 360 px phone in English or German
   ([#1084](https://github.com/eizedev/pivotkit/issues/1084),
