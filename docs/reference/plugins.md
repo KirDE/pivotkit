@@ -89,17 +89,18 @@ What it reads and refuses:
 | Content-Security-Policy | It uses no worker, no `eval` and no inline script. A strict policy (`script-src 'self'`) works. |
 
 ??? info "Measured: 94,000 rows x 20 columns"
-    `npm run bench -w pivotkit-xlsx` read two files on a Mac (Apple silicon, Node 26):
+    `npm run bench -w pivotkit-xlsx` reads a generated ticket export of 94,000 rows and 20 columns
+    of mixed types, then the same data with all 20 columns formatted to row 900,000.
 
-    - a generated ticket export of 94,000 rows and 20 columns of mixed types (12 MB)
-    - the same with all 20 columns formatted to row 900,000 (52 MB)
+    Medians of three runs on 2026-12-29 (Windows 11, Intel Core Ultra 9 285, 64 GB, Node 24.22.3).
+    Each read starts in a fresh Node process without a warm-up. Timing starts with the file in
+    memory and includes loading the reader. Memory is the largest increase in resident memory
+    (RSS) sampled every 5 ms, on progress and at the end. Short peaks can be missed.
 
-    The numbers are approximate. Machines differ.
-
-    | File | Time | More memory (RSS) |
-    | --- | --- | --- |
-    | 12 MB, 94,000 rows | 1.8 s | about 350 MB |
-    | 52 MB, used range to row 900,000 | 7 s | about 460 MB |
+    | File | Unpacked | Time | More memory (RSS) |
+    | --- | --- | --- | --- |
+    | 12.2 MB, 94,000 rows | 81.1 MB | 2.3 s | 328 MB |
+    | 52.2 MB, used range to row 900,000 | 482.4 MB | 9.3 s | 434 MB |
 
     In the second file, most of the time goes into unpacking and passing over 16 million empty cells.
 

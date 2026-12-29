@@ -260,10 +260,10 @@ One object on stdout, for scripts and for the PowerShell Universal module:
   variable or the default, and whether Node's Intl knows it), `now` and `schemaUrl`
   (each `{ value, from }`) and pivotkit-core's default `limits`. `schemaUrl.value` is `null` for an
   address the commands refuse. Use it for a bug report or a CI log.
-- `sources`: `kind: "sources"` and `sources` (each `{ id, title, kind, link, schedulable }` and, for
-  a source with parameters, `params`, as the server lists them). Where the server knows them, an
-  entry has `rows` and `dataAsOf` ([row count and data date](rest.md#source-list)). The text
-  output does not show them.
+- `sources` gives `kind: "sources"` and `sources`. Each entry has `id`, `title`, `kind`, `link` and
+  `schedulable`. The server may also list `params`, `views` (each with `name` and `title`) and
+  `linkParams`. Where known, `rows` and `dataAsOf` give the [row count and data date](rest.md#source-list).
+  The text output omits these two fields.
 - `sources <id>`: `kind: "source"`, `source` and `description` (`rows`, `fields`, `text`,
   `hiddenFields`).
 - `render`: `summary` and `output` (`{ file, format, mediaType, bytes }`, or `null` when nothing was
@@ -318,9 +318,9 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
       `POST /views/suggest` first.
     - `sources`: `GET /sources` and `GET /sources/{id}`, and with `--param`, `POST /sources/describe`.
     - `describe` with a server takes a view. For a source's fields, run `pivotkit sources <id>`.
-- **Named views**: the command line does not take a server's [named view](named-views.md#views) by its name.
-  `pivotkit sources` does not list a source's named views or its `linkParams`. Pass the view as a
-  local file instead. `GET /sources` over REST lists both.
+- `pivotkit sources` lists each source's [named views](named-views.md#views) by name and title. Under
+  `link params` it lists the names in `linkParams` that a link can carry, without their values.
+  To use a view, pass its file, JSON text or stdin. The command line cannot open it by name.
 - **Parameters**: a source with parameters needs a value for each required one in every call. Such a
   source is an HTTP source with `{customer}` in its address, or a code source that declares
   `params`. `pivotkit sources` lists such a source with `(needs: customer)`. Give the values with
@@ -337,12 +337,12 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
     - A view with errors (422 `VIEW_HAS_ERRORS`) gives the server's findings and exit 1. `--json`
       has `summary: null`, since the file route gives none.
     - A token the operator lets render but not validate (`auth.toolScopes`) still gets the file,
-      with a warning `notValidated`. The server's errors stop the file, but its warnings are not
-      known, so `--strict` writes nothing.
-- **Findings and exit codes** follow the [usual rules](#exit-codes) for the server's findings about
-  the data. Two warnings about the file come only on local data, where they give exit 1 with `--strict`:
-  `shownZeros` (`--numbers shown` rounds a non-zero value to 0) and `cellsCut` (a text is longer than
-  an Excel cell holds). The server sends neither with the file.
+      with a warning `notValidated`. Since the CLI cannot check the view first, `--strict` writes nothing.
+- **Findings and exit codes** follow the [usual rules](#exit-codes). When the
+  [download](rest.md#downloads) reports a cut Excel cell (`cellsCut`), the CLI names the first such
+  cell. With `--strict` it exits 1 and writes no file. An older server or a view with a field below
+  `show` gives no such warning. Only a local run warns when `--numbers shown` rounds a non-zero value
+  to 0 (`shownZeros`).
 
 ### Sign in { #sign-in }
 

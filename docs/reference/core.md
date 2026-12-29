@@ -37,7 +37,7 @@ dictionaries for labels, Float64 for measures. Returns `Encoded`.
 | --- | --- | --- | --- |
 | `types` | `{ [column]: "string"` or `"number"` or `"boolean"` or `"date" }` | detected | The type of a column, by name (case-insensitive). It wins over the `types` of columnar data. |
 | `columns` | `string[]` | all | Only these columns, in this order (case-insensitive). |
-| `timeZone` | `string` | `"UTC"` | Read `Date` objects, epoch milliseconds and ISO strings with offsets in UTC, an IANA zone such as `"Europe/Berlin"`, or `"local"` (the machine’s [time zone](../concepts/limits.md#time-zones), resolved to its name). |
+| `timeZone` | `string` | `"UTC"` | Read `Date` objects, epoch milliseconds and ISO strings with offsets in UTC, an IANA zone such as `"Europe/Berlin"`, or `"local"` (the machine’s [time zone](../concepts/dates.md#dates-and-time-zones), resolved to its name). |
 | `inferNumbers` | `boolean` | `false` | Numeric text (`"12"`, `"-3.5"`) makes a number column. |
 | `limits` | `Partial<Limits>` | | `rows` caps the input size. |
 
@@ -546,6 +546,6 @@ measures your own:
 | `toXlsx`, 75 KB | 10 |
 | `toCsv` | 2 |
 
-These are the engine alone in Node. [Measured in the browser](../concepts/limits.md#measured-in-the-browser)
+These are the engine alone in Node. [Measured in the browser](../concepts/performance.md)
 (`npm run bench:browser`) has the report in Chromium, Firefox and WebKit from 100,000 to 1,000,000
 rows, with React's render and the steps of a person.

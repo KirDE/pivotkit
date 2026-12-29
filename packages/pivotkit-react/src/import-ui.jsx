@@ -228,10 +228,13 @@ function pickedTable(base, types, marks) {
  * DECIMAL_MARK): a question with the note's example and a choice of what it reads as with each
  * mark (markTexts), such as "1234 (thousands)" and "1 point 234". The question is the select's
  * label, so clicking it focuses the select. A note without the example's two numbers offers no choice.
- * @param {{ index: number, mark: Record<string, unknown>, t: import("./import-labels.js").ImportTexts,
- *   formName: string, onMark: (index: number, mark: string) => void }} props  `mark`: the note's params
+ * @param {number} index
+ * @param {Record<string, unknown>} mark  the note's params
+ * @param {import("./import-labels.js").ImportTexts} t
+ * @param {string} formName
+ * @param {(index: number, mark: string) => void} onMark
  */
-function MarkChoice({ index, mark, t, formName, onMark }) {
+function markChoice(index, mark, t, formName, onMark) {
     const texts = markTexts(mark, t);
     if (!texts) {
         return null;
@@ -273,9 +276,11 @@ function previewColumns(table, t, formName, onMark) {
         table.columns.forEach((name, index) => {
             const i = byColumn.get(name);
             if (i === undefined || table.types[index] !== "number") return;
-            const choice = <MarkChoice index={index} mark={table.notes[i].params} t={t} formName={formName} onMark={onMark} />;
+            const choice = markChoice(index, table.notes[i].params, t, formName, onMark);
+            if (!choice) return;
             if (index < PREVIEW_COLUMNS) {
                 heads[index] = choice;
+                notes[i] = ` ${t.markInHeader}`;
             } else {
                 notes[i] = <div>{choice}</div>;
             }
@@ -286,7 +291,7 @@ function previewColumns(table, t, formName, onMark) {
 
 /**
  * A column's head in the preview: its name, its type, and the decimal mark of its numbers while
- * they fit both (MarkChoice).
+ * they fit both (markChoice).
  * @param {{ name: string, index: number, type: string, mark: React.ReactNode, t: import("./import-labels.js").ImportTexts,
  *   formName: string, onType: (type: string) => void }} props
  */
