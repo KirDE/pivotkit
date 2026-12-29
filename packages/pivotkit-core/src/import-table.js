@@ -16,7 +16,7 @@ import { resolveLimits } from "./limits.js";
 import { isDateMs, parseIso } from "./time.js";
 import { createTurns } from "./turns.js";
 import { createUniqueNames } from "./unique-names.js";
-import { CONTROLS, HIDDEN } from "./util.js";
+import { CONTROLS, HIDDEN, cut } from "./util.js";
 
 /** The separators in the English messages; a front end names them in its own language from `params.separator`. */
 const SEPARATOR_NAMES = { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "vertical bars" };
@@ -124,7 +124,7 @@ const MESSAGE_LENGTH = 1_024;
 const QUOTED_LENGTH = 256;
 
 /** Text from a file for a message: cleaned, and cut without leaving half of an astral character. */
-const shortText = (text, max) => cleanText(text).slice(0, max).replace(/\p{Surrogate}$/u, "");
+const shortText = (text, max) => cut(cleanText(text), max);
 
 /**
  * A PivotkitError for a file that cannot be read, naming it. The message and the texts in `params` may
@@ -224,7 +224,7 @@ export const noteMessage = (code, p) => (Object.hasOwn(NOTE_TEXTS, code) ? NOTE_
 export function note(code, params = {}) {
     // a param can come from the file (a sheet name, a JSON key, a separator): text, cleaned and short
     const clean = {};
-    for (const [k, v] of Object.entries(params)) clean[k] = typeof v === "string" ? v.replace(REMOVED, "").slice(0, QUOTED_LENGTH) : v;
+    for (const [k, v] of Object.entries(params)) clean[k] = typeof v === "string" ? cut(v.replace(REMOVED, ""), QUOTED_LENGTH) : v;
     return { code, params: clean, message: noteMessage(code, clean) };
 }
 
@@ -651,14 +651,14 @@ function cleanValue(v, max, counts = { removed: 0, cut: 0 }) {
 function cleanString(s, max, counts) {
     // far more than is kept: replacing in a text of tens of millions of characters takes gigabytes
     const most = Math.max(LONGEST_CLEANED, max);
-    let t = s.slice(0, most);
+    let t = s.length > most ? cut(s, most) : s;
     if (REMOVED_ANY.test(t)) {
         t = t.replace(REMOVED, "");
         counts.removed++;
     }
     t = t.replace(BREAKS, " ").trim();
     if (t.length > max || s.length > most) {
-        t = t.slice(0, max);
+        t = cut(t, max);
         counts.cut++;
     }
     // a copy where little is left: V8 keeps the whole text behind a part of it

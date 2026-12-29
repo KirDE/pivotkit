@@ -8,6 +8,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ### Fixed
 
+- Imported values and notes, descriptions and issue paths keep whole characters at the text limit.
+  View file messages quote long format versions and field types briefly
+  ([#904](https://github.com/eizedev/pivotkit/issues/904)).
+- Cutting a long value between the two halves of an emoji no longer triggers a warning about removed
+  control characters ([#1721](https://github.com/eizedev/pivotkit/issues/1721)).
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
   JSON and CSV with `formulaGuard: false` keep them.
 - Cancel works between columns while the CSV and JSON readers find the types and convert the values.
