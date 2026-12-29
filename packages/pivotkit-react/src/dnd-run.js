@@ -15,6 +15,9 @@
 import { AutoScroller, DragDropManager, Draggable, Droppable, PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { collisionRank, nextTarget, targetOf } from "./dnd-collision.js";
 
+/** Two data objects with the same values (a source's or a target's: plain values only). */
+const same = (a, b) => a === b || (a && b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
+
 /** The keys of a keyboard drag, by `KeyboardEvent.code`. */
 const KEYS = Object.freeze({ drop: ["Space", "Enter", "Tab"], cancel: ["Escape"], move: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] });
 
@@ -128,7 +131,7 @@ function keyboardDrag(manager, aim) {
     }
 
     /** A keyboard drag of the item `id`, started by `event` (Space or Enter on its grip). */
-    function startKeyboard(id, event) {
+    function startKeyboard(id, event = new KeyboardEvent("keydown", { code: "Space" })) {
         const source = manager.registry.draggables.get(id);
         if (!source?.element || !operation.status.idle) {
             return;
@@ -227,6 +230,16 @@ function followMove(grips, field, target) {
         const moved = own.find((e) => e.index === target.index) ?? own.at(-1);
         if (moved) grips.get(moved.id)?.focus();
     };
+}
+
+/** Keep an item in sync without notifying the manager when its data is unchanged. */
+function update(item, data, disabled) {
+    if (!same(item.data, data)) {
+        item.data = data;
+    }
+    if (item.disabled !== disabled) {
+        item.disabled = disabled;
+    }
 }
 
 /**
@@ -365,6 +378,7 @@ export function createDrag(on, grips = new Map()) {
         draggable: (id, element, data) => new Draggable({ id, element: element ?? undefined, data }, manager),
         /** A target: its element, its data (DropTarget's kind, zone, index, count). */
         droppable: (id, element, data) => new Droppable({ id, element: element ?? undefined, data, collisionDetector: /** @type {any} */ (detect) }, manager),
+        update,
         /** Where the chips of `zone` stand, in their order: for the room they make (shiftsOf). */
         placesOf: (zone) =>
             [...manager.registry.draggables]

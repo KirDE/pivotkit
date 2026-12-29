@@ -263,7 +263,7 @@ a note says so: "This page does not allow copying. Download a file instead."
       `data-json` for the source data. A CSV file also says `formulaGuard`: `false` for the unchanged one, which a program
       should read. See [React props](../reference/react.md#props).
     - Source data is off unless the host sets `exportData`. See
-      [React](../reference/react.md#prop-exportdata) and [web component](../reference/element.md):
+      [React](../reference/react-files.md#prop-exportdata) and [web component](../reference/element.md):
       `export-data`. It holds every row and column the report has, also those it does not show. Or
       it holds the columns `exportData` names. The drill-down's copy and download follow
       `exportData`, and keep to those columns as well. `drillDownExport` turns them on alone. See

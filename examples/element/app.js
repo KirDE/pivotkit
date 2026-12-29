@@ -3,7 +3,7 @@
 
 /**
  * A small seeded random generator (mulberry32): the same rows on every load. The playground has the
- * same function (examples/playground/src/data.js); this page has no build step to import it.
+ * same function (examples/playground/data/generators.js). This page has no build step to import it.
  */
 function random(seed) {
     let a = seed >>> 0;

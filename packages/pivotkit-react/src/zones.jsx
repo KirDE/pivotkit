@@ -419,22 +419,18 @@ function focusChip(root, name, index, departure, entries) {
 }
 
 /**
- * @param {{ view: any, types: Map<string, string>, labels: import("./labels.js").UiLabels,
- *   commit: (view: object, note?: any) => boolean, earlier?: () => any[],
- *   encoded: import("pivotkit-core").Encoded, locale: string, onSwap: () => void,
- *   id: string, folded: boolean, onFold: () => void, narrow?: boolean, defaultsOf?: (field: string) => import("./index.js").FieldDefaults | undefined,
- *   infoOf?: (field: string) => import("./field-info.js").FieldInfo | undefined, titleOf?: (field: string) => string | undefined,
- *   explain?: boolean, showInfo?: boolean,
+ * @param {{ id: string, view: import("pivotkit-core").View, labels: import("./labels.js").UiLabels, encoded: import("pivotkit-core").Encoded,
+ *   fields: Pick<ReturnType<typeof import("./use-fields.js").useFields>, "types" | "dateLocale" | "defaultsOf" | "infoOf" | "titleOf">,
+ *   fold: Pick<ReturnType<typeof import("./use-zone-fold.js").useZoneFold>, "folded" | "setFolded">,
+ *   dismissed: Pick<ReturnType<typeof import("./use-dismissed.js").useDismissed>, "explainZones" | "showFieldInfo">,
+ *   commit: (view: object, note?: any) => boolean, earlier?: () => any[], onSwap: () => void,
  *   placing: ReturnType<typeof import("./use-placing.js").usePlacing> }} props
- *   `explain`: an "i" next to each zone's title that says what the zone does; `showInfo` false: no "i"
- *   of a field description on the chips (Options → Help)
- *   `folded`: the section folded to its heading row; `onFold`: fold or open it; `defaultsOf`: the host's settings for a source field (fieldDefaults);
- *   `infoOf`: the host's description of a field (its source field's for a grouping); `earlier`: the
- *   history's views before this one (a value's own colours for its Highlight); `titleOf`: a
- *   field's name with the years its date grouping combines, the chip's tooltip (the chip shows the
- *   plain name); `placing`: the actions for adding, moving and removing chips
+ *   `fields` supplies each chip's type, settings, description and title, and the locale for dates.
+ *   `fold` controls the heading's fold button. `dismissed` says which zone and field explanations to show.
+ *   `earlier` gives the history's previous views (a value's own colours for its Highlight).
+ *   `placing` holds the actions for adding, moving and removing chips.
  */
-export function Zones({ view, types, labels, commit, earlier, encoded, locale, onSwap, id, folded, onFold, defaultsOf, infoOf, titleOf, explain = false, showInfo = true, placing }) {
+export function Zones({ id, view, labels, encoded, fields: { types, dateLocale: locale, defaultsOf, infoOf, titleOf }, commit, earlier, onSwap, fold: { folded, setFolded }, dismissed, placing }) {
     const { adding, remove, focusAfterRef } = placing;
     const limits = useContext(LimitsContext);
     const entries = useMemo(() => zoneEntries(view, types, labels), [view, types, labels]);
@@ -512,7 +508,7 @@ export function Zones({ view, types, labels, commit, earlier, encoded, locale, o
     const open = !folded || dragging;
     return (
         <div className="pk-zone-section" data-pk-open={open ? "" : undefined} data-testid="zone-section">
-            <SectionHead entries={entries} labels={labels} locale={locale} id={id} open={open} onFold={onFold} onSwap={onSwap} canSwap={view.rows.length + view.cols.length > 0} buttonRef={summary} explain={explain} />
+            <SectionHead entries={entries} labels={labels} locale={locale} id={id} open={open} onFold={() => setFolded(!folded)} onSwap={onSwap} canSwap={view.rows.length + view.cols.length > 0} buttonRef={summary} explain={dismissed.explainZones} />
             {/* what "+ Add" did, for screen readers: the chip shows it on screen */}
             <span className="pk-sr" role="status" data-testid="zones-status">
                 {said}
@@ -538,7 +534,7 @@ export function Zones({ view, types, labels, commit, earlier, encoded, locale, o
                             zone={zone}
                             entries={entries[zone]}
                             labels={labels}
-                            explain={explain}
+                            explain={dismissed.explainZones}
                             add={addMenu ? { ...addMenu, onAdded: addMenu.onAdded(zone) } : null}
                         >
                             {entries[zone].map((e) => (
@@ -563,7 +559,7 @@ export function Zones({ view, types, labels, commit, earlier, encoded, locale, o
                                     earlier={earlier}
                                     rangeOf={rangeOf}
                                     info={e.field ? infoOf?.(e.field) : undefined}
-                                    showInfo={showInfo}
+                                    showInfo={dismissed.showFieldInfo}
                                     encoded={encoded}
                                 />
                             ))}

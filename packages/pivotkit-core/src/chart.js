@@ -180,7 +180,8 @@ export function toEChartsOption(result, options) {
     // a pie's or heatmap's one series is named by the value it draws (the tooltip's title): with a field
     // on Columns the first series is the first column's, but a slice adds every column, a cell names its own
     const firstValue = first ? first.valueIndex : 0;
-    const valueTitle = result.view.values[firstValue] ? valueNames(result.view.values, { ...DEFAULT_LABELS, ...(options.labels || {}) })[firstValue] : "";
+    const names = valueNames(result.view.values, { ...DEFAULT_LABELS, ...(options.labels || {}) });
+    const valueTitle = names[firstValue] ?? "";
     // the title over the chart, and the legend where the view puts it, with the room they take
     const title = typeof chart.title === "string" && chart.title.trim() ? { title: { text: chart.title.trim(), left: "center", top: 0, textStyle: { ...textStyle, fontSize: theme.titleSize ?? DEFAULT_THEME.titleSize, fontWeight: theme.strongWeight ?? DEFAULT_THEME.strongWeight } } } : {};
     const titleRoom = title.title ? roomOfTitle(theme.titleSize ?? DEFAULT_THEME.titleSize) : 0;
@@ -192,7 +193,6 @@ export function toEChartsOption(result, options) {
     const legendPart = legend ? { legend: selected ? { ...legend, selected } : legend } : selected ? { legend: { show: false, selected } } : {};
     const itemTooltip = { trigger: "item", valueFormatter, shareFormatter };
     const mark = markSettings(theme, titleRoom, chart.valueLabels, fmt, valueTitle);
-    const { labels } = mark;
     if (slices) {
         const data = categoryTotals(s, firstValue, colorOf);
         const other = options.labels?.otherSlices ?? DEFAULT_LABELS.otherSlices;
@@ -203,32 +203,8 @@ export function toEChartsOption(result, options) {
         return { ...base, ...title, tooltip: itemTooltip, series: [treemapSeries(data, mark, textStyle.fontSize)] };
     }
     if (chart.type === "heatmap") {
-        const { columns, data, min, max } = heatmapCells(s, firstValue);
-        return {
-            ...base,
-            ...title,
-            tooltip: { trigger: "item", valueFormatter },
-            grid: { top: GRID_TOP + titleRoom, bottom: HEATMAP_GRID_BOTTOM },
-            // no split areas: ECharts paints them light grey whatever the theme, so the empty cells
-            // would be the brightest part of a dark chart; an empty cell shows the background
-            // every column is labelled (interval 0): ECharts would otherwise hide every second name
-            xAxis: { type: "category", data: columns.map((c) => c.name), axisLine, axisLabel: { ...axisText, interval: 0 }, splitArea: { show: false } },
-            yAxis: { type: "category", data: s.categories, axisLine, axisLabel: { ...axisText }, splitArea: { show: false } },
-            visualMap: {
-                min: data.length ? min : 0,
-                max: data.length ? max : 1,
-                calculable: true,
-                orient: "horizontal",
-                left: "center",
-                bottom: 0,
-                textStyle,
-                // the ends of the scale in the value's number format, as the cells and the tooltip
-                formatter: (v) => (typeof v === "number" ? fmt(v) : String(v)),
-                ...(theme.heatmapColors ? { inRange: { color: theme.heatmapColors } } : {})
-            },
-            // the numbers in the cells: by default while there are few enough cells
-            series: [{ type: "heatmap", name: valueTitle, data, label: { show: labels === "auto" ? data.length <= 200 : labels !== "off", formatter: (p) => fmt(p.value[2]) } }]
-        };
+        const heatmap = heatmapOption(s, firstValue, mark, axisLine, axisText, textStyle);
+        return { ...base, ...title, tooltip: { trigger: "item", valueFormatter }, ...heatmap };
     }
 
     // bar, line and area share the category axis
@@ -255,7 +231,7 @@ export function toEChartsOption(result, options) {
     }
     const stacked = !combo && (chart.stacked || percent);
     // value labels: at the end of a bar, inside a stacked one, above a point of a line
-    const showValues = labels !== "auto" && labels !== "off";
+    const showValues = mark.labels !== "auto" && mark.labels !== "off";
     const position = type === "line" ? "top" : stacked ? "inside" : chart.horizontal && !combo ? "right" : "top";
     const valueLabel = showValues ? { label: { show: true, position, color: theme.textColor, formatter: (p) => (typeof p.value === "number" ? (percent ? shareFormatter(p.value) : fmt(p.value)) : "") } } : {};
     const marks = markLines(referenceLines(result, { chart, series: s, words: options.labels?.referenceLines, locale: options.locale }), s, { horizontal: Boolean(chart.horizontal), theme, colorOf, short: (v) => compact(v), isHidden });
@@ -282,7 +258,7 @@ export function toEChartsOption(result, options) {
         // a combo's axes are named above the plot: a line of room for their names below the legend
         grid: { top: GRID_TOP + titleRoom + room.top + marks.room + (combo ? (theme.textSize ?? DEFAULT_THEME.textSize) + 10 : 0), ...(room.bottom ? { bottom: room.bottom + 8 } : {}), ...(room.right ? { right: room.right + 8 } : {}) },
         xAxis: chart.horizontal && !combo ? valueAxis : groups ? [categoryAxis, groups.axis] : categoryAxis,
-        yAxis: combo ? comboAxes(s, valueAxis, { theme, locale, colorOf, names: valueNames(result.view.values, { ...DEFAULT_LABELS, ...(options.labels || {}) }), firstValue }) : chart.horizontal ? (groups ? [{ ...categoryAxis, inverse: true }, { ...groups.axis, inverse: true }] : { ...categoryAxis, inverse: true }) : valueAxis,
+        yAxis: combo ? comboAxes(s, valueAxis, { theme, locale, colorOf, names, firstValue }) : chart.horizontal ? (groups ? [{ ...categoryAxis, inverse: true }, { ...groups.axis, inverse: true }] : { ...categoryAxis, inverse: true }) : valueAxis,
         series: s.series.map((x, i) => {
             // a fixed colour (chart.colors, colorMap) for the bars, or the line and its fill
             const color = colorOf(x.name, i);
@@ -405,8 +381,12 @@ function treemapSeries(data, { titleRoom, labels, fmt, valueTitle }, fontSize) {
 /**
  * @param {ReturnType<typeof toSeries>} s
  * @param {number} vi  the value the cells show
+ * @param {ReturnType<typeof markSettings>} mark
+ * @param {object} axisLine
+ * @param {object} axisText
+ * @param {object} textStyle
  */
-function heatmapCells(s, vi) {
+function heatmapOption(s, vi, { theme, titleRoom, labels, fmt, valueTitle }, axisLine, axisText, textStyle) {
     const columns = s.series.filter((x) => x.valueIndex === vi);
     const data = [];
     let min = Infinity;
@@ -420,7 +400,29 @@ function heatmapCells(s, vi) {
             }
         });
     });
-    return { columns, data, min, max };
+    // No split areas: ECharts paints them light grey whatever the theme, so the empty cells
+    // would be the brightest part of a dark chart. An empty cell shows the background.
+    const axis = (data, axisLabel) => ({ type: "category", data, axisLine, axisLabel, splitArea: { show: false } });
+    return {
+        grid: { top: GRID_TOP + titleRoom, bottom: HEATMAP_GRID_BOTTOM },
+        // every column is labelled (interval 0): ECharts would otherwise hide every second name
+        xAxis: axis(columns.map((c) => c.name), { ...axisText, interval: 0 }),
+        yAxis: axis(s.categories, axisText),
+        visualMap: {
+            min: data.length ? min : 0,
+            max: data.length ? max : 1,
+            calculable: true,
+            orient: "horizontal",
+            left: "center",
+            bottom: 0,
+            textStyle,
+            // the ends of the scale in the value's number format, as the cells and the tooltip
+            formatter: (v) => (typeof v === "number" ? fmt(v) : String(v)),
+            ...(theme.heatmapColors ? { inRange: { color: theme.heatmapColors } } : {})
+        },
+        // the numbers in the cells: by default while there are few enough cells
+        series: [{ type: "heatmap", name: valueTitle, data, label: { show: labels === "auto" ? data.length <= 200 : labels !== "off", formatter: (p) => fmt(p.value[2]) } }]
+    };
 }
 
 /**
