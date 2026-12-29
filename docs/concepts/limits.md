@@ -236,12 +236,12 @@ Measured in Node 26 on arm64. Numbers of `rows` to `cacheEntries` added on 2026-
 - `repeatedText`: Cells that name one text share it in memory. A copy or a CSV file of the table holds
   it once per cell, up to about 2.3 GB at the default. 500,000 rows with ten labels of 55 characters
   make 275 million.
-- `archiveEntries`, `unpackedBytes`: A workbook has a few dozen parts. 94,000 rows x 20 columns
-  unpack to about 100 MB. 500 MiB leaves room for a used range of formatted empty cells: a sheet
-  formatted to row 900,000 unpacks to about 300 MB. The limit refuses a ZIP bomb, which unpacks to
-  gigabytes, before anything is unpacked. It bounds what is unpacked, not the memory. What the
-  reader keeps costs a few times its size ([measured](../security.md#untrusted-workbooks)), so lower
-  it for files from people you do not trust.
+- `archiveEntries` counts ZIP parts, `unpackedBytes` their total size. Both [ticket workbooks](../reference/plugins.md#pivotkit-xlsx)
+  had seven parts. The 94,000 rows x 20 columns unpacked to 81.1 MB, or 482.4 MB with formatting to
+  row 900,000 (2026-12-29, Windows 11, Intel Core Ultra 9 285, Node 24.22.3). The 500 MiB limit
+  leaves room for both and refuses a ZIP bomb before unpacking. The reader can take [several
+  times the unpacked size](../security.md#untrusted-workbooks) in memory. Lower `unpackedBytes`
+  for files from people you do not trust.
 
 In the UI, a layout over a limit shows a message in place of the result. It says what to change, for
 example "This layout makes more than 500,000 groups of rows and columns. Remove a field with many
