@@ -7,7 +7,7 @@
 import React, { useId, useState } from "react";
 import { useFormName } from "./dom.js";
 import { fill } from "./labels.js";
-import { useLater } from "./levels.jsx";
+import { useLater } from "./use-applied-text.js";
 import { refLabel } from "./names.js";
 import { parseNumber } from "./numbers.js";
 import { sameRef } from "./view-ops.js";

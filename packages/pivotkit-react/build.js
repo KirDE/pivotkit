@@ -9,8 +9,8 @@ import * as esbuild from "esbuild";
 import { isMain } from "../../scripts/is-main.js";
 import { siteUrl } from "../../scripts/site-url.js";
 import { readFileSync } from "node:fs";
-import { readdir, readFile, unlink } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const pkg = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
@@ -103,11 +103,14 @@ export const options = {
 export async function buildOnce(dir = options.absWorkingDir) {
     const outdir = join(dir, options.outdir);
     const { metafile } = await esbuild.build({ ...options, outdir, metafile: true });
-    // The package ships all of dist/. A changed chunk gets a new name, leaving the old one behind.
-    const written = new Set(Object.keys(metafile.outputs).map((file) => basename(file)));
+    // The package includes dist/. Let npm take just this build, without deleting unrelated files.
+    const outputs = Object.keys(metafile.outputs).map((file) => relative(outdir, resolve(options.absWorkingDir, file)).split(sep).join("/"));
+    await writeFile(join(outdir, ".npmignore"), ["*", "!/chunks/", ...outputs.map((file) => `!/${file}`), ""].join("\n"));
+    // A changed chunk gets a new name, leaving the old one behind.
+    const written = new Set(outputs);
     const chunks = join(outdir, "chunks");
     for (const file of await readdir(chunks, { withFileTypes: true })) {
-        if (file.isFile() && /-[A-Z0-9]{8}\.js$/.test(file.name) && !written.has(file.name)) {
+        if (file.isFile() && /-[A-Z0-9]{8}\.js$/.test(file.name) && !written.has(`chunks/${file.name}`)) {
             await unlink(join(chunks, file.name));
         }
     }

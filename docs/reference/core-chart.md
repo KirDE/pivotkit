@@ -108,7 +108,8 @@ It adds the theme's colours from the tokens, and:
 - The room around a pie, and room beside it for the labels outside.
 - A pie without a legend whose labels outside have no room: its smallest slices as one slice
   "Other (n)", last, in `--pk-chart-other`. Its data item lists them in `members`
-  (`{ name, value }`). Every other slice keeps its label.
+  (`{ name, value }`). It has no `rowIndex`. Each original pie or donut slice keeps its label
+  and its `rowIndex`, the index into `toSeries(result).categoryPaths` before slices are dropped or merged.
 - A legend moved below a narrow chart.
 - The category axis laid out for the chart's size (`categoryLabelLayout`: straight, slanted or every
   n-th, `chart.axisLabels`). The option's `axisEvery` says when every n-th label is written.

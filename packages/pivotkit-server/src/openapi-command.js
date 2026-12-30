@@ -5,6 +5,7 @@
  */
 
 import { readFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
 import { OpenApiError, cleanText, loadDocumentText, readDocument, shown, sourceFromOpenApi, sourcesDocs } from "./openapi-source.js";
 import { TODO_MARK, todoEntries } from "./options/base.js";
 import { DOCS_SITE, docsOf, docsUrlProblems } from "./options/branding.js";
@@ -58,6 +59,13 @@ that cannot be a source.
 Docs: ${sourcesDocs(DOCS_SITE, "openapi")}
 `;
 
+const OPTIONS = /** @type {const} */ ({
+    operation: { type: "string" },
+    id: { type: "string" },
+    backend: { type: "string" },
+    config: { type: "string" }
+});
+
 /**
  * The command: prints the block (JSON) on stdout and what the operator must decide on stderr; 0 on
  * success, 2 on a usage error or a document that gives no source.
@@ -66,27 +74,30 @@ Docs: ${sourcesDocs(DOCS_SITE, "openapi")}
  * @param {Parameters<typeof loadDocumentText>[1]} [means]
  */
 export async function sourceFromOpenApiCommand(argv, io, means = {}) {
+    // A single dash starts no option here. Keep parseArgs from splitting a name like -open-api.json
+    // into short options, and read the original words at the tokens' indices.
+    const args = argv.map((arg) => (/^-[^-]/.test(arg) ? "-" : arg));
+    const { tokens } = parseArgs({ args, options: OPTIONS, allowPositionals: true, strict: false, tokens: true });
     /** @type {Record<string, string>} */
     const flags = {};
     /** @type {string[]} */
     const rest = [];
-    for (let i = 0; i < argv.length; i++) {
-        const arg = argv[i];
-        const match = /^--(operation|id|backend|config)(?:=(.*))?$/s.exec(arg);
-        if (match) {
-            const value = match[2] ?? argv[++i];
-            if (value === undefined || value === "" || (match[2] === undefined && value.startsWith("--"))) {
-                return usage(io, `--${match[1]} needs a value`);
-            }
-            if (Object.hasOwn(flags, match[1])) {
-                return usage(io, `--${match[1]} is given twice`);
-            }
-            flags[match[1]] = value;
-        } else if (arg.startsWith("--")) {
-            return usage(io, `unknown option ${shown(arg)}`);
-        } else {
-            rest.push(arg);
+    for (const token of tokens) {
+        if (token.kind === "positional") {
+            rest.push(argv[token.index]);
+            continue;
         }
+        if (token.kind !== "option" || !Object.hasOwn(OPTIONS, token.name)) {
+            return usage(io, `unknown option ${shown(argv[token.index])}`);
+        }
+        const value = token.inlineValue ? token.value : argv[token.index + 1];
+        if (!value || (!token.inlineValue && value.startsWith("--"))) {
+            return usage(io, `--${token.name} needs a value`);
+        }
+        if (Object.hasOwn(flags, token.name)) {
+            return usage(io, `--${token.name} is given twice`);
+        }
+        flags[token.name] = value;
     }
     if (rest.length !== 1 || !flags.operation) {
         return usage(io, rest.length !== 1 ? "name one OpenAPI document, a file or an https:// URL" : '--operation names the operation (its operationId, or "GET /path")');

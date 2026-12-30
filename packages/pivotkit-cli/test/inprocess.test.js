@@ -1,7 +1,8 @@
-// What a spawned process cannot show: stdout that is a terminal. main() runs with the streams given.
+// What a spawned process cannot show: reads of a file and stdout that is a terminal.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { main } from "pivotkit-cli";
 import { BY_REGION, SALES_CSV, tempDir } from "./helpers.js";
@@ -15,6 +16,24 @@ function io(cwd, { tty = false } = {}) {
         io: { stdin: (async function* () {})(), stdout: { isTTY: tty, write: (c) => out.push(c) }, stderr: { write: (c) => err.push(String(c)) }, env: {}, cwd }
     };
 }
+
+test("a file over fileBytes is refused before its first read (#871)", async (t) => {
+    const dir = tempDir();
+    const file = join(dir, "sales.csv");
+    writeFileSync(file, SALES_CSV);
+    // readSafe opens the file to check its size. Count reads of the open handle, not opens.
+    const handle = await open(file);
+    const prototype = Object.getPrototypeOf(handle);
+    await handle.close();
+    const { mock } = t.mock.method(prototype, "read");
+    const refused = io(dir);
+    assert.equal(await main(["describe", "sales.csv", "--limit", "fileBytes=1"], refused.io), 2);
+    assert.match(refused.err.join(""), /limits\.fileBytes/);
+    assert.equal(mock.callCount(), 0);
+    // A positive control: a change in how the CLI reads files must not make the check vacuous.
+    assert.equal(await main(["describe", "sales.csv"], io(dir).io), 0);
+    assert.ok(mock.callCount() > 0);
+});
 
 test("an XLSX is not written to a terminal: exit 2 with the hint, nothing on stdout; piped it is", async () => {
     const dir = tempDir();

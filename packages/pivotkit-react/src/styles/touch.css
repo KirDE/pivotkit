@@ -43,6 +43,11 @@
         height: var(--pk-target-touch);
     }
 
+    /* Leave room for the aggregate name beside the touch controls before sharing a line. */
+    .pk-zone-values .pk-chips {
+        flex-basis: 14.5em;
+    }
+
     /* a chip holds its label and its x at a finger's size, inside its frame */
     .pk-root .pk-chip {
         height: calc(var(--pk-target-touch) + 2 * 1px);
@@ -58,8 +63,7 @@
     .pk-root .pk-toggle::after {
         content: "";
         position: absolute;
-        top: calc((100% - var(--pk-row-h)) / 2);
-        bottom: calc((100% - var(--pk-row-h)) / 2);
+        inset: calc(50% - var(--pk-row-h) / 2) auto;
         left: 0;
         width: var(--pk-target-touch);
     }
@@ -99,10 +103,7 @@
     .pk-root .pk-field :is(.pk-handle, .pk-info, .pk-field-menu, .pk-field-name)::after {
         content: "";
         position: absolute;
-        top: calc(50% - var(--pk-target-touch) / 2);
-        bottom: calc(50% - var(--pk-target-touch) / 2);
-        left: -1px;
-        right: -1px;
+        inset: calc(50% - var(--pk-target-touch) / 2) -1px;
     }
 
     /* the name's title cuts itself with "…": the name lets its hit area out of its box */
@@ -112,8 +113,7 @@
 
     /* a pixel more each way: a tap 22 px from its middle, at the hit area's very edge, still reaches it */
     .pk-root .pk-field .pk-handle::after {
-        left: calc(50% - var(--pk-target-touch) / 2 - 1px);
-        right: calc(50% - var(--pk-target-touch) / 2 - 1px);
+        inset: calc(50% - var(--pk-target-touch) / 2) calc(50% - var(--pk-target-touch) / 2 - 1px);
     }
 
 }

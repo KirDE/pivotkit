@@ -6,6 +6,11 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+### Added
+
+- `toEChartsOption` gives pie and donut slices a `rowIndex` into `toSeries(result).categoryPaths`
+  ([#1850](https://github.com/eizedev/pivotkit/issues/1850)).
+
 ## [0.18.0] - 2026-12-29
 
 ### Added
