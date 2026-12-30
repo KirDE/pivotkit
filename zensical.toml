@@ -93,6 +93,7 @@ nav = [
     { "Container image" = "reference/container.md" },
     { "Operations and logs" = "reference/operations.md" },
     { "Kubernetes" = "getting-started/kubernetes.md" },
+    { "Data files on Kubernetes" = "getting-started/kubernetes-data.md" },
     { "Services next to PowerShell Universal" = "getting-started/powershell-universal.md" },
     { "JavaScript exports" = "reference/service-exports.md" },
   ] },
@@ -169,7 +170,7 @@ pymdownx.tabbed = { alternate_style = true }
 # collapsible blocks (???) for details below a page's steps and tables
 pymdownx.details = {}
 # embed/query-examples.md includes sections of the playground's data/sources.js.
-# The Kubernetes page includes sections of docker/kubernetes.example.yaml.
+# The Kubernetes pages include sections of docker/kubernetes.example.yaml.
 pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_paths = true }
 
 # Pages that moved keep their address: the old page (and each of its sections, by its anchor) sends
@@ -246,6 +247,9 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 "use/charts.md#display-settings" = "use/chart-settings.md#display-settings"
 "use/charts.md#reference-lines" = "use/chart-settings.md#reference-lines"
 "use/charts.md#high-and-low-points" = "use/chart-settings.md#high-and-low-points"
+"getting-started/kubernetes.md#data" = "getting-started/kubernetes-data.md#data"
+"getting-started/kubernetes.md#cronjob" = "getting-started/kubernetes-data.md#cronjob"
+"getting-started/kubernetes.md#sidecar" = "getting-started/kubernetes-data.md#sidecar"
 
 # llms.txt and llms-full.txt, so agents can read the docs: built from the pages on every build (never a
 # copy by hand), with a Markdown file next to each page. Every page belongs to one section below, else

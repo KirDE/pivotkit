@@ -731,7 +731,7 @@ export function conditionKind(encoded, view, field) {
  * commas; null without a filter.
  * @param {any} view
  * @param {string} field
- * @param {{ summary: { shown: number, total: number } | null, rules?: string[] } | null | undefined} state  the chip's state (zones.jsx), with its rules in short
+ * @param {{ summary: { shown: number, total: number } | null, picked?: boolean, rules?: string[] } | null | undefined} state  the chip's state (zones.jsx), with its rules in short
  * @param {import("./labels.js").UiLabels} labels
  * @param {string} locale
  * @param {import("pivotkit-core").Encoded} [encoded]  the data, for a rule on a number's name
@@ -741,6 +741,8 @@ export function filterState(view, field, state, labels, locale, encoded) {
     const parts = [];
     if (state && state.summary) {
         parts.push(fill(labels.filterSummary, { shown: state.summary.shown.toLocaleString(locale), total: state.summary.total.toLocaleString(locale) }));
+    } else if (state?.picked) {
+        parts.push(labels.stateFiltered);
     }
     // the chip's rules on the items (with a text rule), else the text rules said here
     parts.push(...(state?.rules ?? []));
