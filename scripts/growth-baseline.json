@@ -16,8 +16,6 @@
             "packages/pivotkit-cli/src/remote.js Async function 'request'": [30],
             "packages/pivotkit-cli/src/sign-in.js Async function 'loginCommand'": [27],
             "packages/pivotkit-core/src/chart-fit.js Function 'pointLabels'": [43],
-            "packages/pivotkit-core/src/chart-style.js Function 'decorateOption'": [115],
-            "packages/pivotkit-core/src/chart.js Function 'toEChartsOption'": [64],
             "packages/pivotkit-core/src/filters.js Function 'relativeDateRange'": [30],
             "packages/pivotkit-core/src/import-csv.js Function 'splitRows'": [29],
             "packages/pivotkit-core/src/import-values.js Function 'inferText'": [33],

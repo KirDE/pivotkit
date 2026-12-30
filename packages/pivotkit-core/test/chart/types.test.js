@@ -71,6 +71,24 @@ test("combo with a field on Columns: every series of the first value as bars, th
     ]);
 });
 
+test("each bar and line of a combo keeps its own style in the option and on screen", () => {
+    const r = pivot({ type: "combo", smooth: true }, { cols: ["Region"] });
+    const colorMap = { "North / Sum of Revenue": "#123456", "North / Sum of Units": "#345678" };
+    const option = toEChartsOption(r, { theme: THEME, colorMap });
+    assert.deepEqual(option.series.map((s) => s.smooth), [undefined, true, undefined, true]);
+    assert.equal(option.series[0].lineStyle, undefined);
+    assert.equal(option.series[1].lineStyle.color, "#345678");
+    assert.deepEqual(option.yAxis.map((axis) => axis.nameTextStyle.rich.s.color), ["#123456", "#345678"]);
+
+    const style = { getPropertyValue: (key) => key === "--pk-radius-chart" ? "6px" : "" };
+    const { series } = decorateOption(option, style);
+    assert.deepEqual(series.map((s) => s.emphasis.focus), ["self", "series", "self", "series"]);
+    for (const i of [0, 2]) {
+        assert.deepEqual(series[i].itemStyle.borderRadius, [6, 6, 0, 0]);
+        assert.equal(series[i + 1].lineStyle.width, 2);
+    }
+});
+
 test("combo with one value draws bars: there is nothing for a line", () => {
     const option = toEChartsOption(pivot({ type: "combo" }, { values: [TWO[0]] }), { theme: THEME });
     assert.deepEqual(
