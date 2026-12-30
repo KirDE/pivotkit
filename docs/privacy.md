@@ -35,7 +35,7 @@ For each source, write down why you serve it and to whom: an analyst's dashboard
 an AI assistant for a team. Then:
 
 - Give each kind of caller its own token, OAuth client or scope.
-- Give a caller its own [profile](reference/rest.md#profiles) where it needs more than the default.
+- Give a caller its own [profile](reference/rest-settings.md#profiles) where it needs more than the default.
 - Set `scopes` on a source that only some callers may use.
 - Do not configure a source that no caller needs.
 

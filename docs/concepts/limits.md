@@ -116,7 +116,7 @@ The XLSX export adds Excel's own limits:
 - 32,767 characters per cell. A longer text ends with "…". A list of distinct values ends with its last
   whole value that fits and the number left out: `ORD-2729, … (2,270 more)`. The report's note and
   the warning [`cellsCut`](../reference/report.md#errors) of the command line and the services say so,
-  the services where [every field is `show`](../reference/rest.md#profiles). CSV has the whole text.
+  the services where [every field is `show`](../reference/rest-settings.md#profiles). CSV has the whole text.
 
 `error.details.value` is the count when the limit was hit. For a limit counted while it grows, it is
 the first count above `max`, not the total.

@@ -65,7 +65,7 @@ authentication unless `--allow-unauthenticated` says the network is trusted.
 Behind a reverse proxy:
 
 - Forward `/mcp`, `/.well-known/`, `/downloads/` ([download links](delivery.md)) and `/`, and
-  the further paths [the REST service's list](rest.md#running) names.
+  the further paths [the REST service's list](rest-settings.md#proxy) names.
 - Keep the `Host` header, or add the proxy's name with `--allow-host`.
 - Set `--public-url` to the origin people open. It takes no path, so a prefix such as `/reports`
   does not work.
@@ -76,7 +76,7 @@ Behind a reverse proxy:
   Without `http.trustProxy`, client addresses are in the proxy's log only.
 - For IIS with ARR, see [PowerShell Universal](../getting-started/powershell-universal.md#psu-iis).
 
-The [REST service's list](rest.md#running) has the rest: a host name of its own on a shared host,
+The [REST service's list](rest-settings.md#proxy) has the rest: a host name of its own on a shared host,
 `http.trustProxy`, the body size, and an nginx example that also serves `/mcp`.
 
 ## Authentication { #auth }
@@ -201,7 +201,7 @@ The server follows the [MCP authorization spec](https://modelcontextprotocol.io/
 | `auth.clockTolerance` | 30 | Seconds of clock difference |
 | `auth.intranet` | false | The issuer (and `jwksUri`) may be on a loopback or private address: an issuer in your LAN or cluster |
 | `auth.allowInsecureIssuer` | false | Accept an `http://` issuer on a loopback address: for a test issuer on this machine only |
-| `auth.clientProfiles`, `auth.scopeProfiles` | none | The policy profile of an OAuth client id or scope ([profiles](rest.md#profiles)) |
+| `auth.clientProfiles`, `auth.scopeProfiles` | none | The policy profile of an OAuth client id or scope ([profiles](rest-settings.md#profiles)) |
 | `auth.groupProfiles` | none | A person's group to a profile, `[{ "group": "finance", "profile": "finance" }]`: the first entry whose group the token carries wins ([groups](#groups)) |
 | `auth.groupsClaim` | `groups` | The claim with the person's groups, a list of texts |
 | `auth.groupsSeparator` | none | Also take a text claim, split by this separator (`","`). Without it, a text claim counts as unknown. A group name that holds the separator is split in two |

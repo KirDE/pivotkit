@@ -466,7 +466,7 @@ gets at each level, and how to set them per client.
     - When the directory is full (`output.maxFiles`, `output.maxMb`), a new report deletes the
       oldest reports, so one caller cannot stop rendering for everyone. But any token that may
       render can push other callers' reports out. Drafts awaiting approval are never deleted this
-      way. [The output directory](reference/rest.md#output-limits) has the caps and what to set
+      way. [The output directory](reference/rest-settings.md#output-limits) has the caps and what to set
       against it.
 - **Data the model sends** (`source` `inline:`, [details](reference/mcp.md#data)) belongs to the
   model, not the operator:
@@ -523,7 +523,7 @@ gets at each level, and how to set them per client.
   browser before you drop it into the folder.
 - **Connections**: at most 256 at once, 16 of them kept for loopback clients, and 32 per address
   where clients reach the port directly. A client has 5 seconds for its headers, and one
-  that stops reading its answer loses the connection after 60 seconds, or `http.answerIdleMs` ([the bounds](reference/mcp-http.md#http), [limits](reference/rest.md#limits)).
+  that stops reading its answer loses the connection after 60 seconds, or `http.answerIdleMs` ([the bounds](reference/mcp-http.md#http), [limits](reference/rest-settings.md#limits)).
   Behind a proxy, the proxy must guard the connections, and only the proxy may reach the port.
 - **Resources**: worker threads compute the reports under a memory and a time limit, and a run over
   it is stopped. At most a few run at once. pivotkit-core's [limits](concepts/limits.md) apply, with
@@ -577,7 +577,7 @@ and the sign-in above hold for it too. What differs:
 
     A **profile** can give one caller more: values, downloads. The configuration binds it, the
     caller never chooses it, and a field the source hides stays hidden in every profile
-    ([profiles](reference/rest.md#profiles)).
+    ([profiles](reference/rest-settings.md#profiles)).
 
 - **Downloads** (`POST /api/v1/views/render/file`) need a policy with `results: true`, whatever
   fields the view uses. The file comes as an attachment with a sandboxing
@@ -623,7 +623,7 @@ and the sign-in above hold for it too. What differs:
 - **CORS** is off. A browser request is refused unless its origin is listed exactly
   (`rest.cors.origins`, never `*`).
 - **Limits** slow down scripts: requests per minute and at once per caller, refused tokens per
-  address ([limits](reference/rest.md#limits)). The REST service and the MCP endpoint each count on
+  address ([limits](reference/rest-settings.md#limits)). The REST service and the MCP endpoint each count on
   their own, in one process's memory, so each instance behind a load balancer counts on its own. The limit on refused tokens does not slow down
   guessing: beyond it, a wrong token gets 429 instead of 401, but a right token still works. What
   stops guessing is a token nobody can guess. Make every token with `pivotkit-server token new`: 32

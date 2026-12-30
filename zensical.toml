@@ -79,6 +79,7 @@ nav = [
     { "Getting started: REST service" = "getting-started/rest.md" },
     { "Getting started: MCP server" = "getting-started/mcp.md" },
     { "pivotkit-server (REST)" = "reference/rest.md" },
+    { "REST service settings" = "reference/rest-settings.md" },
     { "pivotkit-mcp" = "reference/mcp.md" },
     { "MCP over HTTP" = "reference/mcp-http.md" },
     { "Data sources" = "reference/sources.md" },
@@ -177,6 +178,12 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 # Pages that moved keep their address: the old page (and each of its sections, by its anchor) sends
 # the reader to the new place.
 [project.plugins.redirects.redirect_maps]
+"reference/rest.md#running" = "reference/rest-settings.md#running"
+"reference/rest.md#check-config" = "reference/rest-settings.md#check-config"
+"reference/rest.md#profiles" = "reference/rest-settings.md#profiles"
+"reference/rest.md#cors" = "reference/rest-settings.md#cors"
+"reference/rest.md#limits" = "reference/rest-settings.md#limits"
+"reference/rest.md#output-limits" = "reference/rest-settings.md#output-limits"
 "reference/core.md#tocsvgrid-options" = "reference/core-export.md#tocsvgrid-options"
 "reference/core.md#tocsvbytesgrid-options" = "reference/core-export.md#tocsvbytesgrid-options"
 "reference/core.md#toxlsxgrid-options" = "reference/core-export.md#toxlsxgrid-options"

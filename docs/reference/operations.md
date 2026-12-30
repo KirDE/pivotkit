@@ -10,7 +10,7 @@ stdout is the MCP protocol. What happens to the lines is up to your container ru
 manager: `docker logs`, journald, a log driver or a cluster's log agent. This page says what a line
 holds and how to get the lines where you search them, [OpenTelemetry](#opentelemetry) included.
 Whether a server is up and can take work is for `/healthz` and `/readyz`, not the log
-([health checks](rest.md#running)). There is no metrics
+([health checks](rest-settings.md#health)). There is no metrics
 endpoint: count events from the log lines below. [Memory and workers](#sizing) says how much memory
 a container needs. Outside the image, `--state-dir` keeps the token and keys the server makes
 ([state directory](container.md#state-dir)).
@@ -305,7 +305,7 @@ docker logs <container> 2>&1 | jq -cR 'fromjson? | objects | select(.requestId =
 | `BUSY` with a `refused` line `reason: busy` without `limit` | Not from a live report | Two [large bodies](rest.md#data) were read already. Only callers that send data have them; the rows and token routes take none | Nothing for live reports. For the callers that send data, fewer at once |
 | `BUSY`, only a `request` line with `limit: compute.queueMs` | "The report server is busy" | No compute worker was free. Rows, reports and MCP calls share them | [`compute.workers`](#sizing), with the memory it needs, or `compute.queueMs` |
 | `BUSY`, only a `request` line with `limit: pattern` | "The report server is busy" | A parameter's `pattern` could not check the value in time (150 ms per request): the host's CPU was busy | The host's load, or a simpler pattern ([parameters](sources.md)) |
-| `RATE_LIMITED` | "The report server is busy" | A `refused` line `reason: rate_limited`. `limit` says which: `rate`, `clientRate`, `concurrency`, `clientShare` | [`rest.rateLimit`, `rest.concurrency`](rest.md#limits). Behind a proxy, `http.trustProxy` |
+| `RATE_LIMITED` | "The report server is busy" | A `refused` line `reason: rate_limited`. `limit` says which: `rate`, `clientRate`, `concurrency`, `clientShare` | [`rest.rateLimit`, `rest.concurrency`](rest-settings.md#limits). Behind a proxy, `http.trustProxy` |
 | `NOT_READY` | "The report server is busy" | Only the `request` line: the server is stopping | Nothing, once it runs again |
 | `AUTH_NOT_READY` | "The report server is busy" | A `refused` line `reason: not_ready`: the server has not loaded its OAuth issuer (`/readyz` names it) | Whether the server reaches the issuer |
 | `LIMIT_EXCEEDED` | "Too much data for one report" | The `request` line's [`limit`](#limits) names the setting, such as `rest.records.maxRows` or `limits.rows`, or `source` for a source's own limit. The reader's text names the row limit, the values, or, without either, the server, and asks to tell IT support | A parameter in the link for less data, or the [limit](records.md#records-limits) the line names |

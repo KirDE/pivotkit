@@ -269,7 +269,7 @@ than this. A profile is bound to one of these:
 - every other signed-in caller (`auth.defaultProfile`).
 
 The server lays the profile over each source's policy. A field a source hides stays hidden in every
-profile, and a caller without a profile gets the server's policy. See [profiles](rest.md#profiles)
+profile, and a caller without a profile gets the server's policy. See [profiles](rest-settings.md#profiles)
 for which one a caller gets.
 
 A view that uses a field that is not `show` has its result **withheld**. "Uses" covers rows,
@@ -352,10 +352,10 @@ An unknown key or value raises an error naming the key and suggesting a correcti
 | `output.baseUrl` | - | none | The address the directory is served at. File names start with 22 random characters. Results over [open sources](delivery.md) carry a `url`. Others carry none, since anyone with it could open what the model was not shown |
 | `output.downloads` | - | on over HTTP | The server's own [download links](delivery.md): `enabled`, `expiresMinutes` (60), `bind` (`signIn`, `once`, `none`), `key`, `signIn` (`clientId`, `clientSecret`, `issuer`, `scopes`) |
 | `output.upload` | - | none | [Upload to your store](delivery.md#upload): `url` or `presign`, `headers`, `link`, `linkOrigins`, `method` (PUT), `timeMs` (30000), `maxBytes`, `keepLocal` (true), `bind` (`none`), `intranet` |
-| `output.maxFiles` | - | 1000 | [Reports and drafts](rest.md#output-limits) allowed (`<name>.pivotkit-out.<format>`). New files can displace the oldest reports from any caller. Drafts stay. |
-| `output.maxMb` | - | 1024 | [MiB of reports and drafts](rest.md#output-limits) allowed |
-| `output.maxAgeDays` | - | 30 | [Days to keep reports and drafts no longer waiting](rest.md#output-limits). Only a dedicated directory gets the default. |
-| `output.draftMaxAgeDays` | - | 0 (never) | [Days to keep drafts awaiting approval](rest.md#output-limits) |
+| `output.maxFiles` | - | 1000 | [Reports and drafts](rest-settings.md#output-limits) allowed (`<name>.pivotkit-out.<format>`). New files can displace the oldest reports from any caller. Drafts stay. |
+| `output.maxMb` | - | 1024 | [MiB of reports and drafts](rest-settings.md#output-limits) allowed |
+| `output.maxAgeDays` | - | 30 | [Days to keep reports and drafts no longer waiting](rest-settings.md#output-limits). Only a dedicated directory gets the default. |
+| `output.draftMaxAgeDays` | - | 0 (never) | [Days to keep drafts awaiting approval](rest-settings.md#output-limits) |
 | `output.template` | - | built-in | [HTML print template](#print-templates) for sources without one |
 | `policy` | - | see above | The server's exposure policy, with its `profiles` |
 | `policy.data`, `policy.profiles.<name>.data` | - | MCP: on | `false`: the caller may not send [its own data](#data) (`inline:`). REST needs `true` |
@@ -373,7 +373,7 @@ An unknown key or value raises an error naming the key and suggesting a correcti
 | - | `--state-dir dir` | `$PIVOTKIT_STATE_DIR` | `--http`: where the server makes, at its first start, the token and keys it needs when none is given ([made at the first start](tokens.md#first-start)). Nothing over stdio |
 | `http.page` | - | on | The quick-start page. `{ "sources": true }` lists source ids on it. `false` turns it off. `{ "url": "https://..." }` sends `/` to your own page instead ([your page](branding.md#page)) |
 | `branding.name`, `.docsUrl`, `.schemaUrl`, `.icon`, `.colors` | - | pivotkit's | The name clients and people see, the base of the documentation links or `null` for none, the folder of the view file's schema, an icon and the page's accent colour ([your own name, colours and links](branding.md)) |
-| `http.graceMs` | - | 25000 | How long a stop (SIGTERM or SIGINT, [stopping](rest.md#running)) waits for running requests |
+| `http.graceMs` | - | 25000 | How long a stop (SIGTERM or SIGINT, [stopping](rest-settings.md#stopping)) waits for running requests |
 | `http.maxConnectionsPerAddress` | - | 32, none with `http.trustProxy` | Connections one address may hold, loopback excepted. `0`: no bound ([Streamable HTTP](mcp-http.md#http)) |
 | `http.answerIdleMs` | - | 60000 | How long a client may stop reading a waiting answer before the server closes its connection (30000 to 3600000). `0`: no limit ([Streamable HTTP](mcp-http.md#http)) |
 | `mcp.rateLimit.perMinute`, `.burst` | - | 120, 30 | HTTP: requests per minute of one caller, with up to `burst` at once after a pause. A caller is the person an OAuth token names, a static token's name, or `local` without sign-in. An OAuth token without a subject counts for its client. The people of one OAuth client together get eight times both |
@@ -386,7 +386,7 @@ An unknown key or value raises an error naming the key and suggesting a correcti
 | `audit.subject` | - | off | `hash` or `plain`: the person (`auth.subjectClaim` of an OAuth token, or the `sub` of an external issuer's token) on the `call`, `request` and `download` [log lines](operations.md#audit-subject) |
 | `audit.key` | - | a random key per start. With a state directory, `<state>/secrets/audit.key` | `hash`: the key (at least 16 characters), `{ "env": "NAME" }` or `{ "file": "path" }` (`"create": true` makes a missing file). Read at start, with OAuth or `auth.externalIssuers` only |
 | - | `--config file` | `$PIVOTKIT_MCP_CONFIG` | The configuration file |
-| - | `--check-config` | - | Print whether the server would start and what it would expose, then exit. It shows the sources, each field's level and why, the fields the automatic values rule gives or would give `values`, files, output and auth. Exit 1 when it finds a problem ([reading it](rest.md#check-config)). A policy rule that names no column of the data is a warning (exit 0) |
+| - | `--check-config` | - | Print whether the server would start and what it would expose, then exit. It shows the sources, each field's level and why, the fields the automatic values rule gives or would give `values`, files, output and auth. Exit 1 when it finds a problem ([reading it](rest-settings.md#check-config)). A policy rule that names no column of the data is a warning (exit 0) |
 
 <a id="print-templates"></a>**HTML reports.** `render_view` uses the source's [print template](print-template.md)
 over `output.template`. The latter also covers `inline:` and MCP `file:` data. The template's
@@ -395,10 +395,10 @@ start, in `check-config` and on each HTML render. An unknown placeholder, a file
 non-regular file prevents startup. A missing file gives a startup warning and a `PROBLEM` in
 `check-config`. Only HTML renders using it fail with `SOURCE_UNAVAILABLE`.
 
-Waiting drafts have [their own cap](rest.md#output-limits). At start and hourly, either active [age limit](../privacy.md#retention)
+Waiting drafts have [their own cap](rest-settings.md#output-limits). At start and hourly, either active [age limit](../privacy.md#retention)
 also removes uncounted temporary files from interrupted writes after one hour. Zero disables a limit.
 
-[pivotkit-server](rest.md#running) also reads `rest.*` and `http.enable`. pivotkit-mcp ignores both.
+[pivotkit-server](rest-settings.md#settings) also reads `rest.*` and `http.enable`. pivotkit-mcp ignores both.
 
 ```json
 {

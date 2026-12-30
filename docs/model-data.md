@@ -317,7 +317,7 @@ field names the model sees, so put only data files there.
 ### Tokens and profiles over HTTP { #tokens }
 
 Over HTTP (`pivotkit-mcp --http` or `pivotkit-server serve`), one server serves several clients.
-Each client has its own [profile](reference/rest.md#profiles): a named policy laid over each
+Each client has its own [profile](reference/rest-settings.md#profiles): a named policy laid over each
 source's policy. This configuration gives:
 
 - a cloud assistant names and counts, plus `Region` and `Channel`'s list
@@ -445,7 +445,7 @@ with the person's next token. Keep the token's lifetime short.
 
 ### Programs over REST { #rest }
 
-REST callers are programs, not models. They get the [same profiles](reference/rest.md#profiles) by
+REST callers are programs, not models. They get the [same profiles](reference/rest-settings.md#profiles) by
 the same rules. What differs:
 
 - **No inline results** unless the operator sets `rest.inline: true`, because a program could

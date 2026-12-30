@@ -76,7 +76,7 @@ Give the token to its users the way you hand out secrets.
 ## Configuration and token { #config }
 
 The configuration is a ConfigMap mounted at `/config`, where the image reads
-`/config/pivotkit.json`. Its keys are those of [the REST service](../reference/rest.md#running) and
+`/config/pivotkit.json`. Its keys are those of [the REST service](../reference/rest-settings.md#settings) and
 [the MCP server](../reference/mcp.md#configuration):
 
 ```yaml

@@ -178,7 +178,7 @@ With `http.page.url`, `/` answers 302 to your address. This also holds for a RES
   sources on. `sources: false` beside `url` is fine.
 - Without `http.page.url`, a REST-only server answers `/` with a 404 problem as before.
 
-Behind a reverse proxy, forward `/` and `/icon.png` too ([behind a reverse proxy](rest.md#running)).
+Behind a reverse proxy, forward `/` and `/icon.png` too ([behind a reverse proxy](rest-settings.md#proxy)).
 
 ## What stays pivotkit { #stays }
 

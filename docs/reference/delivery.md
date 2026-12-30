@@ -434,12 +434,12 @@ with:
 - a target that resolves to an address uploads refuse: an IP address, a metadata address, or a
   loopback or private one without `intranet`
 
-Every upload fails until it is fixed ([reading check-config](rest.md#check-config)).
+Every upload fails until it is fixed ([reading check-config](rest-settings.md#check-config)).
 
 ## Behind a proxy { #proxy }
 
 Behind a proxy, route `/downloads/` to the service as the
-[REST service's list](rest.md#running) says, with the `Host` header and `http.publicUrl`.
+[REST service's list](rest-settings.md#proxy) says, with the `Host` header and `http.publicUrl`.
 
 The token is in the link's path, and proxies and browsers keep paths in their logs and history. That
 is why plain links go only to reports over open sources. Keep proxy logs of `/downloads/` short, or

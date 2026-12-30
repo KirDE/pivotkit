@@ -347,7 +347,7 @@ The sources that use it answer `SOURCE_UNAVAILABLE` until it is there.
 - a backend's `auth` that no source uses, because each source has its own `http.auth`
 
 In the `Sources` and profile lines, an HTTP source's fields are known only after a load
-([reading check-config](rest.md#check-config)).
+([reading check-config](rest-settings.md#check-config)).
 
 `pivotkit-server check-source <id> [--param name=value ...] [--config file]` loads a source once as
 the server would, without an AI client. The id and the options go in any order. It prints:
