@@ -10,7 +10,7 @@ import { FILTER_LIST_MAX } from "./filter.jsx";
 import { HelpContext } from "./help.js";
 import { Icon } from "./icons.jsx";
 import { fill, plural } from "./labels.js";
-import { useAppliedText, useLater } from "./levels.jsx";
+import { useAppliedText, useLater } from "./use-applied-text.js";
 import { DateField, MeasurePick, NumberField, choiceIndex, fieldKeys, measuresOf, readNumber } from "./menu-fields.jsx";
 import { isoDay, plainRange, refLabel } from "./names.js";
 import { numberText, parseNumber } from "./numbers.js";
