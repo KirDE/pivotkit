@@ -2,7 +2,7 @@
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
-import { TEXTS, chipMenu, chips, drag, expect, startOver, tableRows, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, startOver, tableRows, test, textOf, toolbar, valueName } from "./fixtures.js";
 
 /**
  * As on a slow machine: React's scheduler reads the clock to decide when to let the page go on. The
@@ -178,7 +178,7 @@ test.describe("keyboard and focus", () => {
         await page.goto("?data=sales");
         await page.locator('[data-testid="pivot-table"]').waitFor();
         const inMenu = () => page.evaluate(() => Boolean(document.activeElement?.closest(".pk-popover")));
-        for (const id of ["chip-menu-Region", "chip-menu-Sum of Revenue", "field-menu-Units", "export"]) {
+        for (const id of ["chip-menu-Region", `chip-menu-${valueName("Revenue", "sum")}`, "field-menu-Units", "export"]) {
             await page.getByTestId(id).focus();
             await page.keyboard.press("Enter");
             await expect(page.locator(".pk-popover")).toBeVisible();
@@ -425,20 +425,23 @@ test.describe("names, roles and sizes", () => {
         const table = page.getByRole("table", { name: TEXTS.tableName });
         await expect(table).toBeVisible();
         const hint = await table.getAttribute("aria-describedby");
-        await expect(page.locator(`[id="${hint}"]`)).toContainText("press Enter");
+        await expect(page.locator(`[id="${hint}"]`)).toContainText(TEXTS.tips.cells);
         // an empty corner is no header without a name
         expect(await page.locator('[data-testid="pivot-table"] thead th').evaluateAll((ths) => ths.filter((th) => !th.textContent.trim()).length)).toBe(0);
     });
 
     test("where a field is and what is set on a chip is in its accessible name", async ({ page }) => {
         await page.goto("?data=sales");
-        await expect(page.locator('.pk-field[data-field="Region"] .pk-field-name')).toHaveAccessibleName("Region, in Rows");
-        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName("Region, sorted largest Sum of Revenue first");
+        await expect(page.locator('.pk-field[data-field="Region"] .pk-field-name')).toHaveAccessibleName(`Region, ${textOf("inZone", { zone: TEXTS.zones.rows })}`);
+        const order = textOf("stateValueDesc", { value: valueName("Revenue", "sum") });
+        const sorted = textOf("stateSorted", { order });
+        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(`Region, ${sorted}`);
         await chipMenu(page, "Region", "filter");
         const total = await page.locator(".pk-value").count();
         // applied at once: the chip's name says it while the level is still open
         await page.locator(".pk-value", { hasText: "West" }).locator("input").uncheck();
-        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(new RegExp(`^Region, filtered ${total - 1} of ${total}, sorted`));
+        const count = textOf("filterSummary", { shown: total - 1, total });
+        await expect(page.getByTestId("chip-menu-Region")).toHaveAccessibleName(`Region, ${TEXTS.stateFiltered} ${count}, ${sorted}`);
     });
 
     test("an option's second line is read as its description, not as part of its name (#966)", async ({ page }) => {
@@ -478,7 +481,7 @@ test.describe("names, roles and sizes", () => {
     test("a field in the list describes what a click on it does from where it is", async ({ page }) => {
         await page.goto("?data=tickets");
         const field = (name) => page.locator(`.pk-field[data-field="${name}"] .pk-field-name`);
-        await expect(field("Priority")).toHaveAccessibleName("Priority, in Columns");
+        await expect(field("Priority")).toHaveAccessibleName(`Priority, ${textOf("inZone", { zone: TEXTS.zones.cols })}`);
         await expect(field("Priority")).toHaveAccessibleDescription(textOf("moveTo", { zone: TEXTS.zones.rows }));
         await expect(field("Status")).toHaveAccessibleDescription(textOf("addTo", { zone: TEXTS.zones.rows }));
         await expect(field("Lead hours")).toHaveAccessibleDescription(textOf("addTo", { zone: TEXTS.zones.values }));
@@ -486,7 +489,7 @@ test.describe("names, roles and sizes", () => {
         await expect.poll(() => chips(page, "rows")).toEqual(["Team", "Priority"]);
         await expect.poll(() => chips(page, "cols")).toEqual([]);
         // on Rows now: a click changes nothing, and nothing is described
-        await expect(field("Priority")).toHaveAccessibleName("Priority, in Rows");
+        await expect(field("Priority")).toHaveAccessibleName(`Priority, ${textOf("inZone", { zone: TEXTS.zones.rows })}`);
         await expect(field("Priority")).toHaveAccessibleDescription("");
         await field("Priority").click();
         await expect.poll(() => chips(page, "rows")).toEqual(["Team", "Priority"]);
@@ -497,23 +500,25 @@ test.describe("names, roles and sizes", () => {
     test("Enter on a number in Values adds no second value; its menu does, as Add to Values again", async ({ page }) => {
         await page.goto("?data=tickets");
         const field = page.locator('.pk-field[data-field="Lead hours"] .pk-field-name');
+        const count = valueName("Ticket", "count");
+        const average = valueName("Lead hours", "average");
         await field.focus();
         await page.keyboard.press("Enter");
-        await expect.poll(() => chips(page, "values")).toEqual(["Count of Ticket", "Average of Lead hours"]);
-        await expect(field).toHaveAccessibleName("Lead hours, in Values");
+        await expect.poll(() => chips(page, "values")).toEqual([count, average]);
+        await expect(field).toHaveAccessibleName(`Lead hours, ${textOf("inZone", { zone: TEXTS.zones.values })}`);
         await expect(field).toHaveAccessibleDescription("");
         // pressed again and again: nothing piles up, the status line says where the field is
         await page.keyboard.press("Enter");
         await page.keyboard.press("Enter");
         await expect(page.locator(".pk-toasts")).toContainText(textOf("alreadyIn", { field: "Lead hours", zone: TEXTS.zones.values }));
-        expect(await chips(page, "values")).toEqual(["Count of Ticket", "Average of Lead hours"]);
+        expect(await chips(page, "values")).toEqual([count, average]);
         await expect(field).toBeFocused();
         // a second value of the same field is a choice of its own, in the field's menu
         await page.getByTestId("field-menu-Lead hours").click();
         await expect(page.getByRole("menuitem", { name: textOf("addTo", { zone: TEXTS.zones.values }), exact: true })).toHaveCount(0);
         await page.getByRole("menuitem", { name: textOf("addAgain", { zone: TEXTS.zones.values }) }).click();
         // the second one is told apart by its number
-        await expect.poll(() => chips(page, "values")).toEqual(["Count of Ticket", "Average of Lead hours", "Average of Lead hours (2)"]);
+        await expect.poll(() => chips(page, "values")).toEqual([count, average, `${average} (2)`]);
     });
 
     test("every control is at least 24 by 24 px (WCAG 2.5.8), wide and narrow", async ({ page }) => {
@@ -542,7 +547,14 @@ test.describe("names, roles and sizes", () => {
         await expect(chart).toBeVisible();
         const id = await chart.getAttribute("aria-describedby");
         const text = await page.locator(`[id="${id}"]`).textContent();
-        expect(text).toMatch(/^Bars: Sum of Revenue by Region \/ Country\. \d+ categories, 3 series\. Highest €[\d,.]+ at .+; lowest €[\d,.]+ at .+\. Switch to Table to read every value\.$/);
+        const title = textOf("chartSummary", { type: TEXTS.chartTypes.bar, values: valueName("Revenue", "sum"), categories: "Region / Country" });
+        const counts = textOf("chartCounts", { categories: TEXTS.chartCategories.other, series: fill(TEXTS.chartSeries.other, { count: 3 }) });
+        // Only the category count, the two amounts and their locations depend on the data.
+        const amount = /€[\d,.]+/;
+        const slots = { "{count}": /\d+/, "{max}": amount, "{min}": amount, "{maxAt}": /.+/, "{minAt}": /.+/ };
+        const sentence = [title, counts, TEXTS.chartExtremes, TEXTS.chartTableHint].join(" ");
+        const pattern = sentence.split(/(\{\w+\})/).map((part) => slots[part]?.source ?? RegExp.escape(part)).join("");
+        expect(text).toMatch(new RegExp(`^${pattern}$`));
     });
 });
 

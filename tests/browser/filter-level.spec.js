@@ -160,7 +160,9 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         await expect(menu.getByTestId("tail-list")).toHaveCount(0);
         await menu.getByTestId("tail-toggle").click();
         await expect(menu.getByTestId("tail-list").locator("input:checked")).toHaveCount(24);
-        await expect(menu.locator(".pk-filter-level")).not.toContainText("left out by a rule");
+        for (const template of [TEXTS.summaryRules.one, TEXTS.summaryRules.other]) {
+            await expect(menu.locator(".pk-filter-level")).not.toContainText(new RegExp(template.split("{items}").map(RegExp.escape).join("\\d+")));
+        }
         // counted back from the latest record: the same two years are 2024 and 2025, and This year (2025) is offered
         await anchor.selectOption("latest");
         await expect(badge(page, MONTH)).toHaveText(textOf("relativeTo", { text: fill(TEXTS.relative.years, { count: yearsN }), end: 2025 }));
@@ -206,9 +208,8 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         // the i: the total is the month's Grand Total over all cities and the data's dates
         await menu.getByTestId("rule-info").click();
         const info = menu.getByTestId("rule-info-text");
-        await expect(info).toContainText("The total is the month’s Grand Total");
-        await expect(info).toContainText([textOf("scopeItems", { count: 14, field: "City" }), textOf("scopeDates", { range: weatherDates })].join(TEXTS.listAnd));
-        await expect(info).toContainText("not a single cell");
+        const scope = [textOf("scopeItems", { count: 14, field: "City" }), textOf("scopeDates", { range: weatherDates })].join(TEXTS.listAnd);
+        await expect(info).toHaveText(fill(TEXTS.ruleInfo.total, { noun: TEXTS.nouns.month.one, nouns: TEXTS.nouns.month.other, measure: average, scope }));
         // the other way round every month stays
         await menu.getByTestId("value-filter-op").selectOption("<");
         await expect(menu.getByTestId("rule-result")).toHaveText(textOf("ruleKeeps", { kept: 12, total: 12, noun: TEXTS.nouns.month.other }));

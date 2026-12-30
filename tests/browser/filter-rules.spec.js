@@ -4,7 +4,7 @@
 // snapshot with plain JavaScript, relative to today as the browser sees it (the data is in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test, textOf, DE as de, capital } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test, textOf, DE as de, capital, valueName } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 
@@ -203,18 +203,19 @@ test.describe("the Filter level of a date field", () => {
         const menu = page.locator(".pk-chip-menu");
         const search = menu.getByTestId("menu-search");
         const hits = menu.getByTestId("menu-search-hits").locator('[role^="menuitem"]');
-        await search.fill("last 2 years");
-        await expect(hits.first()).toHaveText(new RegExp(`^Last 2 years \\(${thisYear - 1}–${thisYear}\\)`));
+        await search.fill(fill(TEXTS.relative.years, { count: 2 }));
+        await expect(hits.first()).toHaveText(new RegExp(`^${RegExp.escape(capital(lastYears(2)))}`));
         await search.press("ArrowDown");
         await page.keyboard.press("Enter");
         await expect(badge(page, "rows", YEAR)).toHaveText(lastYears(2));
-        await search.fill("from 2022");
-        await expect(hits.first()).toHaveText(/^From 2022/);
+        const from = fill(TEXTS.compareShort[">="], { value: 2022 });
+        await search.fill(from);
+        await expect(hits.first()).toHaveText(new RegExp(`^${RegExp.escape(capital(from))}`));
         await search.press("ArrowDown");
         await page.keyboard.press("Enter");
         // a quick choice and a comparison: both apply, the chip says the first and "+1"
         await expect(badge(page, "rows", YEAR)).toHaveText(`${lastYears(2)} +1`);
-        await search.fill("rule");
+        await search.fill(TEXTS.rulesTitle.toLowerCase());
         await search.press("ArrowDown");
         await page.keyboard.press("Enter");
         // the rules open on the comparison; the quick choice stands above them as a line
@@ -230,10 +231,10 @@ test.describe("the Filter level of a date field", () => {
         await chipMenu(page, chip, "filter");
         const menu = page.locator(".pk-chip-menu");
         await expect(menu.getByTestId("quick-choices")).toContainText(capital(de.relativeMore.this.year));
-        await expect(menu.getByTestId("quick-choices")).toContainText("Letzte");
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(capital(fill(de.relativeMore.last.year.other, { count: 2 })));
         // one year: its own words
         await menu.getByTestId("quick-last-count").fill("1");
-        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName("Letztes 1 Jahr");
+        await expect(menu.getByTestId("quick-last")).toHaveAccessibleName(capital(fill(de.relativeMore.last.year.one, { count: 1 })));
         await menu.getByTestId("quick-last-count").fill("5");
         await menu.getByTestId("quick-last").check();
         const lastFive = lastYears(5, de);
@@ -250,8 +251,8 @@ test.describe("the Filter level of a date field", () => {
         await expect(menu.getByTestId("section-rules")).toContainText(fill(de.rulesState.one, { count: 1 }));
         await menu.getByTestId("rule-item-op").selectOption("last");
         await menu.getByTestId("rule-last-count").fill("1");
-        await expect(menu.getByTestId("rule-item-op").locator("option:checked")).toHaveText("im letzten");
-        await expect(menu.getByTestId("rule-last-unit").locator("option:checked")).toHaveText("Jahr");
+        await expect(menu.getByTestId("rule-item-op").locator("option:checked")).toHaveText(de.lastOp.one);
+        await expect(menu.getByTestId("rule-last-unit").locator("option:checked")).toHaveText(de.ruleUnits.year.one);
     });
 
     test("a new rule and the opened rules come into view; on a phone the chip keeps its name and cuts the rule", async ({ page }) => {
@@ -541,24 +542,28 @@ for (const refresh of ["array", "dataKey"]) test(`open date editor promotes afte
 
 test("a rule on the total that nothing meets names the items with the nearest totals, also ones of 20,000 characters", async ({ page }) => {
     await page.goto("pages/host.html");
-    await page.evaluate(async () => {
+    const lowItem = `low ${"y".repeat(20_000)}`;
+    const highItem = `high ${"y".repeat(20_000)}`;
+    await page.evaluate(async ({ lowItem, highItem }) => {
         const React = await import("react");
         const { createRoot } = await import("react-dom/client");
         const { PivotReport } = await import("pivotkit-react");
         const section = document.createElement("section");
         section.id = "long-items-report";
         document.body.append(section);
-        const data = [{ Text: `low ${"y".repeat(20_000)}`, Units: 1 }, { Text: "middle", Units: 2 }, { Text: `high ${"y".repeat(20_000)}`, Units: 3 }];
+        const data = [{ Text: lowItem, Units: 1 }, { Text: "middle", Units: 2 }, { Text: highItem, Units: 3 }];
         createRoot(section).render(React.createElement(PivotReport, {
             data, height: 640,
             defaultView: { rows: ["Text"], values: [{ field: "Units", agg: "sum" }], filters: [{ field: "Text", type: "value", by: { field: "Units", agg: "sum" }, op: ">", value: 25 }] }
         }));
-    });
+    }, { lowItem, highItem });
     const report = page.locator("#long-items-report");
     await expect(report.locator(".pk-root")).toBeVisible();
     await openZones(report);
     await report.getByTestId("chip-menu-Text").click();
     await page.getByTestId("topic-filter").click();
     await expect(page.getByTestId("filter-summary-head")).toHaveText(TEXTS.summaryNone);
-    await expect(page.getByTestId("filter-summary-why")).toHaveText(/the totals go from 1 \(low y+\) to 3 \(high y+\)\.$/);
+    const rule = textOf("totalWords", { measure: valueName("Units", "sum"), op: TEXTS.valueOps[">"], number: 25 });
+    const spread = textOf("totalSpread", { low: 1, lowItem, high: 3, highItem });
+    await expect(page.getByTestId("filter-summary-why")).toHaveText(textOf("emptyTotal", { noun: TEXTS.nouns.item.one, rule, spread }));
 });
