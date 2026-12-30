@@ -398,7 +398,7 @@ environment an AI agent controls ([With a server](reference/cli.md#with-a-server
 [pivotkit-mcp](reference/mcp.md) lets an AI model build reports over data the operator names. It
 treats the model as a caller that may have been steered by text it read. It treats the data as text
 that may try to steer the model. [What reaches an AI model](model-data.md) shows the answers a model
-gets at each level, and how to set them per client.
+gets at each level. See [how to set rules per client](reference/client-policies.md#per-client).
 
 - **Through pivotkit, the model gets what the policy shows.** It gets what the
   [exposure policy](reference/mcp.md#policy) allows per field. [Each level](model-data.md#levels)
