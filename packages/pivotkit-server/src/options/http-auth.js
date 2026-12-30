@@ -19,7 +19,7 @@ import { ConfigError, SECRET_REF } from "./shared.js";
  */
 
 /** The defaults of a backend's sign-in. */
-export const AUTH_DEFAULTS = Object.freeze({ headerName: "authorization", maxAgeSeconds: 300, maxAgeMax: 86_400 });
+const AUTH_DEFAULTS = Object.freeze({ headerName: "authorization", maxAgeSeconds: 300, maxAgeMax: 86_400 });
 
 /** A backend's sign-in (http.auth, httpSources.backends.<name>.auth): its keys; backendAuthOf checks the rest. */
 export const AUTH = {
@@ -158,7 +158,7 @@ export function backendAuthOf(options, auth, at, headers) {
  * @param {string} at  tokenExchange.issuer's place, for messages
  * @returns {string}
  */
-export function exchangeIssuerOf(options, exchange, at) {
+function exchangeIssuerOf(options, exchange, at) {
     const issuers = issuersOf(options).map((e) => e.issuer);
     if (exchange.issuer !== undefined && !issuers.includes(exchange.issuer)) {
         throw new ConfigError(`${at}: ${JSON.stringify(exchange.issuer.slice(0, 200))} is not one of the server's issuers (${issuers.join(", ")}); write it exactly as there`);

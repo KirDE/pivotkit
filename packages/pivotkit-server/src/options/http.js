@@ -66,8 +66,6 @@ export const NAME = "http";
  * @typedef {import("./http-auth.js").BackendAuth} BackendAuth
  */
 
-export { AUTH_DEFAULTS, backendAuthOf, exchangeIssuerOf } from "./http-auth.js";
-
 /** The defaults of an HTTP source (a backend's value, then the source's own, win). */
 export const HTTP_DEFAULTS = Object.freeze({ ttl: 60, maxStale: 3600, timeMs: 15_000, maxBytes: 20_971_520, maxPages: 10, format: "json" });
 
