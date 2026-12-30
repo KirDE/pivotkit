@@ -272,8 +272,9 @@
 
 .pk-chips {
     display: flex;
-    /* Leave room for the name and controls. A selection or aggregation can still shorten. */
-    flex: 1 1 13em;
+    /* beside the head, never below it by its own width: only the head's full width moves it down
+       (on a touch screen the names need more room, touch.css) */
+    flex: 1 1 0;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--pk-chip-gap);
@@ -282,11 +283,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-}
-
-/* The field names on the two axes move below the heading before they would be cut. */
-:is(.pk-zone-rows, .pk-zone-cols) .pk-chips {
-    flex-basis: min-content;
 }
 
 .pk-zone-hint {

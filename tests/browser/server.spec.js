@@ -4,9 +4,12 @@
 // real pivotkit-server. The states, the banner above rows already shown, the line over a slow
 // skeleton, and Copy link keeping the parameters.
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de, en } from "../../packages/pivotkit-react/src/server-labels.js";
-import { captureClipboard, expect, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { captureClipboard, expect, test, TEXTS, textOf, toolbar, DE } from "./fixtures.js";
 
+const en = TEXTS.server;
+const de = DE.server;
+// Match the whole message for any countdown, support code, request id or host.
+const messages = (...templates) => new RegExp(templates.map((t) => t.split(/\{\w+\}/).map(RegExp.escape).join(".+?")).join("|"));
 const REFUSED_SUPPORT = fill(en.support, { code: "NOT_ALLOWED", id: "q3Zr8mT0aXw" });
 const NO_ANSWER = new RegExp(en.supportNoAnswer.split("{host}").map(RegExp.escape).join(/127\.0\.0\.1:\d+/.source));
 // The clock can have a locale-specific suffix after the minutes.
@@ -209,8 +212,7 @@ test("busy: the retry countdown is hidden while the automatic try or Try again r
     await expect(state(page).getByTestId("server-retrying")).toHaveText(en.unreachable.retrying);
     await expect(state(page).getByTestId("server-countdown")).toHaveCount(0);
     await expect(state(page).locator(".pk-sr")).toHaveCount(0);
-    await expect(state(page)).not.toContainText("Trying again in");
-    await expect(state(page)).not.toContainText("Try again in");
+    await expect(state(page)).not.toContainText(messages(en.busy.textAuto, en.busy.text, en.busy.textAfter.one, en.busy.textAfter.other));
     // rows already shown: the banner hides the countdown too when Try again runs during a wait
     asked.release(json(200, ROWS));
     await expect(live(page).getByTestId("pivot-table")).toContainText("North");
@@ -312,7 +314,8 @@ test("a link that no longer works, a request that does not fit, and a sign-in st
     await expect(state(page)).toContainText(en.unfit.title);
     await page.goto("pages/element-server.html?token=fail");
     await expect(state(page)).toHaveAttribute("data-state", "signIn");
-    await expect(state(page)).not.toContainText("For IT support");
+    await expect(state(page).locator(".pk-server-support")).toHaveCount(0);
+    await expect(state(page)).not.toContainText(messages(en.support, en.supportCode, en.supportNoAnswer, en.supportCut));
     await expect(live(page).getByTestId("server-reload")).toBeVisible();
     await page.goto("pages/element-server.html?token=large&lang=de");
     await expect(state(page)).toHaveAttribute("data-state", "signInLarge");

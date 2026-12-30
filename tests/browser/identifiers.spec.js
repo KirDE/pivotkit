@@ -2,8 +2,7 @@
 // when it is added as a value (Sum stays a choice) and shows its items without grouping separators on
 // Rows and in the drill-down, in English and German (pages/nav.html).
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { chips, expect, openLevel, openZones, test, TEXTS, valueName } from "./fixtures.js";
+import { chips, expect, openLevel, openZones, test, TEXTS, valueName, DE as de } from "./fixtures.js";
 
 test.describe("identifier fields (#113)", () => {
     for (const lang of ["en", "de"]) {

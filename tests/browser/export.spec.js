@@ -3,10 +3,8 @@
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
 import { LIGHT_TOKENS } from "pivotkit-report";
-import { TEXTS, captureClipboard, chipMenu, copied, expect, inClick, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, captureClipboard, chipMenu, copied, expect, inClick, test, textOf, toolbar, DE as de, valueName } from "./fixtures.js";
 import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 test.describe("Export menu: copies", () => {
     test("Copy table puts the table as shown on the clipboard, tab-separated, with headers and totals", async ({ page }) => {
@@ -174,10 +172,10 @@ test.describe("drill-down panel", () => {
         const panel = page.getByTestId("drill-panel");
         await expect(panel.getByTestId("drill-enlarge")).toHaveText(de.enlarge);
         await panel.getByTestId("drill-export").click();
-        await expect(page.getByTestId("drill-json")).toHaveText(menuDe.drillJson);
+        await expect(page.getByTestId("drill-json")).toHaveText(de.drillJson);
         await page.getByTestId("drill-json").click();
-        const rows = fill(menuDe.drillPart, { shown: "1.000", count: "4.000" });
-        await expect(page.locator(".pk-toasts")).toContainText(fill(menuDe.drillCopiedJson, { rows }));
+        const rows = fill(de.drillPart, { shown: "1.000", count: "4.000" });
+        await expect(page.locator(".pk-toasts")).toContainText(fill(de.drillCopiedJson, { rows }));
     });
 });
 
@@ -219,7 +217,7 @@ test.describe("what a copy says, and the Export menu's groups", () => {
 // corporate theme carries over; a dark report exports the light theme's colours (a workbook is
 // light with black text)
 test.describe("Excel export: a colour scale in the theme's colours", () => {
-    const sumOfRevenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+    const sumOfRevenue = valueName("Revenue", "sum");
 
     /** The colour scale's colours in the downloaded workbook, as #rrggbb, low to high. */
     async function exportedScale(page) {

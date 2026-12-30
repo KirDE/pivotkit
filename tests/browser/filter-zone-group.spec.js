@@ -3,15 +3,13 @@
 // units' items (years, months), English and German.
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { chipMenu, expect, test, TEXTS } from "./fixtures.js";
+import { chipMenu, expect, test, TEXTS, DE as de } from "./fixtures.js";
 
 /** The sales data with Month and Product in Filters, Region in Rows. */
 const VIEW = { rows: ["Region"], filters: [{ field: "Product", type: "in", items: [], not: true }, { field: "Month", type: "in", items: [], not: true }], values: [{ field: "Revenue", agg: "sum" }] };
 const filterChips = (page) => page.locator('[data-zone="filters"] .pk-chip').evaluateAll((els) => els.map((e) => e.getAttribute("data-chip")));
 
-for (const [lang, labels, menuTexts] of [["en", TEXTS, TEXTS], ["de", de, menuDe]]) {
+for (const [lang, labels] of [["en", TEXTS], ["de", de]]) {
     const grouped = fill(labels.derivedName, { field: "Month", unit: labels.unitInName.year });
     test(`${lang}: a date in Filters is grouped from its menu and keeps its place`, async ({ page }) => {
         await page.goto(`?data=sales&lang=${lang}&empty#pivot-playground=${encodeViewLink(VIEW)}`);
@@ -19,7 +17,7 @@ for (const [lang, labels, menuTexts] of [["en", TEXTS, TEXTS], ["de", de, menuDe
         expect(await filterChips(page)).toEqual(["Product", "Month"]);
         await chipMenu(page, "Month");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("topic-group")).toContainText(menuTexts.groupTopic);
+        await expect(menu.getByTestId("topic-group")).toContainText(labels.groupTopic);
         await menu.getByTestId("topic-group").click();
         await menu.getByRole("menuitemradio", { name: new RegExp(`^${RegExp.escape(labels.units.year)}\\b`) }).click();
         // the menu closes: the grouping is another chip, in the date's place

@@ -19,8 +19,8 @@ export const zonesStart = (zones) => (zones === "folded" ? true : zones === "ope
  *   past its height; empty: no field is placed
  * @returns {{ folded: boolean, marks: Record<string, string | undefined>, setFolded: (folded: boolean) => void, keepOpen: () => void, showResult: (() => void) | null }}
  *   folded: what the layout shows; marks: the root's attributes for styles.css, data-pk-layout (folded) and
- *   data-pk-building (a report below the wide class that stays in its height, with nothing placed, built
- *   by the user from there, or its zones opened by the user or the host); keepOpen: the user placed a
+ *   data-pk-building (open zones in a fixed height: opened by the user or the host, and below the wide
+ *   class also with nothing placed or built by the user from there); keepOpen: the user placed a
  *   field, the zones open only for the empty view stay
  */
 export function useZoneFold({ zones, short, size, grow, empty }) {
@@ -47,10 +47,12 @@ export function useZoneFold({ zones, short, size, grow, empty }) {
             }
         }
     }, [empty, short, tight, choice]);
-    // zones someone opened can need more than the height has. Not `!folded`: the shelves scroll with
-    // the mark and then need less, so a report just loaded would never be measured as low and fold
-    const building = tight && (empty || built || choice === false);
+    // Let a loaded report measure its shelves before they scroll. After folding, release the
+    // chart's minimum height even when the report was built from an empty view.
+    // A wide report starts with room for its zones, so only zones someone opened can take the result's.
+    const opened = choice === false && !grow && !empty;
+    const building = !folded && (opened || (tight && (empty || built || choice === false)));
     const marks = { "data-pk-layout": folded ? "compact" : undefined, "data-pk-building": building ? "" : undefined };
-    const showResult = building && !folded && size === "narrow" ? () => setFolded(true) : null;
+    const showResult = building ? () => setFolded(true) : null;
     return { folded, marks, setFolded, keepOpen, showResult };
 }

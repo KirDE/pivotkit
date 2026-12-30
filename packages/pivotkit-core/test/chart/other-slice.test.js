@@ -29,6 +29,9 @@ test("a phone: the smallest slices become one slice 'Other (n)', last, with thei
     assert.equal(other.value, COUNTRIES.slice(20 - n).reduce((sum, c) => sum + c.Population, 0));
     assert.deepEqual(other.members.map((m) => m.name), COUNTRIES.slice(20 - n).map((c) => c.Country));
     assert.equal(other.itemStyle.color, "#8a94a3");
+    // Only a real slice has one source row for a click.
+    assert.ok(!Object.hasOwn(other, "rowIndex"));
+    assert.ok(d.slice(0, -1).every((slice) => COUNTRIES[slice.rowIndex]?.Country === slice.name));
     // the same view, same numbers: the total of the slices does not change
     assert.equal(d.reduce((sum, x) => sum + x.value, 0), COUNTRIES.reduce((sum, c) => sum + c.Population, 0));
     // every label outside is shown: none is left out any more

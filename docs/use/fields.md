@@ -77,7 +77,7 @@ its menu has **Add to Values again**.
           to the list.
         - puts the focus on the new chip after a pick, so its menu is one Enter away
     - An empty report shows three first steps and up to three saved views to start from.
-    - On a phone, open zones can leave too little room for the table or the chart. Click
+    - In a low report, open zones can leave too little room for the result. Click
       **Show table** or **Show chart** at the bottom of the report to fold them. To add more fields,
       click **Fields in the report** to open the zones again.
     - The report groups a date as soon as you place it, by the span of its values:

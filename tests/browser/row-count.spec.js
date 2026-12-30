@@ -6,8 +6,7 @@
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, chipMenu, expect, test, textOf } from "./fixtures.js";
+import { TEXTS, chipMenu, expect, test, textOf, DE as de } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const weather = unpack(JSON.parse(readFileSync(new URL("../../examples/playground/data/weather.json", import.meta.url), "utf8")));

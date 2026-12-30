@@ -16,14 +16,14 @@ const workbook = (values) => makeXlsx({ sheets: [{ name: "Sales", rows: [["Count
 checkReader(jsonLinesReader, {
     file: new File([text], "sales.jsonl"),
     broken: new File(['{"Country":'], "broken.jsonl"),
-    large: () => new File([(text + "\n").repeat(12_000)], "large.jsonl")
+    large: () => new File([(text + "\n").repeat(18_000)], "large.jsonl")
 });
 checkReader(xlsxReader, {
     file: new File([workbook(rows)], "sales.xlsx"),
     broken: new File(["no workbook"], "broken.xlsx"),
     sheet: "Sales",
     large: () => {
-        const many = Array.from({ length: 600 }, (_, i) => rows[i % rows.length]);
+        const many = Array.from({ length: 900 }, (_, i) => rows[i % rows.length]);
         return new File([workbook(many)], "large.xlsx");
     }
 });
@@ -82,15 +82,23 @@ function checkReader(plugin, { file, broken, large, sheet }) {
     test(`${name}: stop during parsing after the file has been read`, async () => {
         const reader = await plugin.load();
         const controller = new AbortController();
-        let after = 0;
+        // Check the fixture against this reader's actual reporting interval. Stopping at its only
+        // parse report would also pass if the reader finished parsing before noticing the abort.
+        const input = large();
+        const steps = [];
+        await reader.read(input, { onProgress: ({ phase, done, total }) => {
+            if (phase === "parse" && done > 0 && done < total) steps.push(done);
+        } });
+        assert.ok(steps.length >= 2 && steps[1] > steps[0], "two distinct checkpoints during parsing");
+        const after = [];
         const onProgress = ({ phase, done, total }) => {
-            if (controller.signal.aborted) after++;
+            if (controller.signal.aborted) after.push({ phase, done });
             else if (phase === "parse" && done > 0 && done < total) controller.abort();
         };
-        await assert.rejects(reader.read(large(), { onProgress, signal: controller.signal }), { name: "AbortError" });
+        await assert.rejects(reader.read(input, { onProgress, signal: controller.signal }), { name: "AbortError" });
         assert.ok(controller.signal.aborted);
         // a reader that parses the rest before it looks at the signal reports again
-        assert.equal(after, 0);
+        assert.deepEqual(after, []);
     });
 }
 

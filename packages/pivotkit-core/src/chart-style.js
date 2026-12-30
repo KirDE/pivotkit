@@ -424,6 +424,142 @@ function namedAxes(yAxis, width, fontSize, grid) {
     return yAxis.map((a) => narrow ? { ...a, name: "" } : { ...a, nameTruncate: { maxWidth, ellipsis: "…" } });
 }
 
+/** High and low points have a ring and a label outline in the background colour. */
+function ringedPoints(series, surface) {
+    const halo = surface ? { textBorderColor: surface, textBorderWidth: POINT_HALO } : {};
+    return series.map((s) => {
+        if (!s.markPoint) return s;
+        const data = s.markPoint.data.map((d) => ({
+            ...d,
+            itemStyle: { ...d.itemStyle, ...(surface ? { borderColor: surface, borderWidth: 1.5 } : {}) },
+            label: { ...d.label, ...halo, rich: Object.fromEntries(Object.entries(d.label?.rich ?? {}).map(([k, r]) => [k, { ...r, ...halo }])) }
+        }));
+        return { ...s, markPoint: { ...s.markPoint, data } };
+    });
+}
+
+/** Each series takes its own marks, so a combo applies the same styles as a bar or line chart. */
+function seriesMarks(option, { width, height, fontSize, horizontalBars, v, r, surface }, { readColor, parseColor, tileOf }, cellFrame) {
+    // A tile or a heatmap cell takes three quarters of the mark radius.
+    const cell = Math.round(r * 0.75 * 100) / 100;
+
+    // A bar lights up alone, as the tooltip names it alone.
+    function bar(s) {
+        const corners = horizontalBars ? [0, r, r, 0] : [r, r, 0, 0];
+        return { ...s, barMaxWidth: 48, itemStyle: { ...s.itemStyle, borderRadius: s.stack ? 0 : corners, borderColor: s.stack ? surface : undefined, borderWidth: s.stack ? 1 : 0 }, emphasis: { focus: "self" } };
+    }
+
+    // A line or area lights up as a whole.
+    function line(s) {
+        return { ...s, lineStyle: { ...s.lineStyle, width: 2 }, symbolSize: 7, smooth: Boolean(s.smooth), areaStyle: s.areaStyle ? { ...s.areaStyle, opacity: 0.18 } : undefined, emphasis: { focus: "series" } };
+    }
+
+    // The background parts the tiles. Their labels fit the tile and contrast with its fill.
+    function treemap(s) {
+        return { ...s, itemStyle: { ...s.itemStyle, borderColor: surface, borderRadius: cell }, ...treemapLabels(s, v, fontSize, readColor, parseColor, tileOf) };
+    }
+
+    // Only cells with room show their numbers. The tooltip has every one.
+    function heatmap(s) {
+        const texts = typeof s.label?.formatter === "function" ? s.data.map((/** @type {any} */ d) => s.label.formatter({ value: d })) : [];
+        const fits = heatmapCellLabels(option.xAxis?.data?.length ?? 1, option.yAxis?.data?.length ?? 1, width, height, texts, fontSize, cellFrame);
+        const inks = [v("--pk-text"), surface].filter((c) => typeof c === "string" && c !== "");
+        return { ...s, itemStyle: { borderColor: surface, borderWidth: 2, borderRadius: cell }, label: { ...inkedLabel(s.label, inks, readColor), show: Boolean(s.label?.show) && fits } };
+    }
+
+    return ringedPoints(option.series || [], surface).map((s) => {
+        if (s.type === "bar") return bar(s);
+        if (s.type === "line") return line(s);
+        if (s.type === "pie") return pieMarks(s, option.legend, { width, height, fontSize, v, r, surface });
+        if (s.type === "treemap") return treemap(s);
+        if (s.type === "heatmap") return heatmap(s);
+        return s;
+    });
+}
+
+/** Bars, lines and areas put group labels below their categories, or to their left on horizontal bars. */
+function categoryAxes(option, { axes, series, heatmap, grid }, { width, height, fontSize, firstX, horizontalBars, rightLegend, v }, { categoryNames, axisLabels, zoom, zoomAt, timeline, touch, readColor }) {
+    axes.yAxis = namedAxes(option.yAxis, width, fontSize, grid) ?? axes.yAxis;
+    const along = !heatmap && series.some((s) => s.type === "bar" || s.type === "line") ? (horizontalBars ? "yAxis" : firstX?.type === "category" ? "xAxis" : null) : null;
+    if (!along) return { axisEvery: 1, slider: null };
+
+    function categoryList() {
+        const list = Array.isArray(axes[along]) ? axes[along] : [axes[along]];
+        // "auto" group labels need room: below it the axis writes the whole names instead
+        const group = list[1]?.groups ? list[1] : null;
+        if (group && group.groupsAuto && !groupLabelsFit(list[0].data?.length ?? 0, group.groupSize ?? 1, { width, height, horizontal: horizontalBars })) {
+            return [{ ...list[0], data: categoryNames ?? list[0].data }];
+        }
+        return list;
+    }
+
+    const list = categoryList();
+    const names = list[0].data ?? [];
+    // the height that is neither plot nor category labels: the grid's margins and a line of group labels
+    const reserved = margin(grid?.top) + margin(grid?.bottom) + (list[1]?.groups ? groupLabelLine(fontSize) : 0);
+    const box = { width, height, horizontal: horizontalBars, mode: axisLabels, fontSize, reserved };
+
+    function windowOf() {
+        let layout = categoryLabelLayout(names, box);
+        // a zoom slider shows a window of the categories: their labels are laid out for the window
+        const shown = zoomWindow(zoom, names.length, layout.every);
+        // the slider's thickness: a control's least size, a finger's on a touch screen (the tokens)
+        const sliderSize = pxOf(v(touch ? "--pk-target-touch" : "--pk-target")) ?? ZOOM_SLIDER.size;
+        const range = shown ? zoomRange(names.length, shown, zoomAt, timeline) : null;
+        if (range) {
+            // the slider takes its room from the height the labels may take
+            const room = { ...box, reserved: box.reserved + (horizontalBars ? 0 : sliderSize + ZOOM_SLIDER.gap) };
+            const count = range.end - range.start + 1;
+            layout = categoryLabelLayout(count < names.length ? longestNames(names, count) : names, room);
+        }
+        return { layout, range, sliderSize };
+    }
+
+    const { layout, range, sliderSize } = windowOf();
+    const longest = Math.min(layout.width, categoryLabelWidth(names, fontSize));
+    const offset = groupLabelOffset({ beside: horizontalBars, slanted: Boolean(layout.rotate), longest, fontSize });
+
+    function sliderOf(count) {
+        // beyond a legend on that side; the plot gives the slider its room
+        const offset = horizontalBars ? (rightLegend && typeof option.grid?.right === "number" ? option.grid.right - 4 : 4) : option.legend?.bottom === 0 ? BOTTOM_LEGEND_ROOM : 4;
+        const color = (name) => (readColor ? (readColor(v(name)) ?? undefined) : v(name) || undefined);
+        const slider = zoomSlider({ beside: horizontalBars, axes: count, range, offset, size: sliderSize, fontSize, colors: { line: color("--pk-border"), fill: color("--pk-accent-soft"), handle: color("--pk-accent"), text: color("--pk-muted") } });
+        grid[horizontalBars ? "right" : "bottom"] += sliderSize + ZOOM_SLIDER.gap;
+        return slider;
+    }
+
+    // horizontal bars: fewer ticks where the value axis's labels would run into each other
+    function barTicks(beside) {
+        const value = axes.xAxis;
+        if (!Array.isArray(value) && value?.type === "value" && typeof value.axisLabel?.formatter === "function") {
+            const plotWidth = width - grid.left - grid.right - beside;
+            const splitNumber = valueAxisSplit(barExtent(series), { plotWidth, fontSize, format: value.axisLabel.formatter });
+            if (splitNumber) axes.xAxis = { ...value, splitNumber };
+        }
+    }
+
+    const main = { ...list[0], axisLabel: { ...list[0].axisLabel, rotate: layout.rotate, interval: layout.interval, width: layout.width, overflow: layout.overflow } };
+    // a group's name is cut to the room of its smallest group, so two names never run into each other
+    const slot = categorySlot(names.length, { width, height, horizontal: horizontalBars });
+    const groupWidth = horizontalBars ? CATEGORY_LABEL_WIDTH : Math.max(24, Math.round(slot * (list[1]?.groupSize ?? 1)) - 8);
+    const rest = list.slice(1).map((a) => (a.groups ? { ...a, offset, axisTick: { ...a.axisTick, length: offset }, axisLabel: { ...a.axisLabel, width: groupWidth, overflow: "truncate" } } : a));
+    axes[along] = rest.length ? [main, ...rest] : main;
+    const slider = range && grid ? sliderOf(1 + rest.length) : null;
+    if (horizontalBars && grid) barTicks(rest.length ? offset + CATEGORY_LABEL_WIDTH : longest + AXIS_LABEL_MARGIN);
+    return { axisEvery: layout.every, slider };
+}
+
+/** Match the legend's text and rounded markers to the report. */
+function legendOf(legend, v) {
+    return legend ? { ...legend, icon: "roundRect", itemWidth: 12, itemHeight: 12, textStyle: { ...legend.textStyle, color: v("--pk-text") || undefined } } : undefined;
+}
+
+/** A heatmap reserves room for the margins and its column names before measuring the cells. */
+function cellFrameOf(option, width, fontSize) {
+    if (!(option.series || []).some((s) => s.type === "heatmap")) return undefined;
+    return heatmapFrame({ top: option.grid?.top, bottom: option.grid?.bottom, names: option.xAxis?.data ?? [], width, fontSize });
+}
+
 /**
  * Mark styles on top of the core's option: rounded bar ends, 2 px lines, tooltips in the theme, built
  * as DOM nodes (chart-tooltip.js) so a strict Content-Security-Policy allows them.
@@ -452,7 +588,6 @@ function namedAxes(yAxis, width, fontSize, grid) {
  * @returns {any}  the option; `axisEvery` (not ECharts') is n when the category axis writes every n-th label
  */
 export function decorateOption(option, style, { height = 480, width = 800, categoryNames, axisLabels, tooltipFormatter, readColor, parseColor, zoom, zoomAt, timeline = false, touch = false, metrics, pixelOf, tileOf, barModel } = {}) {
-    const first = (a) => (Array.isArray(a) ? a[0] : a);
     const v = (name) => style.getPropertyValue(name).trim();
     // the size the core wrote the texts at (the theme's textSize, --pk-chart-text-size): the layout
     // below measures with it
@@ -463,133 +598,63 @@ export function decorateOption(option, style, { height = 480, width = 800, categ
     if (rightLegend && width < RIGHT_LEGEND_MIN_WIDTH) option = bottomLegend(option);
     // without the stylesheet the tokens are empty and ECharts keeps its own colours
     const surface = v("--pk-surface") || undefined;
-    // the marks' corners (--pk-radius-chart in px; pivotkit-react resolves it), a heatmap's cells three
-    // quarters of it; the tooltip's, a DOM node in the report, as CSS (--pk-radius-card)
+    // The marks take a radius in px. The tooltip is a DOM node and takes --pk-radius-card as CSS.
     const r = pxOf(v("--pk-radius-chart")) ?? DEFAULT_THEME.markRadius;
-    const cell = Math.round(r * 0.75 * 100) / 100;
-    const firstX = first(option.xAxis);
-    const firstY = first(option.yAxis);
-    const tooltip = {
-        ...option.tooltip,
-        backgroundColor: v("--pk-surface-raised") || surface,
-        borderColor: v("--pk-border") || undefined,
-        textStyle: { color: v("--pk-text") || undefined, fontFamily: style.getPropertyValue("font-family") || undefined, fontSize },
-        extraCssText: `box-shadow: ${v("--pk-shadow") || "none"}; border-radius: ${v("--pk-radius-card") || `${DEFAULT_THEME.cardRadius}px`};`,
-        ...(tooltipFormatter ? { formatter: tooltipFormatter({ valueFormatter: option.tooltip?.valueFormatter, shareFormatter: option.tooltip?.shareFormatter, xNames: firstX?.data, yNames: firstY?.data, categoryNames }) } : {})
-    };
-    // the room of a heatmap that is not cells: its grid's margins and the column names as written
-    const cellFrame = (option.series || []).some((s) => s.type === "heatmap") ? heatmapFrame({ top: option.grid?.top, bottom: option.grid?.bottom, names: option.xAxis?.data ?? [], width, fontSize }) : undefined;
-    // the labels of the high and low points read over a line they cross: an outline in the background's
-    // colour, the dot a ring of it
-    const halo = surface ? { textBorderColor: surface, textBorderWidth: POINT_HALO } : {};
-    const ringed = (/** @type {any} */ s) => (s.markPoint ? { ...s, markPoint: { ...s.markPoint, data: s.markPoint.data.map((/** @type {any} */ d) => ({ ...d, itemStyle: { ...d.itemStyle, ...(surface ? { borderColor: surface, borderWidth: 1.5 } : {}) }, label: { ...d.label, ...halo, rich: Object.fromEntries(Object.entries(d.label?.rich ?? {}).map(([k, r]) => [k, { ...r, ...halo }])) } })) } } : s);
+    const firstX = headOf(option.xAxis);
+    const firstY = headOf(option.yAxis);
+
+    /** Keep the full names for the tooltip even when the axis labels are shortened. */
+    function tooltipOf() {
+        return {
+            ...option.tooltip,
+            backgroundColor: v("--pk-surface-raised") || surface,
+            borderColor: v("--pk-border") || undefined,
+            textStyle: { color: v("--pk-text") || undefined, fontFamily: style.getPropertyValue("font-family") || undefined, fontSize },
+            extraCssText: `box-shadow: ${v("--pk-shadow") || "none"}; border-radius: ${v("--pk-radius-card") || `${DEFAULT_THEME.cardRadius}px`};`,
+            ...(tooltipFormatter ? { formatter: tooltipFormatter({ valueFormatter: option.tooltip?.valueFormatter, shareFormatter: option.tooltip?.shareFormatter, xNames: firstX?.data, yNames: firstY?.data, categoryNames }) } : {})
+        };
+    }
+
+    const tooltip = tooltipOf();
+    const cellFrame = cellFrameOf(option, width, fontSize);
     const horizontalBars = firstY?.type === "category";
-    // a bar lights up alone, as the tooltip names it alone; a line lights up as a whole
-    let series = (option.series || []).map(ringed).map((s) => {
-        if (s.type === "bar") {
-            const corners = horizontalBars ? [0, r, r, 0] : [r, r, 0, 0];
-            return { ...s, barMaxWidth: 48, itemStyle: { ...s.itemStyle, borderRadius: s.stack ? 0 : corners, borderColor: s.stack ? surface : undefined, borderWidth: s.stack ? 1 : 0 }, emphasis: { focus: "self" } };
+
+    /** Lay out reference lines before the high and low points, which need the remaining plot width. */
+    function plotLayout(series) {
+        const grid = option.grid ? { left: 12, right: 24, bottom: option.visualMap ? HEATMAP_GRID_BOTTOM : 12, containLabel: true, ...option.grid } : undefined;
+        // the values past the end of horizontal bars keep their room on the right (valueLabelRoom)
+        if (grid) grid.right += valueLabelRoom(series, fontSize);
+        // The sample and the words of a reference line share the chart font, as do the high and low points.
+        const measure = measureWith(metrics, fontSize);
+        // the labels of lying reference lines: right of the plot, kept apart, with room
+        const lines = grid && firstY?.type === "value" ? lineLabels(series, { width, height, grid, fontSize, measure, pixelOf }) : null;
+        // upright lines (horizontal bars) have a row each above the plot; a narrow chart writes their names where they fit
+        if (grid && !lines && width < LINE_VALUE_MIN_WIDTH) series = uprightWords(series, width, measure);
+        if (lines) {
+            grid.right += lines.room;
+            series = lines.series;
         }
-        if (s.type === "line") {
-            return { ...s, lineStyle: { ...s.lineStyle, width: 2 }, symbolSize: 7, smooth: Boolean(s.smooth), areaStyle: s.areaStyle ? { ...s.areaStyle, opacity: 0.18 } : undefined, emphasis: { focus: "series" } };
+        // the labels of the high and low points: inside the plot (the value axis reaches past them) and apart
+        const valueKey = horizontalBars ? "xAxis" : "yAxis";
+        const valueAxis = horizontalBars ? firstX : firstY;
+        const points = grid ? pointLabels(series, { width, height, grid, fontSize, measure, horizontal: horizontalBars, axis: valueAxis, pixelOf, barModel, legend: option.legend }) : null;
+        const heatmap = cellFrame && option.xAxis?.axisLabel;
+        const axes = heatmap ? heatmapAxes(option, width, height, fontSize, cellFrame) : { xAxis: option.xAxis, yAxis: option.yAxis };
+        if (points) {
+            series = points.series;
+            axes[valueKey] = { ...valueAxis, ...(points.dataMin !== undefined ? { dataMin: points.dataMin } : {}), ...(points.dataMax !== undefined ? { dataMax: points.dataMax } : {}) };
         }
-        if (s.type === "pie") {
-            return pieMarks(s, option.legend, { width, height, fontSize, v, r, surface });
-        }
-        if (s.type === "treemap") {
-            // the labels in the tile text's colour, a tile darkened where it needs (treemapLabels); the
-            // tiles parted by the background's colour
-            return { ...s, itemStyle: { ...s.itemStyle, borderColor: surface, borderRadius: cell }, ...treemapLabels(s, v, fontSize, readColor, parseColor, tileOf) };
-        }
-        if (s.type === "heatmap") {
-            // numbers only in cells large enough for them (heatmapCellLabels); the tooltip has every one
-            const texts = typeof s.label?.formatter === "function" ? s.data.map((/** @type {any} */ d) => s.label.formatter({ value: d })) : [];
-            const fits = heatmapCellLabels(option.xAxis?.data?.length ?? 1, option.yAxis?.data?.length ?? 1, width, height, texts, fontSize, cellFrame);
-            const inks = [v("--pk-text"), surface].filter((c) => typeof c === "string" && c !== "");
-            return { ...s, itemStyle: { borderColor: surface, borderWidth: 2, borderRadius: cell }, label: { ...inkedLabel(s.label, inks, readColor), show: Boolean(s.label?.show) && fits } };
-        }
-        return s;
-    });
-    const legend = option.legend ? { ...option.legend, icon: "roundRect", itemWidth: 12, itemHeight: 12, textStyle: { ...option.legend.textStyle, color: v("--pk-text") || undefined } } : undefined;
-    const grid = option.grid ? { left: 12, right: 24, bottom: option.visualMap ? HEATMAP_GRID_BOTTOM : 12, containLabel: true, ...option.grid } : undefined;
-    // the values past the end of horizontal bars keep their room on the right (valueLabelRoom)
-    if (grid) grid.right += valueLabelRoom(series, fontSize);
-    // The sample and the words of a reference line share the chart font, as do the high and low points.
-    const measure = measureWith(metrics, fontSize);
-    // the labels of lying reference lines: right of the plot, kept apart, with room
-    const lines = grid && firstY?.type === "value" ? lineLabels(series, { width, height, grid, fontSize, measure, pixelOf }) : null;
-    // upright lines (horizontal bars) have a row each above the plot; a narrow chart writes their names where they fit
-    if (grid && !lines && width < LINE_VALUE_MIN_WIDTH) series = uprightWords(series, width, measure);
-    if (lines) {
-        grid.right += lines.room;
-        series = lines.series;
+        return { series, axes, heatmap, grid };
     }
-    // the labels of the high and low points: inside the plot (the value axis reaches past them) and apart
-    const valueKey = horizontalBars ? "xAxis" : "yAxis";
-    const valueAxis = horizontalBars ? firstX : firstY;
-    const points = grid ? pointLabels(series, { width, height, grid, fontSize, measure, horizontal: horizontalBars, axis: valueAxis, pixelOf, barModel, legend: option.legend }) : null;
-    const heatmap = cellFrame && option.xAxis?.axisLabel;
-    const axes = heatmap ? heatmapAxes(option, width, height, fontSize, cellFrame) : { xAxis: option.xAxis, yAxis: option.yAxis };
-    if (points) {
-        series = points.series;
-        axes[valueKey] = { ...valueAxis, ...(points.dataMin !== undefined ? { dataMin: points.dataMin } : {}), ...(points.dataMax !== undefined ? { dataMax: points.dataMax } : {}) };
-    }
+
+    const frame = { width, height, fontSize, firstX, horizontalBars, rightLegend, v, r, surface };
+    const marks = seriesMarks(option, frame, { readColor, parseColor, tileOf }, cellFrame);
+    const legend = legendOf(option.legend, v);
+    const plot = plotLayout(marks);
+    const { series, axes, grid } = plot;
     // a long title ends in "…" within the chart's width (the PNG is drawn from the same option)
     const title = option.title ? { title: { ...option.title, textStyle: { ...option.title.textStyle, width: Math.max(40, width - 32), overflow: "truncate" } } } : {};
-    axes.yAxis = namedAxes(option.yAxis, width, fontSize, grid) ?? axes.yAxis;
-    let axisEvery = 1;
-    /** @type {object | null} the zoom slider (chart-zoom.js) */
-    let slider = null;
-    // Bars, lines and areas: the group labels sit below the category labels, or to their left.
-    const along = !heatmap && series.some((s) => s.type === "bar" || s.type === "line") ? (horizontalBars ? "yAxis" : firstX?.type === "category" ? "xAxis" : null) : null;
-    if (along) {
-        let list = Array.isArray(axes[along]) ? axes[along] : [axes[along]];
-        // "auto" group labels need room: below it the axis writes the whole names instead
-        const group = list[1]?.groups ? list[1] : null;
-        if (group && group.groupsAuto && !groupLabelsFit(list[0].data?.length ?? 0, group.groupSize ?? 1, { width, height, horizontal: horizontalBars })) {
-            list = [{ ...list[0], data: categoryNames ?? list[0].data }];
-        }
-        const names = list[0].data ?? [];
-        // the height that is neither plot nor category labels: the grid's margins and a line of group labels
-        const reserved = margin(grid?.top) + margin(grid?.bottom) + (list[1]?.groups ? groupLabelLine(fontSize) : 0);
-        const box = { width, height, horizontal: horizontalBars, mode: axisLabels, fontSize, reserved };
-        let layout = categoryLabelLayout(names, box);
-        // a zoom slider shows a window of the categories: their labels are laid out for the window
-        const shown = zoomWindow(zoom, names.length, layout.every);
-        // the slider's thickness: a control's least size, a finger's on a touch screen (the tokens)
-        const sliderSize = pxOf(v(touch ? "--pk-target-touch" : "--pk-target")) ?? ZOOM_SLIDER.size;
-        const range = shown ? zoomRange(names.length, shown, zoomAt, timeline) : null;
-        if (range) {
-            // the slider takes its room from the height the labels may take
-            const room = { ...box, reserved: reserved + (horizontalBars ? 0 : sliderSize + ZOOM_SLIDER.gap) };
-            const count = range.end - range.start + 1;
-            layout = categoryLabelLayout(count < names.length ? longestNames(names, count) : names, room);
-        }
-        axisEvery = layout.every;
-        const longest = Math.min(layout.width, categoryLabelWidth(names, fontSize));
-        const offset = groupLabelOffset({ beside: horizontalBars, slanted: Boolean(layout.rotate), longest, fontSize });
-        const main = { ...list[0], axisLabel: { ...list[0].axisLabel, rotate: layout.rotate, interval: layout.interval, width: layout.width, overflow: layout.overflow } };
-        // a group's name is cut to the room of its smallest group, so two names never run into each other
-        const slot = categorySlot(names.length, { width, height, horizontal: horizontalBars });
-        const groupWidth = horizontalBars ? CATEGORY_LABEL_WIDTH : Math.max(24, Math.round(slot * (list[1]?.groupSize ?? 1)) - 8);
-        const rest = list.slice(1).map((a) => (a.groups ? { ...a, offset, axisTick: { ...a.axisTick, length: offset }, axisLabel: { ...a.axisLabel, width: groupWidth, overflow: "truncate" } } : a));
-        axes[along] = rest.length ? [main, ...rest] : main;
-        if (range && grid) {
-            // beyond a legend on that side; the plot gives the slider its room
-            const offset = horizontalBars ? (rightLegend && typeof option.grid?.right === "number" ? option.grid.right - 4 : 4) : option.legend?.bottom === 0 ? BOTTOM_LEGEND_ROOM : 4;
-            const color = (name) => (readColor ? (readColor(v(name)) ?? undefined) : v(name) || undefined);
-            slider = zoomSlider({ beside: horizontalBars, axes: 1 + rest.length, range, offset, size: sliderSize, fontSize, colors: { line: color("--pk-border"), fill: color("--pk-accent-soft"), handle: color("--pk-accent"), text: color("--pk-muted") } });
-            grid[horizontalBars ? "right" : "bottom"] += sliderSize + ZOOM_SLIDER.gap;
-        }
-        // horizontal bars: fewer ticks where the value axis's labels would run into each other
-        const value = axes.xAxis;
-        if (horizontalBars && grid && !Array.isArray(value) && value?.type === "value" && typeof value.axisLabel?.formatter === "function") {
-            const beside = rest.length ? offset + CATEGORY_LABEL_WIDTH : longest + AXIS_LABEL_MARGIN;
-            const plotWidth = width - grid.left - grid.right - beside;
-            const splitNumber = valueAxisSplit(barExtent(series), { plotWidth, fontSize, format: value.axisLabel.formatter });
-            if (splitNumber) axes.xAxis = { ...value, splitNumber };
-        }
-    }
+    const { axisEvery, slider } = categoryAxes(option, plot, frame, { categoryNames, axisLabels, zoom, zoomAt, timeline, touch, readColor });
     const visualMap = readColor && Array.isArray(option.visualMap?.inRange?.color) ? { visualMap: { ...option.visualMap, inRange: { ...option.visualMap.inRange, color: heatmapColors(option.visualMap.inRange.color, readColor) } } } : {};
     return { ...option, ...title, ...visualMap, tooltip, series, ...(axes.xAxis ? { xAxis: axes.xAxis } : {}), ...(axes.yAxis ? { yAxis: axes.yAxis } : {}), ...(legend ? { legend } : {}), ...(grid ? { grid } : {}), ...(slider ? { dataZoom: [slider] } : {}), ...motionOf(style), axisEvery };
 }

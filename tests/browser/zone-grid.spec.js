@@ -4,8 +4,7 @@
 // chip added to a zone moves no cell, so the drop targets stay where they are. Each zone has a light
 // frame at rest. Real layout measurements in the playground with the sales data.
 import { LIGHT_TOKENS } from "pivotkit-report";
-import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
-import { chips, expect, pinFont, test, TEXTS, textOf } from "./fixtures.js";
+import { chips, expect, pinFont, test, TEXTS, textOf, DE } from "./fixtures.js";
 import { rgb } from "./report-contrast.js";
 
 async function open(page, { width, height = 900, lang = "en" }) {
@@ -166,7 +165,7 @@ test.describe("each zone's frame and hint", () => {
         expect(Math.abs(z.filters.h - z.cols.h)).toBeLessThan(0.5);
         expect(z.filters.h).toBeLessThan(56);
         await open(page, { width: 1440, lang: "de" });
-        await expect(page.locator('[data-zone="filters"] .pk-zone-hint')).toHaveText(LABELS.de.zoneHints.filters);
+        await expect(page.locator('[data-zone="filters"] .pk-zone-hint')).toHaveText(DE.zoneHints.filters);
     });
 });
 

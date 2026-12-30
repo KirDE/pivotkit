@@ -138,6 +138,19 @@ test("filter, sort and collapsed entries are checked against the field types", (
     assert.deepEqual(n.filters[0].items, [3, 4]);
 });
 
+test("inherited names are not groupings, show-as calculations or filter types", () => {
+    const { errors } = validate({
+        derived: [{ name: "Month", field: "Date", by: "toString" }],
+        values: [{ field: "Units", agg: "sum", showAs: { type: "constructor" } }],
+        filters: [{ field: "Rep", type: "constructor" }]
+    }, data);
+    assert.deepEqual(errors.map(({ path, code, params }) => [path, code, params]), [
+        ["derived[0]", "groupingUnknown", { value: "toString" }],
+        ["values[0].showAs", "unknownShowAs", { value: "constructor" }],
+        ["filters[0]", "unknownFilterType", { value: "constructor" }]
+    ]);
+});
+
 test("normalize uses section order even when the view lists the keys in reverse", () => {
     const value = { field: "Price", agg: "average" };
     const { view, issues } = normalize({

@@ -2,16 +2,14 @@
 // filter says what it does, the count of the values says when nothing is filtered yet, and the buttons
 // that add a rule follow one pattern, "Filter by …", in English and German.
 import { encodeViewLink } from "pivotkit-core/link";
-import { TEXTS, chipMenu, expect, openRules, test, textOf } from "./fixtures.js";
+import { TEXTS, chipMenu, expect, openRules, test, textOf, DE as de } from "./fixtures.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de as firstDe } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 /** A grouping of a date in Rows: its Filter level offers all three kinds of rule. */
 const YEAR = "Released by year";
 const byYear = { derived: [{ name: YEAR, field: "Released", by: "year" }], rows: [YEAR], values: [{ agg: "count" }] };
 
-for (const [lang, t] of [["en", TEXTS], ["de", { ...firstDe, ...menuDe }]]) {
+for (const [lang, t] of [["en", TEXTS], ["de", de]]) {
     test(`${lang}: a field's filter says when it keeps every value, and its condition on the names in plain words`, async ({ page }) => {
         await page.goto(`?data=sales&lang=${lang}`);
         await page.getByTestId("field-menu-Channel").click();

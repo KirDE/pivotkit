@@ -226,7 +226,7 @@ function useDescribed(marked, step, textId) {
         if (step.apply || !marked.closest(".pk-popover")) {
             marked.focus({ preventScroll: true });
         }
-        // in a menu to its middle: the edge of a long menu fades out (levels.jsx: useMoreBelow); in
+        // in a menu to its middle: the edge of a long menu fades out (use-more-below.js); in
         // a bottom sheet's to its top, under the card above the sheet
         marked.scrollIntoView?.({ block: marked.closest(".pk-sheet") ? "start" : marked.closest(".pk-popover") ? "center" : "nearest", inline: "nearest" });
         if (step.target) {

@@ -67,8 +67,7 @@
             padding-block: var(--pk-space-1);
         }
 
-        & .pk-zone:has(.pk-zone-hint) .pk-zone-head,
-        & .pk-zone-section {
+        & .pk-zone:has(.pk-zone-hint) .pk-zone-head {
             min-height: 0;
         }
 
@@ -76,25 +75,28 @@
             display: none;
         }
 
-        /* Keep the tabs in the report as fields pile up, also after a switch to Chart (#1851). */
-        & .pk-zones {
-            overflow: auto;
-        }
-
-        & .pk-main:not([data-pk-cramped]) .pk-result:has(.pk-chart) {
-            flex-basis: var(--pk-result-least);
-        }
-
-        /* A phone folds the shelves with Show chart before the chart gets lower than that (below). */
-        &[data-pk-size="narrow"] .pk-main:not([data-pk-cramped]) .pk-result:has(.pk-chart) {
-            flex-shrink: 0;
-        }
-
         & .pk-empty {
             gap: var(--pk-space-5);
             margin-top: 0;
             padding: var(--pk-space-6);
         }
+    }
+}
+
+/* The open zones scroll before they push the tabs out of the report, whether the shelves stack
+   or sit side by side. Below the wide class, keep the chart at its least height until Show chart
+   takes its place. */
+.pk-root[data-pk-building] {
+    & .pk-zone-section {
+        min-height: 0;
+    }
+
+    & .pk-zones {
+        overflow: auto;
+    }
+
+    &:not([data-pk-size="wide"]) .pk-main:not([data-pk-cramped]) .pk-result:has(.pk-chart) {
+        flex: 1 0 var(--pk-result-least);
     }
 }
 
