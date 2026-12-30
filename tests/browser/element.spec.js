@@ -5,9 +5,8 @@
 import { readFile } from "node:fs/promises";
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
-import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { capturePrint, drag, expect, openSaveAs, test, textOf, TEXTS, toolbar, twoFrames, watchConsole } from "./fixtures.js";
+import { capturePrint, drag, expect, openSaveAs, test, textOf, TEXTS, toolbar, twoFrames, watchConsole, DE } from "./fixtures.js";
 
 const removeField = (field, labels = TEXTS) => fill(labels.removeField, { field });
 const wanted = process.env.PIVOTKIT_REACT === "19" ? /^19\./ : /^18\./;
@@ -43,10 +42,10 @@ test("the menus' German texts load only for a German report, also when the langu
     });
     await expect(host.locator(".pk-root")).toHaveAttribute("lang", "de");
     await toolbar(host, "more");
-    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
+    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(DE.tipsAndHelp);
     expect(loaded.filter((p) => /menu-texts-de-/.test(p))).toHaveLength(1);
     // the menu waited for the German texts: no English title in between
-    expect(await page.evaluate((title) => window.__seen.filter((t) => t !== title), LABELS.de.tipsAndHelp)).toEqual([]);
+    expect(await page.evaluate((title) => window.__seen.filter((t) => t !== title), DE.tipsAndHelp)).toEqual([]);
 });
 
 test("a host's text for a menu text wins over the German one", async ({ page }) => {
@@ -58,7 +57,7 @@ test("a host's text for a menu text wins over the German one", async ({ page }) 
     });
     await expect(host.locator(".pk-root")).toHaveAttribute("lang", "de");
     await toolbar(host, "more");
-    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
+    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(DE.tipsAndHelp);
     await page.keyboard.press("Escape");
     await page.evaluate(() => {
         document.getElementById("views").labels = { tipsAndHelp: "Hilfe und Tipps" };
@@ -76,8 +75,8 @@ test("a language change while a menu is open keeps the menu and its focus, and c
     await page.evaluate(() => {
         document.getElementById("views").locale = "de-DE";
     });
-    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
-    await expect(host.getByTestId("show-tips")).toHaveText(LABELS.de.showTips);
+    await expect(host.getByTestId("topic-title-tipsHelp")).toHaveText(DE.tipsAndHelp);
+    await expect(host.getByTestId("show-tips")).toHaveText(DE.showTips);
     await expect(host.getByTestId("show-tips")).toBeFocused();
 });
 
@@ -90,7 +89,7 @@ test("two reports on one page, English and German: each menu in its language, an
     await expect(sales.getByTestId("topic-title-tipsHelp")).toHaveText(TEXTS.tipsAndHelp);
     await page.keyboard.press("Escape");
     await toolbar(tickets, "more");
-    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
+    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(DE.tipsAndHelp);
     await page.keyboard.press("Escape");
     // the English report stays English after the German texts loaded
     await toolbar(sales, "more");
@@ -126,7 +125,7 @@ plain("when the German menu texts cannot load, the menus open in English, work, 
     await expect(tickets.locator(".pk-popover")).toHaveCount(0);
     blocked = false;
     await toolbar(tickets, "more");
-    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(LABELS.de.tipsAndHelp);
+    await expect(tickets.getByTestId("topic-title-tipsHelp")).toHaveText(DE.tipsAndHelp);
 });
 
 test.describe("two elements on one page", () => {
@@ -139,7 +138,7 @@ test.describe("two elements on one page", () => {
         expect(await page.evaluate(() => document.getElementById("sales").shadowRoot.querySelectorAll("style").length)).toBe(0);
         expect(await page.evaluate(() => document.querySelectorAll("head style, head link[rel=stylesheet]").length)).toBe(0);
         await expect(page.locator("#tickets .pk-root")).toHaveAttribute("lang", "de");
-        await expect(page.locator('#tickets [data-zone="rows"]')).toHaveAttribute("aria-label", LABELS.de.zones.rows);
+        await expect(page.locator('#tickets [data-zone="rows"]')).toHaveAttribute("aria-label", DE.zones.rows);
         await expect(page.locator("#tickets .pk-root")).toHaveAttribute("data-pk-theme", "dark");
         await expect(page.locator("#tickets")).toHaveAttribute("data-pk-theme", "dark");
         await expect(page.locator("#sales .pk-root")).toHaveAttribute("data-pk-theme", "light");
@@ -170,10 +169,10 @@ test.describe("two elements on one page", () => {
     test("controlled: the view changes when the page sets it again, and stays when it does not", async ({ page }) => {
         await page.goto("pages/element-two.html");
         const tickets = page.locator("#tickets");
-        await tickets.getByRole("button", { name: removeField("Priority", LABELS.de) }).click();
+        await tickets.getByRole("button", { name: removeField("Priority", DE) }).click();
         await expect.poll(() => tickets.locator('[data-zone="cols"] .pk-chip').count()).toBe(0);
         await page.evaluate(() => (window.__echo = false));
-        await tickets.getByRole("button", { name: removeField("Team", LABELS.de) }).click();
+        await tickets.getByRole("button", { name: removeField("Team", DE) }).click();
         // reported, but not set again by the page: the report keeps showing the page's view
         await expect.poll(async () => (await events(page, "pivot-view-change")).filter((e) => e.target === "tickets").length).toBe(2);
         await expect(tickets.locator('[data-zone="rows"] .pk-chip[data-chip="Team"]')).toHaveCount(1);

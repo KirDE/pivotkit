@@ -6,8 +6,7 @@
 // lines only where even with every button in More it does not fit (#1413). Before any button moves, the help's "How do I…?" shows its "?" alone,
 // and only when its text does not fit (#919); after every button moved, Undo and Redo show their icons
 // alone where that keeps the toolbar on one line (#1429). Table, Chart and their settings are on the result, not here (#580).
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { expect, pinFont, test, textOf, toolbar } from "./fixtures.js";
+import { expect, pinFont, test, textOf, toolbar, DE as de } from "./fixtures.js";
 import { fileOf, pickThroughMenu } from "./import-helpers.js";
 
 const WIDTHS = [1000, 1280, 1440, 1920];
@@ -129,6 +128,29 @@ for (const [lang, query, MOVABLE] of [["en", "&import=off", BUTTONS], ["de", "&i
         }
     });
 }
+
+test("the host changes Views without resizing the toolbar and the button moves into More and back", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("pages/element-views.html");
+    const report = page.locator("#views");
+    const button = report.getByTestId("views");
+    await expect(button).toBeVisible();
+    const rename = (views) => report.evaluate((host, label) => {
+        host.labels = { views: label };
+    }, views);
+    // A longer label than the toolbar can hold, with the same language, size and other labels.
+    const long = "Saved reports for this department ".repeat(10).trim();
+    await rename(long);
+    await expect(button).toHaveCount(0);
+    await report.getByTestId("more").click();
+    await expect(report.getByTestId("more-views")).toContainText(long);
+    await page.keyboard.press("Escape");
+    await rename("Reports");
+    await expect(button).toHaveText("Reports");
+    await report.getByTestId("more").click();
+    await expect(report.getByTestId("more-help")).toBeVisible();
+    await expect(report.getByTestId("more-views")).toHaveCount(0);
+});
 
 test("showing the chart and picking another chart type never moves a toolbar button", async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 900 });

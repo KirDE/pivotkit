@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { linkSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { BY_REGION, SALES_CSV, call, httpClient, httpServer, mcpSession, workspace } from "./helpers.js";
 
 async function withFiles(setup, run, extra = {}) {
@@ -134,57 +135,65 @@ test("too large an input: a view over the size limit, too many elements, unknown
 });
 
 /**
- * A CSV of 1,000,000 rows (the rows limit). The worker tests below assume:
- * - describing it takes longer than queueMs 300 and timeMs 500 (about 1.6 s on an idle machine);
- * - a small call on the sales file finishes within those (about 30 ms on an idle machine).
- * A limit of a few tens of ms ended the small calls too on a busy machine.
+ * Hold the first describe after the pool has taken its only worker and set the deadline.
+ * A code source's load would wait before taking a worker, leaving the slot free.
  */
-function millionRows() {
-    const rows = ["Region,Product,Sales"];
-    for (let i = 0; i < 1_000_000; i++) {
-        rows.push(`R${i % 5000},P${i % 3000},${i}`);
-    }
-    return `${rows.join("\n")}\n`;
+function holdJob(t) {
+    const { promise, resolve } = Promise.withResolvers();
+    const post = Worker.prototype.postMessage;
+    const workers = [];
+    t.mock.method(Worker.prototype, "postMessage", function (job, ...args) {
+        if (job.op === "describe_source") {
+            workers.push(this);
+            if (workers.length === 1) {
+                resolve(() => post.call(this, job, ...args));
+                return;
+            }
+        }
+        return post.call(this, job, ...args);
+    });
+    return { held: promise, workers };
 }
 
-test("a worker over its time is stopped and replaced; the next call works", async () => {
-    const dir = workspace({ "sales.csv": SALES_CSV, "huge.csv": millionRows() });
-    const server = await httpServer({ sources: { sales: { file: "data/sales.csv" }, huge: { file: "data/huge.csv" } }, output: { dir: "out" }, compute: { workers: 1, timeMs: 500 }, baseDir: dir });
-    try {
-        const { client, close } = await httpClient(server.url);
-        const slow = await call(client, "describe_source", { source: "huge" });
-        assert.match(slow.text, /^TIMEOUT: the report took longer than 0.5 s/);
-        const next = await call(client, "describe_source", { source: "sales" });
-        assert.equal(next.isError, false, next.text);
-        await close();
-    } finally {
-        await server.close();
-    }
-});
+const describe = (client) => call(client, "describe_source", { source: "sales" });
+const oneWorker = (limits) => ({ sources: { sales: { file: "data/sales.csv" } }, compute: { workers: 1, ...limits }, baseDir: workspace() });
 
-test("more calls than workers: a call that waits longer than queueMs is BUSY, and the slot is free again after", async () => {
-    const dir = workspace({ "sales.csv": SALES_CSV, "huge.csv": millionRows() });
-    const server = await httpServer({ sources: { sales: { file: "data/sales.csv" }, huge: { file: "data/huge.csv" } }, output: { dir: "out" }, compute: { workers: 1, queueMs: 300 }, baseDir: dir });
-    try {
-        const { client, close } = await httpClient(server.url);
-        let heavyDone = false;
-        const heavy = call(client, "describe_source", { source: "huge" }).finally(() => (heavyDone = true));
-        // small calls one after another: one that reaches the worker before the heavy call runs at
-        // once; the first one after it waits for the worker the heavy call holds, and is BUSY
-        const answers = [];
-        while (!heavyDone && !answers.at(-1)?.isError) {
-            answers.push(await call(client, "describe_source", { source: "sales" }));
-        }
-        assert.match(String(answers.at(-1)?.text), /^BUSY: the server is busy/);
+test("a worker over its time is stopped and replaced; the next call works", { timeout: 60_000 }, (t) =>
+    mcpSession(oneWorker({ timeMs: 500 }), async (client) => {
+        const { held, workers } = holdJob(t);
+        // Advance only after the worker has its job. No time passes for the next call.
+        t.mock.timers.enable({ apis: ["setTimeout"] });
+        const slow = describe(client);
+        const release = await held;
+        const stop = t.mock.method(workers[0], "terminate");
+        t.mock.timers.tick(499);
+        const early = stop.mock.callCount();
+        t.mock.timers.tick(1);
+        // Let a job whose timer failed finish, so a regression fails the assertion without hanging.
+        if (!stop.mock.callCount()) release();
+        const answer = await slow;
+        assert.equal(early, 0, "the worker still has time");
+        assert.equal(stop.mock.callCount(), 1, "the worker was stopped at its deadline");
+        assert.match(answer.text, /^TIMEOUT: the report took longer than 0.5 s/);
+        const next = await describe(client);
+        assert.equal(next.isError, false, next.text);
+        assert.equal(workers.length, 2);
+        assert.notEqual(workers[1], workers[0], "a replacement worker answered");
+    })
+);
+
+test("more calls than workers: a call that waits longer than queueMs is BUSY, and the slot is free again after", { timeout: 60_000 }, (t) =>
+    mcpSession(oneWorker({ queueMs: 10 }), async (client, server) => {
+        const { held } = holdJob(t);
+        const first = describe(client);
+        const release = await held;
+        const [answer, queued] = await Promise.all([first, describe(client).finally(release)]);
+        assert.match(queued.text, /^BUSY: the server is busy/);
         assert.equal(server.log.find((l) => l.event === "call" && l.code === "BUSY")?.limit, "compute.queueMs");
-        assert.ok(answers.slice(0, -1).every((a) => !a.isError), "the calls before it ran");
-        assert.equal((await heavy).isError, false);
-        assert.equal((await call(client, "describe_source", { source: "sales" })).isError, false);
-        await close();
-    } finally {
-        await server.close();
-    }
-});
+        assert.equal(answer.isError, false, answer.text);
+        assert.equal((await describe(client)).isError, false);
+    })
+);
 
 // Holes one review found (they lived in findings.test.js): each test from here on failed before its fix.
 test("an operator source's file is never named to the model: a missing one is the source not available", () => {

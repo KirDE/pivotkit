@@ -9,8 +9,8 @@
 // left out, past HELP_LIST only by the search, their own links, and Show me on an element of the page
 // (pages/element/help.html). tests/help-docs.test.js checks that the docs anchors exist, pivotkit-react's
 // test/help.test.js what Show me plans for each question and how helpTopics is checked.
-import { animationsSettled, expect, test, textOf, toolbar, twoFrames, TEXTS } from "./fixtures.js";
-import { HELP_TEXTS, LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
+import { animationsSettled, expect, test, textOf, toolbar, twoFrames, TEXTS, DE } from "./fixtures.js";
+import { HELP_TEXTS } from "../../packages/pivotkit-react/src/all-labels.js";
 import { CARD, HELP_GROUPS, HELP_LIST, HELP_TOPICS } from "../../packages/pivotkit-react/src/help-topics.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { mountReport } from "./chart/report.js";
@@ -637,7 +637,7 @@ for (const [size, viewport, lang] of [["1280 px, de", { width: 1280, height: 900
         expect(box.scrolls, "the level fits; make the window shorter").toBe(true);
         expect(box.scrollTop).toBe(0);
         expect(box.introTop).toBeGreaterThanOrEqual(box.viewTop);
-        await expect(level.locator(":scope > .pk-menu-hint")).toContainText(sentence(LABELS[lang].groupDataRange.other));
+        await expect(level.locator(":scope > .pk-menu-hint")).toContainText(sentence((lang === "de" ? DE : TEXTS).groupDataRange.other));
     });
 }
 
@@ -1410,11 +1410,11 @@ test.describe("a page's own questions", () => {
                 ]
             };
         }, HELP_TEXTS.en.groups.fields);
-        await expect(host.getByTestId("help")).toHaveText(LABELS.de.helpButton);
+        await expect(host.getByTestId("help")).toHaveText(DE.helpButton);
         await host.getByTestId("help").click();
         const list = host.getByTestId("help-list");
         // one group Felder: the own question first in it, then the built-in one
-        await expect(list.getByRole("group")).toHaveText([groupStart(HELP_TEXTS.de.groups.general), groupStart(HELP_TEXTS.de.groups.fields), LABELS.de.shortcutsTitle]);
+        await expect(list.getByRole("group")).toHaveText([groupStart(HELP_TEXTS.de.groups.general), groupStart(HELP_TEXTS.de.groups.fields), DE.shortcutsTitle]);
         await expect(list.getByRole("group").nth(1).getByRole("option")).toHaveText(["Where is the VPN?", HELP_TEXTS.de.questions["add-field"]]);
         // English alone: its row, title and answer say so; German text and one text for both do not
         await expect(host.getByTestId("help-own-english").locator(".pk-option-text")).toHaveAttribute("lang", "en");
@@ -1459,7 +1459,7 @@ test("own questions named like the help's own parts: their rows are help-own-<id
 
 /** In German, only a link to the pivotkit docs marks them as English (#1132). */
 async function germanLink(link, text, english) {
-    await expect(link).toHaveText(`${text} ↗ ${LABELS.de.newTab}`);
+    await expect(link).toHaveText(`${text} ↗ ${DE.newTab}`);
     if (english) await expect(link).toContainText("(Englisch)");
     else await expect(link).not.toContainText("(Englisch)");
 }
@@ -1499,7 +1499,7 @@ test("Documentation below the list: the pivotkit docs by default, the page's add
         el.helpLink = { url: "https://intranet.example/reports", text: { en: "Team wiki" } };
     });
     await expect(link).toHaveAttribute("href", "https://intranet.example/reports");
-    await expect(link).toHaveText(`Team wiki ↗ ${LABELS.de.newTab}`);
+    await expect(link).toHaveText(`Team wiki ↗ ${DE.newTab}`);
     await expect(link).toHaveAttribute("lang", "en");
     // the attribute: an address without text, then "false" for none
     await page.evaluate(() => document.getElementById("views").setAttribute("help-link", "/wiki/"));

@@ -342,5 +342,5 @@ try {
 - [Update an installation](upgrading.md#update): a new release of the service, the image or the CLI.
 - The command line against this service: [pivotkit-cli with a server](../reference/cli.md#with-a-server).
 - [Getting started: MCP server](mcp.md): the same sources for an AI client.
-- [What reaches an AI model](../model-data.md): what a program and a model see at each level, and
-  a profile per client.
+- Compare [what a model sees at each level](../model-data.md#levels) with
+  [what a program receives for each token](../reference/client-policies.md#rest).

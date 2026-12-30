@@ -4,9 +4,11 @@
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
 import { DARK_TOKENS, LIGHT_TOKENS } from "pivotkit-report";
-import { animationsSettled, chipMenu, chips, drag, expect, expectChartType, openLevel, openSaveAs, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { DE, animationsSettled, chipMenu, chips, drag, expect, expectChartType, openLevel, openSaveAs, tableRows, test, TEXTS, textOf, toolbar, valueName } from "./fixtures.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { rgb } from "./report-contrast.js";
+
+const chartPreset = "Open work per team (chart)";
 
 test.describe("building a report", () => {
     test("the empty state explains the first steps; fields are added by drag and by menu", async ({ page }) => {
@@ -23,7 +25,7 @@ test.describe("building a report", () => {
 
         // a click on a number field adds it to Values, with the host's defaults (fieldDefaults: average)
         await page.locator('.pk-field[data-field="Lead hours"] .pk-field-name').click();
-        await expect.poll(() => chips(page, "values")).toEqual([fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Lead hours" })]);
+        await expect.poll(() => chips(page, "values")).toEqual([valueName("Lead hours", "average")]);
         await expect(page.getByTestId("pivot-table")).toBeVisible();
         // the chip is the feedback of an add: no note
         await expect(page.locator(".pk-toast")).toHaveCount(0);
@@ -133,7 +135,7 @@ test.describe("building a report", () => {
 
     test("value menu: common aggregators first, the statistics under them, show as renames the value, a colour scale", async ({ page }) => {
         await page.goto("?data=sales");
-        await chipMenu(page, fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" }));
+        await chipMenu(page, valueName("Revenue", "sum"));
         const menu = page.locator(".pk-chip-menu");
         // the first level is short: Remove field in view with it
         await expect(menu.getByTestId("menu-remove")).toBeInViewport();
@@ -201,9 +203,12 @@ test.describe("filter, table and chart", () => {
         await expect.poll(async () => (await tableRows(page)).length).toBe(before - 3);
         await page.getByRole("button", { name: textOf("expand", { label: "Central" }) }).click();
         await expect.poll(async () => (await tableRows(page)).length).toBe(before);
+        const subtotal = new RegExp(`^${TEXTS.core.total.split("{label}").map(RegExp.escape).join(".+")}$`);
+        const hasSubtotal = async () => (await tableRows(page)).some(([label]) => label !== TEXTS.core.grandTotal && subtotal.test(label));
+        await expect.poll(hasSubtotal).toBe(true);
         await toolbar(page, "table-settings");
         await page.getByText(TEXTS.rowSubtotals).click();
-        await expect.poll(async () => (await tableRows(page)).some((r) => r[0].endsWith(" Total") && r[0] !== TEXTS.core.grandTotal)).toBe(false);
+        await expect.poll(hasSubtotal).toBe(false);
     });
 
     test("a click on a value opens its rows and calls onCellClick; Enter works from the keyboard", async ({ page }) => {
@@ -236,7 +241,7 @@ test.describe("filter, table and chart", () => {
         await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-selected", "true");
         await expectChartType(page, TEXTS.chartTypes.pie, "pie");
         // the canvas has a text alternative
-        await expect(page.getByTestId("chart-summary")).toContainText(textOf("chartSummary", { type: TEXTS.chartTypes.pie, values: fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.count, field: "Ticket" }), categories: "Team" }));
+        await expect(page.getByTestId("chart-summary")).toContainText(textOf("chartSummary", { type: TEXTS.chartTypes.pie, values: valueName("Ticket", "count"), categories: "Team" }));
         await page.getByTestId("export").click();
         await page.getByTestId("topic-chart").click();
         const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-png").click()]);
@@ -255,7 +260,7 @@ test.describe("filter, table and chart", () => {
         const files = unzipSync(new Uint8Array(await readFile(await xlsx.path())));
         expect(Object.keys(files)).toContain("xl/worksheets/sheet1.xml");
         const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
-        expect(sheet).toContain("Grand Total");
+        expect(sheet).toContain(TEXTS.core.grandTotal);
         expect(sheet).toContain("<v>4000</v>");
 
         await page.getByTestId("export").click();
@@ -263,7 +268,7 @@ test.describe("filter, table and chart", () => {
         const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()]);
         const text = (await readFile(await csv.path(), "utf8")).replace(/^\uFEFF/, "");
         const lines = text.trim().split(/\r?\n/);
-        expect(lines.at(-1)).toMatch(/^Grand Total,.*,4000$/);
+        expect(lines.at(-1)).toMatch(new RegExp(`^${RegExp.escape(TEXTS.core.grandTotal)},.*,4000$`));
         await expect(page.locator(".pk-toasts")).toContainText(textOf("toastExported", { file: "pivotkit-tickets.csv" }));
     });
 
@@ -278,8 +283,8 @@ test.describe("filter, table and chart", () => {
         await expect(page.locator(".pk-toasts")).toContainText(textOf("toastSaved", { name: "Teams only" }));
         await toolbar(page, "views");
         // a preset of the host has no delete button
-        await expect(page.getByRole("menuitem", { name: textOf("deleteView", { name: "Open work per team (chart)" }) })).toHaveCount(0);
-        await page.getByTestId("saved-view-Open work per team (chart)").click();
+        await expect(page.getByRole("menuitem", { name: textOf("deleteView", { name: chartPreset }) })).toHaveCount(0);
+        await page.getByTestId(`saved-view-${chartPreset}`).click();
         await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-selected", "true");
         await toolbar(page, "views");
         await page.getByTestId("saved-view-Teams only").click();
@@ -330,9 +335,9 @@ test.describe("theme, language and layout", () => {
     test("German labels and number format, and the report's language", async ({ page }) => {
         await page.goto("?data=tickets&lang=de");
         await expect(page.locator(".pk-root")).toHaveAttribute("lang", "de");
-        await expect(page.locator('[data-zone="rows"] .pk-zone-title')).toHaveText("Zeilen");
-        await expect(page.getByTestId("row-count")).toHaveText("4.000 Zeilen");
-        expect((await tableRows(page)).at(-1)[0]).toBe("Gesamtergebnis");
+        await expect(page.locator('[data-zone="rows"] .pk-zone-title')).toHaveText(DE.zones.rows);
+        await expect(page.getByTestId("row-count")).toHaveText(fill(DE.rowsCount.other, { count: "4.000" }));
+        expect((await tableRows(page)).at(-1)[0]).toBe(DE.core.grandTotal);
     });
 
     test("text is at least 14 px", async ({ page }) => {
@@ -513,7 +518,7 @@ test.describe("a result taller than its area scrolls inside it", () => {
                 await fold.click();
             }
             const last = empty.locator(".pk-empty-actions .pk-btn").last();
-            await expect(last).toHaveText(/^Start with /);
+            await expect(last).toHaveText(textOf("tryView", { name: chartPreset }));
             expect(await wheelTo(page, last)).toBe(true);
             // and the title at the top is reachable again: the wheel back up (Firefox scrolls it
             // smoothly, over a few frames, and at most about a screen per turn: the start help with

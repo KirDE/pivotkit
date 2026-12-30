@@ -18,7 +18,7 @@ import { Popover } from "./popover.jsx";
 import { filtersOf, isFiltered, itemKey, ruleOp, selectedItems } from "./view-ops.js";
 import { RULE_OPS, conditionKind, isNumberField, searchItems, setItemFilter, setLabelFilter, storedNumberText, textOn } from "./menu-ops.js";
 
-/** Values listed at once; the search finds the others. */
+/** Values shown at once. Search covers only the list returned by fieldItems. */
 export const FILTER_LIST_MAX = 300;
 
 /** A value as a key of the set of values picked. */
@@ -33,13 +33,14 @@ export const keyOf = itemKey;
  * With `tail`, the items a rule leaves out (`isOut`) are taken out of the list and handed to `render`
  * with the row function, for a folded group at the end of the list (the Filter level; `searching`
  * says whether a search is on, which shows them); the group's markup is the caller's.
- * @param {{ items: Array<{ value: unknown, label: string, count: number, kept?: boolean }>, selected: Set<string>, onChange: (next: Set<string>) => void,
+ * @param {{ truncated: boolean, items: Array<{ value: unknown, label: string, count: number, kept?: boolean }>, selected: Set<string>, onChange: (next: Set<string>) => void,
  *   labels: any, locale: string, autoFocus?: boolean, note?: string, tail?: { isOut: (item: any) => boolean, render: (out: any[], row: (item: any) => React.ReactNode, searching: boolean) => React.ReactNode }, children?: React.ReactNode }} props
  */
-export function ValueList({ items, selected, onChange, labels, locale, autoFocus = false, note, tail, children }) {
+export function ValueList({ items, truncated, selected, onChange, labels, locale, autoFocus = false, note, tail, children }) {
     const [query, setQuery] = useState("");
     // one name for the list's checkboxes, as a form's list of choices has
     const name = useFormName();
+    const search = truncated ? labels.searchListed : labels.searchValues;
     const matching = searchItems(items, query);
     const inList = tail ? matching.filter((i) => !tail.isOut(i)) : matching;
     const out = tail ? matching.filter((i) => tail.isOut(i)) : [];
@@ -74,9 +75,11 @@ export function ValueList({ items, selected, onChange, labels, locale, autoFocus
                     <span className="pk-value-label">{i.label}</span>
                     <span className="pk-count">{i.count.toLocaleString(locale)}</span>
                 </label>
-                <button type="button" className="pk-link pk-only" onClick={() => onChange(new Set([k]))} aria-label={`${labels.onlyThis}: ${i.label}`}>
-                    {labels.onlyThis}
-                </button>
+                {!truncated ? (
+                    <button type="button" className="pk-link pk-only" onClick={() => onChange(new Set([k]))} aria-label={`${labels.onlyThis}: ${i.label}`}>
+                        {labels.onlyThis}
+                    </button>
+                ) : null}
             </li>
         );
     };
@@ -84,14 +87,14 @@ export function ValueList({ items, selected, onChange, labels, locale, autoFocus
         <>
             <label className="pk-search">
                 <Icon name="search" />
-                <span className="pk-sr">{labels.searchValues}</span>
-                <ClearInput type="search" value={query} placeholder={labels.searchValues} onChange={setQuery} clearLabel={labels.clearText} data-autofocus={autoFocus ? "" : undefined} data-testid="filter-search" />
+                <span className="pk-sr">{search}</span>
+                <ClearInput type="search" value={query} placeholder={search} onChange={setQuery} clearLabel={labels.clearText} data-autofocus={autoFocus ? "" : undefined} data-testid="filter-search" />
             </label>
             <div className="pk-filter-actions">
                 <button type="button" className="pk-action" onClick={() => setAll(true)} data-testid="select-all">
                     {labels.selectAll}
                 </button>
-                <button type="button" className="pk-action" onClick={() => setAll(false)} data-testid="select-none">
+                <button type="button" className="pk-action" disabled={truncated} onClick={() => setAll(false)} data-testid="select-none">
                     {labels.selectNone}
                 </button>
                 {note ? (
@@ -104,7 +107,7 @@ export function ValueList({ items, selected, onChange, labels, locale, autoFocus
             <div className="pk-filter-body">
                 <ul className="pk-values" role="list">
                     {shown.map((i) => row(i, false))}
-                    {inList.length > shown.length ? (
+                    {!truncated && inList.length > shown.length ? (
                         <li className="pk-hint pk-values-more">{fill(labels.valuesShown, { shown: shown.length, total: inList.length.toLocaleString(locale) })}</li>
                     ) : null}
                     {out.length && tail ? tail.render(out, (i) => row(i, true), matching !== items /* searchItems gives the list itself without a search */) : null}
@@ -169,10 +172,10 @@ export function FilterBody({ view: current, base, field, encoded, locale, labels
             <div className="pk-popover-head">
                 {titled ? <h3>{fill(labels.filterTitle, { field: name })}</h3> : null}
                 <span className="pk-muted" data-testid="filter-selected">
-                    {fill(keepsAll ? labels.selectedAll : labels.selected, { count: selected.size.toLocaleString(locale) })}
+                    {info.truncated ? labels.partialList : fill(keepsAll ? labels.selectedAll : labels.selected, { count: selected.size.toLocaleString(locale) })}
                 </span>
             </div>
-            <ValueList items={info.items} selected={selected} onChange={setSelected} labels={labels} locale={locale} autoFocus>
+            <ValueList items={info.items} truncated={info.truncated} selected={selected} onChange={setSelected} labels={labels} locale={locale} autoFocus>
             {kind ? (
             <fieldset className="pk-condition">
                 <legend>{kind === "number" ? labels.conditionNumber : labels.condition}</legend>

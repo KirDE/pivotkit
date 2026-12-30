@@ -18,7 +18,7 @@ import { ClearInput } from "./clear-input.jsx";
 import { Icon } from "./icons.jsx";
 import { offersUnchangedCsv } from "./export-scope.js";
 import { fill } from "./labels.js";
-import { useMoreBelow } from "./levels.jsx";
+import { useMoreBelow } from "./use-more-below.js";
 import { refLabel } from "./names.js";
 import { sourceOf } from "./view-ops.js";
 import { Shortcuts } from "./shortcuts.jsx";

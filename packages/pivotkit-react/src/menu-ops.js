@@ -192,15 +192,17 @@ export function setItemFilter(view, field, selected, all) {
 /**
  * A rule on the name of a field's items: a text filter ({ op, value, on }, `op` a menu's operator of
  * RULE_OPS.text, `on` textOn()), case and runs of whitespace ignored, or null to remove the field's
- * displayed text filter. Other rules stay in place.
+ * displayed text filter. After ×, put a new condition before the next name rule so it opens first.
  * @param {any} view
  * @param {string} field
  * @param {{ op: string, value: string, on: "value" | "label" } | null} condition
  * @param {object | null} [previous]  the rule the dialog opened on, null for a new one
  */
-export function setLabelFilter(view, field, condition, previous = filtersOf(view, field, ["text"])[0] ?? null) {
+export function setLabelFilter(view, field, condition, previous) {
+    const first = filtersOf(view, field, ["text"])[0] ?? null;
     // a text of spaces only matches as an empty one: no condition, as in the Filter level's rule
-    return replaceFilter(view, field, previous, condition && condition.value.trim() !== "" ? textRule(field, condition) : null);
+    const entry = condition && condition.value.trim() !== "" ? textRule(field, condition) : null;
+    return replaceFilter(view, field, previous === undefined ? first : previous, entry, first);
 }
 
 /**
@@ -301,7 +303,7 @@ export function setValueFilter(view, field, condition, previous) {
 }
 
 /** The filter types the rule editor of the Filter level holds: on the item, its total, its name. */
-export const RULE_TYPES = Object.freeze(["relative", "compare", "value", "text"]);
+export const RULE_TYPES = Object.freeze(["relative", "compare", "value", "text", "blank"]);
 
 /** The most rules one field takes in the Filter level (the view's `limits.filters` counts all fields). */
 export const RULES_MAX = 10;
@@ -363,6 +365,9 @@ export function ruleKind(encoded, view, field) {
  * @param {{ labels: any, locale: string, timeZone: string, date: boolean, number?: boolean, labelOf?: (v: number) => string | undefined, span?: { min: number, max: number } | null }} options
  */
 export function ruleText(view, f, { labels, locale, timeZone, date, number, labelOf, span }) {
+    if (f.type === "blank") {
+        return `${f.not ? labels.labelOps.notEquals : labels.labelOps.equals} ${labels.core.blank}`;
+    }
     return f.type === "value" ? valueConditionText(view, f, labels, locale) : itemRuleText(f, labels, locale, { timeZone, date, number, labelOf, span, weekStart: view.formatting?.weekStart });
 }
 
@@ -529,13 +534,13 @@ export const ITEM_RULE_TYPES = Object.freeze(["relative", "compare", "text"]);
 
 /**
  * Whether a field's rules on its items (its quick choice among them) keep its blank items: each of
- * them has `blanks: "include"`, and there is one.
+ * them has `blanks: "include"`. Null when there is no rule with a blanks option.
  * @param {any} view
  * @param {string} field
  */
 export function keepsBlanks(view, field) {
     const rules = filtersOf(view, field, ITEM_RULE_TYPES);
-    return rules.length > 0 && rules.every((f) => f.blanks === "include");
+    return rules.length ? rules.every((f) => f.blanks === "include") : null;
 }
 
 /**
@@ -548,16 +553,14 @@ export function keepsBlanks(view, field) {
  */
 export function setRuleBlanks(view, field, keep) {
     const next = clone(view);
-    for (const f of next.filters) {
-        if (same(f.field, field) && ITEM_RULE_TYPES.includes(f.type)) {
-            f.blanks = keep ? "include" : "exclude";
-        }
+    for (const f of filtersOf(next, field, ITEM_RULE_TYPES)) {
+        f.blanks = keep ? "include" : "exclude";
     }
     return next;
 }
 
 /** Takes the whole filter of a field off: its picks, its quick choice and its rules (a loaded view's blank filter too); Top N stays. */
-export const resetFilter = (view, field) => replaceFilters(view, field, ["in", "blank", ...RULE_TYPES], []);
+export const resetFilter = (view, field) => replaceFilters(view, field, ["in", ...RULE_TYPES], []);
 
 /**
  * The totals a rule on the total compares, as the table's Grand Total shows them: one per item of
@@ -593,24 +596,18 @@ export function itemTotals(encoded, view, field, by, filters, limits) {
 /**
  * What each rule on the items keeps by itself and the list for the quick choice alone.
  * The list already has the answer for a single rule. Picks and totals leave its kept flags
- * alone, but a quick choice and a loaded blank filter also affect them (core's keptByRules).
- * @param {any} view
- * @param {string} field
- * @param {any[]} rules
+ * alone, but a quick choice also affects them (core's keptByRules).
+ * @param {any[]} rules  all item rules, including a loaded blank filter, except the quick choice
  * @param {any[]} quick
  * @param {import("pivotkit-core").FieldItem[]} items
  * @param {(filters: any[]) => import("pivotkit-core").FieldItem[]} list
  * @returns {{ counts: Map<any, number>, itemRules: number, choice: import("pivotkit-core").FieldItem[] }}
  */
-export function ruleItems(view, field, rules, quick, items, list) {
-    const counts = new Map();
-    const ruleCount = rules.length + filtersOf(view, field, ["blank"]).length;
-    const alone = ruleCount === 1 && !quick.length;
-    for (const rule of rules) {
-        counts.set(rule, (alone ? items : list([rule])).filter((i) => i.kept).length);
-    }
-    const choice = quick.length ? (ruleCount ? list(quick) : items) : [];
-    return { counts, choice, itemRules: ruleCount };
+export function ruleItems(rules, quick, items, list) {
+    const alone = rules.length === 1 && !quick.length;
+    const counts = new Map(rules.map((rule) => [rule, (alone ? items : list([rule])).filter((i) => i.kept).length]));
+    const choice = quick.length ? (rules.length ? list(quick) : items) : [];
+    return { counts, choice, itemRules: rules.length };
 }
 
 /**
@@ -734,7 +731,7 @@ export function conditionKind(encoded, view, field) {
  * commas; null without a filter.
  * @param {any} view
  * @param {string} field
- * @param {{ summary: { shown: number, total: number } | null, rules?: string[] } | null | undefined} state  the chip's state (zones.jsx), with its rules in short
+ * @param {{ summary: { shown: number, total: number } | null, picked?: boolean, rules?: string[] } | null | undefined} state  the chip's state (zones.jsx), with its rules in short
  * @param {import("./labels.js").UiLabels} labels
  * @param {string} locale
  * @param {import("pivotkit-core").Encoded} [encoded]  the data, for a rule on a number's name
@@ -744,6 +741,8 @@ export function filterState(view, field, state, labels, locale, encoded) {
     const parts = [];
     if (state && state.summary) {
         parts.push(fill(labels.filterSummary, { shown: state.summary.shown.toLocaleString(locale), total: state.summary.total.toLocaleString(locale) }));
+    } else if (state?.picked) {
+        parts.push(labels.stateFiltered);
     }
     // the chip's rules on the items (with a text rule), else the text rules said here
     parts.push(...(state?.rules ?? []));

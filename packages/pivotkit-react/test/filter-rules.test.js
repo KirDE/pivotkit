@@ -172,7 +172,10 @@ test("Also keep items without a value: the rules on the items keep the blank ite
     assert.deepEqual(filtersOf(set, "Team", ["value"])[0].blanks, undefined);
     assert.deepEqual(filtersOf(set, "Team", ["in"]), filtersOf(mixed, "Team", ["in"]));
     // without a rule on the items there is nothing to keep them with
-    assert.equal(keepsBlanks(gapView(), "Team"), false);
+    assert.equal(keepsBlanks(gapView(), "Team"), null);
+    const blank = setRule(gapView(), "Team", null, { field: "Team", type: "blank" });
+    assert.equal(keepsBlanks(blank, "Team"), null);
+    assert.deepEqual(setRuleBlanks(blank, "Team", true).filters, blank.filters);
 });
 
 test("a date's quick choice keeps the blank dates with the rules, and Years combined keeps them as it rewrites its years", () => {
