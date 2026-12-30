@@ -138,8 +138,6 @@ export const lineLabelText = (type, words) => `{s|${Object.hasOwn(LINE_SAMPLES, 
  * A treemap's labels (treemapLabels in chart-style.js). Exported for the browser tests, which derive
  * from them the smallest tile that must show a label.
  */
-/** The fewest characters a tile writes of a name cut short; with fewer it writes no label. Four, so a cut name is not a stub ("Ind…" beside "India"). */
-export const TILE_MIN_CHARS = 4;
 /** The end of a text cut short: one character, so a narrow tile keeps more of the name. */
 export const ELLIPSIS = "\u2026";
 /** How much wider a bold text is than textWidth estimates (its weight 600 or more): a tile's name. */

@@ -138,6 +138,24 @@ test("filter, sort and collapsed entries are checked against the field types", (
     assert.deepEqual(n.filters[0].items, [3, 4]);
 });
 
+test("normalize uses section order even when the view lists the keys in reverse", () => {
+    const value = { field: "Price", agg: "average" };
+    const { view, issues } = normalize({
+        fieldLabels: { Region: "Area", Units: "Quantity" },
+        sort: [{ field: "Region", by: "value", column: ["many"] }],
+        values: [value],
+        cols: ["Units"],
+        rows: ["Region"]
+    }, data, { limits: { columns: 1 } });
+    // The sort uses the first measure for the whole row when the column item is invalid.
+    assert.deepEqual(view.sort, [{ field: "Region", by: "value", order: "asc", value }]);
+    assert.deepEqual(view.fieldLabels, { Region: "Area" });
+    assert.deepEqual(issues.map((i) => [i.path, i.code]), [
+        ["sort[0].column[0]", "itemType"],
+        ["fieldLabels", "tooMany"]
+    ]);
+});
+
 test("derived fields cannot shadow columns or chain", () => {
     const { errors } = validate({
         derived: [
@@ -149,6 +167,17 @@ test("derived fields cannot shadow columns or chain", () => {
     }, data);
     // Y alone is fine: a column's name taken, a grouping of a grouping and a bin of size 0 are not
     assert.deepEqual(errors.map((e) => [e.path, e.code]), [["derived[0]", "groupingNameTaken"], ["derived[2]", "groupingNoSource"], ["derived[3]", "binSize"]]);
+});
+
+test("issue paths keep whole characters in top-level, nested and field label keys (#904)", () => {
+    const prefix = "x".repeat(99);
+    const key = `${prefix}😀!`;
+    const { issues } = normalize({ [key]: true, values: [{ field: "Units", agg: "sum", [key]: true }], fieldLabels: { [key]: "Label" } }, data);
+    assert.deepEqual(issues.map((i) => [i.code, i.path]), [
+        ["unknownKey", prefix],
+        ["unknownKey", `values[0].${prefix}`],
+        ["unknownField", `fieldLabels.${prefix}`]
+    ]);
 });
 
 test("issue messages quote the same short text as their parameters (#904)", () => {

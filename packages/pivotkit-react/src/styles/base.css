@@ -1,0 +1,121 @@
+/* ---- base ---- */
+
+.pk-root {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    /* until it is measured: then the report sets its own least height inline, what the toolbar, the
+       zones, the tips and the result's least height need (use-fit-height.js); a lower host box lets
+       it grow, so the page scrolls */
+    min-height: var(--pk-min-h);
+    /* not clipped: the popovers' layer (.pk-layer) is in the root, and Safari clips a fixed popover
+       to a clipping ancestor; the layout inside clips instead (.pk-layout) */
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-surface);
+    color: var(--pk-text);
+    font-family: var(--pk-font, inherit);
+    font-size: var(--pk-font-size);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+}
+
+.pk-root:focus {
+    outline: none;
+}
+
+/* Full screen (the Fullscreen API on the root): the screen's size, whatever height the host gave */
+.pk-root:fullscreen {
+    width: 100%;
+    height: 100% !important;
+    border: 0;
+    border-radius: 0;
+}
+
+.pk-root *,
+.pk-root *::before,
+.pk-root *::after {
+    box-sizing: border-box;
+}
+
+/* form controls take the report's font and colour, not the browser's; :where() keeps this reset at
+   the specificity of .pk-root alone, so a class of the report (.pk-action, .pk-link, .pk-icon-btn,
+   ...) sets its own colour, size and weight over it */
+.pk-root :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+}
+
+.pk-root :is(h2, h3, p, ul, ol) {
+    margin: 0;
+}
+
+.pk-root :focus-visible {
+    outline: var(--pk-focus-width) solid var(--pk-focus);
+    outline-offset: var(--pk-focus-offset);
+    border-radius: var(--pk-radius-sm);
+}
+
+/* read by a screen reader only: one pixel, clipped to nothing (clip-path, and clip for older engines),
+   so it never adds to a scroll area; its positioned ancestor is the box it is in (a table's spans:
+   .pk-table-wrap), not one further out that would scroll for spans outside the visible part */
+.pk-sr {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* the frame the HTML report is printed from (print-frame.js): in the page, never seen; the print
+   dialog prints the frame's own document at the page's size */
+.pk-print-frame {
+    position: fixed;
+    inset-inline-start: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.pk-muted {
+    color: var(--pk-muted);
+}
+
+/* the link past the field list to the toolbar: out of sight until the keyboard reaches it */
+.pk-skip {
+    position: absolute;
+    top: var(--pk-space-3);
+    left: var(--pk-space-3);
+    z-index: 20;
+    padding: 0.4em 0.8em;
+    border: 1px solid var(--pk-accent);
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-surface-raised);
+    color: var(--pk-accent);
+    font-weight: var(--pk-weight-strong);
+    cursor: pointer;
+}
+
+/* above the report's edge (the root clips it) until it has the focus */
+.pk-skip:not(:focus) {
+    transform: translateY(-300%);
+}
+
+.pk-hint {
+    color: var(--pk-muted);
+    font-size: var(--pk-small);
+}
+
+.pk-icon {
+    flex: none;
+    display: block;
+}

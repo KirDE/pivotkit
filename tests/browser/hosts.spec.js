@@ -16,6 +16,45 @@ test("the playground runs on the React of this job", async ({ page }) => {
     expect(await page.evaluate(() => window.__pivotkitReact)).toMatch(wanted);
 });
 
+test.describe("a host with props outside JSON (#848)", () => {
+    test.use({ ignoreConsole: [/^pivotkit: (labels|fieldDefaults|limits|importLimits) is not JSON$/] });
+
+    test("the report stays visible and names each unreadable prop once, without the value", async ({ page }) => {
+        const warnings = [];
+        page.on("console", (m) => {
+            if (m.type() === "warning" && m.text().startsWith("pivotkit:")) warnings.push(m.text());
+        });
+        await page.goto("pages/host.html");
+        await page.evaluate(async () => {
+            const React = await import("react");
+            const { createRoot } = await import("react-dom/client");
+            const { PivotReport } = await import("pivotkit-react");
+            const el = document.createElement("section");
+            el.id = "host-props";
+            document.body.prepend(el);
+            const root = createRoot(el);
+            const cycle = {};
+            cycle.self = cycle;
+            const data = [{ Region: "North", Units: 12 }];
+            const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
+            const bad = { labels: { report: 1n }, fieldDefaults: { Region: { label: cycle } }, limits: { rows: 1n }, importLimits: { rows: cycle } };
+            window.showHost = (loading) => root.render(React.createElement(PivotReport, { data, view, loading, ...bad }));
+            window.showHost(true);
+        });
+        await expect.poll(() => warnings).toEqual(["pivotkit: labels is not JSON"]);
+        await page.evaluate(() => window.showHost(false));
+        const table = page.locator("#host-props").getByTestId("pivot-table");
+        await expect(table).toContainText("12");
+        const expected = ["fieldDefaults", "importLimits", "labels", "limits"].map((name) => `pivotkit: ${name} is not JSON`);
+        await expect.poll(() => [...warnings].sort()).toEqual(expected);
+        await page.evaluate(() => window.showHost(true));
+        await expect(table).toHaveCount(0);
+        await page.evaluate(() => window.showHost(false));
+        await expect(table).toContainText("12");
+        expect([...warnings].sort()).toEqual(expected);
+    });
+});
+
 test.describe("a host page that provides React", () => {
     test("pivotkit-react loads as its own file on the page's React, and every package comes from the import map", async ({ page }) => {
         const loaded = [];
@@ -127,13 +166,85 @@ test.describe("a host page that provides React", () => {
         // one pattern: two would read as a value and its options
         // Chromium and WebKit name the blocked file "Failed to load resource", Firefox "Loading failed for the module"
         test.use({ ignoreConsole: [/^(pivotkit: drag and drop did not load, fields move through their menus only: |Failed to load resource: |\[JavaScript Warning: "Loading failed for the module with source “[^”]+\/(vendor\/dnd-kit-dom|chunks\/dnd-run-[^/”]+)\.js”\.")/] });
+        const chunk = /\/chunks\/dnd-run-[^/]+\.js$/;
+        const loadWarning = (message) => message.text().startsWith("pivotkit: drag and drop did not load");
+
+        test("leaving while drag and drop loads gives no warning from the old report (#1760)", async ({ page }) => {
+            // The browser can report its own cancelled request. PivotKit should warn only for a real failure.
+            const warnings = [];
+            page.on("console", (message) => {
+                if (loadWarning(message)) warnings.push(message.text());
+            });
+            let release = () => undefined;
+            const held = new Promise((done) => (release = done));
+            await page.route(chunk, async (route) => {
+                await held;
+                await route.continue();
+            }, { times: 1 });
+            await page.goto("pages/host.html");
+            try {
+                const asked = page.waitForRequest(chunk);
+                await page.locator('.pk-field[data-field="Channel"]').hover();
+                await asked;
+                await page.goto("pages/host.html");
+            } finally {
+                release();
+            }
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+            expect(warnings).toEqual([]);
+        });
+
+        test("leaving can also start the load when a field moves under the pointer (#1760)", async ({ page }) => {
+            const warnings = [];
+            page.on("console", (message) => {
+                if (loadWarning(message)) warnings.push(message.text());
+            });
+            await page.goto("pages/host.html");
+            // A resize can deliver pointerover after beforeunload, before the old page is hidden.
+            await page.locator('.pk-field[data-field="Channel"]').evaluate((field) => {
+                window.addEventListener("beforeunload", () => field.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })), { once: true });
+            });
+            await page.goto("pages/host.html");
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+            expect(warnings).toEqual([]);
+        });
+
+        test("a real load failure still warns when the reader stays on the page (#1760)", async ({ page }) => {
+            await page.goto("pages/host.html");
+            // A real click lets the host ask before leaving.
+            await page.getByTestId("show-table").click();
+            let held;
+            const requested = new Promise((resolve) => {
+                held = resolve;
+            });
+            await page.route(chunk, (route) => held(route), { times: 1 });
+            await page.locator('.pk-field[data-field="Channel"]').hover();
+            const file = await requested;
+            const leaving = page.waitForEvent("dialog").then(async (question) => {
+                await question.dismiss();
+                return question.type();
+            });
+            await page.evaluate(() => {
+                window.addEventListener("beforeunload", (event) => {
+                    event.preventDefault();
+                    event.returnValue = "Stay?";
+                }, { once: true });
+                location.reload();
+            });
+            expect(await leaving).toBe("beforeunload");
+            const failed = page.waitForEvent("console", loadWarning);
+            await file.abort();
+            await failed;
+            await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
+        });
+
         test("when its file did not load, a press or focus tries again after a pause, not every pointer move, and dragging works", async ({ page }) => {
             // the chunk itself: a failed static import inside it stays failed in WebKit until a reload
             let asks = 0;
-            await page.route(/\/chunks\/dnd-run-[^/]+\.js$/, (route) => (++asks === 1 ? route.abort() : route.continue()));
+            await page.route(chunk, (route) => (++asks === 1 ? route.abort() : route.continue()));
             await page.goto("pages/host.html");
             await expect(page.locator(".pk-root")).toBeVisible();
-            const failed = page.waitForEvent("console", (m) => m.text().startsWith("pivotkit: drag and drop did not load"));
+            const failed = page.waitForEvent("console", loadWarning);
             await page.locator('.pk-field[data-field="Channel"]').hover();
             await failed;
             const grip = page.locator('.pk-field[data-field="Product"] .pk-handle');

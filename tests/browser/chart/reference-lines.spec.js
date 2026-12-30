@@ -1,7 +1,7 @@
 // A chart's reference lines (#48): an average and a trend per series, a target, drawn on bars, lines and
 // areas (ECharts' markLine), named in the tooltip and the text alternative, set in Display -> Reference
 // lines. And the high and low points (#574, ECharts' markPoint), set in the same level. Real pointer input; the positions come from the chart's own layout (convertToPixel).
-import { TEXTS, expect, test, textOf } from "../fixtures.js";
+import { TEXTS, expect, pinFont, test, textOf } from "../fixtures.js";
 import { barMiddle, chartHeight, chartOf, hover, mountReport, pointOf, tooltipOf } from "./report.js";
 
 const ref = TEXTS.core.referenceLines;
@@ -349,9 +349,11 @@ test.describe("reference lines", () => {
         });
     }
 
-    for (const width of [1440, 470, 390]) {
+    for (const width of [1440, 470, 390, 350]) {
         test(`at ${width} px no label covers another, with lines close together and far apart`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
+            // the widths below fit this font. A wider one makes the plot lower, and a narrow chart leaves out labels far from their lines (#913)
+            await pinFont(page, '"Times New Roman", "Liberation Serif", serif');
             // A's average 25 and a target of 26, B's average 5 and both trends: five labels, two close
             for (const chart of [{ type: "line" }, { type: "bar" }, { type: "bar", stacked: true }]) {
                 const chartEl = await mount(page, { ...chart, referenceLines: { average: true, trend: true, target: 26 } });
@@ -363,17 +365,20 @@ test.describe("reference lines", () => {
                     }
                 }
                 // the labels are inside the chart; a narrow one names its line where every label fits in 30 %
-                // of the width (470 px), else writes the value only, a trend its name (390 px) (#913)
+                // of the width. At 390 px the measured names fit (#955). At 350 only the values fit (#913).
                 const size = await chartEl.boundingBox();
                 for (const l of boxes) {
                     expect(l.box.x + l.box.width, l.label).toBeLessThanOrEqual(size.width + 1);
                     expect(l.box.x, l.label).toBeGreaterThanOrEqual(-1);
                 }
-                if (width < 400) {
+                if (width === 350) {
                     expect(boxes.every((l) => l.label === "Trend" || /^\d+$/.test(l.label)), boxes.map((l) => l.label).join(", ")).toBe(true);
                     expect(boxes.map((l) => l.label)).toContain("26");
                 } else {
-                    expect(boxes.map((l) => l.label)).toContain("Target 26");
+                    const named = boxes.map((l) => l.label);
+                    expect(named).toContain("Target 26");
+                    expect(named).toContain(chart.stacked ? "Average 30" : "Average 25");
+                    if (width < 480) expect(Math.max(...boxes.map((l) => l.box.width))).toBeLessThanOrEqual(size.width * 0.3 + 1);
                 }
             }
         });

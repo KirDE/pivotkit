@@ -1,6 +1,6 @@
 {
   "name": "pivotkit-mcp",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "An MCP server for pivotkit: let an AI client describe data sources, draft and validate pivot views, render reports to files and make links; through pivotkit the model reads only what the policy shows. stdio and Streamable HTTP with token or OAuth.",
   "license": "MIT",
   "author": "eizedev <oss@eize.dev>",
@@ -56,12 +56,12 @@
     "coverage": "node ../../scripts/test-run.js node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/*.test.js\"",
     "types": "tsc -p .",
     "test:types": "tsc -p test/types",
-    "prepack": "npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
+    "prepack": "npm run types && node ../../scripts/finish-pack.js"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.5.0",
-    "pivotkit-report": "^0.13.0",
-    "pivotkit-server": "^0.14.0"
+    "pivotkit-report": "^0.14.0",
+    "pivotkit-server": "^0.15.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",

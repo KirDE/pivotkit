@@ -19,12 +19,15 @@
 //   2. Open it in Microsoft Excel for Mac at 100 % on a Retina screen. Set Excel's region to one that
 //      writes a decimal point (en_US): Excel formats numbers by its region (AppleLocale).
 //   3. Capture Excel's window only (screencapture -o -l <window id>) and crop it to cells A1:N16.
+//   4. Replace both PNGs and run node scripts/docs-previews.js for the start page.
 import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { hideToasts, openPlayground, startPlayground } from "./docs-playground.js";
+import { writePreviews } from "./docs-previews.js";
 import { REPORT_SHOTS, SHOTS } from "./docs-shots.js";
 import { SNAPSHOT_DAY } from "../tests/snapshot-day.js";
+import { screenshotPng } from "./screenshot-png.js";
 
 const out = fileURLToPath(new URL("../docs/assets/screenshots/", import.meta.url));
 const THEMES = ["light", "dark"];
@@ -59,7 +62,7 @@ async function reportShots(browser, only) {
         for (const theme of shot.light ? ["light"] : THEMES) {
             const page = await browser.newPage({ viewport: shot.size, deviceScaleFactor: 1, reducedMotion: "reduce", colorScheme: theme });
             await page.setContent(report.text);
-            const picture = await page.screenshot();
+            const picture = await screenshotPng(await page.screenshot());
             await page.close();
             for (const name of shot.light ? THEMES.map((t) => `${shot.name}-${t}.png`) : [`${shot.name}-${theme}.png`]) {
                 await writeFile(`${out}${name}`, picture);
@@ -87,13 +90,15 @@ try {
             await page.waitForTimeout(600);
             await chartSettled(page);
             const name = `${shot.name}-${theme}.png`;
-            await page.screenshot({ path: `${out}${name}`, fullPage: Boolean(shot.fullPage) });
+            const picture = await page.screenshot({ fullPage: Boolean(shot.fullPage) });
+            await writeFile(`${out}${name}`, await screenshotPng(picture));
             await page.close();
             console.log(name);
         }
     }
     await reportShots(browser, only);
     await browser.close();
+    await writePreviews(only);
 } finally {
     playground.stop();
 }

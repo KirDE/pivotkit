@@ -77,6 +77,9 @@ its menu has **Add to Values again**.
           to the list.
         - puts the focus on the new chip after a pick, so its menu is one Enter away
     - An empty report shows three first steps and up to three saved views to start from.
+    - On a phone, open zones can leave too little room for the table or the chart. Click
+      **Show table** or **Show chart** at the bottom of the report to fold them. To add more fields,
+      click **Fields in the report** to open the zones again.
     - The report groups a date as soon as you place it, by the span of its values:
         - up to 62 days: by day
         - up to two years: by month ("Jan 2025")
@@ -131,7 +134,7 @@ Screen readers hear the same.
 | To | Do |
 | --- | --- |
 | Reorder a chip or move it to another zone | Drag it. A press inside its open menu never moves it, for example when you select text or choose in a list. A chip that had the focus keeps it, also in another zone. |
-| Remove it | Drag it back to the field list, or press its **x**. A note in the status line offers Undo ("Region removed"). The focus, if it was on the chip, goes to the neighbouring chip, or to the zone. |
+| Remove it | Drag it back to the field list, or press its **x**. A note in the status line offers Undo ("Region removed"). If the chip had focus, the next chip's menu button takes it. At the end of a zone the previous chip's menu button takes it, or the zone itself if empty. |
 | Change everything else | Open its menu: the arrow. |
 
 A field that leaves the report takes its filters and its sort with it. A field leaves by its **x**,

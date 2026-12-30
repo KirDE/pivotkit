@@ -49,32 +49,33 @@ export const TOOLBAR_ROOM = Object.freeze({
     redoBare: 2.9
 });
 
-/** These have a text and an icon. The remaining buttons also have a menu caret. */
+/** The parts of the toolbar that are buttons with a text, and those that open a menu (with a caret). */
 const TEXT_BUTTONS = Object.freeze(["fields", "undo", "redo", "help"]);
+const MENU_BUTTONS = Object.freeze(["startOver", "data", "views", "export", "more"]);
 
 /**
- * The label of each toolbar button in the language of the report.
+ * Every text each part of the toolbar can show with the report's labels: a list of texts per part.
  * @param {any} labels
- * @returns {Record<string, string>}
+ * @returns {Record<string, string[]>}
  */
 export function toolbarTexts(labels) {
     const text = (v) => (typeof v === "string" ? v : "");
-    return {
-        fields: text(labels.showFields),
-        undo: text(labels.undo),
-        redo: text(labels.redo),
-        startOver: text(labels.startOver),
-        views: text(labels.views),
-        data: text(labels.data),
-        export: text(labels.exportLabel),
-        more: text(labels.more),
-        help: text(labels.helpButton)
-    };
+    return /** @type {any} */ ({
+        fields: [text(labels.showFields)],
+        undo: [text(labels.undo)],
+        redo: [text(labels.redo)],
+        startOver: [text(labels.startOver)],
+        views: [text(labels.views)],
+        data: [text(labels.data)],
+        export: [text(labels.exportLabel)],
+        more: [text(labels.more)],
+        help: [text(labels.helpButton)]
+    });
 }
 
 /**
- * The room (px) each part takes with its text: what a button has around its text (`chrome`:
- * a text button's, a menu button's; measured from those on screen) plus the text (`measure`,
+ * The room (px) each part takes with its widest text: what a button has around its text (`chrome`:
+ * a text button's, a menu button's; measured from those on screen) plus the widest text (`measure`,
  * in the toolbar's font) plus the gap after it.
  * @param {ReturnType<typeof toolbarTexts>} texts
  * @param {(text: string) => number} measure
@@ -85,10 +86,13 @@ export function toolbarTexts(labels) {
  * @returns {Record<string, number>}
  */
 export function toolbarRoom(texts, measure, chrome) {
+    const widest = (/** @type {string[]} */ list) => Math.max(0, ...list.map((t) => measure(t)));
     const room = /** @type {Record<string, number>} */ ({});
-    for (const id of Object.keys(texts)) {
-        const around = TEXT_BUTTONS.includes(id) ? chrome.text : chrome.menu;
-        room[id] = around + measure(texts[id]) + chrome.gap;
+    for (const id of TEXT_BUTTONS) {
+        room[id] = chrome.text + widest(texts[id]) + chrome.gap;
+    }
+    for (const id of MENU_BUTTONS) {
+        room[id] = chrome.menu + widest(texts[id]) + chrome.gap;
     }
     // the help's button with its "?" alone, Undo and Redo with their icons alone: as drawn, else a
     // button with its icon only, at least as wide as a button may be
@@ -135,8 +139,10 @@ export function toolbarFit(width, narrow, present, room, help) {
 }
 
 /**
- * Give each button room in reverse overflow order. When one cannot fit, a smaller button
- * can still use the remaining room. Return the hidden buttons in overflow order.
+ * The entries of OVERFLOW_ORDER that go into "More" in a toolbar `width` wide: first as few as the
+ * order allows (the first ones go until the rest fits; More is always there), then every one of them
+ * that the room left still holds comes back, the last in the order first. A button moves only when the
+ * room left really cannot hold it.
  * @param {number} width  in the unit of `room` (em for TOOLBAR_ROOM, px for toolbarRoom)
  * @param {boolean} narrow  the report is narrow: the Fields button is there too
  * @param {ReadonlyArray<string>} present  the entries of OVERFLOW_ORDER this toolbar has
@@ -147,16 +153,18 @@ export function toolbarFit(width, narrow, present, room, help) {
 export function overflowHidden(width, narrow, present, room = TOOLBAR_ROOM, help = 0) {
     const fixed = fixedRoom(narrow, room, help);
     const order = OVERFLOW_ORDER.filter((id) => present.includes(id));
-
-    let used = 0;
-    const hidden = [];
-    for (const id of order.reverse()) {
-        const next = used + (room[id] ?? 0);
-        if (fixed + next <= width) {
-            used = next;
-        } else {
-            hidden.unshift(id);
+    const need = (/** @type {string[]} */ shown) => fixed + shown.reduce((sum, id) => sum + (room[id] ?? 0), 0);
+    let shown = order;
+    while (shown.length && need(shown) > width) {
+        shown = shown.slice(1);
+    }
+    // the room left: a button that went first and fits comes back, the later in the order the sooner
+    const gone = order.filter((id) => !shown.includes(id));
+    for (const id of gone.reverse()) {
+        const next = order.filter((o) => o === id || shown.includes(o));
+        if (need(next) <= width) {
+            shown = next;
         }
     }
-    return hidden;
+    return order.filter((id) => !shown.includes(id));
 }

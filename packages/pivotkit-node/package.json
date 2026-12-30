@@ -1,6 +1,6 @@
 {
   "name": "pivotkit-node",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Internal to pivotkit: the Node.js file handling, REST contract and network readings that the pivotkit command line and pivotkit-server share. Use pivotkit-cli/files and pivotkit-cli/rest instead.",
   "license": "MIT",
   "author": "eizedev <oss@eize.dev>",
@@ -45,12 +45,12 @@
     "coverage": "node ../../scripts/test-run.js node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/*.test.js\"",
     "types": "tsc -p .",
     "test:types": "tsc -p test/types",
-    "prepack": "npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
+    "prepack": "npm run types && node ../../scripts/finish-pack.js"
   },
   "dependencies": {
-    "pivotkit-core": "^0.17.0",
-    "pivotkit-report": "^0.13.0",
-    "pivotkit-xlsx": "^0.14.0"
+    "pivotkit-core": "^0.18.0",
+    "pivotkit-report": "^0.14.0",
+    "pivotkit-xlsx": "^0.15.0"
   },
   "devDependencies": {
     "@types/node": "24.19.5"

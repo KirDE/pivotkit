@@ -165,7 +165,7 @@ report in the browser, such as the [live demo](../demo.md):
 
 1. **Views**, **Download view (.pivotkit.json)**: the view file.
 2. **Export**, **All rows**, **All rows as CSV, unchanged (.csv)**: the rows. The application decides whether
-   it offers **All rows**: see [exportData](../reference/react.md#prop-exportdata). If you loaded the
+   it offers **All rows**: see [exportData](../reference/react-files.md#prop-exportdata). If you loaded the
    file yourself, you have it already.
 3. Render them. The names below are the playground's with its sales data set. The view file is
    named after the view's name. The data file is named after the application's file name with `-data-unchanged`.

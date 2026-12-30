@@ -1,6 +1,6 @@
 {
   "name": "pivotkit-cli",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "The pivotkit command line: render views over CSV, JSON or Excel data to HTML reports, CSV, JSON, XLSX and SVG, and validate or describe views in CI.",
   "license": "MIT",
   "author": "eizedev <oss@eize.dev>",
@@ -60,14 +60,14 @@
     "coverage": "npm run build && node ../../scripts/test-run.js node --test --experimental-test-coverage --test-coverage-include=\"src/**\" \"test/**/*.test.js\"",
     "types": "tsc -p .",
     "test:types": "tsc -p test/types",
-    "prepack": "npm run build && npm run types && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\""
+    "prepack": "npm run build && npm run types && node ../../scripts/finish-pack.js"
   },
   "dependencies": {
     "echarts": "6.1.0",
-    "pivotkit-core": "^0.17.0",
-    "pivotkit-node": "^0.8.0",
-    "pivotkit-report": "^0.13.0",
-    "pivotkit-xlsx": "^0.14.0"
+    "pivotkit-core": "^0.18.0",
+    "pivotkit-node": "^0.9.0",
+    "pivotkit-report": "^0.14.0",
+    "pivotkit-xlsx": "^0.15.0"
   },
   "types": "./types/cli.d.ts",
   "publishConfig": {

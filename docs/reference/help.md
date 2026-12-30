@@ -21,8 +21,9 @@ of All questions, of a question and of the shortcuts do not show it.
 | `helpLink` | The link last on the help's first level, below the list and All questions: an address; `{ url, text }`, with `text` one text for every language or `{ en, de }`, at most 200 characters; `false` for none. Without it, or without `url`, the address follows `docsUrl`: a base URL is that base, `false` none, else the pivotkit docs. Without `text` it reads "Documentation"; in German "Dokumentation (Englisch)" where it points to the pivotkit docs, else "Dokumentation". Only an http(s) address, or a relative one that stays on the page's host, becomes a link. A wrong address or text gives none, said once in the console. |
 | `helpTopics` | `{ builtIn, own }`. `builtIn`: `true` (default) every built-in question, `false` none, a list of ids only those. `own`: the host's own questions, listed before the built-in ones. |
 
-The built-in questions' ids, by group: `add-field` (Fields); `filter`, `date-range`, `top-n`, `sort-value`, `group-dates`, `filter-rule`,
-`number-ranges` (Filter and sort); `drill-down`, `subtotals`, `grand-totals`, `expand-collapse`,
+The built-in questions' ids, by group: `add-field`, `find-field`, `move-field`, `remove-field` (Fields);
+`filter`, `date-range`, `top-n`, `sort-value`, `group-dates`, `filter-rule`, `number-ranges`
+(Filter and sort); `drill-down`, `subtotals`, `grand-totals`, `expand-collapse`,
 `swap` (Table); `chart`, `chart-type`, `value-labels`, `legend`, `chart-title`, `reference-line`,
 `chart-image` (Chart); `percent`, `summarize`, `number-format`, `highlight`, `rename` (Values);
 `export`, `export-csv`, `print`, `share`, `load-data`, `undo`, `start-over` and `full-screen`
@@ -85,21 +86,27 @@ question, a wrong `own` none of its own.
   entry of its level. Each step marks one control with `data-pk-guided`, a ring of its own
   (`--pk-guide-ring`), and gives it the focus. While it has the keyboard focus, the focus ring shows
   inside the guide's ring (a double outline in forced colours). A card in the top layer says the
-  step: "Step 2 of 3" (`role="status"`), what to do, and **Do it for me** (a click on the control) or, at the last step,
-  **Done**. The reader's click on the control, or Enter, takes the step. Nothing changes the report
-  otherwise. Escape, Done, a click elsewhere or the control going away ends it. The marked control's
+  step, such as "Step 2 of 3" (`role="status"`), and what to do. **Do it for me** clicks the control.
+  The last step has **Done** instead. For **Top 10** it has both, so the reader can apply the count
+  or finish without applying it. The reader can also take a step by clicking the control or pressing Enter.
+  Escape, Done, a click elsewhere or the control going away ends the guide. The marked control's
   `aria-describedby` names the card's text. The control a menu opens from gets
   `data-pk-guide-origin`, and from the next step to the end a quieter ring over it: dashed, thinner
   and of less contrast (`--pk-guide-origin`), so each step has one strong ring, on the control to
   click. Where the menu covers it (a bottom sheet, a short window) that ring goes around the menu's
-  head or level title, with the zone after it. The rest of the report is dimmed
+  head or level title, with the zone after it. On a phone the first level of a toolbar menu shows
+  the button’s name, for example **Export**. A submenu has its own title in its place.
+  The rest of the report is dimmed
   (`--pk-guide-dim`), except in forced colours. An element of the page is not marked: the report
   draws the same ring over it (`help-ring`). Do it for me and Done take a pointer; by the keyboard,
   Enter on the marked control takes the step and Escape ends it.
 - What has to open first is a step of its own: the zones, the field list, the other tab, More. A
   question about a type of field that is in the data but not in Rows or Columns names it
   (`help-notice`) and walks the reader through adding it to Rows first. A control greyed out now is not marked: the answer says
-  why (`help-none`). Saving a view has a step for naming it, without Do it for me, then goes on to
+  why (`help-none`). An answer that asks the reader to add a field first offers `add-field`
+  when the data has fields and `helpTopics` includes that question. The guide adds the field to
+  Values if that answer needs a value, otherwise to Rows. Back returns to the answer.
+  Saving a view has a step for naming it, without Do it for me, then goes on to
   Copy link; without a link, `help-note` says so. A question of one step (Swap, Undo) has Done and
   no count.
 - The built-in questions are English and German; a report in another language shows them in English.

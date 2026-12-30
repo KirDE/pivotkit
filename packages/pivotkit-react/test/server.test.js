@@ -3,6 +3,7 @@
 // same code against a real pivotkit-server is in the repository's tests/browser-path.test.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { BIDI_CONTROLS } from "pivotkit-core/internal";
 import { ACCESS_PARAM, paramsText, withQuery } from "../src/share.js";
 import { keptQuery, serverBase, serverRequestOf } from "../src/server-request.js";
 import { AUTO_RETRY_JITTER, AUTO_RETRY_MAX, failureOf, fetchRows, retryAtOf, tokenOf } from "../src/server-rows.js";
@@ -42,6 +43,13 @@ test("parameters come from the query string, only the names in allowParams, the 
     assert.equal(k({ ...base, getToken: () => "other" }), k(base));
     assert.notEqual(k({ ...base, refreshKey: 1 }), k(base));
     assert.notEqual(k({ ...base, allowParams: ["customer"] }, "?customer=acme"), k({ ...base, allowParams: ["customer"] }, "?customer=beta"));
+});
+
+test("a link's parameter titles leave out every direction character the core drops, but keep joiners", () => {
+    const characters = Array.from({ length: 0x10000 }, (_, i) => String.fromCharCode(i)).join("");
+    const controls = characters.match(BIDI_CONTROLS).join("");
+    const title = `A\u200c${controls}\u200dB`;
+    assert.equal(paramsText([["id", "1"]], { id: title }), "A\u200c\u200dB: 1");
 });
 
 test("a copied link keeps the parameters read and the access level; the toast names only the parameters", () => {

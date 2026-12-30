@@ -143,6 +143,26 @@ test("column names that differ only in case are one column, and that is reported
     assert.deepEqual(encode([{ a: 1 }]).issues, []);
 });
 
+test("case collisions count later spellings in the same row, even after a blank or a gap", () => {
+    const data = encode([
+        { Team: null, Count: 1, team: "A", TEAM: "B" },
+        {},
+        { TEAM: "C" },
+        { team: undefined, Team: "D" },
+        { Team: "E", team: null }
+    ]);
+    assert.deepEqual(data.column("Team").dict, ["B", "C", "D"]);
+    assert.deepEqual([...data.column("Team").codes], [0, -1, 1, 2, -1]);
+    assert.deepEqual(data.issues.map(({ code, params }) => [code, params.spelling, params.row]), [
+        ["columnCase", "team", undefined],
+        ["columnCaseValue", "team", 0],
+        ["columnCase", "TEAM", undefined],
+        ["columnCaseValue", "TEAM", 0],
+        ["columnCaseValue", "Team", 3],
+        ["columnCaseValue", "team", 4]
+    ]);
+});
+
 test("a case collision has a code: one column, a value of a row left out, a columnar column left out", () => {
     const rows = encode([{ A: 1, a: 2 }]);
     assert.deepEqual([...rows.column("a").values], [2]);
@@ -156,9 +176,17 @@ test("a case collision has a code: one column, a value of a row left out, a colu
 });
 
 test("thousands of long texts of one length are told apart without comparing each with all others", async () => {
-    const texts = Array.from({ length: 2_500 }, (_, i) => "a".repeat(20_000) + String(i).padStart(6, "0"));
-    const textsOf = (list) => encode({ columns: ["Text"], data: [[...list, list[7], "a".repeat(16_383), "a".repeat(32_766), "a"]] });
-    const { columns } = await costsAtMost(1_000, () => textsOf(texts), () => textsOf(texts.slice(0, 625)));
+    function texts(length) {
+        const list = Array.from({ length }, (_, i) => "a".repeat(20_000) + String(i).padStart(6, "0"));
+        return { columns: ["Text"], data: [[...list, list[7], "a".repeat(16_383), "a".repeat(32_766), "a"]] };
+    }
+    // V8 can reuse work on strings it has seen. Give each measurement its own strings.
+    let full, quarter;
+    function prepare() {
+        full = texts(2_500);
+        quarter = texts(625);
+    }
+    const { columns } = await costsAtMost(1_000, () => encode(full), () => encode(quarter), { confirm: true, prepare });
     assert.equal(columns[0].dict.length, 2_503);
     assert.deepEqual([...columns[0].codes.slice(-5)], [2_499, 7, 2_500, 2_501, 2_502]);
 });

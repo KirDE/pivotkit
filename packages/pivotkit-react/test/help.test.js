@@ -33,7 +33,7 @@ test("the questions in six groups, the twelve asked most marked first, every tex
     assert.deepEqual(HELP_TOPICS.filter((t) => t.top).map((t) => t.id), FIRST);
     assert.ok(FIRST.length <= HELP_LIST);
     // the questions added with the list's level "All questions" (#919)
-    assert.deepEqual(HELP_TOPICS.filter((t) => !t.top).map((t) => t.id), ["filter-rule", "number-ranges", "subtotals", "grand-totals", "expand-collapse", "swap", "chart-type", "value-labels", "legend", "chart-title", "reference-line", "chart-image", "summarize", "number-format", "highlight", "rename", "export-csv", "print", "undo", "start-over", "full-screen"]);
+    assert.deepEqual(HELP_TOPICS.filter((t) => !t.top).map((t) => t.id), ["find-field", "move-field", "remove-field", "filter-rule", "number-ranges", "subtotals", "grand-totals", "expand-collapse", "swap", "chart-type", "value-labels", "legend", "chart-title", "reference-line", "chart-image", "summarize", "number-format", "highlight", "rename", "export-csv", "print", "undo", "start-over", "full-screen"]);
     // offered only where the report does so, or where its data has a field of that type
     assert.deepEqual(HELP_TOPICS.filter((t) => t.needs).map((t) => [t.id, t.needs]), [["date-range", "date"], ["group-dates", "date"], ["number-ranges", "number"], ["drill-down", "drillDown"], ["share", "share"], ["load-data", "import"], ["full-screen", "fullScreen"]]);
     assert.equal(new Set(HELP_TOPICS.map((t) => t.id)).size, HELP_TOPICS.length, "topic ids are unique");
@@ -102,7 +102,9 @@ test("Show me's steps: a field's chip, the entry of its menu, to the last one th
     // the zones folded away (a phone): opening them is a step of its own, first
     assert.deepEqual(short(showPlan("filter", state(view, { features: { ...FEATURES, zonesFolded: true } })))[0], ['[data-testid="layout-summary"]', "prep"]);
     assert.deepEqual(short(showPlan("filter-rule", state(view))).at(-1), ["topic-filter"]);
-    assert.deepEqual(short(showPlan("top-n", state(view))).at(-1), ["topic-top"]);
+    const top = showPlan("top-n", state(view));
+    assert.deepEqual(short(top).slice(-2), [["topic-top"], ['[data-testid="top-10"]']]);
+    assert.equal(top.steps.at(-1).apply, true);
     // one value: its entry "Largest … first" right in the menu, exactly one row; more: the row Sort by value
     assert.deepEqual([short(showPlan("sort-value", state(view))).at(-1), showPlan("sort-value", state(view)).measure], [["sort-value-desc-0"], { field: "Units", agg: "sum" }]);
     const two = { ...view, values: [...view.values, { field: "Units", agg: "average" }] };
@@ -123,6 +125,7 @@ test("Show me's steps: a field's chip, the entry of its menu, to the last one th
     // nothing placed: the field list's first field, its row the origin, into Rows; the date into Filters
     const empty = {};
     assert.deepEqual(short(showPlan("add-field", state(empty))), [['[data-testid="field-menu-Region"]', "origin"], ["field-rows-Region"]]);
+    assert.deepEqual(short(showPlan("add-field", state(empty), "values")).at(-1), ["field-values-Region"]);
     assert.deepEqual([showPlan("add-field", state(empty)).steps[0].origin, showPlan("add-field", state(empty)).steps[0].say], ["[data-field]", CARD.notPlaced]);
     assert.deepEqual(short(showPlan("date-range", state(empty))), [['[data-testid="field-menu-Date"]', "origin"], ["field-filter-Date"]]);
     // the field list in its drawer (a phone) or on its rail: opened first, by its own button
@@ -140,6 +143,37 @@ test("Show me's steps: a field's chip, the entry of its menu, to the last one th
     assert.equal(showPlan("add-field", state(empty, { fields: ["Two\nlines"] })).steps[0].select, '[data-testid="field-menu-Two\\a lines"]');
 });
 
+test("move or remove a field: the first chip in any zone, then the command for the reader to choose (#1174)", () => {
+    const views = {
+        rows: { rows: ["Product"] },
+        cols: { cols: ["Product"] },
+        values: { values: [{ field: "Units", agg: "sum" }] },
+        filters: { filters: [{ field: "Product", type: "in", items: ["A"] }] }
+    };
+    for (const [id, key] of [["move-field", "topic-move"], ["remove-field", "menu-remove"]]) {
+        for (const [zone, view] of Object.entries(views)) {
+            const plan = showPlan(id, state(view, { features: { ...FEATURES, zonesFolded: true } }));
+            assert.deepEqual(short(plan), [['[data-testid="layout-summary"]', "prep"], [CHIP(zone), "origin"], [key]]);
+            assert.equal(plan.steps.at(-1).say, 2);
+        }
+        assert.equal(showPlan(id, state({})).none, "noAxis");
+    }
+    // A row count can be removed, but there is no field to move.
+    const count = { field: null, agg: "count" };
+    const counts = state({ values: [count, ...views.values.values] });
+    assert.deepEqual(short(showPlan("move-field", counts))[0], [`${CHIP("values")}#1`, "origin"]);
+    assert.deepEqual(short(showPlan("remove-field", counts))[0], [CHIP("values"), "origin"]);
+    assert.equal(showPlan("move-field", state({ values: [count] })).none, "noAxis");
+});
+
+test("Show me leads to the field search, opening the drawer or rail first (#1174)", () => {
+    const plan = (fieldsHidden) => short(showPlan("find-field", state({}, { features: { ...FEATURES, fieldsHidden } })));
+    const search = ['[data-testid="field-search"]', "keep"];
+    assert.deepEqual(plan(false), [search]);
+    assert.deepEqual(plan("drawer"), [['[data-pk-opener="fields"]', "prep"], search]);
+    assert.deepEqual(plan("rail"), [['[data-testid="expand-fields"]', "prep"], search]);
+});
+
 test("a field the question needs that is in the data, not in Rows or Columns: the answer names it, Show me adds it first", () => {
     const view = { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] };
     const dates = showPlan("group-dates", state(view));
@@ -147,7 +181,7 @@ test("a field the question needs that is in the data, not in Rows or Columns: th
     assert.equal(dates.field, "Date");
     // its row's menu, Add to Rows (a change, by the reader's click or "Do it for me"), then its chip, the last of Rows
     assert.deepEqual(short(dates), [['[data-testid="field-menu-Date"]', "origin"], ["field-rows-Date"], [`${CHIP("rows")}#1`, "origin"], ["topic-group"], [GROUP_LEVEL, "keep"]]);
-    assert.deepEqual(dates.steps[1].say, CARD.addToRows);
+    assert.deepEqual(dates.steps[1].say, CARD.addToZone);
     // on a phone: the field list first, and the zones before the chip
     const phone = showPlan("group-dates", state(view, { features: { ...FEATURES, fieldsHidden: "drawer", zonesFolded: true } }));
     assert.deepEqual(short(phone).map((s) => s[0]), ['[data-pk-opener="fields"]', '[data-testid="field-menu-Date"]', "field-rows-Date", '[data-testid="layout-summary"]', `${CHIP("rows")}#1`, "topic-group", GROUP_LEVEL]);
@@ -537,7 +571,7 @@ test("the list: the twelve asked most in their groups, every question under All 
     assert.deepEqual(builtIns.sections.flatMap((s) => ids(s.topics)), FIRST);
     assert.equal(builtIns.more, true);
     // All questions: every one, in its group, in the groups' order
-    assert.deepEqual(helpSections(HELP_TOPICS).map((s) => [s.key, s.topics.length]), [["fields", 1], ["filter", 7], ["table", 5], ["chart", 7], ["values", 5], ["export", 8]]);
+    assert.deepEqual(helpSections(HELP_TOPICS).map((s) => [s.key, s.topics.length]), [["fields", 4], ["filter", 7], ["table", 5], ["chart", 7], ["values", 5], ["export", 8]]);
     // the host's own first: they take the list's first places, in their groups
     const mine = Array.from({ length: 3 }, (_, i) => own({ id: `q${i}`, question: `Own question ${i}?`, group: i === 1 ? "filter" : undefined }));
     const topics = helpTopicsOf({ own: mine });
@@ -557,6 +591,8 @@ test("the list: the twelve asked most in their groups, every question under All 
     assert.deepEqual([picked.sections.flatMap((s) => ids(s.topics)), picked.more], [["legend", "print", "undo"], false]);
     // the search: every question, not only those listed first, by its words or by more words (N1 of the review)
     const found = (query, lang = "en") => helpList(topics, query, lang).sections.flatMap((s) => ids(s.topics));
+    assert.deepEqual(found("search fields"), ["find-field"]);
+    assert.deepEqual(found("Feldliste suchen", "de"), ["find-field"]);
     assert.deepEqual(found("pdf"), ["print"]);
     assert.deepEqual(found("undo"), ["undo"]);
     assert.deepEqual(found("csv"), ["export-csv", "load-data"]);
@@ -599,6 +635,12 @@ test("the search matches the starts of words, umlauts folded both ways, the shor
 test("search puts whole words in a question first, then a phrase in the keywords (#1174)", () => {
     const found = (query, lang = "en") => helpList(HELP_TOPICS, query, lang).sections.flatMap((s) => ids(s.topics));
     assert.deepEqual(found("share"), ["share", "percent"]);
+    assert.deepEqual(found("remove"), ["remove-field", "filter"]);
+    assert.deepEqual(found("delete"), ["remove-field"]);
+    assert.deepEqual(found("löschen", "de"), ["remove-field"]);
+    assert.equal(found("entfernen", "de")[0], "remove-field");
+    assert.equal(found("move")[0], "move-field");
+    assert.equal(found("verschieben", "de")[0], "move-field");
     assert.deepEqual(found("data bars"), ["highlight", "value-labels"]);
     assert.deepEqual(found("DATA-bars"), ["highlight", "value-labels"]);
     // Prefixes and words in any order still match. Ties keep their order in and across groups.

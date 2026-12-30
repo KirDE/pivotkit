@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "pivotkit REST",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "summary": "Describe data sources, validate and render pivot views, make links and draft schedules.",
     "description": "The operations of pivotkit's MCP server over HTTP for programs. Errors are RFC 9457 problem details. The routes are RPC-style (POST /views/validate); /api/v1 changes only with a breaking change. Docs: https://pivotkit.eize.dev/reference/rest/",
     "license": {
@@ -912,7 +912,8 @@
             "$ref": "#/components/responses/Problem405"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "$ref": "#/components/responses/Problem409",
+            "description": "Fails with NO_OUTPUT when the server cannot save the report file."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -1015,7 +1016,8 @@
             "$ref": "#/components/responses/Problem405"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "$ref": "#/components/responses/Problem409",
+            "description": "Fails with NO_LINK when the source has no report page or the request supplies the data."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -1142,7 +1144,8 @@
             "$ref": "#/components/responses/Problem405"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "$ref": "#/components/responses/Problem409",
+            "description": "Fails with NOT_SCHEDULABLE when the source cannot be scheduled. Fails with NO_OUTPUT when the server cannot save the schedule draft."
           },
           "413": {
             "$ref": "#/components/responses/Problem413"
@@ -1445,6 +1448,35 @@
               "Content-Disposition": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "Pivotkit-Warnings": {
+                "description": "Warnings about the file. For xlsx, cellsCut counts cells cut to Excel's limit, only when every field of the view is shown.",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -5304,7 +5336,7 @@
         }
       },
       "Problem409": {
-        "description": "The server cannot do this. Render: no output directory (NO_OUTPUT). Link: no link page for the source, or data sent in the request (NO_LINK). Schedule draft: a source that cannot have a schedule (NOT_SCHEDULABLE), or no room in the output directory (NO_OUTPUT).",
+        "description": "The operation conflicts with the current state of the source or the server.",
         "content": {
           "application/problem+json": {
             "schema": {

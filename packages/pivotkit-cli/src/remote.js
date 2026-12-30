@@ -27,7 +27,7 @@ import { CliError, asCliError, printable, readSafe, shortName } from "pivotkit-n
 import { RemoteError } from "./errors.js";
 import { REMOTE_TIMEOUT } from "./commands.js";
 import { NETWORK_CODE_LENGTH, networkCodeOf, networkFailureOf, retryAfterSeconds } from "pivotkit-node/net";
-import { PROBLEM_CODES, REST_BASE, SOURCE_ID, TOKEN_SYNTAX, TOKEN_SYNTAX_TEXT, isLoopback } from "pivotkit-node/rest";
+import { FILE_WARNINGS, PROBLEM_CODES, REST_BASE, SOURCE_ID, TOKEN_SYNTAX, TOKEN_SYNTAX_TEXT, isLoopback } from "pivotkit-node/rest";
 
 /** The most bytes of an answer after decoding: a JSON answer, and a rendered file. */
 export const ANSWER_BYTES = Object.freeze({ json: 5 * 1024 * 1024, file: 64 * 1024 * 1024 });
@@ -242,6 +242,35 @@ export function checkTls(server, env) {
     }
 }
 
+/** A direct download's warnings. An older server sends none. A broken header is no all-clear. */
+function fileWarnings(header) {
+    if (header === null) return [];
+    if (header.length > 4096) return null;
+    let list;
+    try {
+        list = JSON.parse(header);
+    } catch {
+        return null;
+    }
+    if (!Array.isArray(list) || !list.every((f) => typeof f?.code === "string" && f.code && typeof f.message === "string" && f.message)) {
+        return null;
+    }
+    return list.map(({ code, message }) => ({ severity: "warning", code, message }));
+}
+
+/** A server's findings, each part cleaned (the token out), unknown parts left out. */
+function findingsOf(list, clean) {
+    return (Array.isArray(list) ? list : [])
+        .filter((f) => f && typeof f === "object")
+        .map((f) => ({
+            severity: ["error", "warning", "info"].includes(f.severity) ? f.severity : "warning",
+            code: clean(f.code),
+            path: clean(f.path),
+            message: clean(f.message),
+            ...(typeof f.suggestion === "string" ? { suggestion: clean(f.suggestion) } : {})
+        }));
+}
+
 /**
  * The client of one run.
  * @param {{ server: ReturnType<typeof serverOf>, values: Record<string, any>, ctx: any, userAgent: string }} options
@@ -256,6 +285,7 @@ export function createClient({ server, values, ctx, userAgent }) {
     const strip = (text) => stripFrom(lastToken)(text);
     /** Text to print: the token out, control and direction characters out, capped (a message, a finding). */
     const clean = (text) => printable(strip(text));
+    const cleanFindings = (list) => findingsOf(list, clean);
 
     /** A network error in fixed words (never the exception's message: it may hold the address or a header). */
     function networkError(e, signal) {
@@ -344,7 +374,7 @@ export function createClient({ server, values, ctx, userAgent }) {
      * @param {"GET" | "POST"} method
      * @param {string} path  relative, without a leading "/" ("views/validate", "sources/sales")
      * @param {{ body?: unknown, accept: string, max: number, attachment?: boolean }} how  attachment: a 2xx must say Content-Disposition: attachment (the file route)
-     * @returns {Promise<{ status: number, bytes: Buffer } | { status: number, viewErrors: any[] }>}
+     * @returns {Promise<{ status: number, bytes: Buffer, warningHeader: string | null } | { status: number, viewErrors: any[] }>}
      */
     async function request(method, path, { body, accept, max, attachment = false }) {
         checkTls(server, env);
@@ -400,20 +430,8 @@ export function createClient({ server, values, ctx, userAgent }) {
             answer.cancel();
             throw notPivotkit(status);
         }
-        return { status, bytes: await bodyOf(answer, max, signal) };
-    }
-
-    /** A server's findings, each part cleaned (the token out), unknown parts left out. */
-    function cleanFindings(list) {
-        return (Array.isArray(list) ? list : [])
-            .filter((f) => f && typeof f === "object")
-            .map((f) => ({
-                severity: ["error", "warning", "info"].includes(f.severity) ? f.severity : "warning",
-                code: clean(f.code),
-                path: clean(f.path),
-                message: clean(f.message),
-                ...(typeof f.suggestion === "string" ? { suggestion: clean(f.suggestion) } : {})
-            }));
+        const bytes = await bodyOf(answer, max, signal);
+        return { status, bytes, warningHeader: answer.header(FILE_WARNINGS) };
     }
 
     /** A JSON route: its object, or the view's errors of a 422. */
@@ -438,7 +456,11 @@ export function createClient({ server, values, ctx, userAgent }) {
     async function file(body) {
         const format = RENDER_FORMATS[body.format];
         // the media type without its parameters ("text/csv; charset=utf-8"), as the answer's is compared
-        return request("POST", "views/render/file", { body, accept: format.mediaType.split(";")[0].trim().toLowerCase(), max: ANSWER_BYTES.file, attachment: true });
+        const answer = await request("POST", "views/render/file", { body, accept: format.mediaType.split(";")[0].trim().toLowerCase(), max: ANSWER_BYTES.file, attachment: true });
+        if ("viewErrors" in answer) return answer;
+        const warnings = fileWarnings(answer.warningHeader);
+        if (!warnings) throw notPivotkit(answer.status);
+        return { status: answer.status, bytes: answer.bytes, findings: cleanFindings(warnings) };
     }
 
     return { json, file, clean, strip, cleanFindings, warnings: () => [...warnings], origin: server.origin };

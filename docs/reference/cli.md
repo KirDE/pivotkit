@@ -69,7 +69,7 @@ not the data, so a view does not apply to them.
 | `pivotkit describe <view \| data>` | What a view shows and filters, or a data file's fields (the data may be given with `--data` instead: `describe --data - --data-format csv`). |
 | `pivotkit describe <data> --suggest [-o <file>]` | A [draft view](cli-layout.md#suggest){ #suggest } of the data as a view file: on stdout, or into `-o`. |
 | `pivotkit render <view> --url <address> --source <id> [-o <file>]` | The same on a server's source. `validate` and `describe` work there too ([With a server](#with-a-server)). |
-| `pivotkit sources [id] --url <address>` | A server's sources, or one source's fields, types and counts. |
+| `pivotkit sources [id] --url <address>` | A server's sources, or one source's fields, types and counts, its named views and link parameters. |
 | `pivotkit login --url <address> [--client-id <id>]` | Signs in to a server's sign-in provider with a code in the browser and keeps the refresh token ([Sign in](#sign-in)). |
 | `pivotkit token [--url <address>]` | Prints a fresh access token of a server you signed in to. |
 | `pivotkit logout [--url <address>]` | Removes the kept sign-in of a server. |
@@ -260,12 +260,12 @@ One object on stdout, for scripts and for the PowerShell Universal module:
   variable or the default, and whether Node's Intl knows it), `now` and `schemaUrl`
   (each `{ value, from }`) and pivotkit-core's default `limits`. `schemaUrl.value` is `null` for an
   address the commands refuse. Use it for a bug report or a CI log.
-- `sources`: `kind: "sources"` and `sources` (each `{ id, title, kind, link, schedulable }` and, for
-  a source with parameters, `params`, as the server lists them). Where the server knows them, an
-  entry has `rows` and `dataAsOf` ([row count and data date](rest.md#source-list)). The text
-  output does not show them.
+- `sources` gives `kind: "sources"` and `sources`. Each entry has `id`, `title`, `kind`, `link` and
+  `schedulable`. The server may also list `params`, `views` (each with `name` and `title`) and
+  `linkParams`. Where known, `rows` and `dataAsOf` give the [row count and data date](rest.md#source-list).
+  The text output omits these two fields.
 - `sources <id>`: `kind: "source"`, `source` and `description` (`rows`, `fields`, `text`,
-  `hiddenFields`).
+  `hiddenFields` and, as in the list, `views` and `linkParams`).
 - `render`: `summary` and `output` (`{ file, format, mediaType, bytes }`, or `null` when nothing was
   written). With `--save-view` also `savedView` (`{ file, bytes }`). With `--suggest`, `draft: true`
   and `picks`. `describe --suggest`: `draft: true`, `picks` (each `{ part, code, field, agg, by,
@@ -292,7 +292,7 @@ export PIVOTKIT_URL=https://reports.example.com/api/v1
 export PIVOTKIT_TOKEN=...                 # or --token-file token.txt
 # the container's own token (server in 5 minutes): export PIVOTKIT_TOKEN="$(docker exec pivotkit pivotkit-server token show admin)"
 pivotkit sources                          # the sources this token reaches
-pivotkit sources sales                    # their fields, types and counts
+pivotkit sources sales                    # its fields, types and counts, views and link parameters
 pivotkit sources vms --param customer=acme   # a source with parameters: a value for each it needs
 pivotkit validate sales.pivotkit.json --source sales --strict
 pivotkit describe --source sales --suggest -o draft.pivotkit.json
@@ -316,11 +316,14 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
     - `describe --suggest`: `POST /views/suggest`
     - `render`: `POST /views/validate`, then `POST /views/render/file`. `render --suggest` calls
       `POST /views/suggest` first.
-    - `sources`: `GET /sources` and `GET /sources/{id}`, and with `--param`, `POST /sources/describe`.
+    - `sources`: `GET /sources`. With an id, `GET /sources/{id}` or, with `--param`,
+      `POST /sources/describe`, and then `GET /sources` for the link parameters.
     - `describe` with a server takes a view. For a source's fields, run `pivotkit sources <id>`.
-- **Named views**: the command line does not take a server's [named view](named-views.md#views) by its name.
-  `pivotkit sources` does not list a source's named views or its `linkParams`. Pass the view as a
-  local file instead. `GET /sources` over REST lists both.
+- `pivotkit sources` and `pivotkit sources <id>` list a source's [named views](named-views.md#views) by
+  name and title. Under `link params` they list the names in `linkParams` that a link can carry,
+  without their values. A token that may describe a source but not list the sources
+  (`auth.toolScopes`) gets the fields and views, with a warning `linkParamsNotListed`.
+  To use a view, pass its file, JSON text or stdin. The command line cannot open it by name.
 - **Parameters**: a source with parameters needs a value for each required one in every call. Such a
   source is an HTTP source with `{customer}` in its address, or a code source that declares
   `params`. `pivotkit sources` lists such a source with `(needs: customer)`. Give the values with
@@ -337,12 +340,12 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
     - A view with errors (422 `VIEW_HAS_ERRORS`) gives the server's findings and exit 1. `--json`
       has `summary: null`, since the file route gives none.
     - A token the operator lets render but not validate (`auth.toolScopes`) still gets the file,
-      with a warning `notValidated`. The server's errors stop the file, but its warnings are not
-      known, so `--strict` writes nothing.
-- **Findings and exit codes** follow the [usual rules](#exit-codes) for the server's findings about
-  the data. Two warnings about the file come only on local data, where they give exit 1 with `--strict`:
-  `shownZeros` (`--numbers shown` rounds a non-zero value to 0) and `cellsCut` (a text is longer than
-  an Excel cell holds). The server sends neither with the file.
+      with a warning `notValidated`. Since the CLI cannot check the view first, `--strict` writes nothing.
+- **Findings and exit codes** follow the [usual rules](#exit-codes). When the
+  [download](rest.md#downloads) reports a cut Excel cell (`cellsCut`), the CLI names the first such
+  cell. With `--strict` it exits 1 and writes no file. An older server or a view with a field below
+  `show` gives no such warning. Only a local run warns when `--numbers shown` rounds a non-zero value
+  to 0 (`shownZeros`).
 
 ### Sign in { #sign-in }
 
@@ -413,8 +416,8 @@ Where the refresh token goes (`--store`):
   the refresh token the other one just replaced.
     - The run that holds the lock renews its time every 5 seconds.
     - A lock not renewed for 3 minutes is a crashed run's. The next run takes it over.
-    - A waiting run waits up to 150 seconds, long enough for a keychain unlock dialog. Then it says
-      another run holds the lock.
+    - After 150 seconds it reports another run holding the lock, possibly waiting for a keychain
+      unlock. On Windows a final `EPERM` prompts a check of write access to the locks directory instead.
 
 [Sign in from the command line](sign-in.md#sign-in-cli) has what the operator sets up, and the same
 steps with curl or PowerShell.

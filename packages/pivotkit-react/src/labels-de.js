@@ -6,6 +6,7 @@
  */
 
 import { GROUPING_NAMES, REPORT_LABELS, ROW_COUNT_TEXTS } from "pivotkit-core";
+import { GERMAN_CHART_CHOICES } from "pivotkit-core/internal";
 
 /** @type {typeof import("./labels.js").en & import("./labels.js").FirstLoadExtras} */
 export const de = {
@@ -55,7 +56,9 @@ export const de = {
     stateCalendarDesc: "Kalenderreihenfolge, umgekehrt",
     toolbar: "Werkzeugleiste des Berichts",
     table: "Tabelle",
+    showTable: "Tabelle anzeigen",
     chart: "Diagramm",
+    showChart: "Diagramm anzeigen",
     both: "Beides",
     bothShown: "Tabelle und Diagramm",
     enlargeBoth: "Tabelle und Diagramm vergrößern",
@@ -64,7 +67,7 @@ export const de = {
     view: "Ansicht",
     chartType: "Diagrammtyp",
     chartTypeIs: "Diagrammtyp: {type}",
-    chartTypes: { auto: "Automatisch", bar: "Balken", stacked: "Gestapelte Balken", horizontal: "Liegende Balken", line: "Linien", area: "Fläche", pie: "Kreis", donut: "Ring", heatmap: "Heatmap", combo: "Balken und Linien", treemap: "Treemap" },
+    chartTypes: GERMAN_CHART_CHOICES,
     undo: "Rückgängig",
     redo: "Wiederholen",
     startOver: "Neu beginnen",

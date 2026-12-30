@@ -106,6 +106,7 @@ const ZONES_FOLDED = Object.freeze({ en: "{rows}, {columns} and {values} are fol
 /** A field's menu, and a value's. */
 const AXIS_MENU = Object.freeze({ en: "Click a field in {rows} or {columns}: its menu opens.", de: "Auf ein Feld in den Bereichen {rows} oder {columns} klicken, um sein Menü zu öffnen." });
 const VALUE_MENU = Object.freeze({ en: "Click a value in {values}: its menu opens.", de: "Auf einen Wert im Bereich {values} klicken, um sein Menü zu öffnen." });
+const FIELD_MENU = Object.freeze({ en: "Click a field in a zone: its menu opens.", de: "Auf ein Feld in einem Bereich klicken, um sein Menü zu öffnen." });
 /** The tab to show first where the other one shows. */
 const TABLE_FIRST = Object.freeze({ en: "The table is not shown now: switch to the tab “{table}” first.", de: "Die Tabelle ist gerade nicht zu sehen. Zuerst zum Tab „{table}“ wechseln.", needs: "tableHidden" });
 const CHART_FIRST = Object.freeze({ en: "The chart is not shown now: switch to the tab “{chart}” first.", de: "Das Diagramm ist gerade nicht zu sehen. Zuerst zum Tab „{chart}“ wechseln.", needs: "chartHidden" });
@@ -125,7 +126,7 @@ export const CARD = Object.freeze({
     click: { en: "Click “{name}”.", de: "Auf „{name}“ klicken." },
     chartType: { en: "Pick a chart type under “{chartType}”.", de: "Unter „{chartType}“ eine Art wählen." },
     nameView: { en: "Give the view a name and save it.", de: "Der Ansicht einen Namen geben und sie speichern." },
-    addToRows: { en: "Choose “{addToRows}”. This adds the field to your report.", de: "„{addToRows}“ wählen. Das fügt das Feld dem Bericht hinzu." },
+    addToZone: { en: "Choose “{addToZone}”. This adds the field to your report.", de: "„{addToZone}“ wählen. Das fügt das Feld dem Bericht hinzu." },
     openFields: { en: "Click “{name}”: the field list opens.", de: "Auf „{name}“ klicken, um die Feldliste zu öffnen." },
     zones: ZONES_FOLDED,
     tableFirst: TABLE_FIRST,
@@ -142,9 +143,35 @@ export const HELP_TOPICS = Object.freeze([
         keywords: { en: "drag drop place put field list", de: "ziehen ablegen platzieren feldliste" },
         steps: [
             { en: "Drag a field from the field list into {rows}, {columns} or {values}.", de: "Ein Feld aus der Feldliste in einen der Bereiche {rows}, {columns} oder {values} ziehen." },
-            { en: "Without dragging: open “{optionsFor}” (⋯) next to the field and choose “{addToRows}”.", de: "Ohne Ziehen geht es auch. „{optionsFor}“ (⋯) neben dem Feld öffnen und „{addToRows}“ wählen." }
+            { en: "Without dragging: open “{optionsFor}” (⋯) next to the field and choose “{addToZone}”.", de: "Ohne Ziehen geht es auch. „{optionsFor}“ (⋯) neben dem Feld öffnen und „{addToZone}“ wählen." }
         ],
         docs: "use/fields.md#adding-fields"
+    },
+    {
+        id: "find-field",
+        group: "fields",
+        question: { en: "How do I find a field?", de: "Wie finde ich ein Feld?" },
+        keywords: { en: "search fields list", de: "suchen Feldliste" },
+        steps: [
+            { en: "In “{searchFields}”, type part of the field’s name or description.", de: "In „{searchFields}“ einen Teil des Namens oder der Beschreibung eingeben." }
+        ],
+        docs: "use/fields.md#what-a-field-means"
+    },
+    {
+        id: "move-field",
+        group: "fields",
+        question: { en: "How do I move a field to another zone?", de: "Wie verschiebe ich ein Feld in einen anderen Bereich?" },
+        keywords: { en: "drag drop", de: "ziehen verschieben" },
+        steps: [ZONES_FOLDED, FIELD_MENU, { en: "Choose “{moveToTitle}”, then the zone.", de: "„{moveToTitle}“ und dann den Bereich wählen." }],
+        docs: "use/fields.md#chips"
+    },
+    {
+        id: "remove-field",
+        group: "fields",
+        question: { en: "How do I remove a field?", de: "Wie entferne ich ein Feld?" },
+        keywords: { en: "delete", de: "entfernen löschen" },
+        steps: [ZONES_FOLDED, FIELD_MENU, { en: "Choose “{remove}”.", de: "„{remove}“ wählen." }],
+        docs: "use/fields.md#chips"
     },
     {
         id: "filter",
@@ -184,7 +211,8 @@ export const HELP_TOPICS = Object.freeze([
         steps: [
             ZONES_FOLDED,
             { en: "Click a field in {rows}: its menu opens.", de: "Auf ein Feld im Bereich {rows} klicken, um sein Menü zu öffnen." },
-            { en: "Choose “{topItems}”, then “{top10}” or a count of your own.", de: "„{topItems}“ wählen und dann „{top10}“ oder eine eigene Anzahl." }
+            { en: "Choose “{topItems}”.", de: "„{topItems}“ wählen." },
+            { en: "Apply “{top10}” or another count.", de: "„{top10}“ oder eine eigene Anzahl wählen." }
         ],
         docs: "use/filters.md#top-n"
     },
@@ -302,8 +330,8 @@ export const HELP_TOPICS = Object.freeze([
         question: { en: "How do I make a chart?", de: "Wie mache ich ein Diagramm?" },
         keywords: { en: "chart graph plot diagram bars lines pie", de: "diagramm grafik balken linien kreis" },
         steps: [
-            { en: "Switch to the tab “{chart}”, or on a wide report “{both}”.", de: "Zum Tab „{chart}“ wechseln oder bei einem breiten Bericht zum Tab „{both}“." },
-            { en: "Open “{chartSettings}” and pick a chart type under “{chartType}”.", de: "„{chartSettings}“ öffnen und unter „{chartType}“ eine Art wählen." }
+            { en: "The chart appears as soon as you select the tab “{chart}” or, on a wide report, “{both}”.", de: "Das Diagramm erscheint sofort beim Wechsel zum Tab „{chart}“ oder bei einem breiten Bericht zu „{both}“." },
+            { en: "To change it, open “{chartSettings}” and pick a different “{chartType}”.", de: "Bei Bedarf in „{chartSettings}“ unter „{chartType}“ eine andere Art wählen." }
         ],
         docs: "use/charts.md#chart-types"
     },
@@ -321,7 +349,7 @@ export const HELP_TOPICS = Object.freeze([
         question: { en: "How do I show the numbers on the chart?", de: "Wie zeige ich die Zahlen im Diagramm?" },
         keywords: { en: "value labels numbers data labels on bars", de: "wertbeschriftung zahlen beschriftung balken" },
         steps: [CHART_FIRST, CHART_SETTINGS, { en: "Open “{valueLabels}” and choose “{valueLabelValue}”.", de: "„{valueLabels}“ öffnen und „{valueLabelValue}“ wählen." }],
-        docs: "use/charts.md#display-settings"
+        docs: "use/chart-settings.md#display-settings"
     },
     {
         id: "legend",
@@ -329,7 +357,7 @@ export const HELP_TOPICS = Object.freeze([
         question: { en: "How do I show or hide the legend?", de: "Wie blende ich die Legende ein oder aus?" },
         keywords: { en: "legend series names key", de: "legende reihen namen" },
         steps: [CHART_FIRST, CHART_SETTINGS, { en: "Open “{legend}” and choose where it goes, or “{legendOff}”.", de: "„{legend}“ öffnen und eine Position oder „{legendOff}“ wählen." }],
-        docs: "use/charts.md#display-settings"
+        docs: "use/chart-settings.md#display-settings"
     },
     {
         id: "chart-title",
@@ -341,7 +369,7 @@ export const HELP_TOPICS = Object.freeze([
             CHART_SETTINGS,
             { en: "Open “{chartTitle}” and type a title. “{chartAxis}” there sets how the labels along the axis show.", de: "„{chartTitle}“ öffnen und einen Titel eintippen. „{chartAxis}“ legt dort fest, wie die Beschriftungen an der Achse erscheinen." }
         ],
-        docs: "use/charts.md#display-settings"
+        docs: "use/chart-settings.md#display-settings"
     },
     {
         id: "reference-line",
@@ -349,7 +377,7 @@ export const HELP_TOPICS = Object.freeze([
         question: { en: "How do I add a reference line, such as the average?", de: "Wie füge ich eine Bezugslinie hinzu, etwa den Durchschnitt?" },
         keywords: { en: "reference line average trend target goal mean", de: "bezugslinie durchschnitt trend ziel mittelwert" },
         steps: [CHART_FIRST, CHART_SETTINGS, { en: "Open “{referenceLines}” and tick “{average}” or “{trend}”.", de: "„{referenceLines}“ öffnen und den Haken bei „{average}“ oder „{trend}“ setzen." }],
-        docs: "use/charts.md#reference-lines"
+        docs: "use/chart-settings.md#reference-lines"
     },
     {
         id: "chart-image",
@@ -497,98 +525,73 @@ export const HELP_TOPICS = Object.freeze([
     }
 ]);
 
+// Collect the names in the built-in steps once. A step can use a label by its own key.
+// The cards' {name} is filled later from the marked control.
+/** @type {Set<string>} */
+const STEP_NAMES = new Set();
+for (const { steps } of HELP_TOPICS) {
+    for (const { en, de } of steps) {
+        for (const [, key] of `${en} ${de}`.matchAll(/\{(\w+)\}/g)) STEP_NAMES.add(key);
+    }
+}
+
 /**
  * The names a step may use, from the report's labels with the menus' texts: what each control shows.
  * @param {any} labels
  * @param {string} field  the field a step is about, for "Options for {field}"
  * @param {string} [value]  the value a sort goes by, for "Largest {value} first"
  * @param {string} [mod]  "⌘" on a Mac, else the language's Ctrl key: the keys of Undo and of pasting data
+ * @param {"rows" | "values"} [target]  where the guide adds a field
  */
-export function helpNames(labels, field, value = "…", mod = labels.ctrlKey) {
+export function helpNames(labels, field, value = "…", mod = labels.ctrlKey, target = "rows") {
     const zone = (z) => fill(labels.addTo, { zone: labels.zones[z] });
     const words = labels.core?.referenceLines ?? {};
-    return {
+    /** @type {Record<string, string>} */
+    const names = {
         rows: labels.zones.rows,
         columns: labels.zones.cols,
         values: labels.zones.values,
         zonesTitle: labels.zonesTitle,
         more: labels.more,
+        moveToTitle: labels.moveToTitle,
+        remove: labels.remove,
         field,
+        searchFields: labels.searchFields,
         optionsFor: fill(labels.fieldMenu, { field }),
         showMe: HELP_TEXTS[labels.lang === "de" ? "de" : "en"].showMe,
-        addToRows: zone("rows"),
+        addToZone: zone(target),
         addToFilters: zone("filters"),
         filter: labels.filterTopic,
-        rulesTitle: labels.rulesTitle,
-        addRuleTotal: labels.addRuleTotal,
-        undo: labels.undo,
-        redo: labels.redo,
         undoKeys: `${mod}Z`,
         pasteKeys: `${mod}V`,
         quickChoices: labels.quickTitle,
         topItems: labels.topN,
         top10: fill(labels.topBadge, { count: 10 }),
-        sortByValue: labels.sortByValue,
         sortLargest: fill(labels.sortValueDesc, { value }),
         sortSmallest: fill(labels.sortValueAsc, { value }),
-        showAs: labels.showAs,
         grandTotal: labels.showAsNames?.percentOfGrandTotal,
         group: labels.groupTopic,
-        bins: labels.bins,
-        binSize: labels.binSize,
-        aggregation: labels.aggregation,
         sum: labels.core?.aggregators?.sum,
-        format: labels.format,
         currency: labels.formats?.currency,
-        conditional: labels.conditional,
-        colorScale: labels.colorScale,
-        dataBar: labels.dataBar,
-        rename: labels.rename,
-        table: labels.table,
-        tableSettings: labels.tableSettings,
-        rowSubtotals: labels.rowSubtotals,
-        colSubtotals: labels.colSubtotals,
-        grandTotalRow: labels.grandTotalRow,
-        grandTotalColumn: labels.grandTotalColumn,
-        expandAll: labels.expandAll,
-        collapseAll: labels.collapseAll,
-        swap: labels.swap,
-        chart: labels.chart,
-        both: labels.both,
-        chartSettings: labels.chartSettings,
-        chartType: labels.chartType,
         lines: labels.chartTypes?.line,
-        valueLabels: labels.valueLabels,
         valueLabelValue: labels.valueLabelNames?.value,
-        legend: labels.legend,
         legendOff: labels.legendNames?.off,
-        chartTitle: labels.chartTitle,
-        chartAxis: labels.chartAxis,
-        referenceLines: labels.referenceLines,
         average: words.average,
         trend: words.trend,
-        drillTitle: labels.drillTitle,
-        exportLabel: labels.exportLabel,
         xlsx: labels.exportXlsx,
         // alone where the host leaves the unchanged CSV out (help-panel.jsx)
         csv: labels.exportCsv,
         csvForExcel: labels.exportCsvForExcel,
         csvUnchanged: labels.exportCsvUnchanged,
         html: labels.exportHtml,
-        exportChart: labels.exportChart,
         png: labels.exportPng,
         svg: labels.exportSvg,
-        print: labels.exportPrint,
-        views: labels.views,
-        saveView: labels.saveView,
-        copyLink: labels.copyLink,
-        data: labels.data,
-        loadData: labels.loadData,
-        startOver: labels.startOver,
-        reset: labels.reset,
-        newEmpty: labels.newEmpty,
-        fullScreen: labels.fullScreen
+        print: labels.exportPrint
     };
+    for (const key of STEP_NAMES) {
+        if (!Object.hasOwn(names, key) && Object.hasOwn(labels, key)) names[key] = labels[key];
+    }
+    return names;
 }
 
 /**

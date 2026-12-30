@@ -17,6 +17,7 @@
  */
 
 import { CREATE_LINK } from "./operations/create-link.js";
+import { defineOperation } from "./operations/definition.js";
 import { DESCRIBE_SOURCE } from "./operations/describe-source.js";
 import { DESCRIBE_VIEW } from "./operations/describe-view.js";
 import { DRAFT_SCHEDULE } from "./operations/draft-schedule.js";
@@ -50,6 +51,7 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
  * @property {string} [timeZone]
  * @property {Date | number | string} [now]
  * @property {Record<string, unknown>} [renderOptions]  a front end's own render options (the CLI's template, bom, size)
+ * @property {boolean} [countShownZeros]  render_view: count numbers rounded to zero in the file without requesting its text as well
  * @property {boolean} [unknownItems]  add itemUnknown findings: an item of an "in" filter on a text field (up to UNKNOWN_ITEMS_DISTINCT distinct values) that is none of the field's values, with the closest one as the suggestion; a front end with an exposure policy passes them on only for fields whose values it lists completely
  * @property {(field: string, code: "itemCase" | "itemUnknown" | "sortNoItems") => boolean} [exposesItems]  whether the caller may learn about the items of a field (its name as the data spells it) by a finding of this code: needed by a front end with an exposure policy. Asked after `data` is read, before an item is looked up, so neither the findings, their count nor the time tells whether an item exists. Only true is a yes. Default: every field
  * @property {(description: { rows: number | null, fields: any[] }) => { rows: number | null, fields: any[] }} [drafting]  what a draft (suggest_view, a layout) may read of the data's description: a front end with an exposure policy takes out the counts and spans it does not show
@@ -82,6 +84,8 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
  * @typedef {object} OperationOutcome
  * @property {Record<string, any>} result  what the output schema describes
  * @property {{ bytes: Uint8Array, mediaType: string, extension: string, name: string }} [file]  a file the front end writes, sends or shows
+ * @property {number} [cellsCut]  render_view: the count behind the workbook's cellsCut warning
+ * @property {number} [shownZeros]  render_view with countShownZeros, for CSV or JSON with numbers shown
  * @property {{ text: string, zeros: number }} [inline]  render_view with input.inline: the result as text for a reader (inlineOf)
  */
 
@@ -92,6 +96,7 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
  * @property {string} description  one paragraph: an MCP tool's description, an OpenAPI operation's, a CLI command's help line
  * @property {string | null} cli  the CLI command it is, or null
  * @property {{ method: "GET" | "POST", path: string }} http
+ * @property {Readonly<Partial<Record<keyof typeof import("./operations/errors.js").OPERATION_ERRORS, string>>>} [conflicts]  HTTP 409 codes and their reasons on the server, including saving the result
  * @property {Array<keyof OperationEnv>} needs
  * @property {{ readOnly: boolean, idempotent: boolean, writesFile: boolean }} annotations
  * @property {Record<string, unknown>} input  JSON Schema of the input (draft 2020-12)
@@ -102,7 +107,7 @@ export { VIEW_GUIDE, exampleViews } from "./operations/view-guide.js";
 const entries = [LIST_SOURCES, DESCRIBE_SOURCE, SUGGEST_VIEW, GET_VIEW_GUIDE, VALIDATE_VIEW, DESCRIBE_VIEW, RENDER_VIEW, CREATE_LINK, DRAFT_SCHEDULE];
 
 /** @type {Readonly<Record<string, Operation>>} */
-export const OPERATIONS = Object.freeze(Object.fromEntries(entries.map((op) => [op.name, op])));
+export const OPERATIONS = Object.freeze(Object.fromEntries(entries.map((op) => [op.name, defineOperation(op)])));
 
 /** The operations' names, in the table's order. */
 export const OPERATION_NAMES = Object.freeze(Object.keys(OPERATIONS));

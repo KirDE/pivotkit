@@ -26,6 +26,7 @@ fields, filtering and sorting, the table, charts, values, export and more.
 ??? info "More about Show me"
     - Nothing in the report changes until you click, or until you choose **Do it for me**. A step
       that changes the report, such as **Add to Rows**, says so on its card. **Undo** takes it back.
+    - At **Top 10**, choose **Do it for me** to apply the filter or **Done** to leave the count as it is.
     - The control a menu opens from, such as the field's chip, keeps a quieter, dashed ring from the
       next step to the end, so the control to click is the one with the strong ring. The rest of the
       report is dimmed. Where the menu covers the chip, on a phone or in a short window, the
@@ -42,19 +43,24 @@ fields, filtering and sorting, the table, charts, values, export and more.
       group by month, the answer names that field. **Show me** first walks you through adding it to
       **Rows**.
       A question about dates or numbers is not listed where the data has none.
+    - To move a field to another zone or remove it, **Show me** opens its menu and points to
+      the command. Choose **Done** to leave the field in place.
     - **How do I save or share a view?** waits while you name the view, and goes on to **Copy link**
       once you saved it. Where the application offers no link, the answer says so.
     - With the keyboard, the marked control has the focus: **Enter** takes the step. **Escape**
       ends it.
     - A control that does nothing now, such as **Reset** at the start view, is not marked. The
-      answer says why. Where the report has nothing to show yet, such as no field in Rows, the
-      answer says so too.
+      answer says why. If a field is missing from Rows, Columns or Values, follow **How do I add
+      a field?** where offered. **Back** or **Escape** returns to the question you were reading.
+      **Show me** guides you to **Add to Values** if you need a value, otherwise to **Add to Rows**.
+      After adding the field, open the original question again.
 
 ??? info "More about the help"
     - When no question matches the search, **Clear the search to see all questions** empties it.
       The search finds the start of a word, and "ae", "oe", "ue" and "ss" for "ä", "ö", "ü" and "ß".
-      It keeps questions in groups. Try "share" to find how to share a view before the question
-      about percentages. Whole words in a question come before matches in the keywords.
+      A group with the whole word in a question comes first. Search for "share" and you will see
+      **Export and more** before **Values**. The question about saving a view contains "share".
+      The one about percentages has it only in its keywords.
     - **Read more in the docs** opens the page about the question. **Documentation**, at the end of
       the first page of the help, opens these docs. An application may link to its own docs instead, or leave the links out. Saving, sharing and your own files show where the
       application offers them.

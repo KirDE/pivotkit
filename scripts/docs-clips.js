@@ -392,6 +392,7 @@ const CLIPS = [
         // The README's first picture: legible at full width first, its weight second. The video plays when
         // asked, so the docs' start page stays fast
         name: "tour",
+        webp: true,
         query: "data=tickets&empty&import",
         size: WIDE,
         gif: { budgetKb: 6000 },
@@ -464,8 +465,12 @@ async function record(browser, base, clip) {
         // the result stays a moment, and is the poster
         await page.waitForTimeout(1200);
         await page.screencast.hideActions();
-        await page.screenshot({ path: `${out}${clip.name}.png` });
+        const poster = await page.screenshot({ path: `${out}${clip.name}.png` });
         await page.screencast.stop();
+        // A video takes one poster at every screen size. Keep the tour sharp at full width.
+        if (clip.webp) {
+            await sharp(poster).webp({ lossless: true, effort: 6 }).toFile(`${out}${clip.name}.webp`);
+        }
         await report(webm, clip.budgetKb ?? BUDGET_KB);
         if (clip.gif) {
             await writeGif(frames, `${out}${clip.name}.gif`);

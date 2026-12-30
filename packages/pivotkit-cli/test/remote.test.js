@@ -109,6 +109,97 @@ test("200: sources lists the server's sources, with the token, the user agent an
     }
 });
 
+test("200: sources lists each source's named views and link parameter names, keeping the full entries in --json", async () => {
+    const sources = [
+        {
+            id: "sales", title: "Sales", description: "This year", kind: "source", link: true, schedulable: false,
+            params: [{ name: "customer", type: "string", required: true, example: "acme" }, { name: "state", type: "string" }],
+            views: [{ name: "monthly", title: "Monthly\nsales", description: "By month" }, { name: "totals", title: "totals" }],
+            linkParams: ["customer", "state"], rows: 42, dataAsOf: "2026-03-01T00:00:00Z"
+        },
+        { id: "hr", title: "People", kind: "source", link: false, schedulable: false, views: [], linkParams: [] }
+    ];
+    const server = await fakeServer((req, res) => json(res, { sources }));
+    try {
+        const list = await remote(server, ["sources"]);
+        assert.equal(list.code, 0, list.stderr);
+        assert.equal(list.stdout, "sales  Sales - This year (needs: customer)\n  view: monthly - Monthly sales\n  view: totals\n  link params: customer, state\nhr     People\n");
+        assertClean(list, server.url);
+        const result = await remote(server, ["sources", "--json"]);
+        assert.equal(result.code, 0, result.stderr);
+        assert.deepEqual(jsonOf(result).sources, sources);
+        assert.deepEqual(server.requests.map((req) => req.url), [`${PATH_MARK}/sources`, `${PATH_MARK}/sources`]);
+    } finally {
+        await server.close();
+    }
+});
+
+test("200: sources skips missing names and cleans the names it prints", async () => {
+    const sources = [
+        { id: "sales", views: [null, { title: "No name" }, { name: " total " }], linkParams: {} },
+        { id: "vms", views: {}, linkParams: [null, { name: "size", value: 3 }, " state "] }
+    ];
+    const server = await fakeServer((req, res) => json(res, { sources }));
+    try {
+        const list = await remote(server, ["sources"]);
+        assert.equal(list.code, 0, list.stderr);
+        assert.equal(list.stdout, "sales\n  view: total\nvms\n  link params: state\n");
+    } finally {
+        await server.close();
+    }
+});
+
+test("200: sources <id> ends with the source's named views and link parameter names, also in --json (#1852)", async () => {
+    const described = { rows: 4, fields: [{ name: "Region", type: "string", text: "Region: string" }], text: "4 rows, 1 fields", notes: [] };
+    const views = [{ name: "monthly", title: "Monthly\nsales" }];
+    const sources = [{ id: "hr", views: [{ name: "other" }], linkParams: ["other"] }, { id: "sales", views, linkParams: ["customer"] }, { id: "plain" }];
+    const server = await fakeServer((req, res, body) => {
+        if (req.url.endsWith("/sources")) return json(res, { sources });
+        const own = sources.find((s) => s.id === (body ? JSON.parse(body).source : req.url.split("/").pop()))?.views;
+        return json(res, own ? { ...described, views: own } : described);
+    });
+    try {
+        const r = await remote(server, ["sources", "sales"]);
+        assert.equal(r.code, 0, r.stderr);
+        assert.equal(r.stdout, "4 rows, 1 fields\n  Region: string\n  view: monthly - Monthly sales\n  link params: customer\n");
+        const withParam = await remote(server, ["sources", "sales", "--param", "customer=acme"]);
+        assert.equal(withParam.stdout, r.stdout);
+        const j = jsonOf(await remote(server, ["sources", "sales", "--json"]));
+        assert.deepEqual([j.description.views, j.description.linkParams], [views, ["customer"]]);
+        const plain = await remote(server, ["sources", "plain"]);
+        assert.equal(plain.stdout, "4 rows, 1 fields\n  Region: string\n");
+        const plainJson = jsonOf(await remote(server, ["sources", "plain", "--json"]));
+        assert.ok(!("views" in plainJson.description) && !("linkParams" in plainJson.description));
+    } finally {
+        await server.close();
+    }
+});
+
+test("sources <id> still describes the source when the server refuses the list, with a warning (#1852)", async () => {
+    const server = await fakeServer((req, res) => (req.url.endsWith("/sources") ? problem(res, req, 403, "INSUFFICIENT_SCOPE", { detail: "list_sources needs the scopes pivotkit:list" }) : json(res, { rows: 4, fields: [{ name: "Region", type: "string", text: "Region: string" }], text: "4 rows, 1 field", views: [{ name: "monthly" }], notes: [] })));
+    try {
+        const r = await remote(server, ["sources", "sales"]);
+        assert.equal(r.code, 0, r.stderr);
+        assert.equal(r.stdout, "4 rows, 1 field\n  Region: string\n  view: monthly\n");
+        assert.match(r.stderr, /warning linkParamsNotListed: .*list_sources needs the scopes pivotkit:list/);
+        const j = jsonOf(await remote(server, ["sources", "sales", "--json"]));
+        assert.deepEqual([j.ok, j.description.rows, j.findings.map((f) => f.code)], [true, 4, ["linkParamsNotListed"]]);
+    } finally {
+        await server.close();
+    }
+});
+
+test("sources <id> fails when the list fails for another reason than a missing scope (#1852)", async () => {
+    const server = await fakeServer((req, res) => (req.url.endsWith("/sources") ? problem(res, req, 500, "INTERNAL", { detail: "no list" }) : json(res, { rows: 4, fields: [], text: "4 rows", notes: [] })));
+    try {
+        const r = await remote(server, ["sources", "sales"]);
+        assert.notEqual(r.code, 0);
+        assert.match(r.stderr, /INTERNAL/);
+    } finally {
+        await server.close();
+    }
+});
+
 test("200: sources <id> describes a source's fields by GET /sources/{id}; a token that reaches no source is told so", async () => {
     const server = await fakeServer((req, res) => (req.url.endsWith("/sources/sales") ? json(res, { rows: 4, fields: [{ name: "Region", type: "string", text: "Region: string, summary, 3 distinct, 0 blank" }], hiddenFields: 1, text: "4 rows, 1 field (1 more hidden by the operator)", examples: [], notes: [] }) : json(res, { sources: [] })));
     try {
@@ -125,7 +216,8 @@ test("200: sources <id> describes a source's fields by GET /sources/{id}; a toke
         const bad = await remote(server, ["sources", "../admin"]);
         assert.equal(bad.code, 2);
         assert.match(bad.stderr, /the id is no source id/);
-        assert.equal(server.requests.length, 3);
+        const list = `${PATH_MARK}/sources`;
+        assert.deepEqual(server.requests.map((req) => req.url), [`${list}/sales`, list, `${list}/sales`, list, list]);
     } finally {
         await server.close();
     }
@@ -213,8 +305,9 @@ test("params: sources names what a source needs; --param goes with the source as
 
         const described = await remote(server, ["sources", "vms", "--param", "customer=acme", "--param", "state=running"]);
         assert.equal(described.code, 0, described.stderr);
-        const asked = server.requests.at(-1);
+        const [asked, listed] = server.requests.slice(-2);
         assert.equal(`${asked.method} ${asked.url}`, `POST ${PATH_MARK}/sources/describe`);
+        assert.equal(`${listed.method} ${listed.url}`, `GET ${PATH_MARK}/sources`);
         assert.deepEqual(JSON.parse(asked.body), { source: "vms", params: { customer: "acme", state: "running" } });
 
         const view = join(workdir(), "v.json");
@@ -707,6 +800,33 @@ test("a remote draft's -o is checked as a local one's, before the server is aske
         assert.equal(dash.code, 2);
         assert.match(dash.stderr, /-o -: the draft goes to stdout when -o is left out/);
         assert.equal(asked, 0);
+    } finally {
+        await server.close();
+    }
+});
+
+test("render reads only a file warning's code and message, cleans both and refuses a broken header (#1685)", async () => {
+    let header;
+    const server = await fakeServer((req, res) => {
+        if (req.url.endsWith("/views/validate")) return json(res, { valid: true, findings: [] });
+        res.writeHead(200, { "content-type": "text/csv", "content-disposition": "attachment", "pivotkit-warnings": header });
+        res.end("Region,Sales\n");
+    });
+    try {
+        const cwd = workdir();
+        const args = ["render", "view.json", "--source", "sales", "-o", "out.csv", "--json"];
+        header = JSON.stringify([{ code: "other", message: `check ${TOKEN}`, severity: "info", path: RAW, suggestion: RAW }]);
+        const strict = await remote(server, [...args, "--strict"], { cwd });
+        assertClean(strict, server.url);
+        assert.equal(strict.code, 1);
+        assert.deepEqual(jsonOf(strict).findings, [{ code: "other", severity: "warning", message: "check …", path: "" }]);
+        for (header of ["[", "{}", "[null]", '[{"code":"cellsCut"}]', JSON.stringify([{ code: "other", message: "x".repeat(4096) }])]) {
+            const result = await remote(server, args, { cwd });
+            assertClean(result, server.url);
+            assert.equal(result.code, 2);
+            assert.equal(jsonOf(result).error.code, "NOT_PIVOTKIT");
+        }
+        assert.equal(existsSync(join(cwd, "out.csv")), false);
     } finally {
         await server.close();
     }
