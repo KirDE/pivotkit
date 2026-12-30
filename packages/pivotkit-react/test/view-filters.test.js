@@ -30,6 +30,15 @@ test("item filters exclude what is not selected; selectedItems reads them back",
     assert.deepEqual(filterZoneFields(zone), ["Region"]);
 });
 
+test("a new condition after × goes before the next name rule (#1850)", () => {
+    const filters = ["o", "th"].map((value) => ({ field: "Region", type: "text", op: "contains", value }));
+    const saved = norm({ rows: ["Region"], filters });
+    const cleared = setLabelFilter(saved, "Region", null);
+    const changed = setLabelFilter(cleared, "Region", { op: "beginsWith", value: "N", on: "value" }, null);
+    assert.deepEqual(changed.filters.map((f) => f.value), ["N", "th"]);
+    assert.deepEqual(changed.filters[1], saved.filters[1]);
+});
+
 test("label conditions and top N", () => {
     let v = setLabelFilter(norm({ rows: ["Region"] }), "Region", { op: "contains", value: "th" });
     assert.deepEqual(computePivot(data, v).rowRoot.children.map((n) => n.key), ["North", "South"]);
