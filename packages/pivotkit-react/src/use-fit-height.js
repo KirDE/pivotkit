@@ -120,9 +120,9 @@ function fitResult(main, result, least, size, grow) {
     }
     // The heights above are rounded, so the same room can measure 1 px more once the button or the tip
     // is away. What stepped aside comes back only with room beyond that, or it would come and go forever.
-    const slack = (/** @type {string} */ mark) => (main.hasAttribute(mark) ? ROUNDING : 0);
-    main.toggleAttribute("data-pk-cramped", button !== null && spare < slack("data-pk-cramped"));
-    main.toggleAttribute("data-pk-defer", tip !== null && spare < tip.offsetHeight + slack("data-pk-defer"));
+    const stepAside = (/** @type {string} */ mark, /** @type {number} */ room) => main.toggleAttribute(mark, room < (main.hasAttribute(mark) ? ROUNDING : 0));
+    stepAside("data-pk-cramped", button ? spare : Infinity);
+    stepAside("data-pk-defer", tip ? spare - tip.offsetHeight : Infinity);
 }
 
 /**
