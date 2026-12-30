@@ -252,6 +252,32 @@ test.describe("a touch screen", () => {
         await expect(page.getByTestId("pivot-table").locator("tbody td").first()).toBeInViewport({ ratio: 1 });
     });
 
+    test("390 px: a tip of a fractional height settles where it just fits beside the first row (#1853)", async ({ page }) => {
+        await page.goto("?data=sales&height=480&lang=de");
+        await pinFont(page);
+        await page.addStyleTag({ content: ".pk-root { width: 390px; } .pk-tips > * { box-sizing: border-box; flex: none; height: 140.25px; }" });
+        await expect(page.getByTestId("pivot-table")).toBeVisible();
+        const main = page.locator(".pk-main");
+        await expect(main).toHaveAttribute("data-pk-defer");
+        const result = await main.evaluate(async (el) => {
+            const root = /** @type {HTMLElement} */ (el.closest(".pk-root"));
+            const frames = async (/** @type {number} */ n) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); };
+            // up to the first height at which the tip comes back, counting the changes once each has settled
+            for (let height = 480.3; height < 700; height++) {
+                root.style.height = `${height}px`;
+                await frames(3);
+                let changes = 0;
+                const watch = new MutationObserver((list) => { changes += list.length; });
+                watch.observe(el, { attributes: true, attributeFilter: ["data-pk-defer"] });
+                await frames(4);
+                watch.disconnect();
+                if (changes || !el.hasAttribute("data-pk-defer")) return { height, changes };
+            }
+            return null;
+        });
+        expect(result?.changes, `at ${result?.height} px`).toBe(0);
+    });
+
     test("a wide report with room for a row beside its open zones shows no button (#1853)", async ({ page }) => {
         await page.goto("?data=sales&height=680&lang=de");
         await pinFont(page);
