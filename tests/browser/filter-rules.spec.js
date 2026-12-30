@@ -4,11 +4,9 @@
 // snapshot with plain JavaScript, relative to today as the browser sees it (the data is in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test, textOf } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openLevel, openRules, openZones, pickItem, reviewShot, tableRows, test, textOf, DE as de, capital } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 const eol = unpack(JSON.parse(readFileSync(new URL("../../examples/playground/data/endoflife.json", import.meta.url), "utf8")));
 const yearOf = (x) => Number(x.Released.slice(0, 4));
@@ -17,7 +15,6 @@ const thisYear = SNAPSHOT_DAY.getUTCFullYear();
 // "today" is the snapshot's day, so This year and Last N months mean the same in any year
 test.beforeEach(({ page }) => page.clock.setFixedTime(SNAPSHOT_DAY));
 const YEAR = "Released by year";
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const lastYears = (count, labels = TEXTS) => fill(labels.withRange, { text: fill(labels.relative.years, { count }), range: `${thisYear - count + 1}–${thisYear}` });
 
 /** Release cycles per year of release, as the table writes the counts. */
@@ -241,16 +238,16 @@ test.describe("the Filter level of a date field", () => {
         await menu.getByTestId("quick-last").check();
         const lastFive = lastYears(5, de);
         await expect(badge(page, "rows", chip)).toHaveText(lastFive);
-        await expect(menu.getByTestId("filter-summary-why")).toContainText(fill(menuDe.summaryQuick, { count: yearsOf((y) => y < thisYear - 4).length, quick: lastFive }));
+        await expect(menu.getByTestId("filter-summary-why")).toContainText(fill(de.summaryQuick, { count: yearsOf((y) => y < thisYear - 4).length, quick: lastFive }));
         await openRules(menu);
-        await expect(menu.getByTestId("rules")).toContainText(fill(menuDe.rulesKeep, { noun: menuDe.nouns.year.other }));
-        await expect(menu.getByTestId("rule-quick")).toContainText(fill(menuDe.quickLine, { text: lastFive }));
+        await expect(menu.getByTestId("rules")).toContainText(fill(de.rulesKeep, { noun: de.nouns.year.other }));
+        await expect(menu.getByTestId("rule-quick")).toContainText(fill(de.quickLine, { text: lastFive }));
         await menu.getByTestId("rule-add-item").click();
-        await menu.getByTestId("rule-item-op").selectOption({ label: menuDe.dateOps[">="] });
+        await menu.getByTestId("rule-item-op").selectOption({ label: de.dateOps[">="] });
         await pickItem(page, menu, "rule-item-value", "2022");
         // the quick choice first on the chip, the rule as "+1"
         await expect(badge(page, "rows", chip)).toHaveText(`${lastFive} +1`);
-        await expect(menu.getByTestId("section-rules")).toContainText(fill(menuDe.rulesState.one, { count: 1 }));
+        await expect(menu.getByTestId("section-rules")).toContainText(fill(de.rulesState.one, { count: 1 }));
         await menu.getByTestId("rule-item-op").selectOption("last");
         await menu.getByTestId("rule-last-count").fill("1");
         await expect(menu.getByTestId("rule-item-op").locator("option:checked")).toHaveText("im letzten");

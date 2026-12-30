@@ -2,14 +2,14 @@
 // Show fields and Undo. It takes the status note's place and stays until the next step or until it is
 // closed: on an empty report, on one with fields, for a workbook's sheet and for pasted data, in
 // German on a phone, by keyboard, with the field list on its rail or behind Enlarge.
-import { chips, expect, test, TEXTS } from "./fixtures.js";
+import { chips, expect, test, TEXTS, DE } from "./fixtures.js";
 import { dropFiles, fieldNames, fileOf, pasteOn } from "./import-helpers.js";
 import { SHEET_BOOKS } from "../../packages/pivotkit-xlsx/test/make-xlsx.js";
-import { de, en } from "../../packages/pivotkit-react/src/import-labels.js";
 import { LABELS, fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de as firstDe } from "../../packages/pivotkit-react/src/labels-de.js";
 import { SHOWN_MS } from "../../packages/pivotkit-react/src/toasts.jsx";
 
+const en = TEXTS.dataImport;
+const de = DE.dataImport;
 const TICKETS = fileOf("tickets.csv", "text/csv", "Team,Hours\nClient,2\nServer,3\n");
 const QUARTERS = fileOf("quarters.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", SHEET_BOOKS.quarters());
 const CELLS = "Region\tUmsatz\nNord\t1\nSüd\t2\n";
@@ -185,7 +185,7 @@ test.describe("a phone, in German", () => {
             expect(x + width).toBeLessThanOrEqual(box.x + box.width);
         }
         await bar(page).getByRole("button", { name: de.loadedShowFields }).click();
-        await expect(page.getByRole("dialog", { name: firstDe.panel })).toBeVisible();
+        await expect(page.getByRole("dialog", { name: DE.panel })).toBeVisible();
         await expect(search(page)).toBeFocused();
         // a field added: drawer and bar go, and the focus stays in the report, on the drawer's button
         await page.locator('.pk-field[data-field="Region"] .pk-field-name').click();

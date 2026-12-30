@@ -2,8 +2,8 @@
 import { test as base, expect } from "@playwright/test";
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { LABELS, fill } from "../../packages/pivotkit-react/src/labels.js";
-import { en as menuEn } from "../../packages/pivotkit-react/src/menu-labels.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
+import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
 
 /**
  * Playwright's trace recording (trace: "retain-on-failure") injects its snapshot script into every
@@ -76,14 +76,10 @@ const strict = (object, path = "TEXTS") =>
         }
     });
 
-/**
- * The report's English texts, the first load's and the menus', by key: a test that expects the text a
- * key gives, not a copy of its words, breaks on no change of wording. `textOf` fills its values. New
- * tests use them; most specs still spell the words out (tests/AGENTS.md).
- * The browser tests run the report in English; that every language has every key is
- * pivotkit-react's labels.test.js and menu-texts.test.js.
- */
-export const TEXTS = strict({ ...LABELS.en, ...menuEn });
+/** The report's texts by key. Both languages fail on a missing key, including a menu's or a server message's. */
+export const TEXTS = strict(LABELS.en);
+export const DE = strict(LABELS.de, "DE");
+export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const textOf = (key, values = {}) => fill(TEXTS[key], values);
 
 /** A value's default name. The test chooses the field and the aggregation. */

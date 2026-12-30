@@ -7,9 +7,7 @@
 // their fills, a chip's controls 3:1 on its fill: measured as the browser draws them, light and dark, wide and narrow,
 // in English and German.
 import { encodeViewLink } from "pivotkit-core/link";
-import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { expect, pinFont, test, TEXTS, textOf, tokenColor, weatherLongName } from "./fixtures.js";
+import { expect, pinFont, test, TEXTS, textOf, tokenColor, weatherLongName, DE as de, valueName } from "./fixtures.js";
 import { installContrast } from "./contrast.js";
 
 const count = { field: "Ticket", agg: "count" };
@@ -21,7 +19,7 @@ const LAYOUTS = [
     { name: "one field on each axis, two values", view: { rows: ["Team"], cols: ["Priority"], values: [count, lead], sort } },
     { name: "two fields on each axis, two values", view: { rows: ["Team", "Category"], cols: ["Priority", "Channel"], values: [count, lead], sort } }
 ];
-const valueNames = ({ core }) => [count, lead].map(({ field, agg }) => fill(core.valueName, { field, agg: core.aggregators[agg] }));
+const valueNames = (labels) => [count, lead].map(({ field, agg }) => valueName(field, agg, labels));
 const VALUE_NAMES = { en: valueNames(TEXTS), de: valueNames(de) };
 const [ticketCount] = VALUE_NAMES.en;
 const corner = ({ zones }) => `${zones.rows}: Team, Category; ${zones.cols}: Priority, Channel`;
@@ -423,7 +421,7 @@ test.describe("the table's header names its fields by zone (#920)", () => {
         const start = await names();
         const date = textOf("derivedName", { field: "Date", unit: TEXTS.unitInName.month });
         const years = textOf("dateYearsCombined", { years: "2023–2025" });
-        const mean = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Mean °C" });
+        const mean = valueName("Mean °C", "average");
         expect(start.map((n) => n.text)).toEqual([`${date} · ${years}`, "City", mean]);
         besideAll(start, "start view, 1440 px");
 

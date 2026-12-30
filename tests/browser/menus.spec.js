@@ -4,10 +4,9 @@
 // chosen value. Every test fails without its feature.
 import { decodeViewLink, encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { animationsSettled, chipMenu, chips, expect, openLevel, openRules, openSaveAs, openZones, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { animationsSettled, chipMenu, chips, expect, openLevel, openRules, openSaveAs, openZones, tableRows, test, TEXTS, textOf, toolbar, valueName } from "./fixtures.js";
 
-const sumOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
-const sumRevenue = sumOf("Revenue");
+const sumRevenue = valueName("Revenue", "sum");
 const oneOf = textOf("filterSummary", { shown: 1 });
 
 /** The counts a test leaves open depend on the data. Match digits for those, the rest literally. */
@@ -363,7 +362,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         for (const field of ["Region", "Units", "Revenue"]) {
             await page.locator(`.pk-field[data-field="${field}"] .pk-field-name`).click();
         }
-        await expect.poll(() => chips(page, "values")).toEqual([sumOf("Units"), sumRevenue]);
+        await expect.poll(() => chips(page, "values")).toEqual([valueName("Units", "sum"), sumRevenue]);
     }
     const number = (text) => Number(text.replace(/[^\d.-]/g, ""));
     async function regionRows(page) {
@@ -384,7 +383,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         // two values: their sorts are a level of their own
         await openLevel(menu, "sortValue");
         await expect(menu.getByTestId("level-title")).toHaveText(textOf("levelTitle", { name: "Region", topic: TEXTS.sortByValue }));
-        await expect(menu.getByTestId("sort-value-desc-0")).toHaveText(textOf("sortValueDesc", { value: sumOf("Units") }));
+        await expect(menu.getByTestId("sort-value-desc-0")).toHaveText(textOf("sortValueDesc", { value: valueName("Units", "sum") }));
         await expect(menu.getByTestId("sort-value-desc-1")).toHaveText(textOf("sortValueDesc", { value: sumRevenue }));
         const smallest = textOf("sortValueAsc", { value: sumRevenue });
         await expect(menu.getByTestId("sort-value-asc-1")).toHaveText(smallest);

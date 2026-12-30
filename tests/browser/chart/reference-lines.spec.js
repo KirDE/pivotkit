@@ -349,16 +349,18 @@ test.describe("reference lines", () => {
         });
     }
 
-    for (const width of [1440, 470, 390, 350]) {
-        test(`at ${width} px no label covers another, with lines close together and far apart`, async ({ page }) => {
+    for (const [width, arial] of [[1440, false], [470, false], [390, false], [350, false], [350, true]]) {
+        test(`at ${width} px in ${arial ? "Arial" : "serif"} no label covers another, with lines close together and far apart`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
-            // the widths below fit this font. A wider one makes the plot lower, and a narrow chart leaves out labels far from their lines (#913)
-            await pinFont(page, '"Times New Roman", "Liberation Serif", serif');
+            // The narrow serif fits all five labels. Arial leaves a lower plot at 350 px, so
+            // side-by-side bars keep four labels to avoid placing one far from its line (#1846).
+            await pinFont(page, arial ? undefined : '"Times New Roman", "Liberation Serif", serif');
             // A's average 25 and a target of 26, B's average 5 and both trends: five labels, two close
             for (const chart of [{ type: "line" }, { type: "bar" }, { type: "bar", stacked: true }]) {
                 const chartEl = await mount(page, { ...chart, referenceLines: { average: true, trend: true, target: 26 } });
                 const boxes = (await drawnLines(chartEl)).filter((l) => l.box);
-                expect(boxes.length, JSON.stringify(chart)).toBeGreaterThanOrEqual(chart.stacked ? 3 : 5);
+                if (arial && chart.type === "bar" && !chart.stacked) expect(boxes).toHaveLength(4);
+                else expect(boxes.length, JSON.stringify(chart)).toBeGreaterThanOrEqual(chart.stacked ? 3 : 5);
                 for (let i = 0; i < boxes.length; i++) {
                     for (let j = i + 1; j < boxes.length; j++) {
                         expect(overlap(boxes[i].box, boxes[j].box), `${JSON.stringify(chart)}: "${boxes[i].label}" and "${boxes[j].label}" overlap`).toBe(false);

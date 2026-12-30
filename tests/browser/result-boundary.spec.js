@@ -2,9 +2,8 @@
 // and the toolbar keep working, and Undo or Start over shows the result again. The page breaks the
 // table on purpose: while window.__breakTable.broken is set, the table's ResizeObserver throws as the table
 // mounts (use-table-fit.js observes its box in an effect, and React passes an effect's error to the boundary).
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { test as plain } from "@playwright/test";
-import { chips, expect, test, textOf } from "./fixtures.js";
+import { chips, expect, test, textOf, DE as de } from "./fixtures.js";
 import { ROWS, VIEW } from "./chart/report.js";
 
 const BROKEN = "pivotkit test: the result broke";

@@ -5,7 +5,7 @@
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { chipMenu, chips, expect, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { chipMenu, chips, expect, tableRows, test, TEXTS, textOf, toolbar, valueName } from "./fixtures.js";
 
 const total = (label) => fill(TEXTS.core.total, { label });
 const subtotal = (pattern) => new RegExp(`^${TEXTS.core.total.split("{label}").map(RegExp.escape).join(pattern)}$`);
@@ -68,7 +68,7 @@ test("column subtotals are off by default; switched on, a tip and the header's t
     await addTo(page, "Priority", TEXTS.zones.cols);
     await addTo(page, "Status", TEXTS.zones.cols);
     await addTo(page, "Ticket", TEXTS.zones.values);
-    await expect.poll(() => chips(page, "values")).toEqual([fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.count, field: "Ticket" })]);
+    await expect.poll(() => chips(page, "values")).toEqual([valueName("Ticket", "count")]);
     const header = page.locator('[data-testid="pivot-table"] thead th');
     await expect(header.filter({ hasText: TEXTS.core.grandTotal })).toHaveCount(1);
     // off by default: no "P1 Critical Total" next to the statuses

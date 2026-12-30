@@ -5,19 +5,17 @@
 // it (#1219).
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { test, expect, chips, drag, tableRows, TEXTS, textOf, tokenColor } from "./fixtures.js";
+import { test, expect, chips, drag, tableRows, TEXTS, textOf, tokenColor, DE as de, valueName } from "./fixtures.js";
 
-const sumOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
-const sumUnits = sumOf("Units");
-const sumRevenue = sumOf("Revenue");
+const sumUnits = valueName("Units", "sum");
+const sumRevenue = valueName("Revenue", "sum");
 const largestUnits = textOf("stateValueDesc", { value: sumUnits });
 const smallestUnits = textOf("stateValueAsc", { value: sumUnits });
 const regionSorted = (order) => textOf("headerSorted", { field: "Region", order });
 const descendingHint = textOf("headerSortedHint", { order: TEXTS.sortLabelDesc, next: TEXTS.sortLabelAsc });
 
 function ticketHint(labels) {
-    const value = fill(labels.core.valueName, { agg: labels.core.aggregators.count, field: "Ticket" });
+    const value = valueName("Ticket", "count", labels);
     return fill(labels.headerSortedHint, { order: fill(labels.stateValueDesc, { value }), next: labels.sortLabelAsc });
 }
 
@@ -84,7 +82,7 @@ test.describe("sorting by a click on a header", () => {
 
     test("the table's tip says that a header sorts", async ({ page }) => {
         await regionUnits(page);
-        await expect(page.getByTestId("tip-cells")).toContainText("click a header to sort");
+        await expect(page.getByTestId("tip-cells")).toContainText(TEXTS.tips.cells);
     });
 
     test("a field in the host's own order: its name has aria-sort other; a click sorts it A to Z", async ({ page }) => {

@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
 import { DARK_TOKENS, LIGHT_TOKENS } from "pivotkit-report";
-import { animationsSettled, chipMenu, chips, drag, expect, expectChartType, openLevel, openSaveAs, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { animationsSettled, chipMenu, chips, drag, expect, expectChartType, openLevel, openSaveAs, tableRows, test, TEXTS, textOf, toolbar, valueName } from "./fixtures.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { rgb } from "./report-contrast.js";
 
@@ -23,7 +23,7 @@ test.describe("building a report", () => {
 
         // a click on a number field adds it to Values, with the host's defaults (fieldDefaults: average)
         await page.locator('.pk-field[data-field="Lead hours"] .pk-field-name').click();
-        await expect.poll(() => chips(page, "values")).toEqual([fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Lead hours" })]);
+        await expect.poll(() => chips(page, "values")).toEqual([valueName("Lead hours", "average")]);
         await expect(page.getByTestId("pivot-table")).toBeVisible();
         // the chip is the feedback of an add: no note
         await expect(page.locator(".pk-toast")).toHaveCount(0);
@@ -133,7 +133,7 @@ test.describe("building a report", () => {
 
     test("value menu: common aggregators first, the statistics under them, show as renames the value, a colour scale", async ({ page }) => {
         await page.goto("?data=sales");
-        await chipMenu(page, fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" }));
+        await chipMenu(page, valueName("Revenue", "sum"));
         const menu = page.locator(".pk-chip-menu");
         // the first level is short: Remove field in view with it
         await expect(menu.getByTestId("menu-remove")).toBeInViewport();
@@ -236,7 +236,7 @@ test.describe("filter, table and chart", () => {
         await expect(page.getByTestId("show-chart")).toHaveAttribute("aria-selected", "true");
         await expectChartType(page, TEXTS.chartTypes.pie, "pie");
         // the canvas has a text alternative
-        await expect(page.getByTestId("chart-summary")).toContainText(textOf("chartSummary", { type: TEXTS.chartTypes.pie, values: fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.count, field: "Ticket" }), categories: "Team" }));
+        await expect(page.getByTestId("chart-summary")).toContainText(textOf("chartSummary", { type: TEXTS.chartTypes.pie, values: valueName("Ticket", "count"), categories: "Team" }));
         await page.getByTestId("export").click();
         await page.getByTestId("topic-chart").click();
         const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-png").click()]);

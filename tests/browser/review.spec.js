@@ -6,14 +6,12 @@
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, animationsSettled, chipMenu, chips, expect, expectChartType, openSaveAs, openZones, pinFont, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, animationsSettled, chipMenu, chips, expect, expectChartType, openSaveAs, openZones, pinFont, test, textOf, toolbar, DE as de, valueName } from "./fixtures.js";
 
 /** The playground's address of a view (its link parameter). */
 const withView = (query, view) => `?${query}#pivot-playground=${encodeViewLink(toViewFile(view, {}, { link: true }))}`;
 const BY_MONTH = { name: "Month by month", field: "Month", by: "yearMonth" };
-const revenue = (agg) => fill(TEXTS.core.valueName, { agg, field: "Revenue" });
-const lines = textOf("chartSummary", { type: TEXTS.chartTypes.line, values: revenue(TEXTS.core.aggregators.sum), categories: BY_MONTH.name });
+const lines = textOf("chartSummary", { type: TEXTS.chartTypes.line, values: valueName("Revenue", "sum"), categories: BY_MONTH.name });
 const chartSummary = (type) => new RegExp(`^${textOf("chartSummary", { type }).split(/\{(?:values|categories)\}/).map(RegExp.escape).join(".+")}`);
 
 test.describe("the chart type the data suggests", () => {
@@ -63,7 +61,7 @@ test("stacked bars of an average say the stack is no total and switch to bars; s
     const view = (agg) => ({ rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg }], display: "chart", chart: { type: "bar", stacked: true } });
     await page.goto(withView("data=sales&import=off", view("average")));
     const tip = page.getByTestId("tip-stackedTotal");
-    await expect(tip).toContainText(fill(TEXTS.tips.stackedTotal, { value: revenue(TEXTS.core.aggregators.average) }));
+    await expect(tip).toContainText(fill(TEXTS.tips.stackedTotal, { value: valueName("Revenue", "average") }));
     await tip.getByRole("button", { name: TEXTS.tipActions.bars }).click();
     await expect(page.getByTestId("chart-summary")).toContainText(chartSummary(TEXTS.chartTypes.bar));
     await expect(page.getByTestId("tip-stackedTotal")).toHaveCount(0);
