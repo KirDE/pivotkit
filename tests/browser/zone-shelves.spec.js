@@ -6,7 +6,7 @@
 // Filters asking for the field's filter first. After a pick the focus is on the new chip and the zones'
 // status line says what happened. Real pointer and keyboard input, the sales data.
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { animationsSettled, chips, drag, expect, pinFont, test, TEXTS, textOf, DE, valueName } from "./fixtures.js";
+import { animationsSettled, chips, drag, expect, openZones, pinFont, test, TEXTS, textOf, DE, valueName } from "./fixtures.js";
 
 const { rows, cols, values: valueZone, filters } = TEXTS.zones;
 const moveNote = textOf("addMoves", { zone: cols });
@@ -393,6 +393,28 @@ test("an i opened and closed by the keyboard, the mouse elsewhere: a hover still
     await expect(pop).toHaveCount(0);
     await info.hover();
     await expect(pop).toBeVisible();
+});
+
+test.describe("touch shelves", () => {
+    test.use({ hasTouch: true });
+
+    test("field names stay visible as the heading and chips start to share a line (#1860)", async ({ page }) => {
+        await page.goto("?data=sales&lang=de&height=640");
+        const root = page.locator(".pk-root");
+        const resize = (width) => root.evaluate((el, w) => { el.style.width = w + "px"; }, width);
+        await resize(768);
+        await page.getByTestId("pivot-table").waitFor();
+        await pinFont(page);
+        await openZones(page);
+        for (const width of [740, 768, 844]) {
+            await resize(width);
+            for (const field of ["Region", "Category"]) {
+                const name = root.locator(`[data-chip="${field}"] .pk-chip-name`);
+                await expect(name).toBeVisible();
+                expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth), `${field} at ${width}px`).toBe(0);
+            }
+        }
+    });
 });
 
 test.describe("shelves", () => {

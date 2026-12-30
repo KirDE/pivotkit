@@ -128,7 +128,9 @@ screens, Values needs 14.5em beside the title for the name and controls, or the 
 - A half is at least `--pk-shelf-min` wide. Where it would be narrower, the grid keeps one column.
 - A chip never widens its shelf. The chips wrap inside it, so the drop targets stay in place.
 - A shelf narrower than 26em puts its title row above the chips, with "+ Add" at its right end.
-  That happens on a phone and in the halves of a medium report.
+  On a wider shelf, Rows and Columns still move the chips below the title if the widest chip would
+  not fit beside it. Filters and Values need 13em by default. Values uses the touch threshold
+  above on touch screens. Longer selections and aggregation names can shorten.
 - Each shelf has a frame (`--pk-zone-border`). While something is dragged, the frame turns
   into the dashed drop outline. Its width stays the same, so the shelves do not move.
 - "+ Add" (`addField`, named by `addFieldTo`) opens the zone's menu of every field. It loads with
