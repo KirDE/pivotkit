@@ -192,15 +192,17 @@ export function setItemFilter(view, field, selected, all) {
 /**
  * A rule on the name of a field's items: a text filter ({ op, value, on }, `op` a menu's operator of
  * RULE_OPS.text, `on` textOn()), case and runs of whitespace ignored, or null to remove the field's
- * displayed text filter. Other rules stay in place.
+ * displayed text filter. After ×, put a new condition before the next name rule so it opens first.
  * @param {any} view
  * @param {string} field
  * @param {{ op: string, value: string, on: "value" | "label" } | null} condition
  * @param {object | null} [previous]  the rule the dialog opened on, null for a new one
  */
-export function setLabelFilter(view, field, condition, previous = filtersOf(view, field, ["text"])[0] ?? null) {
+export function setLabelFilter(view, field, condition, previous) {
+    const first = filtersOf(view, field, ["text"])[0] ?? null;
     // a text of spaces only matches as an empty one: no condition, as in the Filter level's rule
-    return replaceFilter(view, field, previous, condition && condition.value.trim() !== "" ? textRule(field, condition) : null);
+    const entry = condition && condition.value.trim() !== "" ? textRule(field, condition) : null;
+    return replaceFilter(view, field, previous === undefined ? first : previous, entry, first);
 }
 
 /**
