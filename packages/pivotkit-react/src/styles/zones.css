@@ -272,8 +272,8 @@
 
 .pk-chips {
     display: flex;
-    /* Move below the heading if the widest chip would lose its name beside it. */
-    flex: 1 1 min-content;
+    /* Leave room for the name and controls. A selection or aggregation can still shorten. */
+    flex: 1 1 14.5em;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--pk-chip-gap);
@@ -282,6 +282,11 @@
     margin: 0;
     padding: 0;
     list-style: none;
+}
+
+/* The field names on the two axes move below the heading before they would be cut. */
+:is(.pk-zone-rows, .pk-zone-cols) .pk-chips {
+    flex-basis: min-content;
 }
 
 .pk-zone-hint {
@@ -377,16 +382,12 @@
    never shrinks: "Top 10" cut to "Top 1" reads as a wrong value. No part has a floor above its
    content, and no part a ceiling: a floor wider than the text (a short name held at 6em) widened
    that part and pushed the badges out of the label's clip with no "…" ("2025" showed as "2("). */
-.pk-chip-name {
-    flex: 0 1 auto;
+.pk-chip-name,
+.pk-chip-kept {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.pk-chip-label .pk-chip-badge {
-    flex: none;
 }
 
 /* a chip in Filters, "Year: 2025": the name gives way before what the chip keeps (zones.jsx KeptName),
@@ -396,15 +397,8 @@
     min-width: 1.6em;
 }
 
-.pk-chip-kept {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.pk-chip-label .pk-chip-kept-whole {
+.pk-chip-badge,
+.pk-chip-kept-whole {
     flex: none;
 }
 
