@@ -20,7 +20,7 @@ import { REST_ROUTES } from "../src/rest/routes.js";
 import { createServerHandler } from "../src/serve.js";
 import { codeGrants } from "./auth/code-grants.js";
 import { localIssuer } from "./auth/local-issuer.js";
-import { BROKEN_JSON, CLOSED, NAME, NEAR_NAME, PEOPLE_CSV, closedColumnsIn, closedValuesIn } from "./closed-values.js";
+import { BROKEN_JSON, CLOSED, NAME, NEAR_NAME, PEOPLE_CSV, closedColumnsIn, closedLogValuesIn, closedValuesIn } from "./closed-values.js";
 import { restServer, tempDir, untilReady, workspace } from "./helpers.js";
 import { until } from "../../../tests/until.js";
 
@@ -100,17 +100,19 @@ async function withServer(bind, run) {
     const server = await restServer(options, { env: ENV, viewerFiles: viewerFiles() });
     const leaks = [];
     let answers = 0;
-    const keep = (way, content, mayHold = null) => {
+    const check = (way, found) => {
         answers++;
-        const found = mayHold ? [] : closedValuesIn(content);
         if (found.length) {
             leaks.push(`${way}: ${found.join(", ")}`);
         }
     };
+    const keep = (way, content, mayHold = null) => check(way, mayHold ? [] : closedValuesIn(content));
     const token = async (name, surface) => provider.token({ claims: { client_id: "app", scope: CALLERS[name].scope, groups: CALLERS[name].groups }, aud: RESOURCES[surface], sub: name });
     try {
         await untilReady(server, 100);
-        await run({ server, dir, options, keep, leaks, token, answers: () => answers });
+        await run({ server, dir, options, keep, token, answers: () => answers });
+        check("the log", closedLogValuesIn(server.log));
+        assert.deepEqual(leaks, []);
     } finally {
         await server.close();
     }
@@ -203,8 +205,33 @@ test("the search finds a closed value in every spelling and format, and in nothi
     assert.deepEqual(closedColumnsIn(`Region North South Name Salary Born 2026-11-08 3 rows ${NEAR_NAME}`), []);
 });
 
+test("the log: digits in generated identifiers alone do not count as a salary (#1405)", () => {
+    const salary = "8471936";
+    const ids = { requestId: `Ab${salary}cA`, traceId: `a${salary}${"b".repeat(24)}`, token: `c${salary}${"d".repeat(8)}` };
+    const line = { event: "request", ...ids };
+    const hit = [`Salary: ${salary}`];
+    assert.deepEqual(closedValuesIn(JSON.stringify([line])), hit, "the same text in an answer is still checked");
+    assert.deepEqual(closedLogValuesIn([line]), []);
+    const rounded = { event: "viewer", token: "abcd24087038abcd" };
+    assert.deepEqual(closedValuesIn(JSON.stringify(rounded)), ["Salary: 24087038"]);
+    assert.deepEqual(closedLogValuesIn([rounded]), [], "the rounded sum too");
+    for (const [field, id] of Object.entries(ids)) {
+        for (const value of [Number(salary), salary, salary.padStart(id.length, "0"), id + "x", id.slice(0, -1) + "!", "8,471,936.25"]) {
+            assert.deepEqual(closedLogValuesIn([{ ...line, [field]: value }]), hit, field);
+        }
+        assert.deepEqual(closedLogValuesIn([{ event: "warning", [field]: id }]), hit, "a different event");
+        assert.deepEqual(closedLogValuesIn([{ ...line, detail: { [field]: id } }]), hit, "a nested field");
+        assert.deepEqual(closedLogValuesIn([{ ...line, message: id }]), hit, "the same id in the message");
+    }
+    assert.deepEqual(closedLogValuesIn([line, { event: "request", detail: "8&nbsp;471&nbsp;936" }]), hit);
+    // The full identifier still counts for names and dates. The payload is checked as before.
+    assert.deepEqual(closedLogValuesIn([{ ...line, requestId: "Zephyrine0A" }]), ["Name: zephyrine"]);
+    assert.deepEqual(closedLogValuesIn([{ ...line, requestId: "1987T12abcA" }]), ["Born: 1987"]);
+    assert.deepEqual(closedLogValuesIn([{ ...line, token: Buffer.from(JSON.stringify({ value: salary })).toString("base64url") }]), hit);
+});
+
 test("REST: no route answers a closed value, whoever asks", async () => {
-    await withServer("signIn", async ({ server, dir, keep, leaks, token }) => {
+    await withServer("signIn", async ({ server, dir, keep, token }) => {
         const without = REST_ROUTES.filter((r) => !(r.id in ROUTES) && (r.path.includes("{") || !(String(r.operation) in INPUTS)));
         assert.deepEqual(without.map((r) => r.id), [], "a REST route without a case: add one to INPUTS or ROUTES");
         const worked = new Set();
@@ -236,13 +263,11 @@ test("REST: no route answers a closed value, whoever asks", async () => {
         // chart alone draws a number as a length)
         assert.deepEqual([...held].sort(), FORMATS.flatMap((f) => CLOSED.map((c) => `${f} ${c}`)).filter((x) => x !== "svg Salary").sort());
         keepOutput(dir, keep);
-        keep("the log", JSON.stringify(server.log));
-        assert.deepEqual(leaks, []);
     });
 });
 
 test("MCP: no tool, prompt or resource answers a closed value, whoever asks, file: paths too", async () => {
-    await withServer("signIn", async ({ server, dir, keep, leaks, token }) => {
+    await withServer("signIn", async ({ server, dir, keep, token }) => {
         const worked = new Set();
         const open = new Set();
         // both surfaces answer through present(), and a tool call costs ten REST calls: every input here
@@ -290,8 +315,6 @@ test("MCP: no tool, prompt or resource answers a closed value, whoever asks, fil
         assert.deepEqual([...open].sort(), [...CLOSED].sort());
         assert.deepEqual(Object.keys(INPUTS).filter((name) => !worked.has(`ana ${name}`)), []);
         keepOutput(dir, keep);
-        keep("the log", JSON.stringify(server.log));
-        assert.deepEqual(leaks, []);
     });
 });
 
@@ -417,8 +440,6 @@ test("the server's own pages: a download link's and a live link's answers, by wh
             at.keep(path, open.bytes);
             at.keep(`headers of ${path}`, open.head);
         }
-        at.keep("the log", JSON.stringify(at.server.log));
-        assert.deepEqual(at.leaks, []);
     });
 });
 
@@ -436,7 +457,5 @@ test("a one-time download link: the page before the download holds no value, the
             assert.equal(again.status, 409);
             at.keep(`the one-time link over ${source} once more`, again.bytes);
         }
-        at.keep("the log", JSON.stringify(at.server.log));
-        assert.deepEqual(at.leaks, []);
     });
 });
