@@ -21,10 +21,10 @@ const VIEW = { derived: [{ name: "Month", field: "Date", by: "yearMonth" }], row
 const A = 0;
 const MARCH = 2;
 
-/** Mounts a report of ROWS with `chart` over VIEW's, at chartHeight; mount again to change it. */
-async function mount(page, chart, { theme = "light", view = {}, cellClicks = false, rows = ROWS } = {}) {
+/** Mounts a report of ROWS with `chart` over VIEW's, at chartHeight unless `height` is given; mount again to change it. */
+async function mount(page, chart, { theme = "light", view = {}, cellClicks = false, rows = ROWS, height = chartHeight(page) } = {}) {
     const merged = { ...VIEW, ...view, chart };
-    await mountReport(page, { id: "lines-report", rows, view: merged, theme, height: chartHeight(page), cellClicks });
+    await mountReport(page, { id: "lines-report", rows, view: merged, theme, height, cellClicks });
     if (merged.display === "table") {
         // the table shown: no chart to wait for
         await expect(page.locator("#lines-report").getByTestId("pivot-table")).toBeVisible();
@@ -352,12 +352,14 @@ test.describe("reference lines", () => {
     for (const [width, arial] of [[1440, false], [470, false], [390, false], [350, false], [350, true]]) {
         test(`at ${width} px in ${arial ? "Arial" : "serif"} no label covers another, with lines close together and far apart`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
-            // The narrow serif fits all five labels. Arial leaves a lower plot at 350 px, so
-            // side-by-side bars keep four labels to avoid placing one far from its line (#1846).
+            // The narrow serif fits all five labels. In a low plot at 350 px in Arial, side-by-side
+            // bars keep four labels to avoid placing one far from its line (#1846). The tip over
+            // the bars waits for room, which would leave them a tall plot, so their report is lower.
+            const lowHeight = arial ? 429 : 458;
             await pinFont(page, arial ? undefined : '"Times New Roman", "Liberation Serif", serif');
             // A's average 25 and a target of 26, B's average 5 and both trends: five labels, two close
             for (const chart of [{ type: "line" }, { type: "bar" }, { type: "bar", stacked: true }]) {
-                const chartEl = await mount(page, { ...chart, referenceLines: { average: true, trend: true, target: 26 } });
+                const chartEl = await mount(page, { ...chart, referenceLines: { average: true, trend: true, target: 26 } }, chart.type === "bar" && width < 640 ? { height: lowHeight } : {});
                 const boxes = (await drawnLines(chartEl)).filter((l) => l.box);
                 if (arial && chart.type === "bar" && !chart.stacked) expect(boxes).toHaveLength(4);
                 else expect(boxes.length, JSON.stringify(chart)).toBeGreaterThanOrEqual(chart.stacked ? 3 : 5);
