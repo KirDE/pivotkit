@@ -7,9 +7,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { de } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 import { removeTempDirs, tempDir } from "../temp-dir.js";
-import { expect, tableRows, test, TEXTS, textOf, toolbar, watchConsole } from "./fixtures.js";
+import { expect, tableRows, test, TEXTS, textOf, toolbar, watchConsole, DE as de } from "./fixtures.js";
 import { fieldNames, fileOf, pickThroughMenu } from "./import-helpers.js";
 
 const CLI = fileURLToPath(new URL("../../packages/pivotkit-cli/bin/pivotkit.js", import.meta.url));

@@ -1,11 +1,10 @@
 // What a business user sees: words instead of bare icons, notes that explain, charts that stay
 // readable. Every test here fails without its fix.
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, chipMenu, chips, expect, openLevel, openZones, pinFont, tableRows, test, textOf, toolbar, twoFrames, untilStable } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, expect, openLevel, openZones, pinFont, tableRows, test, textOf, toolbar, twoFrames, untilStable, DE as de, valueName } from "./fixtures.js";
 
-const revenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
-const ticketCount = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.count, field: "Ticket" });
+const revenue = valueName("Revenue", "sum");
+const ticketCount = valueName("Ticket", "count");
 const ticketLayout = `${TEXTS.zones.rows}: Team · ${TEXTS.zones.cols}: Priority · ${TEXTS.zones.values}: ${ticketCount}`;
 
 test("narrow: on a small tablet (one line) and on a phone (two lines) every toolbar button keeps its text; the rest is in a labelled More menu", async ({ page }) => {

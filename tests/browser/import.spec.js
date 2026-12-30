@@ -9,13 +9,13 @@
 // real DataTransfer holding a File, dispatched as dragenter, dragover and drop.
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
-import { chips, drag, expect, tableRows, test, TEXTS, textOf, toolbar, twoFrames, watchConsole } from "./fixtures.js";
+import { chips, drag, expect, tableRows, test, TEXTS, textOf, toolbar, twoFrames, watchConsole, DE as de } from "./fixtures.js";
 import { XLSXWRITER_CALC, makeXlsx } from "../../packages/pivotkit-xlsx/test/make-xlsx.js";
 import { dataMenu, dropFiles, fieldNames, fileOf, nextFileChooser, pasteKey, pickThroughMenu } from "./import-helpers.js";
-import { de as importDe, en as importEn } from "../../packages/pivotkit-react/src/import-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 
+const importEn = TEXTS.dataImport;
+const importDe = de.dataImport;
 const TICKETS = "Id;Team;Opened;Hours;Zip\n1001;Network;10.11.2026;1,5;01067\n1002;Server;11.11.2026;2,25;10115\n1003;Network;12.11.2026;4;01067\n\n1004;Client;13.11.2026;0,5;20095\n";
 const CSV = "text/csv";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

@@ -5,8 +5,7 @@
 // for Apply, does not. The picks' header action says what it does ("Pick all again"), not "Clear",
 // which read like Select none, and the picks' state beside it is never cut off on a phone.
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
-import { chipMenu, expect, test, TEXTS, textOf } from "./fixtures.js";
+import { chipMenu, expect, test, TEXTS, textOf, DE as de } from "./fixtures.js";
 
 /** How the "Only" of a value row is drawn: shown (opacity and visibility) or not. */
 const shown = (only) => only.evaluate((el) => {
@@ -65,11 +64,11 @@ test.describe("phone, touch", () => {
         for (const only of await onlys.all()) {
             expect(await shown(only)).toBe(true);
         }
-        await expect(menu.getByTestId("values-note")).toHaveText(menuDe.appliesAtOnce);
+        await expect(menu.getByTestId("values-note")).toHaveText(de.appliesAtOnce);
         // with a value unticked, the picks' state and its action both fit: the state is not cut off
         await menu.locator(".pk-value input[type=checkbox]").first().tap();
         const state = menu.getByTestId("section-picks").locator(".pk-fsection-state");
-        await expect(state).toHaveText(fill(menuDe.picksState, { picked: 4, total: 5 }));
+        await expect(state).toHaveText(fill(de.picksState, { picked: 4, total: 5 }));
         expect(await state.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.closest(".pk-fsection-head").getBoundingClientRect().right)).toBe(true);
     });
 });

@@ -7,11 +7,9 @@
 // snapshots with plain JavaScript, relative to today as the browser sees it (the data are in UTC).
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openRules, openZones, tableRows, test, textOf } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, openRules, openZones, tableRows, test, textOf, DE as de, capital } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
-import { de as labelsDe } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 import { dayText } from "../../packages/pivotkit-react/src/names.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
@@ -21,7 +19,6 @@ const en = { lang: "en", locale: "en-US" };
 const n = (x) => x.toLocaleString(en.locale);
 const operators = (labels) => ["equals", "notEquals", "contains", "notContains", "beginsWith", "notBeginsWith", "endsWith", "notEndsWith"].map((key) => labels.labelOps[key]);
 const keepBlanks = (rows, labels = TEXTS, lang = en) => fill(plural(labels.rulesBlanks, rows, lang), { rows: rows.toLocaleString(lang.locale) });
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const more = TEXTS.relativeMore;
 const beforeTen = plural(more.before.year, 10, en);
 const fromJune = fill(more.fromDate, { text: plural(more.last.month, 3, en), date: "Jun 30, 2024" });
@@ -134,10 +131,10 @@ test.describe("a rule on the name and the blank items (nobel, Country: 7 laureat
 
     test("in German: the words of the operators and of the checkbox", async ({ page }) => {
         await openView(page, "nobel", { version: 2, rows: ["Country"], values: [{ agg: "count" }], filters: [{ field: "Country", type: "text", op: "beginsWith", value: "united", not: true, blanks: "exclude" }] }, "de");
-        await expect(badge(page, "rows", "Country")).toHaveText(`${labelsDe.labelOps.notBeginsWith} ${fill(labelsDe.quote, { text: "united" })}`);
+        await expect(badge(page, "rows", "Country")).toHaveText(`${de.labelOps.notBeginsWith} ${fill(de.quote, { text: "united" })}`);
         await chipMenu(page, "Country", "filter");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("filter-condition-op").locator("option")).toHaveText(operators(labelsDe));
+        await expect(menu.getByTestId("filter-condition-op").locator("option")).toHaveText(operators(de));
         await expect(menu.getByTestId("rules-blanks").locator("..")).toHaveText(keepBlanks(blanks, de, { lang: "de", locale: "de-DE" }));
     });
 });

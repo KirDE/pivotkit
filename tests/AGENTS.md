@@ -74,8 +74,9 @@ shows each file's line and branch percentages, grouped by package. Both outputs 
   A touch screen is `test.use({ hasTouch: true })`, so the fixture's page is the touch page.
 - Set `PIVOTKIT_SHOTS=1` to save the chart labels, date grouping and filter rules as PNGs for review
   in each test's output directory (`reviewShot` in `fixtures.js`). The checks run with or without the pictures.
-- A new test takes the report's English texts by key: `TEXTS` and `textOf` in `fixtures.js`.
-  A change of wording then breaks no test. Nearly all specs still spell the words out (only a few take them by key) and fail on a wording change.
+- A new test takes the report's texts by key from `fixtures.js`. Use `TEXTS` or `textOf` for English
+  and `DE` for German. A missing key throws in either language, including nested keys.
+  Use `valueName` for the default name of a value and `capital` for a capitalised first letter.
 - The chart specs are in `chart/`. A topic the unit tests of pivotkit-core or pivotkit-react also test has the same filename.
 - `chart/report.js` mounts a report on the host page (`mountReport`, with `legacy` under React 18's `ReactDOM.render` as PowerShell Universal mounts it), waits for its chart (`chartOf`) and finds where ECharts drew its marks.
   `labels.spec.js` mounts a report of its own: its view is controlled (`view`, not `defaultView`).
@@ -93,7 +94,8 @@ shows each file's line and branch percentages, grouped by package. Both outputs 
   A comment on its line or the line above says which. `tests/browser-sleeps.test.js` fails on a sleep without one.
   A time the report counts, such as a note's `SHOWN_MS`, runs on `page.clock`.
 - A layout measured in pixels depends on the font. CI's Playwright image has the same fonts on every run.
-  A spec whose widths must hold on any machine calls `pinFont(page)` from `fixtures.js` (Arial, or Liberation Sans with its widths),
+  A spec whose widths must hold on any machine calls `pinFont(page, font)` from `fixtures.js`
+  (the default is Arial or Liberation Sans, a serif test can pass `'"Times New Roman", "Liberation Serif", serif'`),
   or measures what fits on the page itself (`toolbar-overflow.spec.js`, `boxThatFits` in `zones-fold.spec.js`).
 - `contrast.js` holds the WCAG contrast maths the specs run in the page: `installContrast(page)`, then `window.__pkContrast`.
 - A new test that rests the pointer for a time counts it on the page's clock where the report counts that time. Older specs still wait, with a comment that says why.

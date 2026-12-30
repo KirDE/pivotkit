@@ -4,10 +4,9 @@
 // chosen value. Every test fails without its feature.
 import { decodeViewLink, encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { animationsSettled, chipMenu, chips, expect, openLevel, openRules, openSaveAs, openZones, tableRows, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { DE, animationsSettled, chipMenu, chips, expect, openLevel, openRules, openSaveAs, openZones, tableRows, test, TEXTS, textOf, toolbar, valueName } from "./fixtures.js";
 
-const sumOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
-const sumRevenue = sumOf("Revenue");
+const sumRevenue = valueName("Revenue", "sum");
 const oneOf = textOf("filterSummary", { shown: 1 });
 
 /** The counts a test leaves open depend on the data. Match digits for those, the rest literally. */
@@ -141,7 +140,7 @@ test.describe("filters say what they keep", () => {
 test.describe("clearing text fields", () => {
     test("a value's name: Enter applies it, Escape gives it back, × gives the default name back at once, as one undo step", async ({ page }) => {
         await page.goto("?data=sales");
-        await chipMenu(page, "Sum of Revenue", "name");
+        await chipMenu(page, sumRevenue, "name");
         const menu = page.locator(".pk-chip-menu");
         const name = menu.getByTestId("value-name");
         await expect(name).toBeFocused();
@@ -302,14 +301,14 @@ test.describe("the field list's menu", () => {
 test.describe("menus explain themselves", () => {
     test("the Values menu says where filtering happens, behind its i", async ({ page }) => {
         await page.goto("?data=sales");
-        await page.getByTestId("chip-menu-Sum of Revenue").click();
+        await page.getByTestId(`chip-menu-${sumRevenue}`).click();
         // a head row of its own: the value's name and its i
         await expect(page.locator(".pk-chip-menu").getByTestId("menu-head")).toHaveText(sumRevenue);
         const info = page.locator(".pk-chip-menu").getByTestId("menu-info");
         await expect(info).toHaveAccessibleName(textOf("aboutField", { field: sumRevenue }));
-        await expect(info).toHaveAccessibleDescription(/move a field to Filters/);
+        await expect(info).toHaveAccessibleDescription(new RegExp(RegExp.escape(TEXTS.settingInfo.valuesFilter)));
         await info.click();
-        await expect(page.locator(".pk-info-pop")).toContainText("move a field to Filters");
+        await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.settingInfo.valuesFilter);
         // without a description and with the explanations off, no i
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
@@ -318,7 +317,7 @@ test.describe("menus explain themselves", () => {
         await page.getByTestId("show-explanations").press("Space");
         await expect(page.getByTestId("show-explanations")).not.toBeChecked();
         await page.keyboard.press("Escape");
-        await page.getByTestId("chip-menu-Sum of Revenue").click();
+        await page.getByTestId(`chip-menu-${sumRevenue}`).click();
         await expect(page.getByTestId("topic-summarize")).toBeVisible();
         // the name stays as the menu's head; with nothing to explain it has no i
         await expect(page.locator(".pk-chip-menu").getByTestId("menu-head")).toHaveText(sumRevenue);
@@ -352,8 +351,8 @@ test("a total that would change nothing is off and says why, in English and in G
     await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText(TEXTS.needsColFields);
     await page.goto("?data=sales&lang=de");
     await toolbar(page, "table-settings");
-    await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText("Braucht zwei oder mehr Felder im Bereich Spalten.");
-    await expect(page.getByText("Teilergebnisse der Spalten")).toBeVisible();
+    await expect(page.getByTestId("total-colSubtotals-reason")).toHaveText(DE.needsColFields);
+    await expect(page.getByText(DE.colSubtotals)).toBeVisible();
 });
 
 test.describe("sort, top N and value conditions by a chosen value", () => {
@@ -363,7 +362,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         for (const field of ["Region", "Units", "Revenue"]) {
             await page.locator(`.pk-field[data-field="${field}"] .pk-field-name`).click();
         }
-        await expect.poll(() => chips(page, "values")).toEqual([sumOf("Units"), sumRevenue]);
+        await expect.poll(() => chips(page, "values")).toEqual([valueName("Units", "sum"), sumRevenue]);
     }
     const number = (text) => Number(text.replace(/[^\d.-]/g, ""));
     async function regionRows(page) {
@@ -384,7 +383,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         // two values: their sorts are a level of their own
         await openLevel(menu, "sortValue");
         await expect(menu.getByTestId("level-title")).toHaveText(textOf("levelTitle", { name: "Region", topic: TEXTS.sortByValue }));
-        await expect(menu.getByTestId("sort-value-desc-0")).toHaveText(textOf("sortValueDesc", { value: sumOf("Units") }));
+        await expect(menu.getByTestId("sort-value-desc-0")).toHaveText(textOf("sortValueDesc", { value: valueName("Units", "sum") }));
         await expect(menu.getByTestId("sort-value-desc-1")).toHaveText(textOf("sortValueDesc", { value: sumRevenue }));
         const smallest = textOf("sortValueAsc", { value: sumRevenue });
         await expect(menu.getByTestId("sort-value-asc-1")).toHaveText(smallest);
@@ -431,7 +430,7 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await expect.poll(async () => (await regionRows(page)).length).toBe(rows.length);
     });
 
-    const compareRevenue = (op, number) => fill(TEXTS.valueConditions.compare, { value: sumRevenue, op, number });
+    const compareRevenue = (op, number, labels = TEXTS) => fill(labels.valueConditions.compare, { value: valueName("Revenue", "sum", labels), op, number });
     const betweenRevenue = (to) => fill(TEXTS.valueConditions.between, { value: sumRevenue, from: 0, to });
 
     /**
@@ -544,8 +543,8 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         await page.getByTestId("pg-lang").selectOption("de");
         await expect(page.locator(".pk-root")).toHaveAttribute("lang", "de");
         await chipMenu(page, "Region");
-        await expect(page.getByTestId("topic-top")).toContainText("Oberste Einträge");
-        await expect(page.getByTestId("topic-state-top")).toHaveText("Aus");
+        await expect(page.getByTestId("topic-top")).toContainText(DE.topN);
+        await expect(page.getByTestId("topic-state-top")).toHaveText(DE.off);
     });
 
     test("the value condition in German", async ({ page }) => {
@@ -555,30 +554,30 @@ test.describe("sort, top N and value conditions by a chosen value", () => {
         }
         await chipMenu(page, "Region", "filter");
         const menu = page.locator(".pk-chip-menu");
-        await expect(menu.getByTestId("level-title")).toHaveText("Region › Filter");
+        await expect(menu.getByTestId("level-title")).toHaveText(fill(DE.levelTitle, { name: "Region", topic: DE.filterTopic }));
         await openRules(menu);
         await menu.getByTestId("rule-add-total").click();
-        await expect(menu.getByTestId("rules")).toContainText("Einträge behalten, für die alles zutrifft:");
-        await menu.getByTestId("value-filter-op").selectOption({ label: "mindestens" });
+        await expect(menu.getByTestId("rules")).toContainText(fill(DE.rulesKeep, { noun: DE.nouns.item.other }));
+        await menu.getByTestId("value-filter-op").selectOption({ label: DE.valueOps[">="] });
         // typed as Germans write it, key by key
         await menu.getByTestId("value-filter-number").pressSequentially("1.000,5");
         const badge = page.locator('[data-zone="rows"] .pk-chip[data-chip="Region"] [data-testid="condition-badge"]');
-        await expect(badge).toHaveText("Summe von Revenue ≥ 1.000,5");
+        await expect(badge).toHaveText(compareRevenue("≥", "1.000,5", DE));
         // the level shows it back in German; a plain point number reads too, an English grouping does not
         await menu.getByTestId("level-back").click();
         await openLevel(menu, "filter");
         await openRules(menu);
         await expect(menu.getByTestId("value-filter-number")).toHaveValue("1000,5");
         await menu.getByTestId("value-filter-number").fill("1,000.5");
-        await expect(menu.getByTestId("value-filter-number-problem")).toHaveText("Eine Zahl eingeben, etwa 1.234,5.");
+        await expect(menu.getByTestId("value-filter-number-problem")).toHaveText(fill(DE.numberInvalid, { example: "1.234,5" }));
         await menu.getByTestId("value-filter-number").fill("2500.25");
-        await expect(badge).toHaveText("Summe von Revenue ≥ 2.500,25");
+        await expect(badge).toHaveText(compareRevenue("≥", "2.500,25", DE));
         // Top N says what a count must be
         await menu.getByTestId("level-back").click();
         await openLevel(menu, "top");
         await menu.getByTestId("top-own").check();
         await menu.getByTestId("top-count").fill("0");
-        await expect(menu.getByTestId("top-count-problem")).toHaveText("Eine ganze Zahl ab 1 eingeben.");
+        await expect(menu.getByTestId("top-count-problem")).toHaveText(DE.countInvalid);
     });
 
     test("editing the value condition keeps a second one, and a measure no longer shown stays chosen", async ({ page }) => {
@@ -617,7 +616,7 @@ test.describe("menus in levels", () => {
         const colours = () => page.locator('[data-testid="pivot-table"] tbody tr[data-r]').first().locator("td").evaluateAll((tds) => tds.map((td) => getComputedStyle(td).backgroundColor).join(" "));
         await expect.poll(colours).toContain("rgb(");
         const own = await colours();
-        const value = page.getByTestId("chip-menu-Average of Mean °C");
+        const value = page.getByTestId(`chip-menu-${valueName("Mean °C", "average")}`);
         const menu = page.locator(".pk-chip-menu");
         await value.click();
         await expect(menu.getByTestId("cond-colorScale")).toHaveAttribute("aria-checked", "true");
@@ -640,7 +639,7 @@ test.describe("menus in levels", () => {
 
     test("a value's first level says what each topic holds, a change marked and said in words", async ({ page }) => {
         await page.goto("?data=sales");
-        await chipMenu(page, "Sum of Revenue");
+        await chipMenu(page, sumRevenue);
         const menu = page.locator(".pk-chip-menu");
         await expect(menu.getByTestId("topic-state-summarize")).toHaveText(TEXTS.core.aggregators.sum);
         await expect(menu.getByTestId("topic-state-showAs")).toHaveText(TEXTS.showAsNone);
@@ -655,7 +654,7 @@ test.describe("menus in levels", () => {
 
     test("a value's level is titled with the value, the rare formats under a heading; a choice applies and goes back to its row", async ({ page }) => {
         await page.goto("?data=sales");
-        await chipMenu(page, "Sum of Revenue");
+        await chipMenu(page, sumRevenue);
         const menu = page.locator(".pk-chip-menu");
         await openLevel(menu, "format");
         await expect(menu.getByTestId("level-title")).toHaveText(textOf("levelTitle", { name: sumRevenue, topic: TEXTS.format }));
@@ -672,7 +671,7 @@ test.describe("menus in levels", () => {
 
     test("Highlight on a value's first level: a choice applies, keeps the focus and says the change in words", async ({ page }) => {
         await page.goto("?data=sales");
-        await chipMenu(page, "Sum of Revenue");
+        await chipMenu(page, sumRevenue);
         const menu = page.locator(".pk-chip-menu");
         await expect(menu.getByTestId("cond-none")).toHaveAttribute("aria-checked", "true");
         await menu.getByTestId("cond-dataBar").click();
@@ -749,9 +748,9 @@ test.describe("menus in levels", () => {
         await toolbar(page, "table-settings");
         // the arrow keys stay on the items: the text is the item's description, not a stop of its own
         const info = page.getByTestId("setting-info-rowSubtotals");
-        await expect(page.getByTestId("total-rowSubtotals")).toHaveAccessibleDescription(/a subtotal row \(“North Total”\) under each group/);
+        await expect(page.getByTestId("total-rowSubtotals")).toHaveAccessibleDescription(new RegExp(RegExp.escape(TEXTS.settingInfo.rowSubtotals)));
         await info.hover();
-        await expect(page.locator(".pk-info-pop")).toContainText("a subtotal row (“North Total”) under each group");
+        await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.settingInfo.rowSubtotals);
     });
 
     test("the image export needs the chart: disabled, with the reason, which the arrow keys reach (#1117)", async ({ page }) => {

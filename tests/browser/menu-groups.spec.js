@@ -2,10 +2,8 @@
 // Export's titles, a rule between groups (none above the first), and what each group holds, in order.
 // Table settings, Views, Chart settings, More, a value's menu; the Views menu holds only what persists.
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 import { installContrast } from "./contrast.js";
-import { chipMenu, expect, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { chipMenu, expect, test, TEXTS, textOf, toolbar, DE as de, valueName } from "./fixtures.js";
 
 /**
  * The groups of a menu as drawn: each group's title (null without one), whether a rule is drawn
@@ -76,9 +74,9 @@ test("Views in German: the same groups, Ansichtsdatei öffnen…", async ({ page
     await toolbar(page, "views");
     const menu = page.getByRole("menu", { name: de.views });
     const groups = await groupsOf(menu);
-    expect(groups.map((g) => g.title)).toEqual(viewTitles(menuDe));
+    expect(groups.map((g) => g.title)).toEqual(viewTitles(de));
     expect(ruled(groups)).toEqual([false, true, true, true]);
-    await expect(menu.getByTestId("load-view")).toHaveText(menuDe.loadView);
+    await expect(menu.getByTestId("load-view")).toHaveText(de.loadView);
 });
 
 test("Chart settings: Chart type, then a row per Display topic that opens its level (#106)", async ({ page }) => {
@@ -147,7 +145,7 @@ test("More with the Data button (allowImport): Data's row between Start over's a
 
 test("a value's Summarize by: More statistics under its title, a rule above it", async ({ page }) => {
     await page.goto("?data=sales");
-    await chipMenu(page, fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" }), "summarize");
+    await chipMenu(page, valueName("Revenue", "sum"), "summarize");
     const level = page.getByTestId("level-summarize");
     const groups = await groupsOf(level);
     expect(groups.map((g) => g.title)).toEqual([null, TEXTS.moreStatistics]);

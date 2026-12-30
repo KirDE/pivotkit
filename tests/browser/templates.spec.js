@@ -1,9 +1,8 @@
 // Templates: the Views menu's two groups (shared views and the user's own), the browser store
 // (templateStore="browser"), "Publish as shared view", the templates of an OpenAPI document
 // (x-pivotkit-views) in the playground, and the same in the web component.
-import { expect, openSaveAs, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { expect, openSaveAs, test, TEXTS, textOf, toolbar, DE as de } from "./fixtures.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 /** The names of the entries of a group of the Views menu ("sharedViews" or "myViews"), in order. */
 const group = (scope, id) => scope.getByTestId(`topic-${id}`).locator('[data-pk-item^="entry:"]').allInnerTexts();
