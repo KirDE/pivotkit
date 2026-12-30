@@ -166,6 +166,20 @@ test.describe("a touch screen", () => {
         });
     }
 
+    test("a chart built from an empty tablet report fits above the status after folding the zones (#1853)", async ({ page }) => {
+        await page.goto("?data=sales&empty&height=390&lang=en");
+        await pinFont(page);
+        await page.addStyleTag({ content: ".pk-root { width: 844px; }" });
+        await expect(page.getByTestId("empty-state")).toBeVisible();
+        await add(page, "rows", "Region");
+        await add(page, "values", "Revenue");
+        await page.getByTestId("show-chart").tap();
+        await page.getByRole("button", { name: TEXTS.showChart }).tap();
+        await expect(page.getByTestId("layout-summary")).toHaveAttribute("aria-expanded", "false");
+        await expect(page.getByTestId("pivot-chart")).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId("row-count")).toBeInViewport({ ratio: 1 });
+    });
+
     for (const [width, height, rail] of [[768, 640], [844, 390], [1000, 390, true]]) {
         test(`a medium report of ${width} × ${height} offers to fold its zones when the result does not fit (#1853)`, async ({ page }) => {
             await page.goto(`?data=sales&height=${height}&lang=de`);
