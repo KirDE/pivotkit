@@ -225,7 +225,7 @@ keeps its last data sets. [Memory](#memory) says how much and for how long.
 An [HTTP source](reference/sources.md#http) sends the values a caller passes for its parameters to
 the operator's backend, in the address the operator configured. It sends nothing else of the caller:
 no token, no identity. The exception is when the operator configured one of these
-([backend sign-in](reference/sources.md#http-auth)):
+([backend sign-in](reference/http-auth.md#http-auth)):
 
 - A token exchange sends the person's access token to the provider's token endpoint and gives the
   backend a token for that person.

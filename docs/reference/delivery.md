@@ -32,8 +32,8 @@ Which report gets which link depends on the source:
       another caller may not see.
 - Data that belongs to one person counts as closed too, whatever its fields' levels. That is data
   sent in the request (`inline:`), a source bound to a person (a
-  [parameter bound to a claim](sources.md#http-claims) or a backend's
-  [token exchange](sources.md#http-auth)), and a code source you mark with
+  [parameter bound to a claim](http-auth.md#http-claims) or a backend's
+  [token exchange](http-auth.md#http-auth)), and a code source you mark with
   [`perPerson: true`](code-sources.md#code-options).
 
 `check-config` names, for each closed source, what makes it closed.

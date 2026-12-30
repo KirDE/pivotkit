@@ -407,7 +407,7 @@ Other features need more egress:
 - An [HTTP source](../reference/sources.md#http) needs the addresses of its backend on port 443, as
   the issuer does.
 - It also needs the addresses of its token endpoint when it signs in with client credentials or a token exchange. See
-  [backend sign-in](../reference/sources.md#http-auth).
+  [backend sign-in](../reference/http-auth.md#http-auth).
 
 Cluster addresses are private ones, so something inside the cluster needs a setting:
 

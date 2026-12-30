@@ -707,7 +707,7 @@ server at an address:
   `intranet` on an HTTP source's backend, its token endpoint or the upload store, and
   `auth.intranet` for the issuer.
 - An IP address written in a source's address needs `httpSources.allowIpLiterals`. A backend's token
-  endpoint follows the same switch ([backend sign-in](reference/sources.md#http-auth)). An upload
+  endpoint follows the same switch ([backend sign-in](reference/http-auth.md#http-auth)). An upload
   store's address is refused as an IP address always. The issuer follows its own rules
   ([OAuth](reference/mcp.md#oauth)).
 - The operator types the OpenAPI document's address on the command line. That address may be
@@ -731,7 +731,7 @@ operator's, never a caller's:
 - A backend's body, and the words of a failed request, never reach a caller or the log. For a source
   with parameters, the backend's 401, 403 and 404 give one answer, so a caller cannot probe which
   other customers exist.
-- A backend's sign-in ([backend sign-in](reference/sources.md#http-auth)) is a header from a secret
+- A backend's sign-in ([backend sign-in](reference/http-auth.md#http-auth)) is a header from a secret
   reference, OAuth client credentials or a token exchange.
     - A secret is never written in the configuration, logged, or printed by `check-config` and
       `check-source`.
