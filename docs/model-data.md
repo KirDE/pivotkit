@@ -10,8 +10,6 @@ each field. By default, that is a field's name, type and counts. Everything a mo
 the provider that runs it. Compare the [answers at each level](#levels).
 
 See [how to set rules for each client](reference/client-policies.md#per-client){ #per-client }.
-The examples show what a [cloud assistant](reference/client-policies.md#tokens){ #__tabbed_2_1 }
-and a [local model](reference/client-policies.md#tokens){ #__tabbed_2_2 } can read from the same source.
 
 A client that can read files or open links can reach more than pivotkit hands it. See
 [what the policy does not cover](#beyond-policy).

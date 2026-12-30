@@ -1,9 +1,9 @@
 /*
- * Building blocks of menus in levels: a list with keyboard navigation, its items and choices, and
- * the hooks shared by the menus' controls. LevelMenu in level-menu.jsx arranges them in levels.
+ * Building blocks of menus in levels: a list with keyboard navigation, its items and choices.
+ * LevelMenu in level-menu.jsx arranges them in levels.
  */
 
-import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { activeIn, rootOf, stopAfter } from "./dom.js";
 import { Icon } from "./icons.jsx";
 import { HelpContext } from "./help.js";
@@ -19,35 +19,6 @@ import { menuIndex } from "./menu-keys.js";
  *   `disabled`: its row opens nothing now; it is greyed out, with the `reason` under its title
  */
 
-/**
- * A callback ref for a scrolling part of a menu: marks it with `data-pk-more` while more of it lies
- * below its edge, so a fade at its bottom says the list goes on (styles.css); a low window cuts a
- * long menu, and a person would not know it scrolls. Checked on scroll and when it or its content
- * changes size.
- * @returns {(node: HTMLElement | null) => void}
- */
-export function useMoreBelow() {
-    const [node, setNode] = useState(/** @type {HTMLElement | null} */ (null));
-    useEffect(() => {
-        if (!node) {
-            return undefined;
-        }
-        const check = () => node.toggleAttribute("data-pk-more", node.scrollTop + node.clientHeight < node.scrollHeight - 1);
-        check();
-        node.addEventListener("scroll", check, { passive: true });
-        const ro = typeof ResizeObserver === "function" ? new ResizeObserver(check) : null;
-        ro?.observe(node);
-        for (const child of node.children) {
-            ro?.observe(child);
-        }
-        return () => {
-            node.removeEventListener("scroll", check);
-            ro?.disconnect();
-        };
-    }, [node]);
-    return setNode;
-}
-
 /** The items of a menu: its own, not those of a menu inside it. */
 export const MENU_ITEM = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';
 
@@ -57,7 +28,7 @@ function itemsOf(menu) {
 }
 
 /** The button that opened the popover around `el` (MenuButton's aria-controls names it). */
-export function openerOf(el) {
+function openerOf(el) {
     const id = el.closest(".pk-popover")?.id;
     return id ? /** @type {HTMLElement | null} */ (rootOf(el)?.querySelector(`[aria-controls="${CSS.escape(id)}"]`) ?? null) : null;
 }
@@ -69,7 +40,7 @@ export function openerOf(el) {
  * @param {KeyboardEvent | React.KeyboardEvent} e
  * @param {() => void} close
  */
-export function tabLeaves(e, close) {
+function tabLeaves(e, close) {
     if (e.key !== "Tab" || e.shiftKey) {
         return false;
     }
@@ -318,102 +289,4 @@ function ColorPick({ id, value, shown, label, pick }) {
             <input ref={field} type="color" className="pk-sr" tabIndex={-1} aria-hidden="true" defaultValue={value || undefined} data-testid={`${id}-field`} />
         </>
     );
-}
-
-/**
- * Runs the last function handed to `later` a moment after the last call (the typing stopped); `now`
- * runs it at once, `cancel` drops it.
- * @param {number} [wait]  ms
- */
-export function useLater(wait = 450) {
-    const timer = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
-    const job = useRef(/** @type {(() => void) | null} */ (null));
-    const cancel = () => {
-        if (timer.current) {
-            clearTimeout(timer.current);
-        }
-        timer.current = null;
-        job.current = null;
-    };
-    const now = () => {
-        const run = job.current;
-        cancel();
-        run?.();
-    };
-    // the menu closing (a click outside it, Tab) or the level going applies what waits, as leaving
-    // the field does; Escape in the field takes it back first (cancel)
-    const latest = useRef(now);
-    useEffect(() => {
-        latest.current = now;
-    });
-    useEffect(() => () => latest.current(), []);
-    return {
-        later: (/** @type {() => void} */ fn) => {
-            cancel();
-            job.current = fn;
-            timer.current = setTimeout(now, wait);
-        },
-        now,
-        cancel
-    };
-}
-
-/**
- * A value the user types that applies a moment after the typing stops (`apply` with the text), at
- * once on Enter or when the field is left; Escape gives the text it had back. Returns the text and
- * what the field's handlers call.
- * @param {string} applied  the text that applies now
- * @param {(text: string) => void} apply
- * @param {number} [wait]  ms; 0: only on Enter and when the field is left (a name)
- */
-export function useAppliedText(applied, apply, wait = 450) {
-    const [text, setText] = useState(applied);
-    // the text that applies; one changed elsewhere (Undo) shows here while nothing is typed
-    const [seen, setSeen] = useState(applied);
-    if (applied !== seen) {
-        setSeen(applied);
-        if (text === seen) {
-            setText(applied);
-        }
-    }
-    // what the handlers and the timer read: the latest text, the text that applies, apply
-    const live = useRef({ text, seen, apply });
-    useEffect(() => {
-        live.current = { ...live.current, seen, apply };
-    });
-    const later = useLater(wait);
-    const flush = () => {
-        later.cancel();
-        if (live.current.text !== live.current.seen) {
-            live.current.seen = live.current.text;
-            live.current.apply(live.current.text);
-        }
-    };
-    // a name waits for Enter or the field's blur; the menu closing first (a click outside) applies it too
-    const flushLatest = useRef(flush);
-    useEffect(() => {
-        flushLatest.current = flush;
-    });
-    useEffect(() => () => flushLatest.current(), []);
-    return {
-        text,
-        set: (/** @type {string} */ value) => {
-            live.current.text = value;
-            setText(value);
-            if (wait > 0) {
-                later.later(flush);
-            }
-        },
-        flush,
-        /** Escape: back to the text that applies; true when there was something to give back. */
-        restore: () => {
-            later.cancel();
-            if (live.current.text === live.current.seen) {
-                return false;
-            }
-            live.current.text = live.current.seen;
-            setText(live.current.seen);
-            return true;
-        }
-    };
 }

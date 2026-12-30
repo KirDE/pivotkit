@@ -51,7 +51,7 @@
     overscroll-behavior: contain;
 }
 
-/* more of the list below its edge (levels.jsx useMoreBelow): its last line fades out, so it shows
+/* more of the list below its edge (use-more-below.js): its last line fades out, so it shows
    that the list goes on (the mask's colour counts only for its opacity) */
 .pk-level-first[data-pk-more],
 .pk-level-body[data-pk-more] {
