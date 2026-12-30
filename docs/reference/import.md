@@ -102,7 +102,7 @@ and one shared part (`createTable`) does the rest.
   note `JSON_KEYS_MERGED`. Where a row has both, the later value is kept unless it is blank.
 - **Values**: `createTable` takes out control and direction characters. Tabs and line breaks become a
   space. It trims text and cuts it at `limits.textLength` characters. Text that looks like a formula
-  (`=`, `+`, `-`, `@`) stays as it is: the [exports](../security.md#exports) guard it.
+  (`=`, `+`, `-`, `@`) stays as it is: the [exports](../file-security.md#exports) guard it.
 - **Empty rows and columns**: `createTable` leaves out empty rows, and a column without a name and
   without a single value. A row with more values than there are names adds columns named `Column N`.
   Each is a note.
@@ -350,7 +350,7 @@ A file that cannot be read throws `PivotkitError` with the code `INVALID_FILE`, 
 | `ENCRYPTED` | A password-protected workbook. |
 | `MACROS` | A workbook with macros (`.xlsm`, `vbaProject.bin`). |
 | `XML_DECLARATION` | A part of a workbook declares a document type or entities, which a workbook never needs. |
-| `DAMAGED` | A workbook is damaged or cut off, has tags that do not fit, holds text that is not valid UTF-8 (the message names the cells), or is over one of the reader's [fixed limits](../security.md#untrusted-workbooks). |
+| `DAMAGED` | A workbook is damaged or cut off, has tags that do not fit, holds text that is not valid UTF-8 (the message names the cells), or is over one of the reader's [fixed limits](../file-security.md#untrusted-workbooks). |
 
 `readFile` throws `INVALID_ARGUMENT` when a reader plugin returns one of these. Each is a bug of the
 plugin, and the message names the plugin and the field.

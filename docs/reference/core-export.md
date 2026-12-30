@@ -6,7 +6,7 @@ description: Choose a writer for a pivot grid, drill-down rows or source data. X
 # Exporting data with pivotkit-core
 
 Import these functions from `pivotkit-core/export`. The [limits](../concepts/limits.md#limits) apply to
-all formats. See [Values](../concepts/values.md#export) for Excel formats and [Security](../security.md#exports)
+all formats. See [Values](../concepts/values.md#export) for Excel formats and [Security](../file-security.md#exports)
 for the spreadsheet formula guard.
 
 ## Pivot grid

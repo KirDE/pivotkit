@@ -51,13 +51,14 @@ curl -s -H "Content-Type: application/json" \
 | Topic | Page |
 | --- | --- |
 | Run it and call it with curl and PowerShell | [Getting started: REST service](https://pivotkit.eize.dev/getting-started/rest/) |
-| Routes, profiles, downloads, sign-in, CORS, limits, errors, OpenAPI, embedding | [pivotkit-server reference](https://pivotkit.eize.dev/reference/rest/) |
+| Routes, downloads, sign-in, errors, OpenAPI, embedding | [pivotkit-server reference](https://pivotkit.eize.dev/reference/rest/) |
+| Commands, profiles, CORS, limits | [REST service settings](https://pivotkit.eize.dev/reference/rest-settings/) |
 | Every name the package exports, for your own server | [JavaScript exports](https://pivotkit.eize.dev/reference/service-exports/) |
 | Download links that expire, bound to the person's sign-in, or an upload to your own store | [Download links](https://pivotkit.eize.dev/reference/delivery/) |
 | The container image | [Container image](https://pivotkit.eize.dev/reference/container/) |
 | Kubernetes | [Kubernetes](https://pivotkit.eize.dev/getting-started/kubernetes/) |
 | Update it together with pivotkit-mcp, and what changes between releases | [Upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#update) |
-| What it protects against and what not | [Security: the REST service](https://pivotkit.eize.dev/security/#rest) |
+| What it protects against and what not | [Security: the REST service](https://pivotkit.eize.dev/server-security/#rest) |
 | Changes | [CHANGELOG](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-server/CHANGELOG.md) |
 
 ## License
