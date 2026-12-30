@@ -40,11 +40,6 @@ import { CHART_VALUE_LABELS, SLICE_CHART_TYPES } from "./view.js";
 
 /** Room (px) the title takes above the chart: its line and 16 px below it (32 px at 16 px). */
 const roomOfTitle = (titleSize) => titleSize + 16;
-/**
- * Room (px) a legend takes on its side for text `textSize` px high: one line at the top or bottom (at
- * least 24 and 32 px, what a 14 px line takes), a column on the right.
- */
-const legendRoom = (textSize) => ({ top: Math.max(24, textSize + 10), bottom: Math.max(32, textSize + 18), right: 160 });
 
 /**
  * Where the legend of a chart goes and the room it takes, from `chart.legend`: "auto" above the
@@ -56,18 +51,22 @@ const legendRoom = (textSize) => ({ top: Math.max(24, textSize + 10), bottom: Ma
  * @returns {{ legend: object | null, room: { top: number, bottom: number, right: number } }}
  */
 function legendOf(setting, auto, top, textStyle) {
-    const room = legendRoom(textStyle.fontSize);
+    const room = { top: 0, bottom: 0, right: 0 };
     const where = setting === "bottom" || setting === "right" || setting === "off" ? setting : auto ? "top" : "off";
     if (where === "off") {
-        return { legend: null, room: { top: 0, bottom: 0, right: 0 } };
+        return { legend: null, room };
     }
+    // A column on the right, one line at the top or bottom (at least what a 14 px line takes).
     if (where === "right") {
-        return { legend: { type: "scroll", orient: "vertical", right: 0, top: top + 8, bottom: 8, textStyle }, room: { top: 0, bottom: 0, right: room.right } };
+        room.right = 160;
+        return { legend: { type: "scroll", orient: "vertical", right: 0, top: top + 8, bottom: 8, textStyle }, room };
     }
     if (where === "bottom") {
-        return { legend: { type: "scroll", bottom: 0, textStyle }, room: { top: 0, bottom: room.bottom, right: 0 } };
+        room.bottom = Math.max(32, textStyle.fontSize + 18);
+        return { legend: { type: "scroll", bottom: 0, textStyle }, room };
     }
-    return { legend: { type: "scroll", top, textStyle }, room: { top: room.top, bottom: 0, right: 0 } };
+    room.top = Math.max(24, textStyle.fontSize + 10);
+    return { legend: { type: "scroll", top, textStyle }, room };
 }
 
 /**
@@ -93,6 +92,8 @@ function groupAxisOf(s, rowFields, chart, { separator, axisLine, theme }) {
     if (chart.groupLabels === "off" || rowFields < 2 || !levels.some((l) => l.length >= 2)) {
         return null;
     }
+    const fontSize = theme.textSize ?? DEFAULT_THEME.textSize;
+    const offset = groupAxisOffset(fontSize);
     const outer = levels.map((l) => l[0] ?? "");
     // a collapsed group is one category: its own name on both axes
     const leaves = levels.map((l, i) => (l.length > 1 ? l.slice(1).join(separator) : s.categories[i]));
@@ -113,11 +114,11 @@ function groupAxisOf(s, rowFields, chart, { separator, axisLine, theme }) {
             type: "category",
             data: outer,
             position: chart.horizontal ? "left" : "bottom",
-            offset: groupAxisOffset(theme.textSize ?? DEFAULT_THEME.textSize),
+            offset,
             axisLine: { show: false },
             // the separators: from this axis to the main one, at the first category of each group
-            axisTick: { show: true, inside: true, length: groupAxisOffset(theme.textSize ?? DEFAULT_THEME.textSize), interval: (i) => i > 0 && starts[i] === true, lineStyle: axisLine.lineStyle },
-            axisLabel: { color: theme.textColor, fontSize: theme.textSize ?? DEFAULT_THEME.textSize, fontWeight: theme.strongWeight ?? DEFAULT_THEME.strongWeight, interval: (i) => middles.has(i) },
+            axisTick: { show: true, inside: true, length: offset, interval: (i) => i > 0 && starts[i] === true, lineStyle: axisLine.lineStyle },
+            axisLabel: { color: theme.textColor, fontSize, fontWeight: theme.strongWeight ?? DEFAULT_THEME.strongWeight, interval: (i) => middles.has(i) },
             axisPointer: { show: false },
             splitLine: { show: false },
             groups: true,
@@ -127,6 +128,29 @@ function groupAxisOf(s, rowFields, chart, { separator, axisLine, theme }) {
             groupSize: smallest
         }
     };
+}
+
+/**
+ * Short labels for a value axis, in the value's own format for percentages.
+ * @param {string | undefined} format
+ * @param {string} locale
+ */
+function compactFormatter(format, locale) {
+    return formatterFor(/^percent/.test(format) ? format : "compact", locale);
+}
+
+/**
+ * The title over the chart, omitted for blank text.
+ * @param {string} text
+ * @param {{ color: string, fontFamily: string }} textStyle
+ * @param {ChartTheme} theme
+ */
+function titleOf(text, textStyle, theme) {
+    const heading = typeof text === "string" ? text.trim() : "";
+    if (!heading) return {};
+    const fontSize = theme.titleSize ?? DEFAULT_THEME.titleSize;
+    const fontWeight = theme.strongWeight ?? DEFAULT_THEME.strongWeight;
+    return { title: { text: heading, left: "center", top: 0, textStyle: { ...textStyle, fontSize, fontWeight } } };
 }
 
 /**
@@ -154,14 +178,14 @@ export function toEChartsOption(result, options) {
     // the chart data the caller already has (toSeries of the same result and options), or made here
     const s = options.series ?? toSeries(result, options);
     expect(s && Array.isArray(s.series) && Array.isArray(s.categories), "toEChartsOption: series must come from toSeries()");
-    const chart = withShownNames({ ...result.view.chart, ...(options.chart || {}) }, s);
+    const chart = withShownNames({ ...result.view.chart, ...options.chart }, s);
     if (chart.type === "auto") {
         chart.type = autoChartType(result.view, result.encoded);
     }
     const locale = resolveLocale(result.view.formatting.locale, options.locale ?? result.locale);
     const first = s.series[0];
-    const fmt = formatterFor(first ? first.format : "number", locale);
-    const compact = formatterFor(first && /^percent/.test(first.format) ? first.format : "compact", locale);
+    const format = first ? first.format : "number";
+    const fmt = formatterFor(format, locale);
     // every text but the title at the theme's size: ECharts' own is 12 px, and its axis labels do not
     // take the option's textStyle, so each one names its size (axisText)
     const textStyle = { color: theme.textColor, fontFamily: theme.fontFamily, fontSize: theme.textSize ?? DEFAULT_THEME.textSize };
@@ -170,7 +194,7 @@ export function toEChartsOption(result, options) {
     const base = {
         backgroundColor: theme.backgroundColor ?? "transparent",
         textStyle,
-        ...(theme.colors && theme.colors.length ? { color: theme.colors } : {})
+        ...(theme.colors?.length ? { color: theme.colors } : {})
     };
     const valueFormatter = (v) => (typeof v === "number" ? fmt(v) : "");
     // a share as the locale writes it ("12.5%", "12,5 %"): the tooltip's (not ECharts' own key)
@@ -180,17 +204,16 @@ export function toEChartsOption(result, options) {
     // a pie's or heatmap's one series is named by the value it draws (the tooltip's title): with a field
     // on Columns the first series is the first column's, but a slice adds every column, a cell names its own
     const firstValue = first ? first.valueIndex : 0;
-    const names = valueNames(result.view.values, { ...DEFAULT_LABELS, ...(options.labels || {}) });
+    const names = valueNames(result.view.values, { ...DEFAULT_LABELS, ...options.labels });
     const valueTitle = names[firstValue] ?? "";
-    // the title over the chart, and the legend where the view puts it, with the room they take
-    const title = typeof chart.title === "string" && chart.title.trim() ? { title: { text: chart.title.trim(), left: "center", top: 0, textStyle: { ...textStyle, fontSize: theme.titleSize ?? DEFAULT_THEME.titleSize, fontWeight: theme.strongWeight ?? DEFAULT_THEME.strongWeight } } } : {};
-    const titleRoom = title.title ? roomOfTitle(theme.titleSize ?? DEFAULT_THEME.titleSize) : 0;
+    const title = titleOf(chart.title, textStyle, theme);
+    const titleRoom = title.title ? roomOfTitle(title.title.textStyle.fontSize) : 0;
     const slices = SLICE_CHART_TYPES.includes(chart.type);
     const { legend, room } = legendOf(chart.legend, slices || s.series.length > 1, titleRoom, textStyle);
     // the hidden entries are unselected, also in a legend that is not shown (chart.hidden)
     const selected = legendSelected(chart.hidden);
     const isHidden = hiddenTest(chart.hidden);
-    const legendPart = legend ? { legend: selected ? { ...legend, selected } : legend } : selected ? { legend: { show: false, selected } } : {};
+    const legendPart = selected ? { legend: { ...(legend ?? { show: false }), selected } } : legend ? { legend } : {};
     const itemTooltip = { trigger: "item", valueFormatter, shareFormatter };
     const mark = markSettings(theme, titleRoom, chart.valueLabels, fmt, valueTitle);
     if (slices) {
@@ -207,43 +230,6 @@ export function toEChartsOption(result, options) {
         return { ...base, ...title, tooltip: { trigger: "item", valueFormatter }, ...heatmap };
     }
 
-    // bar, line and area share the category axis
-    const type = chart.type === "line" || chart.type === "area" ? "line" : "bar";
-    // a combo: the first value's series as bars on the left axis, every other value's as lines on the
-    // right one; with one value there is nothing for a line, and it draws bars
-    const combo = chart.type === "combo" && s.series.some((x) => x.valueIndex !== firstValue);
-    const typeOf = (/** @type {{ valueIndex: number }} */ x) => (combo ? (x.valueIndex === firstValue ? "bar" : "line") : type);
-    const groups = groupAxisOf(s, result.view.rows.length, chart, { separator: options.separator ?? " / ", axisLine, theme });
-    // with group labels the axis names each category by its inner levels, the group axis the outer one
-    const categoryAxis = { type: "category", data: groups ? groups.leaves : s.categories, axisLine, axisLabel: { ...axisText } };
-    const valueAxis = {
-        type: "value",
-        axisLine,
-        axisLabel: { ...axisText, formatter: (v) => compact(v) },
-        splitLine: { lineStyle: { color: theme.gridColor } }
-    };
-    // stacked to 100 %: each part as its share of the stack, the axis from 0 to 100 % (chart.stackPercent)
-    const percent = stacksToPercent(chart);
-    const shares = percent ? percentShares(s.series, chart.hidden) : null;
-    if (shares) {
-        const whole = formatterFor("percent100:0", locale);
-        Object.assign(valueAxis, { max: 100, min: shares.negative ? -100 : 0, axisLabel: { ...valueAxis.axisLabel, formatter: (v) => whole(v) } });
-    }
-    const stacked = !combo && (chart.stacked || percent);
-    // value labels: at the end of a bar, inside a stacked one, above a point of a line
-    const showValues = mark.labels !== "auto" && mark.labels !== "off";
-    const position = type === "line" ? "top" : stacked ? "inside" : chart.horizontal && !combo ? "right" : "top";
-    const valueLabel = showValues ? { label: { show: true, position, color: theme.textColor, formatter: (p) => (typeof p.value === "number" ? (percent ? shareFormatter(p.value) : fmt(p.value)) : "") } } : {};
-    const marks = markLines(referenceLines(result, { chart, series: s, words: options.labels?.referenceLines, locale: options.locale }), s, { horizontal: Boolean(chart.horizontal), theme, colorOf, short: (v) => compact(v), isHidden });
-    const points = markPoints(extremePoints(result, { chart, series: s, locale: options.locale }), s, { type, horizontal: Boolean(chart.horizontal), theme, colorOf, raised: showValues && !stacked, isHidden });
-    // the value axis reaches every line: a target past the tallest bar is drawn, not cut off.
-    // dataMin and dataMax are ECharts' own (ECharts 6, scaleRawExtentInfo: they widen the data's
-    // extent before the nice ticks), little documented: tests/browser/chart/reference-lines.spec.js checks that a
-    // target above every bar is inside the plot, so an ECharts update that drops them fails there
-    if (marks.extent) {
-        valueAxis.dataMin = marks.extent[0];
-        valueAxis.dataMax = marks.extent[1];
-    }
     return {
         ...base,
         ...title,
@@ -253,32 +239,131 @@ export function toEChartsOption(result, options) {
         // pointer does (decorateOption: a bar's focus is "self")
         // shareFormatter (not ECharts'): a share as the locale writes it, for the tooltip (chart.tooltipShare, a 100 % stack)
         tooltip: { trigger: "axis", valueFormatter, shareFormatter },
-        ...(type === "bar" ? { axisPointer: { triggerEmphasis: false } } : {}),
-        // room for the title and the legend; ECharts keeps its own defaults for the label margins
-        // a combo's axes are named above the plot: a line of room for their names below the legend
-        grid: { top: GRID_TOP + titleRoom + room.top + marks.room + (combo ? (theme.textSize ?? DEFAULT_THEME.textSize) + 10 : 0), ...(room.bottom ? { bottom: room.bottom + 8 } : {}), ...(room.right ? { right: room.right + 8 } : {}) },
-        xAxis: chart.horizontal && !combo ? valueAxis : groups ? [categoryAxis, groups.axis] : categoryAxis,
-        yAxis: combo ? comboAxes(s, valueAxis, { theme, locale, colorOf, names, firstValue }) : chart.horizontal ? (groups ? [{ ...categoryAxis, inverse: true }, { ...groups.axis, inverse: true }] : { ...categoryAxis, inverse: true }) : valueAxis,
-        series: s.series.map((x, i) => {
-            // a fixed colour (chart.colors, colorMap) for the bars, or the line and its fill
-            const color = colorOf(x.name, i);
-            const seriesType = typeOf(x);
-            return {
-                type: seriesType,
-                ...(combo && seriesType === "line" ? { yAxisIndex: 1 } : {}),
-                name: x.name,
-                // a 100 % stack's parts are { value: share, raw: value }
-                data: shares ? shares.data[i] : x.data,
-                ...(stacked ? { stack: "total" } : {}),
-                ...(color ? { itemStyle: { color }, ...(seriesType === "line" ? { lineStyle: { color } } : {}) } : {}),
-                ...(chart.type === "area" ? { areaStyle: color ? { color } : {} } : {}),
-                ...(seriesType === "line" ? { connectNulls: false, smooth: Boolean(chart.smooth) } : {}),
-                ...valueLabel,
-                ...(marks.bySeries[i] ? { markLine: { silent: true, symbol: ["none", "none"], data: marks.bySeries[i] } } : {}),
-                ...(points[i] ? { markPoint: { silent: true, symbol: "circle", symbolSize: POINT_SIZE, data: points[i] } } : {})
-            };
-        })
+        ...categoryOption()
     };
+
+    function categoryOption() {
+        // Bar, line, area and combo charts share a category axis.
+        const compact = compactFormatter(format, locale);
+        const type = chart.type === "line" || chart.type === "area" ? "line" : "bar";
+        // a combo: the first value's series as bars on the left axis, every other value's as lines on the
+        // right one; with one value there is nothing for a line, and it draws bars
+        const lineAt = chart.type === "combo" ? s.series.findIndex((x) => x.valueIndex !== firstValue) : -1;
+        const combo = lineAt >= 0;
+        const horizontal = chart.horizontal && !combo;
+        const groups = groupAxisOf(s, result.view.rows.length, chart, { separator: options.separator ?? " / ", axisLine, theme });
+        // with group labels the axis names each category by its inner levels, the group axis the outer one
+        const categoryAxis = { type: "category", data: groups ? groups.leaves : s.categories, axisLine, axisLabel: { ...axisText } };
+        // stacked to 100 %: each part as its share of the stack, the axis from 0 to 100 % (chart.stackPercent)
+        const shares = stacksToPercent(chart) ? percentShares(s.series, chart.hidden) : null;
+        const stacked = !combo && (chart.stacked || Boolean(shares));
+        const valueLabel = categoryLabel(mark, type, horizontal, stacked, shares ? shareFormatter : fmt);
+        // A series' colour on the reference lines, high and low points and a combo's axis names.
+        // A target or a stack's total belongs to no series: use the theme's reference colour.
+        const colors = theme.colors ?? [];
+        const colorAt = (/** @type {number | null} */ i) => {
+            if (i === null) return theme.referenceColor ?? theme.textColor;
+            return colorOf(s.series[i].name, i) ?? colors[i % Math.max(1, colors.length)];
+        };
+        const annotation = { horizontal: Boolean(chart.horizontal), theme, colorAt, isHidden };
+        const source = { chart, series: s, locale: options.locale };
+        const marks = markLines(referenceLines(result, { ...source, words: options.labels?.referenceLines }), s, { ...annotation, short: compact });
+        const points = markPoints(extremePoints(result, source), s, { ...annotation, type, raised: Boolean(valueLabel.label) && !stacked });
+        const valueAxis = valueAxisOf(axisLine, axisText, theme.gridColor, compact, locale, shares, marks.extent);
+        return {
+            ...(type === "bar" ? { axisPointer: { triggerEmphasis: false } } : {}),
+            // room for the title and the legend; ECharts keeps its own defaults for the label margins
+            // a combo's axes are named above the plot: a line of room for their names below the legend
+            grid: { top: GRID_TOP + titleRoom + room.top + marks.room + (combo ? textStyle.fontSize + 10 : 0), ...(room.bottom ? { bottom: room.bottom + 8 } : {}), ...(room.right ? { right: room.right + 8 } : {}) },
+            xAxis: horizontal ? valueAxis : groups ? [categoryAxis, groups.axis] : categoryAxis,
+            yAxis: combo
+                ? comboAxes(s, valueAxis, { theme, locale, colorAt, names, firstValue, lineAt })
+                : horizontal
+                  ? (groups ? [{ ...categoryAxis, inverse: true }, { ...groups.axis, inverse: true }] : { ...categoryAxis, inverse: true })
+                  : valueAxis,
+            series: s.series.map((x, i) => {
+                // a fixed colour (chart.colors, colorMap) for the bars, or the line and its fill
+                const color = colorOf(x.name, i);
+                const right = combo && x.valueIndex !== firstValue;
+                const seriesType = right ? "line" : type;
+                return {
+                    type: seriesType,
+                    ...(right ? { yAxisIndex: 1 } : {}),
+                    name: x.name,
+                    // a 100 % stack's parts are { value: share, raw: value }
+                    data: shares ? shares.data[i] : x.data,
+                    ...(stacked ? { stack: "total" } : {}),
+                    ...seriesStyle(seriesType, chart, color),
+                    ...valueLabel,
+                    ...(marks.bySeries[i] ? { markLine: { silent: true, symbol: ["none", "none"], data: marks.bySeries[i] } } : {}),
+                    ...(points[i] ? { markPoint: { silent: true, symbol: "circle", symbolSize: POINT_SIZE, data: points[i] } } : {})
+                };
+            })
+        };
+    }
+}
+
+/**
+ * The value axis for bars and lines. A percentage stack uses whole percentages as ticks.
+ * @param {{ lineStyle: { color: string } }} axisLine
+ * @param {{ color: string, fontSize: number }} axisText
+ * @param {string} gridColor
+ * @param {import("./format.js").Formatter} compact
+ * @param {string} locale
+ * @param {ReturnType<typeof percentShares> | null} shares
+ * @param {number[] | null} extent
+ */
+function valueAxisOf(axisLine, axisText, gridColor, compact, locale, shares, extent) {
+    const valueAxis = {
+        type: "value",
+        axisLine,
+        axisLabel: { ...axisText, formatter: (v) => compact(v) },
+        splitLine: { lineStyle: { color: gridColor } }
+    };
+    if (shares) {
+        const whole = formatterFor("percent100:0", locale);
+        valueAxis.max = 100;
+        valueAxis.min = shares.negative ? -100 : 0;
+        valueAxis.axisLabel.formatter = (v) => whole(v);
+    }
+    // The value axis reaches every line, including a target past the tallest bar.
+    // dataMin and dataMax are ECharts' own (ECharts 6, scaleRawExtentInfo: they widen the data's
+    // extent before the nice ticks), little documented: tests/browser/chart/reference-lines.spec.js checks that a
+    // target above every bar is inside the plot, so an ECharts update that drops them fails there
+    if (extent) {
+        valueAxis.dataMin = extent[0];
+        valueAxis.dataMax = extent[1];
+    }
+    return valueAxis;
+}
+
+/**
+ * A combo's bars and lines have different marks. Only lines take smoothing and only areas have a fill.
+ * @param {string} type  the series type, bar or line
+ * @param {import("./view.js").ChartSpec} chart
+ * @param {string | null} color
+ */
+function seriesStyle(type, chart, color) {
+    const line = type === "line";
+    return {
+        ...(color ? { itemStyle: { color }, ...(line ? { lineStyle: { color } } : {}) } : {}),
+        ...(chart.type === "area" ? { areaStyle: color ? { color } : {} } : {}),
+        ...(line ? { connectNulls: false, smooth: Boolean(chart.smooth) } : {})
+    };
+}
+
+/**
+ * Value labels at the end of a bar, inside a stacked one, above a point of a line.
+ * @param {ReturnType<typeof markSettings>} mark
+ * @param {string} type
+ * @param {boolean} horizontal
+ * @param {boolean} stacked
+ * @param {import("./format.js").Formatter} format
+ */
+function categoryLabel({ theme, labels }, type, horizontal, stacked, format) {
+    const show = labels !== "auto" && labels !== "off";
+    const position = type === "line" ? "top" : stacked ? "inside" : horizontal ? "right" : "top";
+    return show ? { label: { show: true, position, color: theme.textColor, formatter: (p) => (typeof p.value === "number" ? format(p.value) : "") } } : {};
 }
 
 /**
@@ -446,11 +531,11 @@ const LABEL_GAP = 6;
  * `room`: the height (px) the labels of upright lines take above the plot.
  * @param {import("./chart-lines.js").ReferenceLine[]} lines
  * @param {ReturnType<typeof toSeries>} s
- * @param {{ horizontal: boolean, theme: ChartTheme, colorOf: (name: string, i: number) => string | null, short: (v: number) => string, isHidden: (name: string) => boolean }} how
- *   colorOf: a series' fixed colour (chart.colors, colorMap); isHidden: whether the legend hides a series
+ * @param {{ horizontal: boolean, theme: ChartTheme, colorAt: (i: number | null) => string | undefined, short: (v: number) => string, isHidden: (name: string) => boolean }} how
+ *   isHidden: whether the legend hides a series
  *   (chart.hidden); ECharts hides a series' markLine with it
  */
-function markLines(lines, s, { horizontal, theme, colorOf, short, isHidden }) {
+function markLines(lines, s, { horizontal, theme, colorAt, short, isHidden }) {
     /** @type {any[][]} */
     const bySeries = s.series.map(() => []);
     // the lines of no series go on the last series shown; with none shown, nowhere
@@ -463,28 +548,23 @@ function markLines(lines, s, { horizontal, theme, colorOf, short, isHidden }) {
     // a point of a trend: [category, value], or [value, category] along a horizontal chart
     const point = (category, v) => ({ coord: horizontal ? [v, category] : [category, v] });
     for (const line of lines) {
-        const own = line.series !== null ? s.series[line.series] : undefined;
         const text = line.kind === "trend" ? line.name : `${line.name} ${short(/** @type {number} */ (line.value))}`;
         // upright lines: the labels in rows above the plot (the category axis runs downwards, so a
         // line starts at the top), the first row nearest to it; lying ones right of the plot
         const where = horizontal ? { position: "start", distance: [0, LABEL_GAP + rows * (fontSize + LABEL_GAP)] } : { position: "end", distance: LABEL_GAP };
         rows += 1;
-        // the line's colour: its series' (a fixed one, else the palette's, as ECharts picks it), else the
-        // reference colour
-        const colors = theme.colors ?? [];
-        const place = /** @type {number} */ (line.series);
-        const color = own ? (colorOf(own.name, place) ?? colors[place % Math.max(1, colors.length)]) : (theme.referenceColor ?? theme.textColor);
+        const color = colorAt(line.series);
         const type = LINE_TYPES[line.kind];
         const style = {
             name: line.name,
             // what a chart too narrow for the whole label writes (decorateOption): the value, which tells
             // one series' average from another's (the sample says the kind and the series); a trend's name
             brief: line.kind === "trend" ? line.name : short(/** @type {number} */ (line.value)),
-            lineStyle: { type, width: 1.5, ...(own ? {} : { color }) },
+            lineStyle: { type, width: 1.5, ...(line.series === null ? { color } : {}) },
             // the words in the text colour, after a sample of the line's dash in its colour
             label: { formatter: () => lineLabelText(type, text), rich: { s: { ...(color ? { color } : {}), fontSize } }, ...where, color: theme.textColor, fontSize }
         };
-        const target = bySeries[own ? /** @type {number} */ (line.series) : holder];
+        const target = bySeries[line.series ?? holder];
         if (line.kind === "trend") {
             const first = /** @type {number} */ (line.first);
             const last = /** @type {number} */ (line.last);
@@ -521,21 +601,19 @@ export const POINT_GLYPHS = Object.freeze({ max: "\u25B2", min: "\u25BC" });
  * the labels inside the plot and apart.
  * @param {import("./chart-lines.js").ExtremePoint[]} points
  * @param {ReturnType<typeof toSeries>} s
- * @param {{ type: string, horizontal: boolean, theme: ChartTheme, colorOf: (name: string, i: number) => string | undefined, raised: boolean, isHidden: (name: string) => boolean }} how
+ * @param {{ type: string, horizontal: boolean, theme: ChartTheme, colorAt: (i: number | null) => string | undefined, raised: boolean, isHidden: (name: string) => boolean }} how
  *   isHidden: whether the legend hides a series (chart.hidden): a stack's total sits on the top one shown
  * @returns {(any[] | null)[]}
  */
-function markPoints(points, s, { type, horizontal, theme, colorOf, raised, isHidden }) {
+function markPoints(points, s, { type, horizontal, theme, colorAt, raised, isHidden }) {
     /** @type {any[][]} */
     const bySeries = s.series.map(() => []);
     const fontSize = theme.textSize ?? DEFAULT_THEME.textSize;
-    const colors = theme.colors ?? [];
     for (const p of points) {
-        const own = p.series !== null;
         // a stack's total goes on its top part: the last series with a value there
-        const holder = own ? /** @type {number} */ (p.series) : lastWith(s, p.index, isHidden);
+        const holder = p.series ?? lastWith(s, p.index, isHidden);
         if (holder < 0) continue;
-        const color = own ? (colorOf(s.series[holder].name, holder) ?? colors[holder % Math.max(1, colors.length)]) : (theme.referenceColor ?? theme.textColor);
+        const color = colorAt(p.series);
         const below = type === "line" && p.kind === "min";
         const position = horizontal ? (p.value < 0 ? "left" : "right") : below || (type === "bar" && p.value < 0) ? "bottom" : "top";
         const label = `${p.format(p.value)}`;
@@ -574,12 +652,9 @@ function lastWith(s, i, isHidden) {
  * The right axis writes its numbers in the lines' format and draws no grid lines of its own.
  * @param {ReturnType<typeof toSeries>} s
  * @param {any} left  the value axis as the other types draw it
- * @param {{ theme: ChartTheme, locale: string, colorOf: (name: string, i: number) => string | null, names: string[], firstValue: number }} how
+ * @param {{ theme: ChartTheme, locale: string, colorAt: (i: number | null) => string | undefined, names: string[], firstValue: number, lineAt: number }} how
  */
-function comboAxes(s, left, { theme, locale, colorOf, names, firstValue }) {
-    const colors = theme.colors ?? [];
-    const colorAt = (/** @type {number} */ i) => (i < 0 ? undefined : (colorOf(s.series[i].name, i) ?? colors[i % Math.max(1, colors.length)]));
-    const lineAt = s.series.findIndex((x) => x.valueIndex !== firstValue);
+function comboAxes(s, left, { theme, locale, colorAt, names, firstValue, lineAt }) {
     const lineValues = [...new Set(s.series.filter((x) => x.valueIndex !== firstValue).map((x) => x.valueIndex))];
     const fontSize = theme.textSize ?? DEFAULT_THEME.textSize;
     const named = (/** @type {string} */ text, /** @type {string | undefined} */ color, /** @type {"left" | "right"} */ align) => ({
@@ -587,8 +662,7 @@ function comboAxes(s, left, { theme, locale, colorOf, names, firstValue }) {
         nameLocation: "end",
         nameTextStyle: { color: theme.textColor, fontSize, align, rich: { s: { ...(color ? { color } : {}), fontSize } } }
     });
-    const format = s.series[lineAt]?.format ?? "number";
-    const short = formatterFor(/^percent/.test(format) ? format : "compact", locale);
+    const short = compactFormatter(s.series[lineAt].format, locale);
     return [
         { ...left, position: "left", ...named(names[firstValue] ?? "", colorAt(0), "left") },
         { ...left, position: "right", axisLabel: { ...left.axisLabel, formatter: (/** @type {number} */ v) => short(v) }, splitLine: { show: false }, ...named(lineValues.map((v) => names[v]).join(", "), colorAt(lineAt), "right") }
