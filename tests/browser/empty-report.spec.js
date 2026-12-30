@@ -2,8 +2,7 @@
 // is one line, so the first step is in view without scrolling, and the first result after it. Wide
 // reports, and those that grow, keep the zones' hints, the picture and the tip. On a phone, a report
 // opened with a view behaves the same once its zones are open (#1851).
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, chips, drag, expect, test, untilStable } from "./fixtures.js";
+import { TEXTS, chips, drag, expect, test, untilStable, DE as de } from "./fixtures.js";
 
 /** What of the start screen and the zones is in view, once the report has settled. */
 const layout = (page) =>

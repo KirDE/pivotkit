@@ -1,9 +1,8 @@
 // pivotkit-react as hosts load it: its own dist file with React from the page (import map), the
 // React version of the CI job, a host that renders again all the time, and a shadow root.
-import { TEXTS, chipMenu, chips, drag, expect, openZones, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, drag, expect, openZones, test, textOf, toolbar, DE as de } from "./fixtures.js";
 import { mountReport } from "./chart/report.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { HISTORY_LIMIT } from "../../packages/pivotkit-react/src/view-history.js";
 
 const undoneRemoval = (field) => textOf("toastUndone", { step: fill(TEXTS.steps.removed, { field }) });
@@ -208,6 +207,53 @@ test.describe("a host page that provides React", () => {
             await expect(page.getByTestId("chip-menu-Region")).toBeVisible();
             expect(warnings).toEqual([]);
         });
+
+        // Chromium may discard the old document before the import rejects. A 204 runs a trusted
+        // beforeunload but keeps that document alive so we can observe the warning either way.
+        for (const late of [false, true]) {
+            test(`a cancelled drag import ${late ? "started during" : "pending at"} beforeunload stays quiet through the next paint (#1760)`, async ({ page }) => {
+                const warnings = [];
+                page.on("console", (message) => {
+                    if (loadWarning(message)) warnings.push(message.text());
+                });
+                await page.route("**/leaving", (route) => route.fulfill({ status: 204 }));
+                await page.route(chunk, (route) => route.fulfill({
+                    contentType: "text/javascript",
+                    body: `await new Promise((_, reject) => {
+                        window.cancelDrag = () => reject(new Error("cancelled import"));
+                        window.dragUrl = import.meta.url;
+                    });`
+                }));
+                await page.clock.install({ time: new Date("2026-01-01T10:00:00Z") });
+                await page.goto("pages/host.html");
+                const field = page.locator('.pk-field[data-field="Channel"]');
+                if (!late) {
+                    await field.hover();
+                    await page.waitForFunction(() => Boolean(window.cancelDrag));
+                }
+                await field.evaluate((el, late) => {
+                    window.addEventListener("beforeunload", (event) => {
+                        window.leaving = late || event.isTrusted;
+                        if (late) el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+                    }, { once: true });
+                    if (late) window.dispatchEvent(new Event("beforeunload"));
+                    else location.assign("leaving");
+                }, late);
+                await page.waitForFunction(() => window.leaving && Boolean(window.cancelDrag));
+                await page.clock.pauseAt(new Date("2026-01-01T11:00:00Z"));
+                // The second import shares the pending module. Wait for its rejection, then send
+                // pagehide before the next animation frame, as WebKit does for a late load.
+                const failure = await page.evaluate(() => {
+                    const failed = import(window.dragUrl).catch((error) => error.message);
+                    window.cancelDrag();
+                    return failed;
+                });
+                expect(failure).toBe("cancelled import");
+                if (late) await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+                await page.clock.runFor(50);
+                expect(warnings).toEqual([]);
+            });
+        }
 
         test("a real load failure still warns when the reader stays on the page (#1760)", async ({ page }) => {
             await page.goto("pages/host.html");

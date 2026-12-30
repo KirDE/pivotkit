@@ -16,8 +16,10 @@ import { join } from "node:path";
 import { SignJWT } from "jose";
 import { encodeViewLink } from "pivotkit-core/link";
 import { restServer } from "../../packages/pivotkit-server/test/helpers.js";
+import { TEXTS as VIEWER } from "../../packages/pivotkit-server/src/viewer/pages.js";
+import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { withViewerIssuer } from "../viewer-issuer.js";
-import { TEXTS, animationsSettled, expect, test, textOf, toolbar, watchConsole } from "./fixtures.js";
+import { DE, TEXTS, animationsSettled, expect, test, textOf, toolbar, watchConsole } from "./fixtures.js";
 import { HELP_TOPICS } from "../../packages/pivotkit-react/src/help-topics.js";
 import { measure, rgb } from "./report-contrast.js";
 import { removeTempDirs, tempDir } from "../temp-dir.js";
@@ -36,6 +38,13 @@ const DRIVER_LAYOUT = /^\[JavaScript Warning: "Layout was forced before the page
 /** Both, as one: Playwright reads a list of two objects in test.use as a value and its fixture options. */
 const EXPECTED = new RegExp(`${REFUSED_PAGE.source}|${DRIVER_LAYOUT.source}`);
 test.use({ ignoreConsole: [EXPECTED] });
+
+const brand = (labels) => fill(labels.brand, { name: "Example Corp" });
+// A missing viewer text must fail here: getByRole ignores an undefined name.
+function named(name) {
+    expect(name).toBeTruthy();
+    return { name, exact: true };
+}
 
 const CLIENT_ID = "pivotkit-web";
 const AUDIENCE = "pivotkit-viewer-test";
@@ -156,8 +165,8 @@ test("a live link: the page signs in at the provider, shows the report with the 
         await expect(report.getByTestId("pivot-table")).toContainText("North");
         await expect(report.getByTestId("pivot-table")).toContainText("37");
         await expect(page.getByRole("heading", { level: 1, name: "Sales by region" })).toBeVisible();
-        await expect(page.getByText("Example Corp report")).toBeVisible();
-        await expect(page).toHaveTitle("Sales by region - Example Corp report");
+        await expect(page.getByText(brand(VIEWER.en))).toBeVisible();
+        await expect(page).toHaveTitle(`Sales by region - ${brand(VIEWER.en)}`);
         // the link's address and view, never the callback's code or a token
         expect(page.url()).toBe(`${viewer.server.url}/live/sales${fragment}`);
         await expect(page.locator("#pk-live")).toHaveCount(0);
@@ -193,7 +202,7 @@ test("the report reads again after its token ran out: it says the sign-in ended 
         await expect(report.getByTestId("pivot-table")).toContainText("37");
         // the person changes the view: Region moves to the columns
         await report.getByTestId("swap").click();
-        await expect(report.getByTestId("zones-sub")).toContainText("Columns: Region");
+        await expect(report.getByTestId("zones-sub")).toContainText(`${TEXTS.zones.cols}: Region`);
         const signIns = [];
         page.on("request", (r) => r.url().includes("/live/_/sign-in") && signIns.push(r.url()));
         // past the token's 5 minutes the report keeps its rows; reading them again needs a new
@@ -202,19 +211,19 @@ test("the report reads again after its token ran out: it says the sign-in ended 
         await report.evaluate((el) => /** @type {any} */ (el).refresh());
         const banner = report.getByTestId("server-banner");
         await expect(banner).toHaveAttribute("data-state", "expired");
-        await expect(banner).toContainText("Your sign-in for this report has ended");
-        await expect(banner).toContainText(/The report still shows the data from \d{1,2}:\d{2}( [AP]M)?\. Sign in again to refresh it\./);
+        await expect(banner).toContainText(VIEWER.en.report.expired.title);
+        await expect(banner).toContainText(new RegExp(VIEWER.en.report.expiredData.text.split("{time}").map(RegExp.escape).join(/\d{1,2}:\d{2}( [AP]M)?/.source)));
         await page.clock.runFor("01:00");
         expect(signIns).toHaveLength(0);
         await expect(report.getByTestId("pivot-table")).toContainText("37");
         await menusReady(report);
         const back = page.waitForResponse((r) => r.url().includes("/live/_/callback"));
-        await banner.getByRole("button", { name: "Sign in again" }).click();
+        await banner.getByRole("button", named(VIEWER.en.report.expired.action)).click();
         await back;
         expect(signIns).toHaveLength(1);
         await expect(page.locator("pivot-report").getByTestId("pivot-table")).toContainText("37");
         // the view is the one the person had (persist-view), not the link's fragment, which is gone
-        await expect(page.locator("pivot-report").getByTestId("zones-sub")).toContainText("Columns: Region");
+        await expect(page.locator("pivot-report").getByTestId("zones-sub")).toContainText(`${TEXTS.zones.cols}: Region`);
         expect(page.url()).toBe(`${viewer.server.url}/live/sales`);
         // ended again, but the person opens another link to the report instead: its own view
         await page.clock.runFor("06:00");
@@ -224,7 +233,7 @@ test("the report reads again after its token ran out: it says the sign-in ended 
         // (a page in between: a link that differs only in its fragment would not load the page anew)
         await page.goto("about:blank");
         await page.goto(`${viewer.server.url}/live/sales#pivot=${encodeViewLink({ ...VIEW, rows: ["Customer"] })}`);
-        await expect(page.locator("pivot-report").getByTestId("zones-sub")).toContainText("Rows: Customer");
+        await expect(page.locator("pivot-report").getByTestId("zones-sub")).toContainText(`${TEXTS.zones.rows}: Customer`);
     } finally {
         await viewer.close();
     }
@@ -249,24 +258,24 @@ test("a later link in the same tab opens with its own view or the source's defau
         await open(`/live/sales${FRAGMENT}`);
         await menusReady(report);
         await report.getByTestId("swap").click();
-        await expect(report.getByTestId("zones-sub")).toContainText("Columns: Region");
+        await expect(report.getByTestId("zones-sub")).toContainText(`${TEXTS.zones.cols}: Region`);
         await page.reload();
-        await expect(report.getByTestId("zones-sub")).toContainText("Columns: Region");
+        await expect(report.getByTestId("zones-sub")).toContainText(`${TEXTS.zones.cols}: Region`);
         expect(page.url()).toBe(`${viewer.server.url}/live/sales`);
         // the same link with its view opened anew after another address: the link's view; without its
         // view it is another link again: the source's default
         await open("/live/sales?other=1");
         await open(`/live/sales${FRAGMENT}`);
-        await expect(report.getByTestId("zones-sub")).toContainText("Rows: Region");
+        await expect(report.getByTestId("zones-sub")).toContainText(`${TEXTS.zones.rows}: Region`);
         await open("/live/sales");
         await expect(empty).toBeVisible();
         await expect(report.getByTestId("pivot-table")).toHaveCount(0);
         // the person builds a view there; a reload of that address keeps it
         await report.getByTestId("add-field-rows").click();
         await report.getByTestId("add-pick-Customer").click();
-        await expect(report.getByTestId("zones-sub")).toContainText("Rows: Customer");
+        await expect(report.getByTestId("zones-sub")).toContainText(`${TEXTS.zones.rows}: Customer`);
         await page.reload();
-        await expect(report.getByTestId("zones-sub")).toContainText("Rows: Customer");
+        await expect(report.getByTestId("zones-sub")).toContainText(`${TEXTS.zones.rows}: Customer`);
         // a link with another query (its access level) and no view: the source's default too
         const link = new URL(await viewer.linkOf("alice", { level: "me" }));
         await open(`${link.pathname}${link.search}`);
@@ -322,14 +331,14 @@ test("after a sign-in that ended, a refused sign-in and reloads keep the view th
         const report = page.locator("pivot-report");
         await expect(report.getByTestId("pivot-table")).toContainText("37");
         await report.getByTestId("swap").click();
-        await expect(report.getByTestId("zones-sub")).toContainText("Columns: Region");
+        await expect(report.getByTestId("zones-sub")).toContainText(`${TEXTS.zones.cols}: Region`);
         // the sign-in ends; another account signs in again and is refused
         await page.clock.runFor("06:00");
         await report.evaluate((el) => /** @type {any} */ (el).refresh());
         await expect(report.getByTestId("server-banner")).toHaveAttribute("data-state", "expired");
         await menusReady(report);
         viewer.who.sub = "bob";
-        await report.getByTestId("server-banner").getByRole("button", { name: "Sign in again" }).click();
+        await report.getByTestId("server-banner").getByRole("button", named(VIEWER.en.report.expired.action)).click();
         const state = page.locator("pivot-report").getByTestId("server-state");
         await expect(state).toHaveAttribute("data-state", "linkRefused");
         // two reloads that are still refused, then the person who may read it
@@ -340,7 +349,7 @@ test("after a sign-in that ended, a refused sign-in and reloads keep the view th
         viewer.who.sub = "alice";
         await page.reload();
         await expect(page.locator("pivot-report").getByTestId("pivot-table")).toContainText("37");
-        await expect(page.locator("pivot-report").getByTestId("zones-sub")).toContainText("Columns: Region");
+        await expect(page.locator("pivot-report").getByTestId("zones-sub")).toContainText(`${TEXTS.zones.cols}: Region`);
     } finally {
         await viewer.close();
     }
@@ -360,11 +369,11 @@ test("a sign-in that ended before any rows came says so in place of the report, 
         await page.goto(`${viewer.server.url}/live/sales${FRAGMENT}`);
         const state = page.locator("pivot-report").getByTestId("server-state");
         await expect(state).toHaveAttribute("data-state", "expired");
-        await expect(state).toContainText("Die Anmeldung für diesen Bericht ist abgelaufen");
-        await expect(state).toContainText("Der Bericht behält die Ansicht.");
+        await expect(state).toContainText(VIEWER.de.report.expired.title);
+        await expect(state).toContainText(VIEWER.de.report.expired.text);
         refused = false;
-        await state.getByRole("button", { name: "Erneut anmelden" }).click();
-        await expect(page.locator("pivot-report").getByTestId("pivot-table")).toContainText("Gesamtergebnis");
+        await state.getByRole("button", named(VIEWER.de.report.expired.action)).click();
+        await expect(page.locator("pivot-report").getByTestId("pivot-table")).toContainText(DE.core.grandTotal);
         expect(problems).toEqual([]);
     } finally {
         await de.close();
@@ -380,8 +389,9 @@ test("a link only for its maker says to another account that it is not shared wi
         await page.goto(link.replace(/^https?:\/\/[^/]+/, viewer.server.url));
         const state = page.locator("pivot-report").getByTestId("server-state");
         await expect(state).toHaveAttribute("data-state", "linkRefused");
-        await expect(state).toContainText("This link is not shared with this account");
-        await expect(state).toContainText(/For IT support: NOT_ALLOWED, request [A-Za-z0-9_-]{11}/);
+        await expect(state).toContainText(TEXTS.server.linkRefused.title);
+        const support = fill(TEXTS.server.support, { code: "NOT_ALLOWED" });
+        await expect(state).toContainText(new RegExp(support.split("{id}").map(RegExp.escape).join(/[A-Za-z0-9_-]{11}/.source)));
         // the refused person learns nothing of the report: no title in the page
         await expect(page.getByRole("heading", { name: "Sales by region" })).toHaveCount(0);
 
@@ -391,11 +401,11 @@ test("a link only for its maker says to another account that it is not shared wi
             const problems = watchConsole(tab, { ignore: [EXPECTED] });
             viewer.who.deny = true;
             await tab.goto(`${viewer.server.url}/live/sales${FRAGMENT}`);
-            await expect(tab.getByRole("heading", { name: "Nicht angemeldet" })).toBeVisible();
-            await expect(tab).toHaveTitle("Nicht angemeldet - Example Corp Bericht");
+            await expect(tab.getByRole("heading", named(VIEWER.de.answers.SIGN_IN_DENIED.heading))).toBeVisible();
+            await expect(tab).toHaveTitle(`${VIEWER.de.answers.SIGN_IN_DENIED.heading} - ${brand(VIEWER.de)}`);
             viewer.who.deny = false;
             viewer.who.sub = "alice";
-            await tab.getByRole("button", { name: "Erneut anmelden" }).click();
+            await tab.getByRole("button", named(VIEWER.de.again)).click();
             await expect(tab.locator("pivot-report").getByTestId("pivot-table")).toContainText("North");
             await expect(tab.locator("pivot-report")).toHaveAttribute("locale", "de-DE");
             await expect(tab.locator("html")).toHaveAttribute("lang", "de");
@@ -427,12 +437,12 @@ test("the pages, light and dark, wide and at 390 px: contrast 4.5:1 for every te
                             await menusReady(page.locator("pivot-report"));
                             viewer.who.deny = true;
                             await page.goto(`${viewer.server.url}/live/sales`);
-                            await expect(page.getByRole("button", { name: "Sign in again" })).toBeVisible();
+                            await expect(page.getByRole("button", named(VIEWER.en.again))).toBeVisible();
                             viewer.who.deny = false;
                         },
                         notFound: async () => {
                             await page.goto(`${viewer.server.url}/live/no such page`);
-                            await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+                            await expect(page.getByRole("heading", named(VIEWER.en.answers.NOT_FOUND.heading))).toBeVisible();
                         }
                     };
                     for (const [name, open] of Object.entries(pages)) {
@@ -477,7 +487,7 @@ test("the operator's colours and support link: the page and its report take the 
                     const help = page.getByRole("banner").getByRole("link", { name: "IT Service Desk" });
                     await expect(help).toHaveAttribute("href", "https://intranet.example/help");
                     await expect(help).toHaveCSS("color", rgb(accent));
-                    await expect(page.getByRole("banner")).toContainText("Help: IT Service Desk");
+                    await expect(page.getByRole("banner")).toContainText(`${VIEWER.en.support}: IT Service Desk`);
                     // the report takes the accent through its tokens, in its own theme
                     expect(await report.evaluate((el) => getComputedStyle(el).getPropertyValue("--pk-accent").trim()), where).toBe(accent);
                     expect(await report.evaluate((el) => getComputedStyle(el).getPropertyValue("--pk-accent-text").trim()), where).toBe(accentText);
@@ -496,7 +506,7 @@ test("the operator's colours and support link: the page and its report take the 
                     // a message page: the button in the accent, the support link above its end
                     viewer.who.deny = true;
                     await page.goto(`${viewer.server.url}/live/sales`);
-                    const again = page.getByRole("button", { name: "Sign in again" });
+                    const again = page.getByRole("button", named(VIEWER.en.again));
                     await expect(again).toBeVisible();
                     viewer.who.deny = false;
                     await expect(again).toHaveCSS("background-color", rgb(accent));
@@ -546,7 +556,7 @@ test("the Export menu has the CSV for Excel and the unchanged one; rest.browser.
             // one CSV needs no level of its own
             await expect(report.getByTestId("topic-csv")).toHaveCount(count);
             if (count) await report.getByTestId("topic-csv").click();
-            await expect(report.getByTestId("export-csv")).toContainText(count ? "CSV for Excel (.csv)" : "CSV (.csv)");
+            await expect(report.getByTestId("export-csv")).toContainText(count ? TEXTS.exportCsvForExcel : TEXTS.exportCsv);
             await expect(report.getByTestId("export-csv-unchanged")).toHaveCount(count);
         } finally {
             await viewer.close();

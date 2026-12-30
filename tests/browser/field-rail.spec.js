@@ -3,8 +3,7 @@
 // drawer, and the host's fieldList (field-list on the element). The list as a drop target: observed
 // once for a drag.
 import { test as plain } from "@playwright/test";
-import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
-import { chips, drag, expect, test, TEXTS, watchConsole } from "./fixtures.js";
+import { chips, drag, expect, test, TEXTS, watchConsole, DE } from "./fixtures.js";
 
 test("« collapses the field list to a rail and the rail opens it again; the focus stays on the button in its place", async ({ page }) => {
     await page.goto("?data=sales");
@@ -96,10 +95,10 @@ test("Enlarge hides the rail too; a phone keeps its drawer without «", async ({
 test("in German; the host's field-list decides over the stored choice, the user can still open it", async ({ page }) => {
     await page.goto("pages/element-two.html");
     const tickets = page.locator("#tickets");
-    await expect(tickets.getByTestId("collapse-fields")).toHaveAccessibleName(LABELS.de.collapseFields);
+    await expect(tickets.getByTestId("collapse-fields")).toHaveAccessibleName(DE.collapseFields);
     await page.evaluate(() => document.getElementById("tickets").setAttribute("field-list", "collapsed"));
     await expect(tickets.getByTestId("field-rail")).toBeVisible();
-    await expect(tickets.getByTestId("expand-fields")).toHaveAccessibleName(LABELS.de.expandFields);
+    await expect(tickets.getByTestId("expand-fields")).toHaveAccessibleName(DE.expandFields);
     await expect(page.locator("#sales").getByTestId("field-list")).toBeVisible();
     await tickets.getByTestId("expand-fields").click();
     await expect(tickets.getByTestId("field-list")).toBeVisible();
