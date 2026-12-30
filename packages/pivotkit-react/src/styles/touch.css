@@ -56,11 +56,7 @@
         flex-basis: min-content;
     }
 
-    .pk-zone-filters .pk-chips {
-        flex-basis: 13em;
-    }
-
-    .pk-zone-values .pk-chips {
+    :is(.pk-zone-filters, .pk-zone-values) .pk-chips {
         flex-basis: 14.5em;
     }
 

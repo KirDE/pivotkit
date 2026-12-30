@@ -50,8 +50,7 @@ export function useZoneFold({ zones, short, size, grow, empty }) {
     // Let a loaded report measure its shelves before they scroll. After folding, release the
     // chart's minimum height even when the report was built from an empty view.
     // A wide report starts with room for its zones, so only zones someone opened can take the result's.
-    const opened = choice === false && !grow && !empty;
-    const building = !folded && (opened || (tight && (empty || built || choice === false)));
+    const building = !grow && !folded && (choice === false || (tight && (empty || built)));
     const marks = { "data-pk-layout": folded ? "compact" : undefined, "data-pk-building": building ? "" : undefined };
     const showResult = building ? () => setFolded(true) : null;
     return { folded, marks, setFolded, keepOpen, showResult };
