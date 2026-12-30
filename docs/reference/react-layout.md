@@ -128,7 +128,7 @@ Each zone is a shelf: its title, its "i" and "+ Add" on the left, its chips flow
 - A chip never widens its shelf. The chips wrap inside it, so the drop targets stay in place.
 - A shelf narrower than 26em puts its title row above the chips, with "+ Add" at its right end.
   On a wider shelf, Rows and Columns still move the chips below the title if the widest chip would
-  not fit beside it. Filters and Values need 14.5em beside the title. Longer selections and
+  not fit beside it. Filters and Values need 13em beside the title. Longer selections and
   aggregation names shorten there.
 - Each shelf has a frame (`--pk-zone-border`). While something is dragged, the frame turns
   into the dashed drop outline. Its width stays the same, so the shelves do not move.

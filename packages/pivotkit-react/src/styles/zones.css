@@ -273,7 +273,7 @@
 .pk-chips {
     display: flex;
     /* Leave room for the name and controls. A selection or aggregation can still shorten. */
-    flex: 1 1 14.5em;
+    flex: 1 1 13em;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--pk-chip-gap);
