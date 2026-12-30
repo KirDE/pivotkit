@@ -15,8 +15,8 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
   [#1841](https://github.com/eizedev/pivotkit/pull/1841), thanks @KirDE).
 - The Filter level lists a saved rule on blank items and can remove it. Before, only **Reset filter**
   took it away ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1871](https://github.com/eizedev/pivotkit/pull/1871), thanks @KirDE).
-- After clearing a name rule with **×**, a new one takes its place. The Filter level opens on it, not
-  on the next rule ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1867](https://github.com/eizedev/pivotkit/pull/1867), thanks @KirDE).
+- After clearing a name rule with **×**, a new one takes its place. The field's filter popover
+  opens on it, not on the next rule ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1867](https://github.com/eizedev/pivotkit/pull/1867), thanks @KirDE).
 - On a touch screen, chips in Values move below the heading before their name is cut, at more widths
   ([#1894](https://github.com/eizedev/pivotkit/issues/1894), [#1895](https://github.com/eizedev/pivotkit/pull/1895), thanks @KirDE).
 - Changing a toolbar label on `<pivot-report>` moves buttons into or out of **More** as needed,

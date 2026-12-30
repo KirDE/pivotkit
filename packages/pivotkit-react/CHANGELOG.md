@@ -20,8 +20,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   [#1841](https://github.com/eizedev/pivotkit/pull/1841), thanks @KirDE).
 - The Filter level lists a saved rule on blank items and can remove it. Before, only **Reset filter**
   took it away ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1871](https://github.com/eizedev/pivotkit/pull/1871), thanks @KirDE).
-- After clearing a name rule with **×**, a new one takes its place. The Filter level opens on it, not
-  on the next rule ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1867](https://github.com/eizedev/pivotkit/pull/1867), thanks @KirDE).
+- After clearing a name rule with **×**, a new one takes its place. The field's filter popover
+  opens on it, not on the next rule ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1867](https://github.com/eizedev/pivotkit/pull/1867), thanks @KirDE).
 - On a touch screen, chips in Values move below the heading before their name is cut, at more widths
   ([#1894](https://github.com/eizedev/pivotkit/issues/1894), [#1895](https://github.com/eizedev/pivotkit/pull/1895), thanks @KirDE).
 - The toolbar checks which buttons fit when the host changes a label without resizing the report
