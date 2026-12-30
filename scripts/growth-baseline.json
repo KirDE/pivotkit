@@ -78,7 +78,6 @@
             "packages/pivotkit-server/src/sources/auth.js Function 'tokenAnswer'": [36],
             "packages/pivotkit-server/src/sources/fetch.js Async function 'guarded'": [36],
             "packages/pivotkit-server/src/sources/fetch.js Function 'v4Rule'": [33],
-            "packages/pivotkit-server/src/sources/http.js Async function 'loadHttp'": [74],
             "packages/pivotkit-server/src/sources/json-rows.js Function 'push'": [60],
             "packages/pivotkit-server/src/sources/params.js Function 'declaredProblems'": [67],
             "packages/pivotkit-server/src/sources/params.js Function 'normalizeParams'": [35],
@@ -112,7 +111,6 @@
             "packages/pivotkit-server/src/signed-tokens.js Function 'signedStore'": [154],
             "packages/pivotkit-server/src/sources/fetch.js Async function 'guarded'": [179],
             "packages/pivotkit-server/src/sources/fetch.js Function 'createGuardedFetch'": [184],
-            "packages/pivotkit-server/src/sources/http.js Async function 'loadHttp'": [132],
             "packages/pivotkit-server/src/sources/json-rows.js Function 'push'": [133],
             "packages/pivotkit-server/src/sources/json-rows.js Function 'rowsReader'": [231],
             "packages/pivotkit-server/src/sources/run.js Function 'createLoadRunner'": [284]
