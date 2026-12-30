@@ -19,13 +19,13 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
   opens on it, not on the next rule ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1867](https://github.com/eizedev/pivotkit/pull/1867), thanks @KirDE).
 - On a touch screen, chips in Values move below the heading before their name is cut, at more widths
   ([#1894](https://github.com/eizedev/pivotkit/issues/1894), [#1895](https://github.com/eizedev/pivotkit/pull/1895), thanks @KirDE).
-- Changing a toolbar label on `<pivot-report>` moves buttons into or out of **More** as needed,
-  even when the element stays the same width ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
-  [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
 - On a touch screen, chips in Rows, Columns and Filters move below the heading before a field name
   loses its room. The zones can get taller, so a low report folds them sooner
   ([#1860](https://github.com/eizedev/pivotkit/issues/1860),
   [#1868](https://github.com/eizedev/pivotkit/pull/1868), thanks @KirDE).
+- Changing a toolbar label on `<pivot-report>` moves buttons into or out of **More** as needed,
+  even when the element stays the same width ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
+  [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
 - At a fixed height, **Show table** or **Show chart** folds the open zones when the result has too little
   room. A tip waits until there is room for it
   ([#1853](https://github.com/eizedev/pivotkit/issues/1853),
