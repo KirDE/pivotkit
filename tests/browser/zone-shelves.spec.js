@@ -470,6 +470,26 @@ test.describe("shelves", () => {
     });
 });
 
+test.describe("Values on a touch screen", () => {
+    test.use({ hasTouch: true });
+
+    for (const [data, width, pinned] of [["countries", 790, false], ["weather&preset=0", 805, true]]) {
+        test(`the aggregate name fits beside the touch controls at ${width}px (#1894)`, async ({ page }) => {
+            await open(page, { url: `?data=${data}&lang=de&height=1600` });
+            if (pinned) await pinFont(page);
+            await page.locator(".pk-root").evaluate((el, w) => { el.style.width = w + "px"; }, width);
+            await animationsSettled(page);
+            const chip = page.locator('[data-zone="values"] .pk-chip');
+            const name = chip.locator(".pk-chip-name");
+            await expect(name).toBeVisible();
+            expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+            const targets = await chip.locator("button, .pk-handle").evaluateAll((els) => els.map((el) => Math.min(el.offsetWidth, el.offsetHeight)));
+            expect(targets.length).toBeGreaterThanOrEqual(3);
+            expect(Math.min(...targets)).toBeGreaterThanOrEqual(44);
+        });
+    }
+});
+
 test("a chip removed: the shelf that slides under the resting pointer opens no description", async ({ page }) => {
     // one column (a host's --pk-shelf-min wider than a half), Rows with two lines of chips: removing
     // the chip on its second line moves Values up, its "i" under a pointer that rests there
