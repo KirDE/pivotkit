@@ -1,6 +1,6 @@
 ---
 title: Kubernetes
-description: Run pivotkit-server with the REST service and the MCP server on Kubernetes. A complete manifest with configuration, volumes, Service, Ingress, NetworkPolicy and sign-in.
+description: Run pivotkit-server with the REST service and the MCP server on Kubernetes. A complete manifest with configuration, state volume, Service, Ingress, NetworkPolicy and sign-in.
 ---
 
 # Kubernetes
@@ -105,6 +105,12 @@ The configuration is a ConfigMap mounted at `/config`, where the image reads
 - With [OAuth](../reference/sign-in.md#authentik) instead of tokens, add `auth` as shown there. The server then makes no token.
 - The server does not read a changed ConfigMap again. Restart the Deployment:
   `kubectl -n pivotkit rollout restart deployment/pivotkit`.
+
+The state has a volume of its own:
+
+```yaml
+--8<-- "kubernetes.example.yaml:state-volume"
+```
 
 ### Managed secrets { #managed-secrets }
 

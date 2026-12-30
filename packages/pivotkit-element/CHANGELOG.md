@@ -6,6 +6,12 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Fixed
+
+- Changing a toolbar label on `<pivot-report>` moves buttons into or out of **More** as needed,
+  even when the element stays the same width ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
+  [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
+
 ## [0.21.0] - 2026-12-29
 
 ### Added

@@ -24,7 +24,7 @@ ReadWriteMany, as NFS, CephFS or a cloud provider's file storage do. If the clus
 does not allow it, set `storageClassName` to a class that does.
 
 ```yaml
---8<-- "kubernetes.example.yaml:volumes"
+--8<-- "kubernetes.example.yaml:data-volume"
 ```
 
 ```yaml

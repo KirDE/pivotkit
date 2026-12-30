@@ -140,8 +140,8 @@ take a source offer `data` unless the operator switched it off (`mcp.data: false
 
 The operator sets the model's access per field. Names match regardless of case. A source's `policy`
 overrides the server's and a profile overrides the source, except that fields hidden by the source
-stay hidden. For two spellings in one policy, the stricter rule wins. [What reaches an AI model](../model-data.md)
-shows answers at each level and a profile per client. Levels run from most to least open.
+stay hidden. For two spellings in one policy, the stricter rule wins. Compare [answers at each level](../model-data.md#levels)
+and [rules per client](client-policies.md#per-client). Levels run from most to least open.
 
 | Level | describe_source shows | Findings | Results |
 | --- | --- | --- | --- |

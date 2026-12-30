@@ -130,6 +130,29 @@ for (const [lang, query, MOVABLE] of [["en", "&import=off", BUTTONS], ["de", "&i
     });
 }
 
+test("the host changes Views without resizing the toolbar and the button moves into More and back", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("pages/element-views.html");
+    const report = page.locator("#views");
+    const button = report.getByTestId("views");
+    await expect(button).toBeVisible();
+    const rename = (views) => report.evaluate((host, label) => {
+        host.labels = { views: label };
+    }, views);
+    // A longer label than the toolbar can hold, with the same language, size and other labels.
+    const long = "Saved reports for this department ".repeat(10).trim();
+    await rename(long);
+    await expect(button).toHaveCount(0);
+    await report.getByTestId("more").click();
+    await expect(report.getByTestId("more-views")).toContainText(long);
+    await page.keyboard.press("Escape");
+    await rename("Reports");
+    await expect(button).toHaveText("Reports");
+    await report.getByTestId("more").click();
+    await expect(report.getByTestId("more-help")).toBeVisible();
+    await expect(report.getByTestId("more-views")).toHaveCount(0);
+});
+
 test("showing the chart and picking another chart type never moves a toolbar button", async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 900 });
     await page.goto("?data=sales&lang=de");

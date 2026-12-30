@@ -29,7 +29,8 @@
 import { isIP } from "node:net";
 import { callerOf } from "../auth.js";
 import { serverLimitsOf } from "../config.js";
-import { backendAuthOf, httpSettingsOf } from "../options/http.js";
+import { backendAuthOf } from "../options/http-auth.js";
+import { httpSettingsOf } from "../options/http.js";
 import { addressRefusal } from "../sources/fetch.js";
 import { bytesText } from "../text.js";
 import { paramsList } from "../sources/params.js";
@@ -78,7 +79,7 @@ function authLines(auth, options) {
     return [
         `token exchange for ${target} at ${auth.tokenUrl ? at(auth.tokenUrl) : "the issuer's token endpoint"} as ${auth.clientId}`,
         `client secret from ${secretText(options, auth.clientSecret)}`,
-        // with more than one issuer, whose people (options/http.js exchangeIssuerOf)
+        // with more than one issuer, whose people (options/http-auth.js exchangeIssuerOf)
         `each token reused up to ${auth.maxAgeSeconds} s; only for a signed-in person${issuersOf(options).length > 1 ? ` of ${auth.issuer}` : ""}`
     ];
 }
