@@ -88,7 +88,7 @@ text. `data` is one of these:
 | `itemHints` | every field | `(field, code) => boolean`: whether a field's items are looked up in the data for the issue `code` ([`normalize`](core.md)). Only `true` is a yes. A host that shows the issues to people who may not see every field's values needs it: taking issues out afterwards still leaves their number in `tooManyIssues`. |
 | `bom` | `true` | `csv`: start with a byte order mark, so Excel reads the file as UTF-8. `false` for a program that reads the first header cell by its name. |
 | `numbers` | `"full"` | `csv` and `json`: `"shown"` rounds each number to the decimals the view shows ([`toCsv`](core.md)). |
-| `formulaGuard` | `true` | `csv`: a `'` before text a spreadsheet would run as a formula ([the rules](../security.md#exports)). `false` writes every text as it is, for a program that is no spreadsheet. The REST service and the MCP server always guard. |
+| `formulaGuard` | `true` | `csv`: a `'` before text a spreadsheet would run as a formula ([the rules](../file-security.md#exports)). `false` writes every text as it is, for a program that is no spreadsheet. The REST service and the MCP server always guard. |
 | `flatHeader` | `false` | `csv`: one header row instead of one per column field. |
 | `dataAsOf` | none | When the data is from, in UTC to the second (`"2026-11-15T08:00:00Z"`); any other form, or a time that does not exist, is refused. `html`: "Data as of" in the details and the `{{dataAsOf}}` [placeholder](print-template.md), in the locale and time zone with the zone named; `xlsx`: the custom document property `DataAsOf` (a date). csv, json and svg leave it out. The REST service and the MCP server pass it; the command line passes none for local files. |
 

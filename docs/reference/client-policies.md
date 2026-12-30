@@ -28,7 +28,7 @@ field names the model sees, so put only data files there.
 ## Tokens and profiles over HTTP { #tokens }
 
 Over HTTP (`pivotkit-mcp --http` or `pivotkit-server serve`), one server serves several clients.
-Each client has its own [profile](rest.md#profiles): a named policy laid over each
+Each client has its own [profile](rest-settings.md#profiles): a named policy laid over each
 source's policy. This configuration gives:
 
 - a cloud assistant names and counts, plus `Region` and `Channel`'s list
@@ -113,7 +113,7 @@ How a profile combines with a source's policy:
 
 ## OAuth: clients, groups and scopes { #oauth }
 
-With [OAuth](mcp.md#oauth) a caller gets the first profile of these that names one:
+With [OAuth](mcp-http.md#oauth) a caller gets the first profile of these that names one:
 
 1. Its OAuth client's profile (`auth.clientProfiles`, by `azp` or `client_id`). A client's profile
    wins over the person's groups. So a cloud assistant's client stays restricted whoever uses it,
@@ -156,7 +156,7 @@ with the person's next token. Keep the token's lifetime short.
 
 ## Programs over REST { #rest }
 
-REST callers are programs, not models. They get the [same profiles](rest.md#profiles) by
+REST callers are programs, not models. They get the [same profiles](rest-settings.md#profiles) by
 the same rules. What differs:
 
 - **No inline results** unless the operator sets `rest.inline: true`, because a program could

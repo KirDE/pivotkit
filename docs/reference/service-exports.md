@@ -85,7 +85,7 @@ The REST service. [The service](rest.md) has its routes and answers.
 | `REST_BODY_BYTES` | The largest request body by default: 2 MiB. |
 | `REST_ERRORS` | The codes the REST layer adds, with their HTTP status. [Codes](rest.md#errors) |
 | `PROBLEM_CODES` | Every code a problem answer can carry. |
-| `REST_LIMITS` | The default request limits: `perMinute`, `burst`, `failedAuthPerMinute`, `concurrency` and `clientShare`. [Limits](rest.md#limits) |
+| `REST_LIMITS` | The default request limits: `perMinute`, `burst`, `failedAuthPerMinute`, `concurrency` and `clientShare`. [Limits](rest-settings.md#limits) |
 
 ## `pivotkit-server/policy` { #policy }
 
