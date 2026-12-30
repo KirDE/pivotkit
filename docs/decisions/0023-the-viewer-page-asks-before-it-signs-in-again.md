@@ -15,6 +15,9 @@ for everything else, including that the page keeps no session. 0021 is accepted 
 it does not link here, as [0010](0010-signed-tokens-without-audience.md) does not link the record
 that amends it.
 
+Amended by [0025](0025-the-viewer-tab-keeps-the-view-until-another-link-opens.md)
+for what the viewer tab keeps.
+
 ## Context and Problem Statement
 
 The viewer page (`/live/<source>`) gives the report a browser token that lasts
