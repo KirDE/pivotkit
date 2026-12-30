@@ -14,9 +14,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SignJWT } from "jose";
-import { serve } from "pivotkit-server";
 import { encodeViewLink } from "pivotkit-core/link";
-import { localIssuer } from "../../packages/pivotkit-server/test/auth/local-issuer.js";
+import { restServer } from "../../packages/pivotkit-server/test/helpers.js";
+import { withViewerIssuer } from "../viewer-issuer.js";
 import { TEXTS, animationsSettled, expect, test, textOf, toolbar, watchConsole } from "./fixtures.js";
 import { HELP_TOPICS } from "../../packages/pivotkit-react/src/help-topics.js";
 import { measure, rgb } from "./report-contrast.js";
@@ -49,11 +49,8 @@ const FRAGMENT = `#pivot=${encodeViewLink(VIEW)}`;
 /**
  * A provider whose sign-in page lets `who.sub` in at once, or refuses when `who.deny`; and a
  * pivotkit-server on loopback with the viewer page on, its sign-in that provider's.
- * @param {Record<string, unknown>} [branding]  more of branding (colors, support)
  */
-async function viewerServer(branding = {}, browser = {}) {
-    const provider = await localIssuer();
-    const who = { sub: "alice", deny: false };
+function serveViewer(provider, who, branding, browser) {
     const codes = new Map();
     provider.routes["/authorize"] = (req, res) => {
         const p = Object.fromEntries(new URL(req.url ?? "/", provider.url).searchParams);
@@ -90,7 +87,7 @@ async function viewerServer(branding = {}, browser = {}) {
     const dir = tempDir("viewer");
     mkdirSync(join(dir, "data"));
     writeFileSync(join(dir, "data", "sales.csv"), SALES);
-    const server = await serve(
+    return restServer(
         {
             // the link's origin is the server's, whose port is known only once it listens: the test swaps it
             sources: { sales: { title: "Sales by region", file: "data/sales.csv", link: "http://127.0.0.1/live/sales" } },
@@ -100,26 +97,30 @@ async function viewerServer(branding = {}, browser = {}) {
             output: { dir: "out", downloads: { bind: "once", key: { env: "DL_KEY" }, signIn: { clientId: CLIENT_ID, scopes: ["openid", "pivotkit"] } } },
             rest: { audience: [AUDIENCE], browser: { key: { env: "BROWSER_KEY" }, viewer: true, ...browser, levels: ["me", "signedIn"] } },
             branding: { name: "Example Corp", ...branding },
-            http: { port: 0, enable: ["rest"] },
             log: "off",
             baseDir: dir
         },
-        { env: { DL_KEY: "a-download-key-for-tests-that-is-long-enough-0123456789", BROWSER_KEY: "a-browser-key-of-the-test-0123456789abcdef" }, stderr: { write() {} } }
+        { env: { DL_KEY: "a-download-key-for-tests-that-is-long-enough-0123456789", BROWSER_KEY: "a-browser-key-of-the-test-0123456789abcdef" } }
     );
-    // the sign-in's issuer loads in the background: the sign-in answers 503 until then
-    await expect.poll(async () => (await fetch(`${server.url}/live/_/sign-in?to=%2Flive%2Fsales`, { redirect: "manual" })).status, { timeout: 10_000 }).toBe(302);
+}
+
+/** @param {Record<string, unknown>} [branding]  more of branding (colors, support) */
+async function viewerServer(branding = {}, browser = {}) {
+    const who = { sub: "alice", deny: false };
+    const { provider, server, close } = await withViewerIssuer(
+        (issuer) => serveViewer(issuer, who, branding, browser),
+        // the sign-in's issuer loads in the background: the sign-in answers 503 until then
+        (viewer) => expect.poll(async () => (await fetch(`${viewer.url}/live/_/sign-in?to=%2Flive%2Fsales`, { redirect: "manual" })).status, { timeout: 10_000 }).toBe(302)
+    );
     return {
         server,
         who,
+        close,
         /** A link of `sub` made through the REST service, as create_link makes it. */
         async linkOf(sub, access) {
             const token = await provider.token({ claims: { client_id: "host-app" }, aud: AUDIENCE, sub });
             const r = await fetch(`${server.url}/api/v1/views/link`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ source: "sales", view: VIEW, access }) });
             return /** @type {string} */ ((await r.json()).url);
-        },
-        async close() {
-            await server.close();
-            await provider.close();
         }
     };
 }
