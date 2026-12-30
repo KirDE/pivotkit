@@ -128,6 +128,20 @@ async function viewerServer(branding = {}, browser = {}) {
 const watchPolicy = (page) => page.addInitScript(() => document.addEventListener("securitypolicyviolation", (e) => sessionStorage.setItem(`pk-csp:${Date.now()}:${Math.random()}`, `${e.violatedDirective} ${e.blockedURI}`)));
 const violations = (page) => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("pk-csp:")).map((k) => sessionStorage.getItem(k)));
 
+/**
+ * The report imports the menus after the first render. Leaving sooner can cancel one of their
+ * modules, which Firefox reports as a warning (#1879). The menus install this rule once their
+ * imports have loaded (element-first-load.spec.js), in the adopted sheet or the style fallback.
+ */
+async function menusReady(report) {
+    const loaded = (el) => {
+        const root = el.shadowRoot;
+        const sheets = [...(root.adoptedStyleSheets ?? []), ...root.styleSheets];
+        return sheets.some((sheet) => [...sheet.cssRules].some((rule) => rule.selectorText === ".pk-level-menu"));
+    };
+    await expect.poll(() => report.evaluate(loaded), { message: "the report's menus have loaded" }).toBe(true);
+}
+
 test("a live link: the page signs in at the provider, shows the report with the link's view, under its own policy, with nothing of the token in the address", async ({ page, browser }) => {
     const viewer = await viewerServer();
     try {
@@ -192,6 +206,7 @@ test("the report reads again after its token ran out: it says the sign-in ended 
         await page.clock.runFor("01:00");
         expect(signIns).toHaveLength(0);
         await expect(report.getByTestId("pivot-table")).toContainText("37");
+        await menusReady(report);
         const back = page.waitForResponse((r) => r.url().includes("/live/_/callback"));
         await banner.getByRole("button", { name: "Sign in again" }).click();
         await back;
@@ -204,6 +219,7 @@ test("the report reads again after its token ran out: it says the sign-in ended 
         await page.clock.runFor("06:00");
         await page.locator("pivot-report").evaluate((el) => /** @type {any} */ (el).refresh());
         await expect(page.locator("pivot-report").getByTestId("server-banner")).toHaveAttribute("data-state", "expired");
+        await menusReady(report);
         // (a page in between: a link that differs only in its fragment would not load the page anew)
         await page.goto("about:blank");
         await page.goto(`${viewer.server.url}/live/sales#pivot=${encodeViewLink({ ...VIEW, rows: ["Customer"] })}`);
@@ -221,12 +237,16 @@ test("a later link in the same tab opens with its own view or the source's defau
         const empty = report.getByRole("heading", { name: textOf("emptyTitle") });
         /** Opens an address of the server anew (a page in between: a change of only the fragment loads no page). */
         const open = async (address) => {
+            if (page.url() !== "about:blank") {
+                await menusReady(report);
+            }
             await page.goto("about:blank");
             await page.goto(`${viewer.server.url}${address}`);
             await expect(report.getByRole("button", { name: textOf("dragHandle", { field: "Region" }) })).toBeVisible();
         };
         // a link with a view, which the person changes; a reload keeps the view shown, not the link's
         await open(`/live/sales${FRAGMENT}`);
+        await menusReady(report);
         await report.getByTestId("swap").click();
         await expect(report.getByTestId("zones-sub")).toContainText("Columns: Region");
         await page.reload();
@@ -268,10 +288,12 @@ test("Back from another live link in the same tab signs in again and shows the f
         await expect(zones).toContainText(`${TEXTS.zones.rows}: Region`);
         await report.getByTestId("swap").click();
         await expect(zones).toContainText(`${TEXTS.zones.cols}: Region`);
+        await menusReady(report);
         // A different query opens a new document even though both links use the same source.
         await page.goto(`${viewer.server.url}/live/sales?other=1#pivot=${encodeViewLink({ ...VIEW, rows: ["Customer"] })}`);
         await expect(table).toContainText("acme");
         await expect(zones).toContainText(`${TEXTS.zones.rows}: Customer`);
+        await menusReady(report);
         // In all three Playwright engines Back loads the first link anew. A cached page would
         // still have Region in the columns and make no sign-in request.
         let signIns = 0;
@@ -304,6 +326,7 @@ test("after a sign-in that ended, a refused sign-in and reloads keep the view th
         await page.clock.runFor("06:00");
         await report.evaluate((el) => /** @type {any} */ (el).refresh());
         await expect(report.getByTestId("server-banner")).toHaveAttribute("data-state", "expired");
+        await menusReady(report);
         viewer.who.sub = "bob";
         await report.getByTestId("server-banner").getByRole("button", { name: "Sign in again" }).click();
         const state = page.locator("pivot-report").getByTestId("server-state");
@@ -400,6 +423,7 @@ test("the pages, light and dark, wide and at 390 px: contrast 4.5:1 for every te
                             await expect(page.locator("pivot-report").getByTestId("pivot-table")).toContainText("North");
                         },
                         denied: async () => {
+                            await menusReady(page.locator("pivot-report"));
                             viewer.who.deny = true;
                             await page.goto(`${viewer.server.url}/live/sales`);
                             await expect(page.getByRole("button", { name: "Sign in again" })).toBeVisible();
@@ -467,6 +491,7 @@ test("the operator's colours and support link: the page and its report take the 
                         await page.waitForTimeout(1000);
                         await page.screenshot({ path: join(shots, `viewer-${colorScheme}-${width}.png`) });
                     }
+                    await menusReady(report);
                     // a message page: the button in the accent, the support link above its end
                     viewer.who.deny = true;
                     await page.goto(`${viewer.server.url}/live/sales`);
