@@ -1,6 +1,6 @@
 ---
 title: pivotkit-mcp
-description: The pivotkit MCP server - tools for an AI client to describe data sources, write and validate views, render reports into files and make links, reading only what the policy shows; exposure policy, configuration, limits, errors, logging, HTTP transport and authentication (token, OAuth 2.1).
+description: The pivotkit MCP server - tools for an AI client to describe data sources, write and validate views, render reports into files and make links, reading only what the policy shows; exposure policy, configuration, limits, errors and logging.
 ---
 
 # pivotkit-mcp
@@ -32,15 +32,7 @@ service: sources, policy, workers, output, sign-in. pivotkit-server brings
 
 [Streamable HTTP](mcp-http.md#http){ #http } describes the `/mcp` endpoint and how to run it behind a proxy.
 [Authentication](mcp-http.md#auth){ #auth } covers [static tokens](mcp-http.md#token){ #token } and
-[OAuth 2.1](mcp-http.md#oauth){ #oauth }.
-
-For OAuth, see how to [register a client in advance](mcp-http.md#preregistered-client){ #preregistered-client },
-[choose the claim that identifies a person](mcp-http.md#subject-claim){ #subject-claim } and
-[map groups to profiles](mcp-http.md#groups){ #groups }. Check
-[which scopes the metadata offers](mcp-http.md#scopes){ #scopes } and the examples for
-[Authentik](mcp-http.md#provider-examples){ #__tabbed_1_1 },
-[Keycloak](mcp-http.md#provider-examples){ #__tabbed_1_2 } and
-[Microsoft Entra ID](mcp-http.md#provider-examples){ #__tabbed_1_3 }.
+[OAuth 2.1](mcp-http.md#oauth){ #oauth }, with [examples for sign-in providers](mcp-http.md#provider-examples).
 
 ## Tools { #tools }
 
@@ -424,7 +416,7 @@ import { createMcpContext, listen } from "pivotkit-mcp";
 
 const context = await createMcpContext({ sources: { sales: { load: async () => rows, version: () => rowsVersion } }, output: { dir: "/srv/reports" } });
 serveStdio((ctx) => context.server(ctx));                               // stdio
-// or HTTP with every check of this page, on node:http:
+// or HTTP with every check of the page "MCP over HTTP", on node:http:
 const server = await listen({ sources: { sales: { file: "/srv/data/sales.csv" } }, http: { port: 3333 } }, { env: process.env, stderr: process.stderr });
 ```
 
@@ -432,7 +424,7 @@ const server = await listen({ sources: { sales: { file: "/srv/data/sales.csv" } 
 starts the workers.
 
 - `context.server(ctx)` builds a fresh McpServer for the SDK's `serveStdio` or `createMcpHandler`.
-- `await createHttpHandler(context)` gives `{ fetch, close }` with every check of this page.
+- `await createHttpHandler(context)` gives `{ fetch, close }` with every check of [MCP over HTTP](mcp-http.md#http).
 - `loadConfig(file)` reads a configuration file into options.
 
 A library host may give a source a function instead of a file, a [code source](code-sources.md#code):

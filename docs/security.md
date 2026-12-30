@@ -1,6 +1,6 @@
 ---
 title: Security
-description: Why pivotkit is not access control, every network request it can make, how it treats views and loaded files as untrusted input, keeps memory use bounded, renders no markup from data, writes safe exports, what its MCP server lets a model see and its REST service lets a program fetch, and runs under a strict Content-Security-Policy.
+description: Why pivotkit is not access control, every network request it can make, and how it runs under a strict Content-Security-Policy.
 ---
 
 # Security

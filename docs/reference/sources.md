@@ -130,17 +130,10 @@ variable or a file ([backend sign-in](http-auth.md#http-auth){ #http-auth }). `c
 literal value whose name looks like a secret's: `key`, `token`, `secret`, `auth`, `pass`. Everyone
 who can read the configuration file reads that value too.
 
-Compare the examples for a
-[header](http-auth.md#http-auth){ #__tabbed_1_1 },
-[client credentials](http-auth.md#http-auth){ #__tabbed_1_2 } and
-[token exchange](http-auth.md#http-auth){ #__tabbed_1_3 }.
-See [how long tokens are kept](http-auth.md#http-auth-cache){ #http-auth-cache },
-[what happens when sign-in fails](http-auth.md#http-auth-errors){ #http-auth-errors } and
+The same page says [how long tokens are kept](http-auth.md#http-auth-cache){ #http-auth-cache },
+[what happens when sign-in fails](http-auth.md#http-auth-errors){ #http-auth-errors },
+[what the provider must allow](http-auth.md#http-auth-provider){ #http-auth-provider } and
 [how to bind a parameter to a claim](http-auth.md#http-claims){ #http-claims }.
-
-[What the provider must allow](http-auth.md#http-auth-provider){ #http-auth-provider } covers
-[client credentials in Authentik](http-auth.md#http-auth-provider){ #__tabbed_2_1 } and token exchange in
-[Authentik](http-auth.md#http-auth-provider){ #__tabbed_2_2 } and [Keycloak](http-auth.md#http-auth-provider){ #__tabbed_2_3 }.
 
 ### The address { #http-address }
 

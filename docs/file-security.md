@@ -6,7 +6,7 @@ description: How pivotkit checks a saved view, displays text, writes exports and
 # Views and files
 
 A report can use a view or a file from someone else. These checks apply to that input.
-For the data a person has access to, see [Security](security.md#pivotkit-is-not-access-control).
+They do not decide who may see the data: [pivotkit is not access control](security.md#pivotkit-is-not-access-control).
 
 ## Views are untrusted input
 

@@ -139,7 +139,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 ## Security { #security }
 
 - [What reaches an AI model](model-data.md) and [what the service stores](privacy.md).
-- [What the host must protect and how pivotkit handles untrusted views](security.md).
+- [What the host must protect](security.md) and [how pivotkit handles untrusted views and files](file-security.md).
 
 ## Limits and performance { #limits }
 

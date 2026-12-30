@@ -1,6 +1,6 @@
 ---
 title: Privacy for operators
-description: What an operator of pivotkit's MCP server and REST service decides about the data they serve - purpose per source and caller, minimal defaults, field names and aggregates as personal data, data sent in requests, what reaches backends and the sign-in provider, logs, memory and retention of reports, and what to tell the people who use it.
+description: What an operator of pivotkit's MCP server and REST service decides about the data they serve - purpose per source and caller, minimal defaults, field names and aggregates as personal data, data sent in requests, what reaches backends and the sign-in provider, memory, and what to tell the people who use it.
 ---
 
 # Privacy for operators
