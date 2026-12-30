@@ -84,7 +84,8 @@
 }
 
 /* The open zones scroll before they push the tabs out of the report, whether the shelves stack
-   or sit side by side. Keep the chart at its least height until Show chart takes its place. */
+   or sit side by side. Keep the chart at its least height until Show chart takes its place.
+   Enlarge hides the zones and the button, so the chart must fit above the status on its own. */
 .pk-root[data-pk-building] {
     & .pk-zone-section {
         min-height: 0;
@@ -94,7 +95,7 @@
         overflow: auto;
     }
 
-    & .pk-main:not([data-pk-cramped]) .pk-result:has(.pk-chart) {
+    &:not([data-pk-enlarged]) .pk-main:not([data-pk-cramped]) .pk-result:has(.pk-chart) {
         flex: 1 0 var(--pk-result-least);
     }
 }

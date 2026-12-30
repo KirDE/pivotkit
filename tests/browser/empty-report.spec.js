@@ -213,6 +213,12 @@ test.describe("a touch screen", () => {
                 await root.evaluate((el) => (el.style.height = "390px"));
             }
             await expect(showChart).toBeInViewport({ ratio: 1 });
+            const enlarge = page.getByTestId("enlarge");
+            await enlarge.tap();
+            await expect(chart).toBeInViewport({ ratio: 1 });
+            await expect(page.getByTestId("row-count")).toBeInViewport({ ratio: 1 });
+            await enlarge.tap();
+            await expect(showChart).toBeInViewport({ ratio: 1 });
             await showChart.tap();
             await expect(summary).toBeFocused();
             await expect(summary).toHaveAttribute("aria-expanded", "false");
