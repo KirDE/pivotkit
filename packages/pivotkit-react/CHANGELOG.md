@@ -6,12 +6,20 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- A click on a pie or donut slice uses the row supplied by pivotkit-core
+  ([#1850](https://github.com/eizedev/pivotkit/issues/1850)).
+
 ### Fixed
 
 - When a field has more values than the filter can list, both menus say so. They hide **Only**,
   disable **Select none** and say that search covers only listed values. The chip keeps its filter icon
   and says **Filtered** without a count
   ([#1836](https://github.com/eizedev/pivotkit/issues/1836)).
+- The toolbar checks which buttons fit when the host changes a label without resizing the report
+  ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
+  [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
 
 ## [0.21.0] - 2026-12-29
 

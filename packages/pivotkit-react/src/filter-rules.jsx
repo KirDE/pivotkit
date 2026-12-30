@@ -10,7 +10,7 @@ import { FILTER_LIST_MAX } from "./filter.jsx";
 import { HelpContext } from "./help.js";
 import { Icon } from "./icons.jsx";
 import { fill, plural } from "./labels.js";
-import { useAppliedText, useLater } from "./levels.jsx";
+import { useAppliedText, useLater } from "./use-applied-text.js";
 import { DateField, MeasurePick, NumberField, choiceIndex, fieldKeys, measuresOf, readNumber } from "./menu-fields.jsx";
 import { isoDay, plainRange, refLabel } from "./names.js";
 import { numberText, parseNumber } from "./numbers.js";
@@ -70,11 +70,11 @@ const RANGE_UNITS = Object.freeze(["year", "month", "day"]);
  */
 const ruleRange = (f) => plainRange(f) && (f.direction ?? "last") === "last" && f.includeCurrent !== false && RANGE_UNITS.includes(f.unit);
 /**
- * Whether the rows can edit a rule: not one whose `not` they have no word for, not a relative range
- * they do not write (a loaded view's next, this, before, rolling, hours, weeks, quarters, that is not
- * the quick choice), not a comparison of dates by another precision than the day.
+ * The rows can remove but cannot edit a saved blank rule, a rule whose `not` they have no word
+ * for, a relative range they do not write (next, this, before, rolling, hours, weeks or quarters
+ * outside the quick choice) or a date comparison at another precision than the day.
  */
-const editable = (f) => !hiddenNot(f) && (f.type !== "relative" || ruleRange(f)) && (f.type !== "compare" || (f.precision ?? "day") === "day");
+const editable = (f) => f.type !== "blank" && !hiddenNot(f) && (f.type !== "relative" || ruleRange(f)) && (f.type !== "compare" || (f.precision ?? "day") === "day");
 /** A grouping's items above this many are picked from a searchable list, not a native select. */
 const PICKER_MIN = 13;
 
@@ -648,7 +648,7 @@ export function RuleEditor({ ctx, rules, focusFirst, quickLine, resultOf, blanks
                     <Row rule={rule} ctx={ctx} apply={apply} unset={unset} first={(focusFirst && i === 0) || (!rule && !isHeld && draft !== null)} />
                 </span>
                 <span className="pk-rule-tools">
-                    {explain ? (
+                    {explain && rule?.type !== "blank" ? (
                         <button type="button" className="pk-icon-btn pk-rule-info" aria-expanded={open} aria-controls={open ? infoId : undefined} onClick={() => setInfo(open ? null : i)} aria-label={labels.explainRule} title={labels.explainRule} data-testid="rule-info">
                             <Icon name="info" size={14} />
                         </button>
