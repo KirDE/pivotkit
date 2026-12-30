@@ -242,6 +242,16 @@ test.describe("a touch screen", () => {
         });
     }
 
+    test("390 × 480 px: a tip leaves the first row its room once the zones are folded (#1853)", async ({ page }) => {
+        await page.goto("?data=sales&height=480&lang=de");
+        await pinFont(page);
+        await page.addStyleTag({ content: ".pk-root { width: 390px; }" });
+        await page.getByTestId("layout-summary").tap();
+        await page.getByRole("button", { name: de.showTable }).tap();
+        await expect(page.getByTestId("layout-summary")).toHaveAttribute("aria-expanded", "false");
+        await expect(page.getByTestId("pivot-table").locator("tbody td").first()).toBeInViewport({ ratio: 1 });
+    });
+
     test("a wide report with room for a row beside its open zones shows no button (#1853)", async ({ page }) => {
         await page.goto("?data=sales&height=680&lang=de");
         await pinFont(page);

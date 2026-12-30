@@ -451,7 +451,7 @@ result, the most important first.
 - The others are **tips**. The report shows one at a time, the most important first. The next one
   waits until the user follows or dismisses the one shown. Each tip has an x that dismisses it. Tab
   reaches the x, and the focus then goes to the next tip.
-  On a phone with the zones open, a tip waits until the result has room for it.
+  In a report of a fixed height, a tip waits until the first row or the chart has room beside it.
 
 More has "Show tips", "Show explanations" and "Show dismissed tips again". A screen reader hears
 new tips through a polite live region.

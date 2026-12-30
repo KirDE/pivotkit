@@ -103,7 +103,7 @@ function fitResult(main, result, least, size, grow) {
     const tip = /** @type {HTMLElement | null} */ (main.querySelector("[data-kind=tip]:only-child"));
     let spare = Infinity;
     // A low report can still need the tip's place for its first row after the zones fold.
-    if (button || (tip && !grow && size !== "narrow")) {
+    if (button || (tip && !grow)) {
         const back = button?.offsetHeight ? button.offsetHeight + parseFloat(getComputedStyle(main).rowGap) : 0;
         const room = result.clientHeight + back + (tip?.parentElement?.clientHeight ?? 0);
         if (head) {
