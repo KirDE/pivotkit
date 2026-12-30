@@ -243,7 +243,7 @@ test.describe("a touch screen", () => {
     }
 
     test("a wide report with room for a row beside its open zones shows no button (#1853)", async ({ page }) => {
-        await page.goto("?data=sales&height=600&lang=de");
+        await page.goto("?data=sales&height=680&lang=de");
         await pinFont(page);
         await page.addStyleTag({ content: ".pk-root { width: 1280px; }" });
         const summary = page.getByTestId("layout-summary");
