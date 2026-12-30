@@ -15,6 +15,9 @@ This record amends [0021](0021-the-browser-path.md) for the look of the viewer p
 binding for everything else, its Content-Security-Policy included. 0021 is accepted, so it is not
 edited here and does not link this record.
 
+Amended by [0028](0028-the-download-and-mcp-pages-allow-a-data-favicon.md)
+for the favicon on the download and MCP pages.
+
 ## Context and Problem Statement
 
 An operator can set the server's name, icon and documentation link (`branding`), but not its
