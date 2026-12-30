@@ -10,6 +10,8 @@ import { execFile } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { run, tempDir } from "./helpers.js";
+import { createClient, serverOf } from "../src/remote.js";
+import { until } from "../../../tests/until.js";
 
 const TOKEN = "fake-token-SECRET-0123456789abcdefghijkl";
 const RAW = "RAW-BODY-MARKER-7c1e";
@@ -531,12 +533,32 @@ test("a network error: no server on the port is kind remote with no status", asy
 test("a timeout: a server that never answers is given up after --timeout", async () => {
     const server = await fakeServer(() => undefined);
     try {
-        const started = Date.now();
         const r = await remote(server, ["sources", "--timeout", "1", "--json"]);
         assert.equal(r.code, 2);
         assert.equal(jsonOf(r).error.code, "TIMEOUT");
-        assert.ok(Date.now() - started < 10_000); // wall time: event latency (a child process)
+        assert.match(jsonOf(r).error.message, /within 1 s \(--timeout\)/);
         assertClean(r, server.url);
+    } finally {
+        await server.close();
+    }
+});
+
+test("--timeout sets the request's deadline and expiry closes the unanswered request (#871)", async (t) => {
+    const deadline = new AbortController();
+    const timer = t.mock.method(AbortSignal, "timeout", () => deadline.signal);
+    let disconnected = false;
+    const server = await fakeServer((_req, res) => res.once("close", () => {
+        disconnected = true;
+    }));
+    try {
+        const values = { url: server.url, timeout: "7" };
+        const client = createClient({ server: serverOf(values, {}), values, ctx: { io: { env: {} } }, userAgent: "test" });
+        const answer = client.json("GET", "sources").catch((error) => error);
+        await until(() => server.requests.length === 1, { message: "the server received no request" });
+        assert.deepEqual(timer.mock.calls.map((c) => c.arguments), [[7000]]);
+        deadline.abort();
+        await until(() => disconnected, { message: "the client did not close the unanswered request" });
+        assert.equal((await answer).code, "TIMEOUT");
     } finally {
         await server.close();
     }
@@ -556,9 +578,9 @@ test("a JSON answer over 5 MB and a file cut short are refused; an existing file
     }
     const cut = await fakeServer((req, res) => {
         if (req.url.endsWith("/views/validate")) return json(res, { valid: true, findings: [] });
-        res.writeHead(200, { "content-type": "text/csv", "content-length": "1000", "content-disposition": "attachment" });
-        res.write("Region,Sum\n");
-        setTimeout(() => res.socket.destroy(), 50);
+        // Close after sending the header row, short of the advertised body.
+        res.writeHead(200, { "content-type": "text/csv", "content-length": "1000", "content-disposition": "attachment", connection: "close" });
+        res.end("Region,Sum\n");
     });
     try {
         const cwd = workdir();

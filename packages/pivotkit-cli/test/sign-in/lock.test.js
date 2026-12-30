@@ -47,8 +47,9 @@ test("two token runs at once: the lock lets one refresh at a time, so neither sp
     }
 });
 
-test("the lock: a holder keeps the next run waiting until it is out, and a run that waits too long says why", async () => {
+test("the lock: a holder keeps the next run waiting until it is out, and a run that waits too long says why", async (t) => {
     await withLock({ lockBeatMs: 60_000, lockStaleMs: 60_000, lockWaitMs: 60_000 }, async () => {
+        const { mock } = t.mock.method(storeMeans, "openLock");
         const store = credentialStore(envOf(tempDir()));
         const resource = "https://reports.example/api/v1";
         const events = [];
@@ -62,10 +63,13 @@ test("the lock: a holder keeps the next run waiting until it is out, and a run t
         });
         await inside.done;
         const second = store.locked(resource, async () => void events.push("second in"));
-        // a fixed sleep: it checks that the second run does not enter for a while
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        assert.deepEqual(events, ["first in"], "the second run waits while the first holds the lock");
-        holding.open();
+        try {
+            // The first open is the holder's. The waiter must see that lock and try again.
+            await until(() => mock.callCount() >= 3 || events.length > 1, { message: "no retry while the lock was held" });
+            assert.deepEqual(events, ["first in"], "the second run waits while the first holds the lock");
+        } finally {
+            holding.open();
+        }
         await Promise.all([first, second]);
         assert.deepEqual(events, ["first in", "first out", "second in"]);
     });
@@ -182,8 +186,23 @@ test("the lock's age: a run waits on a lock younger than lockStaleMs and takes o
     });
 });
 
-test("the lock: two runs that find a stale lock at once take it over one after the other; the owner removes only its own lock", async () => {
-    await withLock({ lockBeatMs: 1000, lockStaleMs: 60_000, lockWaitMs: 60_000 }, async () => {
+test("the lock: three runs that find a stale lock at once take it over one after the other; the owner removes only its own lock", async () => {
+    const create = storeMeans.openLock;
+    const found = gate();
+    let collisions = 0;
+    const openLock = async (path) => {
+        try {
+            return await create(path);
+        } catch (error) {
+            if (error.code === "EEXIST") {
+                // All three must encounter the crashed run's lock before any can take it over.
+                if (++collisions === 3) found.open();
+                await found.done;
+            }
+            throw error;
+        }
+    };
+    await withLock({ openLock, lockBeatMs: 1000, lockStaleMs: 60_000, lockWaitMs: 60_000 }, async () => {
         const dir = tempDir();
         const store = credentialStore(envOf(dir));
         const resource = "https://reports.example/api/v1";
@@ -193,15 +212,16 @@ test("the lock: two runs that find a stale lock at once take it over one after t
         writeFileSync(path, "a crashed run's id");
         utimesSync(path, new Date(1_000_000_000_000), new Date(1_000_000_000_000));
         let inside = 0;
-        let most = 0;
+        let entries = 0;
         const run1 = async () => {
-            inside++;
-            most = Math.max(most, inside);
-            await new Promise((resolve) => setTimeout(resolve, 50));
+            assert.equal(++inside, 1, "never two inside at once");
+            // Each holder with a waiter stays inside until a retry finds its lock.
+            const before = collisions;
+            if (++entries < 3) await until(() => collisions > before, { message: "no retry against the new lock" });
             inside--;
         };
         await Promise.all([store.locked(resource, run1), store.locked(resource, run1), store.locked(resource, run1)]);
-        assert.equal(most, 1, "never two inside at once");
+        assert.equal(entries, 3);
         assert.deepEqual(readdirSync(locks), [], "no lock and no renamed copy left");
         // a lock replaced by another run's while the work ran stays where it is
         await store.locked(resource, async () => writeFileSync(path, "another run's id"));
@@ -260,7 +280,7 @@ test("the lock's takeover: a late run leaves a lock made since alone, never lett
     });
 });
 
-test("the lock while a takeover runs: a waiting run neither spins nor enters, and gives up after lockWaitMs", async () => {
+test("the lock while a takeover runs: a waiting run neither spins nor enters, and gives up after lockWaitMs", async (t) => {
     const dir = tempDir();
     const store = credentialStore(envOf(dir));
     const resource = "https://reports.example/api/v1";
@@ -285,16 +305,19 @@ test("the lock while a takeover runs: a waiting run neither spins nor enters, an
     await withLock({ lockStaleMs: 60_000, lockWaitMs: 60_000, lockPollMs: 20 }, async () => {
         // no lock: a run that makes its own while the takeover lock is there backs off until it goes
         unlinkSync(path);
-        let guardGone = false;
-        setTimeout(() => {
-            unlinkSync(`${path}.takeover`);
-            guardGone = true;
-        }, 100);
-        let enteredAfterGuard = null;
-        await store.locked(resource, async () => {
-            enteredAfterGuard = guardGone;
+        const { mock } = t.mock.method(storeMeans, "openLock");
+        const guard = `${path}.takeover`;
+        let entered = false;
+        const run = store.locked(resource, async () => {
+            entered = true;
+            return existsSync(guard);
         });
-        assert.equal(enteredAfterGuard, true, "the run entered only once the takeover lock was gone");
+        try {
+            await until(() => mock.callCount() >= 2 || entered, { message: "no retry during the takeover" });
+        } finally {
+            unlinkSync(guard);
+        }
+        assert.equal(await run, false, "the run entered only once the takeover lock was gone");
         assert.deepEqual(readdirSync(locks), []);
     });
 });
