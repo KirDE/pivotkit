@@ -3,11 +3,9 @@
 // Real pointer clicks and keys; both sizes the design was made for.
 import { test as plain } from "@playwright/test";
 import { encodeViewLink } from "pivotkit-core/link";
-import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, expect, pinFont, test, textOf, toolbar, twoFrames, watchConsole } from "./fixtures.js";
+import { TEXTS, expect, pinFont, test, textOf, toolbar, twoFrames, watchConsole, DE as de, valueName } from "./fixtures.js";
 
-const revenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+const revenue = valueName("Revenue", "sum");
 const salesLayout = `${TEXTS.zones.rows}: Region, Country · ${TEXTS.zones.cols}: Category · ${TEXTS.zones.values}: ${revenue}`;
 
 /** The test id of the element with the focus, through shadow roots. */

@@ -4,12 +4,11 @@
 // screen. A header's arrow follows the last word of its name, also on a name in two lines.
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { animationsSettled, expect, pinFont, test, TEXTS, textOf, weatherLongName } from "./fixtures.js";
+import { animationsSettled, expect, pinFont, test, TEXTS, textOf, weatherLongName, valueName } from "./fixtures.js";
 
 /** Revenue by region and channel: the regions in Rows, the channels in Columns. */
 const VIEW = { rows: ["Region"], cols: ["Channel"], values: [{ field: "Revenue", agg: "sum" }] };
-const sum = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
-const revenueIn = (column) => textOf("valueInColumn", { value: sum("Revenue"), column });
+const revenueIn = (column) => textOf("valueInColumn", { value: valueName("Revenue", "sum"), column });
 const rowNames = (page) => page.locator(".pk-table tbody th.pk-rowHeader").allTextContents();
 /** The values of one column of the body, by its header's text, as numbers in the rows' order. */
 const columnValues = (page, name) =>
@@ -67,7 +66,8 @@ test("the column field's name sorts the columns Z to A and back; every header sh
     await expect(corner).toHaveClass(/pk-sorted/);
     const after = await look();
     expect(after.filter((a) => a !== rest[0])).toHaveLength(1);
-    expect(await columns()).toEqual([...first].reverse().filter((c) => c !== "Grand Total").concat(first.includes("Grand Total") ? ["Grand Total"] : []));
+    const total = TEXTS.core.grandTotal;
+    expect(await columns()).toEqual([...first].reverse().filter((c) => c !== total).concat(first.includes(total) ? [total] : []));
     await corner.click();
     expect(await columns()).toEqual(first);
 });

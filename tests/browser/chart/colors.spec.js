@@ -1,12 +1,11 @@
 // Chart extras (#54) with real pointer input: the chart image on the clipboard, a fixed colour per
 // series or slice (the host's colorMap and the view's colours from Display), and the share of the total
 // in the tooltip. Positions come from the chart's own layout.
-import { TEXTS, expect, test, textOf, toolbar } from "../fixtures.js";
-import { fill } from "../../../packages/pivotkit-react/src/labels.js";
+import { TEXTS, expect, test, textOf, toolbar, valueName } from "../fixtures.js";
 import { barMiddle, chartOf, hover, inChart, mountReport, pointOf, ROWS, settled, sliceMiddle, tooltipOf, VIEW } from "./report.js";
 
 const colorOf = (name) => textOf("colorOf", { name });
-const sumOfRevenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+const sumOfRevenue = valueName("Revenue", "sum");
 
 /** navigator.clipboard.write that keeps the types and the first bytes of what it was given (every engine, no permission). */
 async function captureImageClipboard(page) {

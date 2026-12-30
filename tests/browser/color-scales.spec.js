@@ -1,9 +1,7 @@
 // Highlight › Colour scale › Colours (#95): the theme's blue scale first, then blue to orange, blue to
 // red, red to green, each with its colours as a strip. A pick colours the cells with the scale and
 // writes the view's own colours; the theme's colours take them away again.
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
-import { chipMenu, expect, test, TEXTS, valueName } from "./fixtures.js";
+import { chipMenu, expect, test, TEXTS, valueName, DE as de } from "./fixtures.js";
 
 /** The background colours of the table's smallest and largest value, once their fade has ended. */
 const ends = (page, locale) =>
@@ -39,7 +37,7 @@ test("German currency cells are ordered across thousands groups", async ({ page 
 
 for (const [lang, locale, t] of [
     ["en", "en-US", TEXTS],
-    ["de", "de-DE", { ...de, ...menuDe }]
+    ["de", "de-DE", de]
 ]) {
     test(`${lang}: a value's colour scale takes other colours from the menu, and the theme's back`, async ({ page }) => {
         await page.goto(`?data=sales&lang=${lang}`);

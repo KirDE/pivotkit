@@ -6,8 +6,7 @@
 // lines only where even with every button in More it does not fit (#1413). Before any button moves, the help's "How do I…?" shows its "?" alone,
 // and only when its text does not fit (#919); after every button moved, Undo and Redo show their icons
 // alone where that keeps the toolbar on one line (#1429). Table, Chart and their settings are on the result, not here (#580).
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { expect, pinFont, test, textOf, toolbar } from "./fixtures.js";
+import { expect, pinFont, test, textOf, toolbar, DE as de } from "./fixtures.js";
 import { fileOf, pickThroughMenu } from "./import-helpers.js";
 
 const WIDTHS = [1000, 1280, 1440, 1920];
