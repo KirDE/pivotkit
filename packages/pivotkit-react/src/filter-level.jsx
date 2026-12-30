@@ -17,7 +17,7 @@
  */
 
 import React, { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { fieldLabel, formatter } from "pivotkit-core";
+import { fieldLabel, formatter, pluralForm } from "pivotkit-core";
 import { LimitsContext, itemsOf } from "./limits-context.js";
 import { activeIn } from "./dom.js";
 import { FILTER_LIST_MAX, keyOf, ValueList } from "./filter.jsx";
@@ -29,7 +29,7 @@ import { fill, plural } from "./labels.js";
 import { measuresOf } from "./menu-fields.jsx";
 import { dayText, isoDay, refLabel, relativeText } from "./names.js";
 import { LayerContext } from "./popover.jsx";
-import { dateSpan, filtersOf, ruleOp, sameRef, selectedItems, sourceOf } from "./view-ops.js";
+import { dateSpan, filtersOf, isFiltered, ruleOp, sameRef, selectedItems, sourceOf } from "./view-ops.js";
 import {
     RULE_TYPES,
     combinedYearsText,
@@ -51,10 +51,11 @@ import {
  * The items a quick choice or a rule leaves out, at the end of the list: a folded group that names
  * them with their count, muted rows with their ticks kept inside; a search that finds some shows them.
  */
-function LeftOut({ out, row, searching, labels, locale }) {
+function LeftOut({ out, row, searching, labels, locale, truncated }) {
     const [open, setOpen] = useState(false);
     const id = useId();
     const shown = open || searching;
+    const count = out.length.toLocaleString(locale);
     const list = useRef(/** @type {HTMLUListElement | null} */ (null));
     // opened: its first items in view, not below the list's edge
     useEffect(() => {
@@ -66,7 +67,7 @@ function LeftOut({ out, row, searching, labels, locale }) {
         <li className="pk-values-tail">
             <button type="button" className="pk-tail-toggle" aria-expanded={shown} aria-controls={id} onClick={() => setOpen(!shown)} data-testid="tail-toggle">
                 <Icon name={shown ? "chevronDown" : "chevronRight"} size={14} />
-                <span>{fill(plural(labels.tailOut, out.length, { lang: labels.lang, locale }), { count: out.length.toLocaleString(locale) })}</span>
+                <span>{fill(pluralForm(labels.tailOut, out.length, labels.lang), { count: truncated ? fill(labels.listedCount, { count }) : count })}</span>
             </button>
             {shown ? (
                 <ul ref={list} id={id} role="list" className="pk-tail-list" data-testid="tail-list">
@@ -129,6 +130,20 @@ function focusKept(box) {
     return box.contains(active) || (Boolean(menuId) && active.closest(".pk-popover")?.getAttribute("data-pk-parent") === menuId);
 }
 
+/** Describe the other axes of a total without counting a partial list as the whole field. */
+function totalScope(view, field, encoded, labels, locale, limits, span) {
+    const others = [...view.rows, ...view.cols].filter((f) => f.toLowerCase() !== field.toLowerCase());
+    const scopeParts = others.map((f) => {
+        const list = itemsOf(encoded, f, { view, locale, labels: labels.core, limits });
+        const name = fieldLabel(f, labels.core);
+        return !list || list.truncated ? fill(labels.scopeAll, { field: name }) : fill(labels.scopeItems, { field: name, count: list.items.length.toLocaleString(locale) });
+    });
+    if (span) {
+        scopeParts.push(fill(labels.scopeDates, { range: `${dayText(isoDay(span.min), locale)} – ${dayText(isoDay(span.max), locale)}` }));
+    }
+    return scopeParts.length ? scopeParts.join(labels.listAnd) : labels.scopeRows;
+}
+
 /**
  * The Filter level. `hint` "conditions": opened from the search on a rule, with the rules open and
  * the focus on the first one.
@@ -156,8 +171,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     const [openRules, setOpenRules] = useState(/** @type {boolean | null} */ (hint === "conditions" ? true : null));
     const box = useRef(/** @type {HTMLDivElement | null} */ (null));
     // the rules of the field besides the quick choice, with what each one keeps
-    const rulesAll = filtersOf(view, field, RULE_TYPES);
-    const rules = rulesAll.filter((f) => !quick.filters.includes(f));
+    const rules = filtersOf(view, field, RULE_TYPES).filter((f) => !quick.filters.includes(f));
     const itemRules = rules.filter((f) => f.type !== "value");
     const totalRules = rules.filter((f) => f.type === "value");
     const anyRule = rules.length > 0 || quick.filters.length > 0;
@@ -252,6 +266,8 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     const kept = info.items.filter((i) => i.kept && selected.has(keyOf(i.value)));
     const shown = totalRules.length ? kept.filter((i) => totals.shown.has(keyOf(i.value))).length : kept.length;
     const unpicked = all.length - picked.length;
+    // A pick may exclude values beyond the end of the list.
+    const canClear = isFiltered(view, field, ["in"]);
     const byQuick = choice.filter((i) => !i.kept && selected.has(keyOf(i.value))).length;
     const byRules = picked.length - kept.length - byQuick;
     const byTotals = kept.length - shown;
@@ -288,24 +304,17 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
         }
     }
     // the result line of each rule: what it keeps by itself
-    const results = new Map();
-    for (const r of rules) {
-        if (r.type === "value") {
-            const own = totals.perRule.get(r);
-            const text = own.kept === 0 ? fill(labels.ruleKeepsNone, { total: number(all.length), noun: plural(noun, all.length, lang), spread: spread(own.totals, r.by) ?? "" }) : fill(labels.ruleKeeps, { kept: number(own.kept), total: number(all.length), noun: plural(noun, all.length, lang) });
-            results.set(r, { kept: own.kept, text });
-        } else {
-            const n = /** @type {number} */ (itemResults.get(r) ?? 0);
-            results.set(r, { kept: n, text: fill(labels.ruleKeeps, { kept: number(n), total: number(all.length), noun: plural(noun, all.length, lang) }) });
+    const resultOf = (r) => {
+        if (info.truncated) {
+            return null;
         }
-    }
-    // the scope of a total: the other axes' items and the data's dates ("all 14 City items and the dates Jan 1, 2023 – Dec 31, 2025")
-    const others = [...view.rows, ...view.cols].filter((f) => f.toLowerCase() !== field.toLowerCase());
-    const scopeParts = others.map((f) => fill(labels.scopeItems, { count: number(itemsOf(encoded, f, { view, locale, labels: labels.core, limits })?.items.length ?? 0), field: fieldLabel(f, labels.core) }));
-    if (span) {
-        scopeParts.push(fill(labels.scopeDates, { range: `${dayText(isoDay(span.min), locale)} – ${dayText(isoDay(span.max), locale)}` }));
-    }
-    const scope = scopeParts.length ? scopeParts.join(labels.listAnd) : labels.scopeRows;
+        const own = totals.perRule.get(r);
+        const kept = own?.kept ?? itemResults.get(r) ?? 0;
+        const count = { total: number(all.length), noun: plural(noun, all.length, lang) };
+        const text = own && kept === 0 ? fill(labels.ruleKeepsNone, { ...count, spread: spread(own.totals, r.by) ?? "" }) : fill(labels.ruleKeeps, { ...count, kept: number(kept) });
+        return { kept, text };
+    };
+    const scope = totalScope(view, field, encoded, labels, locale, limits, span);
     const focusQuick = () => {
         setOpenQuick(true);
         if (inMore(quick)) {
@@ -341,7 +350,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
         setOpenRules(null);
         lost.current = true;
     };
-    const ctx = { view, field, types, labels, locale, commit, note, back, fk, nameKind, say, textOn: textOn(encoded, field), numbers: isNumberField(encoded, field), timeZone, hint, items: info.items, expandedDates: expandedDateField(fk.item, span), noun, scope, quickFilters: quick.filters, focusQuick, act, keepBlanks, keepSections, releaseSections };
+    const ctx = { view, field, types, labels, locale, commit, note, back, fk, nameKind, say, textOn: textOn(encoded, field), numbers: isNumberField(encoded, field), timeZone, hint, items: info.items, truncated: info.truncated, expandedDates: expandedDateField(fk.item, span), noun, scope, quickFilters: quick.filters, focusQuick, act, keepBlanks, keepSections, releaseSections };
     // "Also keep items without a value": for a field with blank items and a rule on its items (the quick choice among them)
     const blankRows = info.items.find((i) => i.value === null)?.count ?? 0;
     const blanks = blankRows > 0 && keepBlanks !== null ? { rows: blankRows, on: keepBlanks } : null;
@@ -362,7 +371,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
             setOpenPicks(false);
         }
     };
-    const summary = { shown, total: all.length, noun, unpicked, byQuick, byRules, byTotals, itemRules: ruleCount, totalRules: totalRules.length, rows: totals.rows, rowsAll: encoded.length, span, yearsText, empty, quickWords, rules: rules.length, canReset: unpicked > 0 || anyRule };
+    const summary = { shown, truncated: info.truncated, total: all.length, noun, unpicked, byQuick, byRules, byTotals, itemRules: ruleCount, totalRules: totalRules.length, rows: totals.rows, rowsAll: encoded.length, span, yearsText, empty, quickWords, rules: rules.length, canReset: canClear || anyRule };
     const outOf = (i) => i.kept === false;
     const quickSection = fk.quick && span && column && counts ? { id: "quick", title: labels.quickTitle, body: <QuickChoices ctx={ctx} quick={quick} anchor={anchor} setAnchorLocal={setAnchorLocal} span={span} column={column} counts={counts} moreOpen={moreOpen} setMoreOpen={setMoreOpen} /> } : fk.cyclic && years.length > 1 && years.length <= 12 ? { id: "years", title: labels.yearsCombined, body: <YearsCombined ctx={ctx} years={years} on={yearsOn} /> } : null;
     return (
@@ -376,20 +385,20 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
             <FoldSection
                 id="picks"
                 title={labels.pickItems}
-                state={unpicked ? fill(labels.picksState, { picked: number(picked.length), total: number(all.length) }) : fill(labels.picksAll, { total: number(all.length) })}
+                state={info.truncated ? null : unpicked ? fill(labels.picksState, { picked: number(picked.length), total: number(all.length) }) : fill(labels.picksAll, { total: number(all.length) })}
                 open={picksOpen}
                 onToggle={togglePicks}
-                action={<SectionAction text={labels.clear} label={labels.clearPicks} disabled={!unpicked} onClick={() => act(setItemFilter(view, field, all, all), "section-picks")} testId="filter-clear-picks" />}
+                action={<SectionAction text={labels.clear} label={labels.clearPicks} disabled={!canClear} onClick={() => act(setItemFilter(view, field, all, all), "section-picks")} testId="filter-clear-picks" />}
             >
                 <ValueList
-                    items={info.items}
+                    items={info.items} truncated={info.truncated}
                     selected={selected}
                     onChange={(next) => commit(setItemFilter(view, field, all.filter((v) => next.has(keyOf(v))), all), note)}
                     labels={labels}
                     locale={locale}
                     autoFocus={!anyRule && !fk.quick && hint !== "conditions"}
                     note={labels.appliesAtOnce}
-                    tail={anyRule ? { isOut: outOf, render: (out, row, searching) => <LeftOut out={out} row={row} searching={searching} labels={labels} locale={locale} /> } : undefined}
+                    tail={anyRule ? { isOut: outOf, render: (out, row, searching) => <LeftOut truncated={info.truncated} out={out} row={row} searching={searching} labels={labels} locale={locale} /> } : undefined}
                 />
             </FoldSection>
             <FoldSection
@@ -408,7 +417,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
                 onToggle={toggleRules}
                 action={<SectionAction text={labels.removeAll} label={labels.removeRules} disabled={!rules.length} onClick={() => act(removeRules(view, field, quick.filters), "section-rules")} testId="filter-remove-rules" />}
             >
-                <RuleEditor ctx={ctx} rules={rules} focusFirst={hint === "conditions"} quickLine={quickWords} results={results} blanks={blanks} />
+                <RuleEditor ctx={ctx} rules={rules} focusFirst={hint === "conditions"} quickLine={quickWords} resultOf={resultOf} blanks={blanks} />
             </FoldSection>
         </div>
     );

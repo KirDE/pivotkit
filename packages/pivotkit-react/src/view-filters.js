@@ -45,7 +45,7 @@ export const emptyPick = (field) => pickFilter(field, []);
 const isPick = (f) => f.type === "in";
 
 /** Whether a pick drops nothing (emptyPick). */
-export const isEmptyPick = (f) => isPick(f) && f.not === true && f.items.length === 0 && f.blanks === "include";
+const isEmptyPick = (f) => isPick(f) && f.not === true && f.items.length === 0 && f.blanks === "include";
 
 /** Filters of one type of a field. */
 export function filtersOf(view, field, types) {
@@ -63,7 +63,12 @@ export function selectedItems(view, field, all) {
     return selected;
 }
 
-/** True when a field has a filter that removes something. */
-export function isFiltered(view, field) {
-    return filtersOf(view, field).some((f) => !isEmptyPick(f));
+/**
+ * True when a field has a filter that removes something.
+ * @param {any} view
+ * @param {string} field
+ * @param {string[]} [types]  only count filters of these types
+ */
+export function isFiltered(view, field, types) {
+    return filtersOf(view, field, types).some((f) => !isEmptyPick(f));
 }

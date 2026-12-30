@@ -19,7 +19,7 @@ import { isHostOrder } from "./view-order.js";
 /** @typedef {import("./view-order.js").OwnOrder} OwnOrder */
 export { clone, same, emptyPick, isHostOrder };
 export { groupingOf, sourceOf, itemKey, numericResult, sameRef } from "./view-fields.js";
-export { ruleOp, hiddenNot, opOf, pickFilter, isEmptyPick, filtersOf, selectedItems, isFiltered } from "./view-filters.js";
+export { ruleOp, hiddenNot, opOf, pickFilter, filtersOf, selectedItems, isFiltered } from "./view-filters.js";
 export { setSort, withHostOrders, sortOf, ownOrderOf, ownSort, shownSort, sortEntry } from "./view-order.js";
 export { numberRange, dateSpan } from "./field-ranges.js";
 export { toggleCollapsed, rowFolding, setCollapsed, setTotal, setDisplay, setChart, setChartDisplay, hiddenAfter } from "./view-display.js";
