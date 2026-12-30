@@ -1,69 +1,31 @@
 /*
- * The changes the first load makes to a view (placing, moving, sorting, totals, the tips'
- * actions; those only the menus make are in menu-ops.js, loaded with them), as pure functions:
- * (view, ...) -> new view. The input is a normalized view (pivotkit-core's normalize()); the output
- * is a plain view object that the core normalizes again before it computes, so a function here never
- * has to validate names itself.
+ * The changes the first load makes to a view, as pure functions: (view, ...) -> new view.
+ * Placing, moving and the tips' actions are here, sort order is in view-order.js and the result's
+ * display in view-display.js. The changes only the menus make, such as filters, are in menu-ops.js,
+ * loaded with them. The input is a normalized view (pivotkit-core's normalize()); the output is a
+ * plain view object that the core normalizes again before it computes, so a function here never has
+ * to validate names itself.
  *
  * Zones: "rows" and "cols" are the axes, "values" the value list, "filters" the fields that filter the
  * report without being on an axis. A field in the Filters zone is a filter entry; one that filters
  * nothing yet is emptyPick(): { type: "in", items: [], not: true, blanks: "include" }.
- *
- * Filters are pivotkit-core's view version 2: { field, type, ..., not, blanks }. The menus keep their
- * own words for a negated rule ("is not", "does not contain", "does not begin with", "is not between"): ruleOp() reads a
- * filter's operator in those words, opOf() writes one back as version 2's operator with `not`; the
- * picks of a field (its `in` filter) are the values not ticked, read by selectedItems() and written by
- * pickFilter().
  */
 
-import { LIMITS, MAX_DATE_MS, aggregatorsFor, isFormat, swapAxes, textKey } from "pivotkit-core";
-import { CHART_TYPES } from "./chart-types.js";
+import { LIMITS, aggregatorsFor, isFormat, swapAxes } from "pivotkit-core";
+import { clone, same } from "./view-fields.js";
+import { emptyPick } from "./view-filters.js";
+import { isHostOrder } from "./view-order.js";
+
+/** @typedef {import("./view-order.js").OwnOrder} OwnOrder */
+export { clone, same, emptyPick, isHostOrder };
+export { groupingOf, sourceOf, itemKey, numericResult, sameRef } from "./view-fields.js";
+export { ruleOp, hiddenNot, opOf, pickFilter, isEmptyPick, filtersOf, selectedItems, isFiltered } from "./view-filters.js";
+export { setSort, withHostOrders, sortOf, ownOrderOf, ownSort, shownSort, sortEntry } from "./view-order.js";
+export { numberRange, dateSpan } from "./field-ranges.js";
+export { toggleCollapsed, rowFolding, setCollapsed, setTotal, setDisplay, setChart, setChartDisplay, hiddenAfter } from "./view-display.js";
 
 /** @typedef {"rows" | "cols" | "values" | "filters"} Zone */
 export const ZONES = Object.freeze(/** @type {Zone[]} */ (["filters", "cols", "rows", "values"]));
-
-export const clone = (view) => JSON.parse(JSON.stringify(view));
-
-/** The negated operators the menus offer, by the version-2 operator they negate. */
-const NEGATED = Object.freeze({ "=": "!=", between: "notBetween", equals: "notEquals", contains: "notContains", beginsWith: "notBeginsWith", endsWith: "notEndsWith" });
-
-/**
- * A filter's operator as the menus name it: its own, or with `not` its negation ("!=", "notBetween",
- * "notContains", "notBeginsWith"). A `not` the menus have no word for (a loaded view's "not greater
- * than") is hiddenNot().
- * @param {{ op?: string, not?: boolean }} f
- */
-export const ruleOp = (f) => (f.not && typeof f.op === "string" && Object.hasOwn(NEGATED, f.op) ? NEGATED[f.op] : String(f.op));
-
-/** Whether a filter's `not` has no word in the menus (ruleOp gives the operator without it). */
-export const hiddenNot = (f) => Boolean(f.not) && !(typeof f.op === "string" && Object.hasOwn(NEGATED, f.op));
-
-/**
- * A menu's operator as version 2 writes it: `{ op, not }` ("notBetween" is between with not).
- * @param {string} menuOp
- */
-export function opOf(menuOp) {
-    const positive = Object.keys(NEGATED).find((op) => NEGATED[op] === menuOp);
-    return positive ? { op: positive, not: true } : { op: menuOp, not: false };
-}
-
-/**
- * The pick of a field: the values not ticked dropped (null is the blank), so values that appear in
- * newer data are shown, as in Excel.
- * @param {string} field
- * @param {unknown[]} excluded
- */
-export const pickFilter = (field, excluded) => ({ field, type: "in", items: excluded.filter((v) => v !== null), not: true, blanks: excluded.includes(null) ? "exclude" : "include" });
-
-/** The pick of a field that drops nothing: a field in the Filters zone without a filter holds it. */
-export const emptyPick = (field) => pickFilter(field, []);
-
-/** Whether a filter is a field's pick (an item list, ticked in the menus). */
-export const isPick = (f) => f.type === "in";
-
-/** Whether a pick drops nothing (emptyPick). */
-export const isEmptyPick = (f) => isPick(f) && f.not === true && f.items.length === 0 && f.blanks === "include";
-export const same = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
 
 const clamp = (i, n) => (Number.isInteger(i) ? Math.max(0, Math.min(i, n)) : n);
 
@@ -313,70 +275,6 @@ export function reorder(view, zone, from, to) {
 }
 
 /**
- * The smallest and the largest number of a number column, for the range form; null without numbers.
- * @param {import("pivotkit-core").Encoded} encoded
- * @param {string} field
- * @returns {{ min: number, max: number } | null}
- */
-export function numberRange(encoded, field) {
-    const column = encoded.column(field);
-    if (!column || column.type !== "number") {
-        return null;
-    }
-    let min = Infinity;
-    let max = -Infinity;
-    for (const v of column.dict) {
-        if (typeof v === "number" && Number.isFinite(v)) {
-            min = Math.min(min, v);
-            max = Math.max(max, v);
-        }
-    }
-    return min <= max ? { min, max } : null;
-}
-
-/** @type {WeakMap<import("pivotkit-core").Encoded, Map<string, {min: number, max: number} | null>>} */
-const dateSpans = new WeakMap();
-
-/**
- * The first and the last date of a date column (wall-clock ms, as the column holds them), or null
- * for another type or a column without dates: the data's span, which a relative range is measured
- * against ("2026 has no data") and the anchor "latest" counts back from.
- * @param {import("pivotkit-core").Encoded} encoded
- * @param {string} field  a date column (a grouping's source, see sourceOf)
- * @returns {{ min: number, max: number } | null}
- */
-export function dateSpan(encoded, field) {
-    let spans = dateSpans.get(encoded);
-    if (!spans) dateSpans.set(encoded, spans = new Map());
-    const key = field.toLowerCase();
-    if (spans.has(key)) {
-        const span = spans.get(key) ?? null;
-        spans.delete(key);
-        spans.set(key, span);
-        return span;
-    }
-    const column = encoded.column(field);
-    if (!column || column.type !== "date") {
-        return null;
-    }
-    let min = Infinity;
-    let max = -Infinity;
-    for (const v of column.dict) {
-        if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= MAX_DATE_MS) {
-            min = Math.min(min, v);
-            max = Math.max(max, v);
-        }
-    }
-    const span = min <= max ? { min, max } : null;
-    spans.set(key, span);
-    if (spans.size > LIMITS.cacheEntries) {
-        const oldest = spans.keys().next().value;
-        if (oldest !== undefined) spans.delete(oldest);
-    }
-    return span;
-}
-
-/**
  * The derived field a grouping makes of a field on an axis: replaces it in place. `unit` null removes
  * the grouping (back to the source field). Returns the view and the new field's name.
  * @param {any} view
@@ -429,260 +327,6 @@ export function groupField(view, field, unit, options = {}) {
     return { view: tidy(next), field: name };
 }
 
-/** The grouping of a field: its derived spec, or null for a plain field. */
-export function groupingOf(view, field) {
-    return view.derived.find((d) => same(d.name, field)) ?? null;
-}
-
-/** The source field of a field: itself, or the field a derived field groups. */
-export function sourceOf(view, field) {
-    const spec = groupingOf(view, field);
-    return spec ? spec.field : field;
-}
-
-/**
- * Sort of a field: { by: "label" | "value" | "custom", order, value?, items? }; null removes the field's sort entry
- * (natural label order).
- */
-export function setSort(view, field, sort) {
-    const next = clone(view);
-    next.sort = next.sort.filter((s) => !same(s.field, field));
-    if (sort) {
-        next.sort.push({ field, ...sort });
-    }
-    return next;
-}
-
-/**
- * The view with the host's custom order (fieldDefaults.order) for every field on Rows or Columns that
- * has no sort entry: a saved or default view sorts such a field as placing it in the UI does
- * (addField). A custom sort without items means the field's own order (#1410): it gets the host's
- * items and keeps its direction. A field with another entry keeps it, "A to Z" included; a grouping
- * has items of its own.
- * Returns the same view when there is nothing to add.
- * @param {any} view  normalized
- * @param {(field: string) => unknown[] | undefined} orderOf  the host's order of a source field
- */
-export function withHostOrders(view, orderOf) {
-    const missing = [...view.rows, ...view.cols].filter((field) => {
-        const s = sortOf(view, field);
-        return !view.derived.some((d) => same(d.name, field)) && (!s || (s.by === "custom" && !s.items));
-    });
-    const added = missing.map((field) => ({ field, order: orderOf(field) })).filter(({ order }) => isHostOrder(order));
-    return added.reduce((v, { field, order }) => setSort(v, field, { by: "custom", order: sortOf(v, field)?.order ?? "asc", items: [.../** @type {unknown[]} */ (order)] }), view);
-}
-
-/** The sort entry of a field, or null. */
-export function sortOf(view, field) {
-    return view.sort.find((s) => same(s.field, field)) ?? null;
-}
-
-/** @typedef {"host" | "calendar" | null} OwnOrder  the order a field has of its own (ownOrderOf) */
-
-/**
- * True when the host gives an order (fieldDefaults.order): a list with at least one item.
- * @param {unknown} order
- * @returns {order is unknown[]}
- */
-export const isHostOrder = (order) => Array.isArray(order) && order.length > 0;
-
-/**
- * The order a field has of its own, or null: "host" for the host's (fieldDefaults.order), "calendar"
- * for month or day names (pivotkit-core's Column.order, #1297), which pivotkit-core applies while the
- * field has no sort entry. A grouping has items of its own, and a grouping's name may equal a column's.
- * A caller without the host's settings leaves `hostOrder` out: withHostOrders stores the host's order
- * as the field's sort entry, and an entry wins over either.
- * @param {any} view @param {string} field
- * @param {import("pivotkit-core").Encoded | undefined} encoded
- * @param {unknown[]} [hostOrder]  the host's order of the field (fieldDefaults.order)
- * @returns {OwnOrder}
- */
-export function ownOrderOf(view, field, encoded, hostOrder) {
-    if (sourceOf(view, field) !== field) {
-        return null;
-    }
-    if (isHostOrder(hostOrder)) {
-        return "host";
-    }
-    return encoded?.column(field)?.order ? "calendar" : null;
-}
-
-/**
- * The sort a field's own order stands for while it has no entry: a custom order, marked `calendar`
- * for month or day names, so its words say "Calendar order"; null without an order of its own (A to Z).
- * @param {OwnOrder | undefined} own
- */
-export const ownSort = (own) => (own ? { by: "custom", order: "asc", ...(own === "calendar" ? { calendar: true } : {}) } : null);
-
-/**
- * The sort a field is shown in: its entry, else its own order (ownSort), else null (A to Z). A custom
- * entry without items is the field's own order in the entry's direction (#1410), or its labels' order
- * while the data gives the field none.
- * @param {any} view @param {string} field
- * @param {OwnOrder} [own]  the field's own order (ownOrderOf)
- */
-export function shownSort(view, field, own) {
-    const s = sortOf(view, field);
-    if (s?.by === "custom" && !s.items) {
-        return { by: "label", ...ownSort(own), field, order: s.order };
-    }
-    return s ?? (own ? { field, ...ownSort(own) } : null);
-}
-
-/**
- * The entry setSort writes for a sort the user chose: A to Z is the default without an entry, except
- * for a field with an order of its own, which keeps it as an entry, or that order would come back
- * (withHostOrders).
- * @param {{ by: string, order: string }} spec
- * @param {OwnOrder} [own]  the field's own order (ownOrderOf)
- */
-export function sortEntry(spec, own) {
-    return spec.by === "label" && spec.order === "asc" && !own ? null : spec;
-}
-
-/** Filters of one type of a field. */
-export function filtersOf(view, field, types) {
-    return view.filters.filter((f) => same(f.field, field) && (!types || types.includes(f.type)));
-}
-
-/** An item of a field, or the path of a group, as the key of a Set or Map. Nothing reads it back: a long one is no JSON. */
-export const itemKey = (value) => textKey(JSON.stringify(value));
-
-/** The values a field's picks let through, from the field's values (null is the blank); all of them without a pick. */
-export function selectedItems(view, field, all) {
-    let selected = all;
-    for (const f of filtersOf(view, field, ["in"])) {
-        const listed = new Set(f.items.map(itemKey));
-        const blank = f.blanks !== "exclude";
-        selected = selected.filter((v) => (v === null ? blank : f.blanks !== "only" && listed.has(itemKey(v)) !== f.not));
-    }
-    return selected;
-}
-
-/**
- * True when a value gives a number for each cell, so it can be shown as a share, formatted, highlighted,
- * sorted by and filtered by: not a list of distinct values, not the first or last entry of a text,
- * not an average, median, minimum or maximum of dates.
- * @param {{ agg: string }} spec
- * @param {string} type  the column type of the value's field ("number" for a row count)
- */
-export function numericResult(spec, type) {
-    return spec.agg !== "listUnique" && !(["first", "last"].includes(spec.agg) && type !== "number") && !(type === "date" && ["average", "median", "min", "max"].includes(spec.agg));
-}
-
-/** True when two value references ({ field, agg }) name the same measure. */
-export function sameRef(a, b) {
-    return Boolean(a && b) && a.agg === b.agg && (a.field === null || b.field === null ? a.field === b.field : same(a.field, b.field));
-}
-
-/** True when a field has a filter that removes something. */
-export function isFiltered(view, field) {
-    return filtersOf(view, field).some((f) => !isEmptyPick(f));
-}
-
-/** Collapses or expands one group of an axis. */
-export function toggleCollapsed(view, axis, path) {
-    const next = clone(view);
-    const key = JSON.stringify(path);
-    const list = next.collapsed[axis];
-    const at = list.findIndex((p) => JSON.stringify(p) === key);
-    if (at === -1) {
-        list.push(path);
-    } else {
-        list.splice(at, 1);
-    }
-    return next;
-}
-
-/**
- * What "Expand all" and "Collapse all" would do for the rows: each is offered only when it changes
- * something. `outer` are the groups that can collapse (every level but the last, from the pivot's
- * tree); `why` names the reason when one of them would change nothing.
- * @param {any} view
- * @param {Array<Array<unknown>>} outer
- * @returns {{ canExpand: boolean, canCollapse: boolean, collapsed: number, open: number, why: { expand: string | null, collapse: string | null } }}
- */
-export function rowFolding(view, outer) {
-    const keys = new Set(view.collapsed.rows.map(itemKey));
-    const collapsed = outer.filter((p) => keys.has(itemKey(p))).length;
-    const open = view.rows.length < 2 ? 0 : outer.length - collapsed;
-    const canExpand = view.collapsed.rows.length > 0;
-    const canCollapse = open > 0;
-    return {
-        canExpand,
-        canCollapse,
-        collapsed: view.collapsed.rows.length,
-        open,
-        // keys of the menus' texts (menu-labels.js): Table settings and Chart settings show them
-        why: {
-            expand: canExpand ? null : view.rows.length < 2 ? "collapseNeedsRows" : "expandNothing",
-            collapse: canCollapse ? null : view.rows.length < 2 ? "collapseNeedsRows" : "collapseAllDone"
-        }
-    };
-}
-
-/**
- * Collapses every group of the outer levels of an axis (paths from the pivot's tree), or expands all.
- * @param {any} view
- * @param {"rows" | "cols"} axis
- * @param {Array<Array<unknown>> | null} paths  the paths to collapse; null expands everything
- */
-export function setCollapsed(view, axis, paths) {
-    const next = clone(view);
-    next.collapsed[axis] = paths ? paths : [];
-    return next;
-}
-
-/** Turns one of the totals on or off. */
-export function setTotal(view, key, on) {
-    const next = clone(view);
-    next.totals[key] = Boolean(on);
-    return next;
-}
-
-/** Table or chart. */
-export function setDisplay(view, display) {
-    const next = clone(view);
-    next.display = display;
-    return next;
-}
-
-/**
- * Switches to the chart with a picker entry's settings (chart-types.js); its display settings stay.
- * The table and the chart side by side (#51) stay side by side.
- */
-export function setChart(view, name) {
-    const next = clone(view);
-    next.chart = { ...next.chart, ...CHART_TYPES[name].chart };
-    next.display = next.display === "both" ? "both" : "chart";
-    return next;
-}
-
-/**
- * Changes how the chart is drawn: { valueLabels, legend, title, smooth, ... } (pivotkit-core's chart
- * settings); the chart type stays.
- * @param {any} view
- * @param {Partial<import("pivotkit-core").View["chart"]>} patch
- */
-export function setChartDisplay(view, patch) {
-    const next = clone(view);
-    next.chart = { ...next.chart, ...patch };
-    return next;
-}
-
-/**
- * The chart's hidden legend entries (chart.hidden) after `name` is shown or hidden: a click on the
- * legend, or a checkbox of the Display settings.
- * @param {readonly string[] | undefined} hidden
- * @param {string} name
- * @param {boolean} shown
- * @param {string} [stored]  its name in a view, where a number is "1.5" whatever the language (pivotkit-core's toSeries)
- */
-export function hiddenAfter(hidden, name, shown, stored = name) {
-    const rest = (hidden ?? []).filter((n) => n !== name && n !== stored);
-    return shown ? rest : [...rest, stored];
-}
-
 /** Rows and Columns swapped (pivotkit-core's swapAxes): the chart's swap, the zones' Swap button. */
 export { swapAxes };
 
@@ -690,4 +334,3 @@ export { swapAxes };
 export function isEmptyView(view) {
     return view.rows.length === 0 && view.cols.length === 0 && view.values.length === 0;
 }
-

@@ -120,7 +120,8 @@ tinted panel (`--pk-section-indent`, `--pk-section-bg`, `--pk-section-pad`). The
 the fold button when it folds or opens the zones. The Tab order is the fold button, the "i", Swap,
 then each zone's "i", its "+ Add" and its chips.
 
-Each zone is a shelf: its title, its "i" and "+ Add" on the left, its chips flowing beside them.
+Each zone is a shelf with its title, "i" and "+ Add" on the left. Chips flow beside them. On touch
+screens, Values needs 14.5em beside the title for the name and controls, or the chips move below.
 
 - From 640 px of the main area, the shelves form a 2×2 grid of equal halves: Filters and Columns
   on top, Rows and Values below. Below 640 px they stand in one column.

@@ -2,10 +2,12 @@
 // missing there leaves the page empty. docs/getting-started/react.md lists them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execSync } from "node:child_process";
 import { build } from "esbuild";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { tempDir } from "../../../tests/temp-dir.js";
+import { packEntries } from "../../../scripts/npm-pack.js";
 import { buildOnce, options } from "../build.js";
 
 /** The names in code font between the heading "Bundlers and import maps" and the next one, without files and prose. */
@@ -30,6 +32,28 @@ test("the one-off build leaves only the current chunks for npm pack", async () =
     const imports = [...entry.matchAll(/"\.\/chunks\/([^"]+)"/g)];
     assert.ok(imports.length > 0);
     for (const [, name] of imports) assert.ok(names.includes(name), name);
+});
+
+test("npm pack includes exactly the current build under dist even in a reused directory", async () => {
+    const dir = tempDir("react-pack");
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: pkg.name, version: pkg.version, files: pkg.files }));
+    await buildOnce(dir);
+    const pack = () => {
+        const out = execSync("npm pack --dry-run --ignore-scripts --json", { cwd: dir, encoding: "utf8" });
+        return packEntries(out)[0].files.map(({ path }) => path).filter((path) => path.startsWith("dist/")).sort();
+    };
+    const clean = readdirSync(join(dir, "dist"), { recursive: true, withFileTypes: true })
+        .filter((file) => file.isFile() && file.name !== ".npmignore")
+        .map((file) => relative(dir, join(file.parentPath, file.name)).split(sep).join("/")).sort();
+    assert.deepEqual(pack(), clean);
+    mkdirSync(join(dir, "dist", "old"));
+    for (const file of ["retired.js", "old.css", "chunks/notes.js", "chunks/old.map", "old/retired.js"]) {
+        writeFileSync(join(dir, "dist", file), file);
+    }
+    await buildOnce(dir);
+    assert.deepEqual(pack(), clean);
+    assert.equal(readFileSync(join(dir, "dist", "chunks", "notes.js"), "utf8"), "chunks/notes.js");
 });
 
 test("every bare import of a file in dist/ is in the documented list, and the list names no other", async () => {

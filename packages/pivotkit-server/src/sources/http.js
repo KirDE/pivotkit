@@ -258,10 +258,14 @@ function linkNext(value) {
  */
 
 /**
+ * @typedef {{ signal: AbortSignal, limits: import("pivotkit-core").Limits, log: any, env?: Record<string, string | undefined>, declared: Record<string, any> | undefined, caller: import("../registry.js").Caller, fetch?: typeof guardedFetch, trace?: LoadTrace, levels?: import("../data.js").SourceSpec["levels"] }} LoadOptions  levels: the caller's, whose hidden columns are never kept
+ */
+
+/**
  * Loads an HTTP source's data: every page, its rows as a table, when the data is from.
  * @param {import("../options/http.js").HttpSettings} settings
  * @param {Record<string, string | number | boolean> | null} values  the caller's checked values
- * @param {{ signal: AbortSignal, limits: import("pivotkit-core").Limits, log: any, env?: Record<string, string | undefined>, declared: Record<string, any> | undefined, caller: import("../registry.js").Caller, fetch?: typeof guardedFetch, trace?: LoadTrace, levels?: import("../data.js").SourceSpec["levels"] }} how  levels: the caller's, whose hidden columns are never kept
+ * @param {LoadOptions} how
  * @returns {Promise<{ table: { columns: string[], rows: unknown[][] } | null, upload: { bytes: Uint8Array, format: "csv" } | null, asOf: string, pages: number, bytes: number }>}
  */
 export async function loadHttp(settings, values, how) {
@@ -277,17 +281,12 @@ export async function loadHttp(settings, values, how) {
     }
     let headers = { ...fixed, ...(await signIn(how.trace?.auth)) };
     let retried = false;
-    const table = httpMeans.tableBuilder(how.limits, { id, log: how.log, ...(how.levels ? { levels: how.levels } : {}) });
+    const rows = pageTable(settings, how);
     const streams = streamsRows(settings);
-    /** The rows of the pages read so far (a list's header counted). */
-    let total = 0;
     let bytes = 0;
     let pages = 0;
-    /** @type {unknown} */
-    let asOfValue;
     const seen = new Set();
-    /** @type {Record<string, string | number>} */
-    let extra = settings.paging && "page" in settings.paging ? { [settings.paging.page]: settings.paging.start } : settings.paging && "offset" in settings.paging ? { [settings.paging.offset]: 0, [settings.paging.limit]: settings.paging.size } : {};
+    let extra = pageParams(settings.paging) ?? {};
     /** @type {URL | null} */
     let url = expandUrl(template, values, extra);
     // page and offset paging cannot know a page is the last until the next one is empty: after
@@ -303,23 +302,8 @@ export async function loadHttp(settings, values, how) {
             if (code < 200 || code > 299) {
                 return null;
             }
-            let count = 0;
-            reader = rowsReader(settings.rows, {
-                maxDepth: MAX_DEPTH,
-                // the first row past limits.rows, or any row of the page after maxPages, ends the read:
-                // the rest of the answer is not counted (a total would cost time for nothing)
-                onRow: (row) => {
-                    count++;
-                    if (probing) {
-                        throw morePages(id, settings.maxPages);
-                    }
-                    if (total + count > how.limits.rows) {
-                        throw moreRows(how.limits.rows);
-                    }
-                    table.add(row);
-                }
-            });
-            return /** @type {(piece: Uint8Array) => void} */ (/** @type {any} */ (reader).push);
+            reader = rows.reader(probing);
+            return reader.push;
         };
         let answer;
         try {
@@ -339,76 +323,179 @@ export async function loadHttp(settings, values, how) {
         }
         pages++;
         bytes += answer.size;
-        how.trace?.pages.push({ status: answer.status, type: String(answer.headers["content-type"] ?? "").slice(0, 100), bytes: answer.size });
-        how.log.debug(`the source ${id}: GET ${loggedPath(template, extra)} answered ${answer.status}`, { source: id, status: answer.status, requestId: requestId() });
-        if (answer.status < 200 || answer.status > 299) {
-            how.log.warn(`the source ${id}: the backend answered ${answer.status}`, { source: id, status: answer.status, template: template.text, ...upstreamFields(settings, started, "http_status", answer.status) });
-            if (answer.status === 401 && settings.auth?.kind === "header") {
-                // a caller of a source with params reads DATA_NOT_AVAILABLE: this line says where to look
-                how.log.warn(`the source ${id}: the backend answered 401 to the header from ${settings.auth.at}.value: check the secret behind it`, { source: id, requestId: requestId() });
-            }
-            throw backendAnswer(answer.status, how.declared, values, answer.headers);
-        }
+        checkAnswer(settings, values, how, answer, extra, started);
         if (settings.format === "csv") {
             return { table: null, upload: { bytes: answer.body, format: "csv" }, asOf: asOfText(new Date()) ?? "", pages, bytes };
         }
         const upstream = () => upstreamFields(settings, started, "bad_body", answer.status);
         const body = reader ? endOf(reader, { id, log: how.log, upstream }) : parsed(answer.body, { id, log: how.log, upstream });
-        if (pages === 1 && settings.asOf) {
-            asOfValue = pointerValue(body, settings.asOf);
-        }
-        const found = pointerValue(body, settings.rows);
-        if (!Array.isArray(found)) {
-            // the keys of what was found (or of the body), so check-source can say where the rows are
-            const shown = found !== null && typeof found === "object" ? found : body;
-            if (how.trace && shown !== null && typeof shown === "object") {
-                how.trace.keys = Object.keys(shown).slice(0, 30).map((k) => cleanText(k).slice(0, 60));
-                how.trace.found = found === undefined ? "nothing" : Array.isArray(found) ? "a list" : found === null ? "null" : typeof found === "object" ? "an object" : `a ${typeof found}`;
-            }
-            const what = found === undefined ? "has no rows at" : `has ${found === null ? "null" : typeof found === "object" ? "an object" : `a ${typeof found}`}, not a list of rows, at`;
-            how.log.warn(`the source ${id}: the answer ${what} ${settings.rowsText || '"" (the whole body)'} (http.rows)`, { source: id, ...upstreamFields(settings, started, "bad_body", answer.status) });
-            throw shapeFailure(id, how.log, `the rows' pointer ${settings.rowsText || '""'} matched ${found === undefined ? "nothing" : "no list"}`);
-        }
-        // a streamed page's list is empty in its body: its rows went to the table as they arrived
-        const count = reader ? /** @type {any} */ (reader).rows : found.length;
+        const count = rows.addPage(body, reader, pages, probing, upstream);
         if (probing) {
-            if (count) {
-                throw morePages(id, settings.maxPages);
-            }
             break;
         }
-        if (total + count > how.limits.rows) {
-            throw overLimit("rows", total + count, how.limits.rows, "rows");
-        }
-        if (!reader) {
-            for (const row of found) {
-                table.add(row);
-            }
-        }
-        total += count;
         url = nextPage(settings, body, answer.headers, url, count, seen, how.log);
-        if (url && settings.paging && "page" in settings.paging) {
-            extra = { [settings.paging.page]: Number(extra[settings.paging.page]) + 1 };
-            url = expandUrl(template, values, extra);
-        } else if (url && settings.paging && "offset" in settings.paging) {
-            extra = { [settings.paging.offset]: Number(extra[settings.paging.offset]) + settings.paging.size, [settings.paging.limit]: settings.paging.size };
+        if (!url) {
+            break;
+        }
+        const params = pageParams(settings.paging, extra);
+        if (params) {
+            extra = params;
             url = expandUrl(template, values, extra);
         }
-        if (url && pages >= settings.maxPages) {
-            if (settings.paging && ("next" in settings.paging || "link" in settings.paging)) {
+        if (pages >= settings.maxPages) {
+            if (!params) {
                 throw morePages(id, settings.maxPages);
             }
             probing = true;
         }
     }
-    const given = asOfValue !== undefined ? asOfText(typeof asOfValue === "string" || typeof asOfValue === "number" ? asOfValue : null, { epoch: "s" }) : null;
-    if (how.trace && settings.asOf) {
-        how.trace.asOfRaw = asOfValue !== undefined;
+    const { table, asOf } = rows.finish();
+    return { table, upload: null, asOf, pages, bytes };
+}
+
+/**
+ * Page numbers and offsets fill the template, starting with the configured page or offset zero.
+ * A next pointer or Link supplies the address itself.
+ * @param {import("../options/http.js").HttpSettings["paging"]} paging
+ * @param {Record<string, string | number>} [previous]
+ * @returns {Record<string, string | number> | null}
+ */
+function pageParams(paging, previous) {
+    if (paging && "page" in paging) {
+        return { [paging.page]: previous ? Number(previous[paging.page]) + 1 : paging.start };
     }
-    if (asOfValue !== undefined && given === null) {
-        how.log.debug(`the source ${id}: its asOf did not parse; the time it arrived stands in`, { source: id });
+    if (paging && "offset" in paging) {
+        return { [paging.offset]: previous ? Number(previous[paging.offset]) + paging.size : 0, [paging.limit]: paging.size };
     }
-    return { table: table.finish(), upload: null, asOf: given ?? asOfText(new Date()) ?? "", pages, bytes };
+    return null;
+}
+
+/**
+ * Record the answer for check-source and report a backend error before reading its body.
+ * @param {import("../options/http.js").HttpSettings} settings
+ * @param {Record<string, string | number | boolean> | null} values
+ * @param {LoadOptions} how
+ * @param {import("./fetch.js").GuardedResponse} answer
+ * @param {Record<string, string | number>} extra
+ * @param {number} started
+ */
+function checkAnswer(settings, values, how, answer, extra, started) {
+    const { id, template } = settings;
+    how.trace?.pages.push({ status: answer.status, type: String(answer.headers["content-type"] ?? "").slice(0, 100), bytes: answer.size });
+    how.log.debug(`the source ${id}: GET ${loggedPath(template, extra)} answered ${answer.status}`, { source: id, status: answer.status, requestId: requestId() });
+    if (answer.status < 200 || answer.status > 299) {
+        how.log.warn(`the source ${id}: the backend answered ${answer.status}`, { source: id, status: answer.status, template: template.text, ...upstreamFields(settings, started, "http_status", answer.status) });
+        if (answer.status === 401 && settings.auth?.kind === "header") {
+            // a caller of a source with params reads DATA_NOT_AVAILABLE: this line says where to look
+            how.log.warn(`the source ${id}: the backend answered 401 to the header from ${settings.auth.at}.value: check the secret behind it`, { source: id, requestId: requestId() });
+        }
+        throw backendAnswer(answer.status, how.declared, values, answer.headers);
+    }
+}
+
+/**
+ * One table across the pages. A streamed row goes straight into it; a whole page adds its rows
+ * once its body has been read. The first page gives the table's time.
+ * @param {import("../options/http.js").HttpSettings} settings
+ * @param {LoadOptions} how
+ */
+function pageTable(settings, how) {
+    const { id } = settings;
+    const table = httpMeans.tableBuilder(how.limits, { id, log: how.log, ...(how.levels ? { levels: how.levels } : {}) });
+    /** The rows of the pages read so far (a list's header counted). */
+    let total = 0;
+    /** @type {unknown} */
+    let asOfValue;
+
+    /** @param {boolean} probing */
+    function reader(probing) {
+        let count = 0;
+        return rowsReader(settings.rows, {
+            maxDepth: MAX_DEPTH,
+            // the first row past limits.rows, or any row of the page after maxPages, ends the read:
+            // the rest of the answer is not counted (a total would cost time for nothing)
+            onRow: (row) => {
+                count++;
+                if (probing) {
+                    throw morePages(id, settings.maxPages);
+                }
+                if (total + count > how.limits.rows) {
+                    throw moreRows(how.limits.rows);
+                }
+                table.add(row);
+            }
+        });
+    }
+
+    /**
+     * @param {unknown} body
+     * @param {ReturnType<typeof rowsReader> | null} stream
+     * @param {number} pages
+     * @param {boolean} probing
+     * @param {() => Record<string, unknown>} upstream
+     */
+    function addPage(body, stream, pages, probing, upstream) {
+        if (pages === 1 && settings.asOf) {
+            asOfValue = pointerValue(body, settings.asOf);
+        }
+        const found = pageRows(settings, body, how, upstream);
+        // a streamed page's list is empty in its body: its rows went to the table as they arrived
+        const count = stream ? stream.rows : found.length;
+        if (probing) {
+            if (count) {
+                throw morePages(id, settings.maxPages);
+            }
+            return 0;
+        }
+        if (total + count > how.limits.rows) {
+            throw overLimit("rows", total + count, how.limits.rows, "rows");
+        }
+        if (!stream) {
+            for (const row of found) {
+                table.add(row);
+            }
+        }
+        total += count;
+        return count;
+    }
+
+    function finish() {
+        const given = asOfValue !== undefined ? asOfText(typeof asOfValue === "string" || typeof asOfValue === "number" ? asOfValue : null, { epoch: "s" }) : null;
+        if (how.trace && settings.asOf) {
+            how.trace.asOfRaw = asOfValue !== undefined;
+        }
+        if (asOfValue !== undefined && given === null) {
+            how.log.debug(`the source ${id}: its asOf did not parse; the time it arrived stands in`, { source: id });
+        }
+        return { table: table.finish(), asOf: given ?? asOfText(new Date()) ?? "" };
+    }
+
+    return { reader, addPage, finish };
+}
+
+/**
+ * The rows at the configured pointer, with a description for check-source when it finds no list.
+ * @param {import("../options/http.js").HttpSettings} settings
+ * @param {unknown} body
+ * @param {LoadOptions} how
+ * @param {() => Record<string, unknown>} upstream
+ */
+function pageRows(settings, body, how, upstream) {
+    const { id } = settings;
+    const found = pointerValue(body, settings.rows);
+    if (Array.isArray(found)) {
+        return found;
+    }
+    const kind = found === undefined ? "nothing" : found === null ? "null" : typeof found === "object" ? "an object" : `a ${typeof found}`;
+    // the keys of what was found (or of the body), so check-source can say where the rows are
+    const shown = found !== null && typeof found === "object" ? found : body;
+    if (how.trace && shown !== null && typeof shown === "object") {
+        how.trace.keys = Object.keys(shown).slice(0, 30).map((k) => cleanText(k).slice(0, 60));
+        how.trace.found = kind;
+    }
+    const what = found === undefined ? "has no rows at" : `has ${kind}, not a list of rows, at`;
+    how.log.warn(`the source ${id}: the answer ${what} ${settings.rowsText || '"" (the whole body)'} (http.rows)`, { source: id, ...upstream() });
+    throw shapeFailure(id, how.log, `the rows' pointer ${settings.rowsText || '""'} matched ${found === undefined ? "nothing" : "no list"}`);
 }
 
 /**
