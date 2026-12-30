@@ -1,6 +1,6 @@
 /*
  * The command `pivotkit-server source-from-openapi`: one GET operation of an operator's OpenAPI
- * document (3.0 or 3.1, JSON) proposed as an HTTP source block (docs/reference/sources.md). The
+ * document (3.0 or 3.1, JSON) proposed as an HTTP source block (docs/reference/openapi-sources.md). The
  * operator reviews and edits the result; the server never imports this module.
  *
  *   readDocument(text)                       the document parsed, after the size, YAML and nesting checks

@@ -116,7 +116,7 @@ The XLSX export adds Excel's own limits:
 - 32,767 characters per cell. A longer text ends with "…". A list of distinct values ends with its last
   whole value that fits and the number left out: `ORD-2729, … (2,270 more)`. The report's note and
   the warning [`cellsCut`](../reference/report.md#errors) of the command line and the services say so,
-  the services where [every field is `show`](../reference/rest.md#profiles). CSV has the whole text.
+  the services where [every field is `show`](../reference/rest-settings.md#profiles). CSV has the whole text.
 
 `error.details.value` is the count when the limit was hit. For a limit counted while it grows, it is
 the first count above `max`, not the total.
@@ -242,7 +242,7 @@ Measured in Node 26 on arm64. Numbers of `rows` to `cacheEntries` added on 2026-
   had seven parts. The 94,000 rows x 20 columns unpacked to 81.1 MB, or 482.4 MB with formatting to
   row 900,000 (2026-12-29, Windows 11, Intel Core Ultra 9 285, Node 24.22.3). The 500 MiB limit
   leaves room for both and refuses a ZIP bomb before unpacking. The reader can take [several
-  times the unpacked size](../security.md#untrusted-workbooks) in memory. Lower `unpackedBytes`
+  times the unpacked size](../file-security.md#untrusted-workbooks) in memory. Lower `unpackedBytes`
   for files from people you do not trust.
 
 In the UI, a layout over a limit shows a message in place of the result. It says what to change, for

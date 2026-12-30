@@ -95,7 +95,7 @@ See [Templates and shared views](concepts/templates.md).
 
 Yes. A view holds names only, plus the values chosen in its filters as plain data. pivotkit checks it
 against the data and fixed lists. A view cannot run code and cannot allocate unbounded memory. See
-[Security](security.md).
+[Views and files](file-security.md).
 
 ## My dates are a day off.
 

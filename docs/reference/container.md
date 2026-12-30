@@ -268,7 +268,7 @@ or cannot be made (a read-only state directory). `check-config` itself makes not
 The image has a `HEALTHCHECK` that runs `pivotkit-server healthcheck` every 30 seconds. It asks
 `/healthz`, which answers while the process runs. It takes the port from `http.port` of the file
 `$PIVOTKIT_CONFIG` names (the image sets `/config/pivotkit.json`), then `$PIVOTKIT_PORT`, then 3333
-([commands](rest.md#running)). It does not see a `--config` or `--port` flag of the start command.
+([commands](rest-settings.md#running)). It does not see a `--config` or `--port` flag of the start command.
 Use one of these two ways for the port.
 
 The health check's request stays inside the container. The image makes no request of its own.
@@ -327,7 +327,7 @@ The help and error links follow `branding.docsUrl`, not `/docs/`. To send them t
 image, set `branding.docsUrl` to your server's address followed by `/docs/`, such as
 `https://reports.example.com/docs/` ([documentation links](branding.md#docs)). `/docs/schema/` holds
 the [schema of view files](branding.md#schema) for editors in your network. Behind a reverse
-proxy, forward `/docs/` with the other paths ([the list](rest.md#running)).
+proxy, forward `/docs/` with the other paths ([the list](rest-settings.md#proxy)).
 
 ## Behind a proxy, with OAuth { #oauth }
 
@@ -338,7 +338,7 @@ Behind a proxy:
   host name.
 - With a proxy or a published port in front, every client comes from one address. Set
   `http.trustProxy` with a proxy that writes `X-Forwarded-For`
-  ([the nginx example](rest.md#running)). The limit on refused tokens then counts per client.
+  ([the nginx example](rest-settings.md#proxy)). The limit on refused tokens then counts per client.
 - In this setup, the proxy guards the connections (timeouts, limits per client). The
   container's port should be reachable from the proxy only.
 - With `http.trustProxy`, the server sets no bound on connections per address by default. Every
@@ -361,7 +361,7 @@ With OAuth, the MCP endpoint and the REST service are two resources with their o
 
 The provider must put `https://reports.example.com/api/v1` into the `aud` of tokens for the REST
 service. In Keycloak that is an audience mapper, in Entra ID the application ID URI.
-[MCP: OAuth](mcp.md#oauth) has provider examples. The image must reach the issuer over HTTPS.
+[MCP: OAuth](mcp-http.md#oauth) has provider examples. The image must reach the issuer over HTTPS.
 
 Until the server has loaded an issuer's keys, that issuer's tokens get 503. `/readyz` answers 503
 while no issuer is loaded. With [more than one issuer](sign-in.md#issuers) it waits for one only, so
@@ -433,6 +433,6 @@ images are not scanned, and the scan of a release tag does not stop its publishi
 ## Without containers { #windows }
 
 The same service runs from npm. Install it with `npm install --global pivotkit-server pivotkit-mcp`,
-then run `pivotkit-server serve --config pivotkit.json`. See [Running it](rest.md#running).
+then run `pivotkit-server serve --config pivotkit.json`. See [REST service settings](rest-settings.md#running).
 [Services next to PowerShell Universal](../getting-started/powershell-universal.md) runs it as a
 Windows service.

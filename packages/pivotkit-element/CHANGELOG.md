@@ -22,8 +22,8 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
   [#1877](https://github.com/eizedev/pivotkit/pull/1877), thanks @KirDE).
 - On a touch screen, chips in Values move below the heading before their name is cut, at more widths
   ([#1894](https://github.com/eizedev/pivotkit/issues/1894), [#1895](https://github.com/eizedev/pivotkit/pull/1895), thanks @KirDE).
-- On a touch screen, chips in Rows, Columns and Filters move below the heading before a field name
-  loses its room. The zones can get taller, so a low report folds them sooner
+- On a touch screen, chips in Rows and Columns move below the heading before a field name is cut. Chips
+  in Filters get more room. The zones can get taller, so a low report folds them sooner
   ([#1860](https://github.com/eizedev/pivotkit/issues/1860),
   [#1868](https://github.com/eizedev/pivotkit/pull/1868), thanks @KirDE).
 - Changing a toolbar label on `<pivot-report>` moves buttons into or out of **More** as needed,

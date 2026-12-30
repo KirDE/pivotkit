@@ -32,8 +32,8 @@ Which report gets which link depends on the source:
       another caller may not see.
 - Data that belongs to one person counts as closed too, whatever its fields' levels. That is data
   sent in the request (`inline:`), a source bound to a person (a
-  [parameter bound to a claim](sources.md#http-claims) or a backend's
-  [token exchange](sources.md#http-auth)), and a code source you mark with
+  [parameter bound to a claim](http-auth.md#http-claims) or a backend's
+  [token exchange](http-auth.md#http-auth)), and a code source you mark with
   [`perPerson: true`](code-sources.md#code-options).
 
 `check-config` names, for each closed source, what makes it closed.
@@ -161,7 +161,7 @@ subject. It does not tell who it is for, and two links of one person cannot be t
 ID tokens must be signed with a key from the issuer's key set: its `jwksUri`, else the metadata's
 `jwks_uri` on the issuer's origin, as for access tokens (RS256, ES256 and the like). Tokens signed
 with the client secret (HS256) are not accepted. The issuer's metadata, keys and token endpoint are
-requested under the rules of [the server's issuer](mcp.md#oauth), so an issuer on a private address
+requested under the rules of [the server's issuer](mcp-http.md#oauth), so an issuer on a private address
 needs `auth.intranet: true`.
 
 Someone signed in as another account gets 403 "You are signed in as a different account than the one
@@ -183,7 +183,7 @@ downloaded the report earlier, look in the downloads of the browser you used. Ot
 made the report to make it again."
 
 A download that breaks off counts as the one download too, also when the person paused it for more
-than [`http.answerIdleMs`](mcp.md#http), a minute by default. Only the same browser can repeat it,
+than [`http.answerIdleMs`](mcp-http.md#http), a minute by default. Only the same browser can repeat it,
 until two minutes after the click. Whoever comes back later needs a new link.
 
 The POST must come from the link's own page. Its `Origin` is `http.publicUrl`'s origin: the page is
@@ -434,12 +434,12 @@ with:
 - a target that resolves to an address uploads refuse: an IP address, a metadata address, or a
   loopback or private one without `intranet`
 
-Every upload fails until it is fixed ([reading check-config](rest.md#check-config)).
+Every upload fails until it is fixed ([reading check-config](rest-settings.md#check-config)).
 
 ## Behind a proxy { #proxy }
 
 Behind a proxy, route `/downloads/` to the service as the
-[REST service's list](rest.md#running) says, with the `Host` header and `http.publicUrl`.
+[REST service's list](rest-settings.md#proxy) says, with the `Host` header and `http.publicUrl`.
 
 The token is in the link's path, and proxies and browsers keep paths in their logs and history. That
 is why plain links go only to reports over open sources. Keep proxy logs of `/downloads/` short, or
@@ -468,4 +468,4 @@ reports get no links, or download links (signed in) fail after the person signs 
 ## Reports and drafts in the output directory { #output-directory }
 
 Reports stay in the output directory after their link expired. What deletes them, and how long
-schedule drafts that wait for approval stay, is in [reports and retention](../privacy.md#retention).
+schedule drafts that wait for approval stay, is in [reports and retention](../privacy-output.md#retention).

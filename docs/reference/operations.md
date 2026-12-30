@@ -10,7 +10,7 @@ stdout is the MCP protocol. What happens to the lines is up to your container ru
 manager: `docker logs`, journald, a log driver or a cluster's log agent. This page says what a line
 holds and how to get the lines where you search them, [OpenTelemetry](#opentelemetry) included.
 Whether a server is up and can take work is for `/healthz` and `/readyz`, not the log
-([health checks](rest.md#running)). There is no metrics
+([health checks](rest-settings.md#health)). There is no metrics
 endpoint: count events from the log lines below. [Memory and workers](#sizing) says how much memory
 a container needs. Outside the image, `--state-dir` keeps the token and keys the server makes
 ([state directory](container.md#state-dir)).
@@ -55,7 +55,7 @@ then the file, then the variable.
       `X-Forwarded-For`, else the socket's peer
     - `peerAddress`, the socket's peer, where it differs (behind a proxy, the proxy)
 
-    An address is personal data ([privacy](../privacy.md#logs)). `off` leaves both out:
+    An address is personal data ([privacy](../privacy-output.md#logs)). `off` leaves both out:
     `"log": { "address": "off" }`, `--log-address off` or `PIVOTKIT_LOG_ADDRESS=off`.
 
 `started` names the format it chose (`logFormat`), so a log that suddenly reads as text or JSON
@@ -87,7 +87,7 @@ A line written while a request or tool call runs adds its scope:
 | --- | --- |
 | `requestId` | 11 random characters, the same on every line of the request, in its `X-Request-Id` answer header and in its error ([correlation](#correlation)) |
 | `traceId` | 32 hex characters: the trace id of a valid W3C `traceparent` header, else a new one |
-| `upstreamRequestId` | The `X-Request-Id` the request came with (a proxy's id), 1 to 128 letters, digits and `_ . : + / = -`. Any other value is not logged. The caller or a proxy chooses it, so it can hold a user id or a session id. No setting leaves it out ([privacy](../privacy.md#logs)) |
+| `upstreamRequestId` | The `X-Request-Id` the request came with (a proxy's id), 1 to 128 letters, digits and `_ . : + / = -`. Any other value is not logged. The caller or a proxy chooses it, so it can hold a user id or a session id. No setting leaves it out ([privacy](../privacy-output.md#logs)) |
 | `address` | The client as best known, unless `log.address` is `off`. With `http.trustProxy`, the last entry of `X-Forwarded-For`, or `invalid` when that is no IP address (the request is never put on the proxy's address). Without it, the socket's peer |
 | `peerAddress` | The socket's peer, where it differs from `address` (behind a trusted proxy, the proxy) |
 
@@ -249,7 +249,7 @@ of `auth.subjectClaim`.
 | `viewer` | A sign-in on the [viewer page](records.md#records-viewer): the browser token's ID (`token`), or the refusal's `code`, `reason` and `linkAccess` |
 | `records` | The end of an answer of the [rows route](records.md#records), whole or cut off. Besides the fields above: `profile` and the browser token's ID (`token`). Whole: `status` 200. Cut off: `outcome` `error`, a `reason` ([which](records.md#records-log)), no `status`, level `warn` |
 | `refused` | A request refused before it reached an operation, with its `reason` |
-| `warning` | Something the operator should look at: a backend that failed, refused connections, a client that [stopped reading its answer](mcp.md#http), a setting that does not fit, a source's file that cannot be looked up (no permission, a network drive that does not answer: no file is read by path until it can), a file whose read still hangs after its `TIMEOUT` (`source`), a static token's file that cannot be used, with the cause (at most once a minute per token), or a policy rule that keeps a field back and <a id="rules-without-column"></a>matches no column of the loaded data ([a renamed column](../privacy.md#renamed-columns)), with the `source` and the `rule` as your configuration spells it, such as `sources.pay.policy.fields.Salary`. That one comes once until the rule matches again, and only for a rule stricter than the default level. Data that differs by caller or parameter warns once per rule until a restart. A rule for several sources (`policy.fields`, a profile's, `files.policy`) warns when a source loses the column while the server runs. It also warns when every configured source was read and none has the column (not for `files.policy`). The log cannot tell a rename when another column has the rule's name, or when the data has no columns, such as an empty JSON list |
+| `warning` | Something the operator should look at: a backend that failed, refused connections, a client that [stopped reading its answer](mcp-http.md#http), a setting that does not fit, a source's file that cannot be looked up (no permission, a network drive that does not answer: no file is read by path until it can), a file whose read still hangs after its `TIMEOUT` (`source`), a static token's file that cannot be used, with the cause (at most once a minute per token), or a policy rule that keeps a field back and <a id="rules-without-column"></a>matches no column of the loaded data ([a renamed column](../privacy.md#renamed-columns)), with the `source` and the `rule` as your configuration spells it, such as `sources.pay.policy.fields.Salary`. That one comes once until the rule matches again, and only for a rule stricter than the default level. Data that differs by caller or parameter warns once per rule until a restart. A rule for several sources (`policy.fields`, a profile's, `files.policy`) warns when a source loses the column while the server runs. It also warns when every configured source was read and none has the column (not for `files.policy`). The log cannot tell a rename when another column has the rule's name, or when the data has no columns, such as an empty JSON list |
 | `info` | Something that changed: the issuer's metadata loaded, old reports deleted (to make room, or by `output.maxAgeDays`: one line per sweep, "reports and schedule drafts no longer waiting older than N days deleted", with the counts `reports` and `drafts` and `maxAgeDays`; or by `output.draftMaxAgeDays`: "schedule drafts still waiting for approval older than N days deleted", with `drafts` and `draftMaxAgeDays`), a source's file that can be looked up again after the warning or whose read has ended (`source`) |
 | `error` | An unexpected error: its class, its message only at `debug`, never its stack |
 | `debug` | Only at `debug`: why a token was refused, what a backend answered, a large body that took one of the [places for large bodies](rest.md#data) (`held`: the number of places taken now) |
@@ -305,7 +305,7 @@ docker logs <container> 2>&1 | jq -cR 'fromjson? | objects | select(.requestId =
 | `BUSY` with a `refused` line `reason: busy` without `limit` | Not from a live report | Two [large bodies](rest.md#data) were read already. Only callers that send data have them; the rows and token routes take none | Nothing for live reports. For the callers that send data, fewer at once |
 | `BUSY`, only a `request` line with `limit: compute.queueMs` | "The report server is busy" | No compute worker was free. Rows, reports and MCP calls share them | [`compute.workers`](#sizing), with the memory it needs, or `compute.queueMs` |
 | `BUSY`, only a `request` line with `limit: pattern` | "The report server is busy" | A parameter's `pattern` could not check the value in time (150 ms per request): the host's CPU was busy | The host's load, or a simpler pattern ([parameters](sources.md)) |
-| `RATE_LIMITED` | "The report server is busy" | A `refused` line `reason: rate_limited`. `limit` says which: `rate`, `clientRate`, `concurrency`, `clientShare` | [`rest.rateLimit`, `rest.concurrency`](rest.md#limits). Behind a proxy, `http.trustProxy` |
+| `RATE_LIMITED` | "The report server is busy" | A `refused` line `reason: rate_limited`. `limit` says which: `rate`, `clientRate`, `concurrency`, `clientShare` | [`rest.rateLimit`, `rest.concurrency`](rest-settings.md#limits). Behind a proxy, `http.trustProxy` |
 | `NOT_READY` | "The report server is busy" | Only the `request` line: the server is stopping | Nothing, once it runs again |
 | `AUTH_NOT_READY` | "The report server is busy" | A `refused` line `reason: not_ready`: the server has not loaded its OAuth issuer (`/readyz` names it) | Whether the server reaches the issuer |
 | `LIMIT_EXCEEDED` | "Too much data for one report" | The `request` line's [`limit`](#limits) names the setting, such as `rest.records.maxRows` or `limits.rows`, or `source` for a source's own limit. The reader's text names the row limit, the values, or, without either, the server, and asks to tell IT support | A parameter in the link for less data, or the [limit](records.md#records-limits) the line names |
@@ -477,7 +477,7 @@ fields this way:
 
 A line has no span id: `traceId` joins it to a trace, not to a span. `address`, `peerAddress`,
 `upstreamRequestId` and, with [`audit.subject`](#audit-subject), `subject` can hold personal data
-([privacy](../privacy.md#logs)). `log.address` `off` leaves out the two addresses. Drop the others at
+([privacy](../privacy-output.md#logs)). `log.address` `off` leaves out the two addresses. Drop the others at
 the collector where you do not need them.
 
 The OpenTelemetry Collector's `filelog` receiver does the mapping with these operators. On
@@ -597,4 +597,4 @@ at the same time.
 
 ## Privacy { #privacy }
 
-What the log holds about people, and how long to keep it, is on the [privacy page](../privacy.md#logs).
+What the log holds about people, and how long to keep it, is on the [privacy page](../privacy-output.md#logs).
