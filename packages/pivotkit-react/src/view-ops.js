@@ -1,9 +1,10 @@
 /*
- * The changes the first load makes to a view (placing, moving, sorting, totals, the tips'
- * actions; those only the menus make are in menu-ops.js, loaded with them), as pure functions:
- * (view, ...) -> new view. The input is a normalized view (pivotkit-core's normalize()); the output
- * is a plain view object that the core normalizes again before it computes, so a function here never
- * has to validate names itself.
+ * The changes the first load makes to a view, as pure functions: (view, ...) -> new view.
+ * Placing, moving and the tips' actions are here, sort order is in view-order.js and the result's
+ * display in view-display.js. The changes only the menus make, such as filters, are in menu-ops.js,
+ * loaded with them. The input is a normalized view (pivotkit-core's normalize()); the output is a
+ * plain view object that the core normalizes again before it computes, so a function here never has
+ * to validate names itself.
  *
  * Zones: "rows" and "cols" are the axes, "values" the value list, "filters" the fields that filter the
  * report without being on an axis. A field in the Filters zone is a filter entry; one that filters
