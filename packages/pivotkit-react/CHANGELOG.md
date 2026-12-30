@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- On a tablet, **Show table** or **Show chart** folds the open zones when the result has too little
+  room. A tip waits until there is room for it ([#1853](https://github.com/eizedev/pivotkit/issues/1853)).
+
 ## [0.21.0] - 2026-12-29
 
 ### Added

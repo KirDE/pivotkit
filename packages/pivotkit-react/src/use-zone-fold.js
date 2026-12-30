@@ -51,6 +51,6 @@ export function useZoneFold({ zones, short, size, grow, empty }) {
     // the mark and then need less, so a report just loaded would never be measured as low and fold
     const building = tight && (empty || built || choice === false);
     const marks = { "data-pk-layout": folded ? "compact" : undefined, "data-pk-building": building ? "" : undefined };
-    const showResult = building && !folded && size === "narrow" ? () => setFolded(true) : null;
+    const showResult = building && !folded ? () => setFolded(true) : null;
     return { folded, marks, setFolded, keepOpen, showResult };
 }

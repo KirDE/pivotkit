@@ -1,9 +1,9 @@
 // The empty report in a height of the host's (#1547): where its zones stand one below the other, each
 // is one line, so the first step is in view without scrolling, and the first result after it. Wide
-// reports, and those that grow, keep the zones' hints, the picture and the tip. On a phone, a report
+// reports, and those that grow, keep the zones' hints, the picture and the tip. On a phone or tablet, a report
 // opened with a view behaves the same once its zones are open (#1851).
 import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, chips, drag, expect, test, untilStable } from "./fixtures.js";
+import { TEXTS, chips, drag, expect, pinFont, test, untilStable } from "./fixtures.js";
 
 /** What of the start screen and the zones is in view, once the report has settled. */
 const layout = (page) =>
@@ -163,6 +163,43 @@ test.describe("a touch screen", () => {
             await show.tap();
             await expect(summary).toHaveAttribute("aria-expanded", "false");
             await expect(page.getByTestId("pivot-table").locator("tbody td").first()).toBeInViewport({ ratio: 1 });
+        });
+    }
+
+    for (const [width, height] of [[768, 640], [844, 390], [1000, 390]]) {
+        test(`a medium report of ${width} × ${height} offers to fold its zones when the result does not fit (#1853)`, async ({ page }) => {
+            await page.goto(`?data=sales&height=${height}&lang=de`);
+            await pinFont(page);
+            // The report itself, not the window. At 1000 px the shelves stand side by side.
+            const root = page.locator(".pk-root");
+            await root.evaluate((el, w) => (el.style.width = `${w}px`), width);
+            await expect(root).toHaveAttribute("data-pk-size", "medium");
+            const summary = page.getByTestId("layout-summary");
+            const showTable = page.getByRole("button", { name: de.showTable });
+            await expect(summary).toHaveAttribute("aria-expanded", "false");
+            await summary.tap();
+            await expect(showTable).toBeInViewport({ ratio: 1 });
+            await showTable.tap();
+            await expect(summary).toBeFocused();
+            await expect(summary).toHaveAttribute("aria-expanded", "false");
+            await expect(page.getByTestId("pivot-table").locator("tbody td").first()).toBeInViewport({ ratio: 1 });
+
+            await summary.tap();
+            const tab = page.getByTestId("show-chart");
+            await expect(tab).toBeInViewport({ ratio: 1 });
+            await tab.tap();
+            const showChart = page.getByRole("button", { name: de.showChart });
+            const chart = page.getByTestId("pivot-chart");
+            if (height === HEIGHT) {
+                await expect(chart).toBeInViewport({ ratio: 1 });
+                await expect(showChart).toBeHidden();
+                await root.evaluate((el) => (el.style.height = "390px"));
+            }
+            await expect(showChart).toBeInViewport({ ratio: 1 });
+            await showChart.tap();
+            await expect(summary).toBeFocused();
+            await expect(summary).toHaveAttribute("aria-expanded", "false");
+            await expect(chart).toBeInViewport({ ratio: 1 });
         });
     }
 
