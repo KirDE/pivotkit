@@ -4,7 +4,7 @@
 // reversed (#1410) shows Jun to Jan.
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { en as importEn } from "../../packages/pivotkit-react/src/import-labels.js";
-import { chips, drag, expect, test, TEXTS, textOf } from "./fixtures.js";
+import { chips, drag, expect, test, TEXTS, textOf, valueName } from "./fixtures.js";
 import { dropFiles, fieldNames } from "./import-helpers.js";
 
 const MONTHS = { name: "months.csv", type: "text/csv", text: "Month,Amount\nMar,3\nJan,1\nJun,6\nFeb,2\nMay,5\nApr,4\n" };
@@ -19,7 +19,7 @@ test("a loaded Month column of names sorts Jan to Jun; A to Z and Default order 
     await expect.poll(() => fieldNames(page)).toEqual(["Month", "Amount"]);
     await drag(page, page.locator('.pk-field[data-field="Month"]'), page.locator('[data-zone="rows"]'));
     await drag(page, page.locator('.pk-field[data-field="Amount"]'), page.locator('[data-zone="values"]'));
-    await expect.poll(() => chips(page, "values")).toEqual([fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Amount" })]);
+    await expect.poll(() => chips(page, "values")).toEqual([valueName("Amount", "sum")]);
     await expect.poll(() => rowNames(page)).toEqual([...CALENDAR, TEXTS.core.grandTotal]);
     // the header and the chip say the order: the calendar
     await expect(page.locator(".pk-table thead th[aria-sort]")).toHaveAttribute("aria-sort", "other");

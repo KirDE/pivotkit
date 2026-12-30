@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isMain } from "./is-main.js";
+import { npmCommand } from "./npm-command.js";
 import { packEntries } from "./npm-pack.js";
 
 const root = new URL("../", import.meta.url);
@@ -43,7 +44,8 @@ const FORBIDDEN = /^(test|bench|scripts)\/|^tsconfig\.json$|^node_modules\//;
  */
 function checkWorkspace(workspace) {
     // prepack runs as part of this (types, LICENSE); the JSON goes to stdout after anything prepack logs there
-    const out = execFileSync("npm", ["pack", "--dry-run", "--json", "--workspace", workspace], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+    const [file, args] = npmCommand(["pack", "--dry-run", "--json", "--workspace", workspace]);
+    const out = execFileSync(file, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
     const [{ files, name, version }] = packEntries(out);
     const paths = new Set(files.map((f) => f.path));
     const pkg = readJson(`packages/${workspace}/package.json`);

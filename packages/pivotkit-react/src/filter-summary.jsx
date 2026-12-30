@@ -49,13 +49,15 @@ export function Summary({ ctx, state }) {
     }
     return (
         <div className="pk-filter-summary">
-            <div className={`pk-summary-card${shown === 0 ? " pk-summary-empty" : ""}`} role="status" data-testid="filter-summary">
+            <div className={`pk-summary-card${!state.truncated && shown === 0 ? " pk-summary-empty" : ""}`} role="status" data-testid="filter-summary">
                 <p className="pk-summary-head" data-testid="filter-summary-head">
-                    {head}
+                    {state.truncated ? labels.partialList : head}
                 </p>
-                <p className="pk-summary-why" data-testid="filter-summary-why">
-                    {why.length ? why.join(" · ") : state.rules ? labels.summaryKept : quickWords ? fill(labels.summaryQuickOnly, { quick: quickWords }) : labels.summaryOk}
-                </p>
+                {!state.truncated ? (
+                    <p className="pk-summary-why" data-testid="filter-summary-why">
+                        {why.length ? why.join(" · ") : state.rules ? labels.summaryKept : quickWords ? fill(labels.summaryQuickOnly, { quick: quickWords }) : labels.summaryOk}
+                    </p>
+                ) : null}
                 <p className="pk-summary-meta" data-testid="filter-summary-meta">
                     {meta.join(" · ")}
                 </p>

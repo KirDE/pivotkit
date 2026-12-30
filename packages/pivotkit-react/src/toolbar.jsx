@@ -306,7 +306,7 @@ function ViewName({ view, labels, mark, onOpen, focus }) {
 function roomKeyOf({ labels, size, present, help, loadedView, data }) {
     return JSON.stringify({
         lang: labels.lang,
-        texts: [labels.undo, labels.more, labels.helpButton],
+        texts: toolbarTexts(labels),
         size,
         present,
         helpInToolbar: help.inToolbar,

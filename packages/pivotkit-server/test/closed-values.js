@@ -64,12 +64,45 @@ function textsOf(content) {
  * @returns {string[]}  "Name: zephyrine", "Salary: 8471936", "Born: 1987"
  */
 export function closedValuesIn(content) {
+    return search(textsOf(content));
+}
+
+// Only the generated fields on the test server's own log lines. The browser's token field is its
+// 16-digit hex identifier. Neither an all-digit value nor a nested field is an exception.
+const LOG_IDS = [
+    { key: "requestId", shape: /^[A-Za-z0-9_-]{11}$/, events: ["request", "call", "records", "download", "viewer", "refused"] },
+    { key: "traceId", shape: /^[0-9a-f]{32}$/, events: ["request", "call", "download", "viewer", "refused"] },
+    { key: "token", shape: /^[0-9a-f]{16}$/, events: ["request", "records", "viewer"] }
+];
+const SALARY_DIGITS = new RegExp(NUMBERS.join("|"), "g");
+
+/** The log as written, with a second spelling just for the plain salary digits. */
+export function closedLogValuesIn(log) {
+    const amounts = log.map((line) => {
+        const copy = { ...line };
+        for (const { key, shape, events } of LOG_IDS) {
+            const id = line[key];
+            if (events.includes(line.event) && typeof id === "string" && shape.test(id) && /[a-z]/i.test(id)) {
+                copy[key] = id.replace(SALARY_DIGITS, "#");
+            }
+        }
+        return copy;
+    });
+    return search([JSON.stringify(log)], JSON.stringify(amounts));
+}
+
+const decode = (text) => htmlDecoded(jsonDecoded(percentDecoded(text)));
+
+/** Names, dates and decoded payloads always use the complete text, including every identifier. */
+function search(texts, amounts) {
     const found = new Set();
-    for (const text of textsOf(content)) {
-        const decoded = htmlDecoded(jsonDecoded(percentDecoded(text)));
-        const all = `${text}\n${decoded}\n${base64Decoded(decoded)}`.toLowerCase();
+    for (const text of texts) {
+        const decoded = decode(text);
+        const payloads = base64Decoded(decoded);
+        const all = `${text}\n${decoded}\n${payloads}`.toLowerCase();
+        const numeric = amounts && amounts !== text ? `${amounts}\n${decode(amounts)}\n${payloads}` : all;
         // a thousands separator of any locale: a point, a comma, an apostrophe or a space
-        const digits = all.replace(/(?<=\d)[.,'\u2019\s](?=\d)/g, "");
+        const digits = numeric.replace(/(?<=\d)[.,'\u2019\s](?=\d)/g, "");
         WORDS.filter((w) => all.includes(w)).forEach((w) => found.add(`Name: ${w}`));
         NUMBERS.filter((n) => digits.includes(n)).forEach((n) => found.add(`Salary: ${n}`));
         DATES.filter((d) => new RegExp(`(?<![\\w])${d}(?![\\w])|(?<![\\w])${d}(?=t\\d)`).test(all)).forEach((d) => found.add(`Born: ${d}`));

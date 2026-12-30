@@ -3,14 +3,13 @@
 // Escape or the left arrow to the row it came from, Escape on the first level closes the menu and the
 // focus goes back to its button, Tab closes it and moves on; levels with form controls are groups
 // with a heading; the search finds a choice in any level. Every test fails without its feature.
-import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { SEARCH_HITS } from "../../packages/pivotkit-react/src/menu-topics.js";
 import { mountReport } from "./chart/report.js";
-import { animationsSettled, chipMenu, chips, expect, openLevel, openZones, pinFont, tableRows, test, textOf, TEXTS, toolbar } from "./fixtures.js";
+import { animationsSettled, chipMenu, chips, expect, openLevel, openZones, pinFont, tableRows, test, textOf, TEXTS, toolbar, DE, valueName } from "./fixtures.js";
 
 const level = (name, topic) => textOf("levelTitle", { name, topic });
-const revenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+const revenue = valueName("Revenue", "sum");
 const largest = textOf("sortValueDesc", { value: revenue });
 const sorted = `${TEXTS.sort}, ${largest}${TEXTS.sectionChanged}`;
 const month = textOf("derivedName", { field: "Created", unit: TEXTS.unitInName.yearMonth });
@@ -269,11 +268,11 @@ test.describe("the search of a menu", () => {
             await page.goto("?data=sales&lang=de");
             await pinFont(page);
             await openZones(page);
-            await chipMenu(page, fill(LABELS.de.core.valueName, { agg: LABELS.de.core.aggregators.sum, field: "Revenue" }));
+            await chipMenu(page, valueName("Revenue", "sum", DE));
             const menu = page.locator(".pk-chip-menu");
             await menu.getByTestId("menu-search").fill("e");
             const hits = menu.getByTestId("menu-search-hits").locator('[role^="menuitem"]');
-            await expect(hits.filter({ hasText: LABELS.de.core.aggregators.countUnique })).toBeVisible();
+            await expect(hits.filter({ hasText: DE.core.aggregators.countUnique })).toBeVisible();
             await animationsSettled(page);
             const boxes = await hits.evaluateAll((els) =>
                 els.map((el) => {
@@ -288,7 +287,7 @@ test.describe("the search of a menu", () => {
                 })
             );
             expect(boxes.filter((b) => b.overlaps || !b.inside)).toEqual([]);
-            expect(boxes.find((b) => b.text === LABELS.de.core.aggregators.sum)?.besides).toBe(true);
+            expect(boxes.find((b) => b.text === DE.core.aggregators.sum)?.besides).toBe(true);
         });
     }
 });
@@ -297,8 +296,8 @@ test.describe("the Views menu in levels", () => {
     test("German: Diese Ansicht teilen with its entries, Ansichtsdatei öffnen… among them", async ({ page }) => {
         await page.goto("?data=tickets&lang=de");
         await toolbar(page, "views");
-        await expect(page.getByTestId("topic-title-share")).toHaveText(LABELS.de.shareThisView);
-        await expect(page.getByRole("menu", { name: LABELS.de.views }).getByRole("group", { name: LABELS.de.shareThisView }).getByRole("menuitem", { name: LABELS.de.loadView })).toBeVisible();
+        await expect(page.getByTestId("topic-title-share")).toHaveText(DE.shareThisView);
+        await expect(page.getByRole("menu", { name: DE.views }).getByRole("group", { name: DE.shareThisView }).getByRole("menuitem", { name: DE.loadView })).toBeVisible();
     });
 
     test("a flat list to scan; Save as… and Open view file… open levels; an entry's Delete is reached by the arrow keys and asks in a level", async ({ page }) => {
@@ -470,7 +469,7 @@ test.describe("what the usability review found", () => {
 
     test("a format a view brings that is not offered is checked by its name; the levels of choices are one column; the head names the field as the levels do", async ({ page }) => {
         await page.goto("?data=endoflife&preset=3");
-        await chipMenu(page, fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Support years" }), "format");
+        await chipMenu(page, valueName("Support years", "average"), "format");
         const menu = page.locator(".pk-chip-menu");
         // named, with its example as every format has
         const decimal = fill(TEXTS.formatDecimals.one, { count: 1 });

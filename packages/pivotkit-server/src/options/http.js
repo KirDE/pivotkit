@@ -7,7 +7,7 @@
  * Everything is checked here at start and compiled once (httpSettingsOf): the template
  * (sources/template.js), the JSON Pointers, the headers, the paging and the effective limits, so a
  * load only fills in a caller's values. A backend's sign-in (`http.auth`, or a backend's `auth`) is
- * checked here too and compiled into `HttpSettings.auth` (backendAuthOf); sources/auth.js uses it:
+ * checked in http-auth.js and compiled into `HttpSettings.auth` (backendAuthOf); sources/auth.js uses it:
  * a header from a secret, OAuth client credentials, or the RFC 8693 token exchange for the signed-in
  * person. A secret is always a reference (SECRET_REF), read when it is used, never here.
  *
@@ -15,13 +15,12 @@
  * second declaration).
  */
 
-import { CREDENTIAL_HEADERS, HEADER_NAME, HEADER_VALUE, SECRET_NAME, checkHeaderName, connectionHeader } from "./headers.js";
-import { createHash } from "node:crypto";
-import { issuerRulesOf, issuersOf } from "../issuer.js";
+import { CREDENTIAL_HEADERS, HEADER_VALUE, SECRET_NAME, checkHeaderName } from "./headers.js";
 import { resolvePolicy } from "../policy.js";
-import { canonicalJson } from "../sources/keys.js";
 import { compileTemplate } from "../sources/template.js";
-import { ConfigError, SECRET_REF, throwRange } from "./shared.js";
+import { checkBackendUrl } from "./http-address.js";
+import { AUTH, backendAuthOf } from "./http-auth.js";
+import { ConfigError, throwRange } from "./shared.js";
 
 export const NAME = "http";
 
@@ -62,15 +61,10 @@ export const NAME = "http";
  */
 
 /**
- * @typedef {{ env: string } | { file: string }} SecretRef
- * @typedef {object} BackendAuthOptions  exactly one of header, clientCredentials, tokenExchange
- * @property {{ name?: string, prefix?: string, value: SecretRef }} [header]  a static header from a secret
- * @property {{ tokenUrl: string, clientId: string, clientSecret?: SecretRef, assertion?: SecretRef, scope?: string, audience?: string, resource?: string, intranet?: boolean }} [clientCredentials]
- * @property {{ issuer?: string, tokenUrl?: string, clientId: string, clientSecret: SecretRef, audience?: string, resource?: string, scope?: string, maxAgeSeconds?: number, intranet?: boolean }} [tokenExchange]  issuer: whose people's tokens it exchanges (exchangeIssuerOf)
+ * @typedef {import("./http-auth.js").SecretRef} SecretRef
+ * @typedef {import("./http-auth.js").BackendAuthOptions} BackendAuthOptions
+ * @typedef {import("./http-auth.js").BackendAuth} BackendAuth
  */
-
-/** The defaults of a backend's sign-in. */
-export const AUTH_DEFAULTS = Object.freeze({ headerName: "authorization", maxAgeSeconds: 300, maxAgeMax: 86_400 });
 
 /** The defaults of an HTTP source (a backend's value, then the source's own, win). */
 export const HTTP_DEFAULTS = Object.freeze({ ttl: 60, maxStale: 3600, timeMs: 15_000, maxBytes: 20_971_520, maxPages: 10, format: "json" });
@@ -81,21 +75,11 @@ export const HTTP_MAX = Object.freeze({ pages: 100, timeMs: 600_000 });
 /** The header rules (options/headers.js); the names stay exported here for this file's importers. */
 export { HEADER_NAME, HEADER_VALUE, SECRET_NAME } from "./headers.js";
 
-
 /** What a paging setting is. */
 const PAGING = { custom: pagingProblems };
 
 /** A map of texts (headers, query). */
 const TEXTS = { map: "string" };
-
-/** A backend's sign-in (http.auth, httpSources.backends.<name>.auth): its keys; backendAuthOf checks the rest. */
-const AUTH = {
-    object: {
-        header: { object: { name: "string", prefix: "string", value: SECRET_REF } },
-        clientCredentials: { object: { tokenUrl: "string", clientId: "string", clientSecret: SECRET_REF, assertion: SECRET_REF, scope: "string", audience: "string", resource: "string", intranet: "boolean" } },
-        tokenExchange: { object: { issuer: "string", tokenUrl: "string", clientId: "string", clientSecret: SECRET_REF, audience: "string", resource: "string", scope: "string", maxAgeSeconds: "integer", intranet: "boolean" } }
-    }
-};
 
 /** @type {Readonly<Partial<Record<import("./shared.js").Slot, Record<string, any>>>>} */
 export const KEYS = Object.freeze({
@@ -202,160 +186,6 @@ export const pointerKeys = (text) => (text === "" ? [] : text.slice(1).split("/"
  * @property {string[]} secretLooking  header and query names that look like a secret's with a literal value (never the value)
  * @property {BackendAuth | null} auth  the backend's sign-in (the source's own, else its backend's)
  */
-
-/**
- * A backend's sign-in as sources/auth.js uses it, checked and compiled once. `hash` names the
- * settings (never a secret: the references only) for the token cache; `at` is where it is configured,
- * for messages.
- * @typedef {{ kind: "header", at: string, hash: string, name: string, prefix: string, value: SecretRef, baseDir: string | undefined }
- *   | { kind: "clientCredentials", at: string, hash: string, tokenUrl: string, clientId: string, clientSecret: SecretRef | null, assertion: SecretRef | null, scope: string | null, audience: string | null, resource: string | null, intranet: boolean, allowIpLiterals: boolean, baseDir: string | undefined }
- *   | { kind: "tokenExchange", at: string, hash: string, tokenUrl: string | null, issuer: string, issuerRules: import("../issuer.js").IssuerRules, clientId: string, clientSecret: SecretRef, scope: string | null, audience: string | null, resource: string | null, maxAgeSeconds: number, intranet: boolean, allowIpLiterals: boolean, baseDir: string | undefined }} BackendAuth
- */
-
-/** A text of the sign-in's settings (a client id, a scope): no control characters, at most `max`. */
-const plainText = (value, max) => typeof value === "string" && value.length > 0 && value.length <= max && !/\p{Cc}/u.test(value);
-
-/**
- * Checks a token endpoint's address: https://, no user name or password, no fragment, an IP
- * address only with httpSources.allowIpLiterals. Throws ConfigError.
- * @param {string} text
- * @param {string} at
- * @param {boolean} allowIpLiterals
- */
-function tokenUrlOf(text, at, allowIpLiterals) {
-    let url;
-    try {
-        url = new URL(text);
-    } catch {
-        throw new ConfigError(`${at}: an https:// address`);
-    }
-    if (url.protocol !== "https:") {
-        throw new ConfigError(`${at}: must start with https:// (the token endpoint gets the client's secret)`);
-    }
-    if (url.username || url.password || url.hash) {
-        throw new ConfigError(`${at}: no user name, password or fragment in the address (the client's secret goes in clientSecret)`);
-    }
-    if (!allowIpLiterals && /^\[|^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) {
-        throw new ConfigError(`${at}: an IP address as the host is refused unless httpSources.allowIpLiterals is true; use the host's name`);
-    }
-    return url.href;
-}
-
-/**
- * Checks and compiles a backend's sign-in (http.auth or httpSources.backends.<name>.auth); throws
- * ConfigError. The keys themselves (and each secret reference) were checked by the options' schema.
- * @param {import("../config.js").ServerOptions} options
- * @param {BackendAuthOptions} auth
- * @param {string} at  where it is configured
- * @param {Record<string, string>} headers  the static headers the requests carry (names in lower case)
- * @returns {BackendAuth}
- */
-export function backendAuthOf(options, auth, at, headers) {
-    const kinds = ["header", "clientCredentials", "tokenExchange"].filter((k) => /** @type {any} */ (auth)[k] !== undefined);
-    if (kinds.length !== 1) {
-        throw new ConfigError(`${at}: exactly one of header, clientCredentials or tokenExchange`);
-    }
-    const kind = kinds[0];
-    const allowIpLiterals = options.httpSources?.allowIpLiterals === true;
-    const hash = createHash("sha256").update(canonicalJson([at, options.baseDir ?? null, auth])).digest("base64url");
-    const common = { at: `${at}.${kind}`, hash, baseDir: options.baseDir };
-    const texts = (given, keys) => {
-        for (const key of keys) {
-            if (given[key] !== undefined && !plainText(given[key], 1000)) {
-                throw new ConfigError(`${at}.${kind}.${key}: a text of at most 1000 characters without control characters`);
-            }
-        }
-        if (given.resource !== undefined && !URL.canParse(given.resource)) {
-            throw new ConfigError(`${at}.${kind}.resource: an absolute URI (RFC 8707), such as https://api.example.com/`);
-        }
-    };
-    if (kind === "header") {
-        const h = /** @type {NonNullable<BackendAuthOptions["header"]>} */ (auth.header);
-        const name = (h.name ?? AUTH_DEFAULTS.headerName).toLowerCase();
-        if (!HEADER_NAME.test(name) || connectionHeader(name)) {
-            throw new ConfigError(`${at}.header.name: a header's name that the connection does not set itself (such as authorization or x-api-key)`);
-        }
-        if (Object.hasOwn(headers, name)) {
-            throw new ConfigError(`${at}.header.name: ${name} is also a static header (http.headers); a request carries it once`);
-        }
-        if (h.prefix !== undefined && !/^[\x20-\x7e]{0,100}$/.test(h.prefix)) {
-            throw new ConfigError(`${at}.header.prefix: printable ASCII, at most 100 characters (such as "Bearer ")`);
-        }
-        if (h.value === undefined) {
-            throw new ConfigError(`${at}.header.value: the secret reference, { "env": "NAME" } or { "file": "path" }`);
-        }
-        return Object.freeze({ ...common, kind: /** @type {const} */ ("header"), name, prefix: h.prefix ?? "", value: h.value });
-    }
-    if (kind === "clientCredentials") {
-        const c = /** @type {NonNullable<BackendAuthOptions["clientCredentials"]>} */ (auth.clientCredentials);
-        if (typeof c.tokenUrl !== "string") {
-            throw new ConfigError(`${at}.clientCredentials.tokenUrl: the token endpoint's https:// address`);
-        }
-        if (!plainText(c.clientId, 200)) {
-            throw new ConfigError(`${at}.clientCredentials.clientId: the client's id, a text of at most 200 characters`);
-        }
-        if ((c.clientSecret === undefined) === (c.assertion === undefined)) {
-            throw new ConfigError(`${at}.clientCredentials: either clientSecret or assertion (a JWT such as a Kubernetes service account token), as a secret reference`);
-        }
-        texts(c, ["scope", "audience", "resource"]);
-        return Object.freeze({ ...common, kind: /** @type {const} */ ("clientCredentials"), tokenUrl: tokenUrlOf(c.tokenUrl, `${at}.clientCredentials.tokenUrl`, allowIpLiterals), clientId: c.clientId, clientSecret: c.clientSecret ?? null, assertion: c.assertion ?? null, scope: c.scope ?? null, audience: c.audience ?? null, resource: c.resource ?? null, intranet: c.intranet === true, allowIpLiterals });
-    }
-    const x = /** @type {NonNullable<BackendAuthOptions["tokenExchange"]>} */ (auth.tokenExchange);
-    if (options.auth?.mode !== "oauth") {
-        throw new ConfigError(`${at}.tokenExchange: needs auth.mode "oauth": the token exchange is made with the signed-in person's token`);
-    }
-    if (!plainText(x.clientId, 200)) {
-        throw new ConfigError(`${at}.tokenExchange.clientId: pivotkit's client id at the token endpoint, a text of at most 200 characters`);
-    }
-    if (x.clientSecret === undefined) {
-        throw new ConfigError(`${at}.tokenExchange.clientSecret: the client's secret, as a secret reference (only a confidential client may exchange tokens)`);
-    }
-    if (x.audience === undefined && x.resource === undefined) {
-        throw new ConfigError(`${at}.tokenExchange: audience or resource names the backend the exchanged token is for`);
-    }
-    texts(x, ["scope", "audience", "resource"]);
-    if (x.maxAgeSeconds !== undefined && (x.maxAgeSeconds < 1 || x.maxAgeSeconds > AUTH_DEFAULTS.maxAgeMax)) {
-        throw new ConfigError(`${at}.tokenExchange.maxAgeSeconds: 1 to ${AUTH_DEFAULTS.maxAgeMax}`);
-    }
-    return Object.freeze({
-        ...common,
-        kind: /** @type {const} */ ("tokenExchange"),
-        tokenUrl: x.tokenUrl !== undefined ? tokenUrlOf(x.tokenUrl, `${at}.tokenExchange.tokenUrl`, allowIpLiterals) : null,
-        issuer: exchangeIssuerOf(options, x, `${at}.tokenExchange.issuer`),
-        // the issuer's metadata (its default token endpoint) is read under the issuers' rules (issuer.js)
-        issuerRules: issuerRulesOf(options),
-        clientId: x.clientId,
-        clientSecret: x.clientSecret,
-        scope: x.scope ?? null,
-        audience: x.audience ?? null,
-        resource: x.resource ?? null,
-        maxAgeSeconds: x.maxAgeSeconds ?? AUTH_DEFAULTS.maxAgeSeconds,
-        intranet: x.intranet === true,
-        allowIpLiterals
-    });
-}
-
-/**
- * The issuer whose people's tokens a token exchange sends to its token endpoint: tokenExchange.issuer,
- * which must be one of the server's issuers exactly, else the server's only issuer. With more than
- * one issuer it must be written: a client id and secret belong to one token endpoint, and a person's
- * token never goes to another issuer's. Throws ConfigError.
- * @param {import("../config.js").ServerOptions} options
- * @param {{ issuer?: string }} exchange  tokenExchange
- * @param {string} at  tokenExchange.issuer's place, for messages
- * @returns {string}
- */
-export function exchangeIssuerOf(options, exchange, at) {
-    const issuers = issuersOf(options).map((e) => e.issuer);
-    if (exchange.issuer !== undefined && !issuers.includes(exchange.issuer)) {
-        throw new ConfigError(`${at}: ${JSON.stringify(exchange.issuer.slice(0, 200))} is not one of the server's issuers (${issuers.join(", ")}); write it exactly as there`);
-    }
-    // with auth.mode "oauth" there is at least one issuer: options/issuer.js runs before this fragment
-    if (exchange.issuer === undefined && issuers.length > 1) {
-        throw new ConfigError(`${at}: the server accepts tokens of ${issuers.length} issuers; name the one whose people's tokens this exchange sends to its token endpoint (${issuers.join(", ")})`);
-    }
-    return exchange.issuer ?? issuers[0] ?? "";
-}
 
 /** Each HTTP source's settings, by its configured object. */
 const compiled = new WeakMap();
@@ -548,17 +378,7 @@ export function validate(options, range = throwRange) {
     const backendAuths = new Map();
     for (const [name, backend] of Object.entries(options.httpSources?.backends ?? {})) {
         const at = `httpSources.backends.${name}`;
-        if (typeof backend.url !== "string") {
-            throw new ConfigError(`${at}.url: the backend's https:// address (and path prefix)`);
-        }
-        if (/[{}]/.test(backend.url)) {
-            throw new ConfigError(`${at}.url: no expressions in a backend's url; they go into a source's http.path`);
-        }
-        try {
-            compileTemplate(backend.url, undefined, undefined, { allowIpLiterals: options.httpSources?.allowIpLiterals === true });
-        } catch (e) {
-            throw new ConfigError(`${at}.url: ${/** @type {Error} */ (e).message}`);
-        }
+        checkBackendUrl(options, backend, at);
         const headers = headersOf(backend.headers, `${at}.headers`);
         if (backend.auth !== undefined) {
             backendAuths.set(name, backendAuthOf(options, backend.auth, `${at}.auth`, headers));

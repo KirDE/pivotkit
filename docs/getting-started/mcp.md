@@ -138,8 +138,8 @@ folder is then open to the model, so put only data there that the model may use.
 hold `output.dir`: the server refuses to start then.
 
 - [Exposure policy](../reference/mcp.md#policy) has the rules.
-- [What reaches the model](../model-data.md) shows the answers a model gets at each level. It also
-  shows how to give each client its own rules.
+- [What reaches the model](../model-data.md) shows the answers a model gets at each level. You can
+  [give each client its own rules](../reference/client-policies.md#per-client).
 
 ## 4. For a team: HTTP
 
@@ -192,7 +192,7 @@ client yourself and give it to Claude Code with `--client-id` and `--callback-po
 [a client registered in advance](../reference/mcp.md#preregistered-client).
 
 A policy profile can apply per token, OAuth client, group or scope. With it, a cloud assistant gets
-less than a model on your own hardware. See [per client](../model-data.md#per-client).
+less than a model on your own hardware. See [profiles over HTTP](../reference/client-policies.md#tokens).
 
 To serve programs too, run `pivotkit-server serve --config pivotkit-mcp.json --auth token` instead,
 with `pivotkit-mcp` installed beside it. One port then offers the same `/mcp` endpoint and the

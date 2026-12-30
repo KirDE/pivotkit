@@ -6,9 +6,7 @@ import { readFile } from "node:fs/promises";
 import { readSheet } from "read-excel-file/node";
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
-import { TEXTS, chipMenu, chips, expect, expectChartType, openLevel, tableRows, test, textOf } from "./fixtures.js";
+import { TEXTS, chipMenu, chips, expect, expectChartType, openLevel, tableRows, test, textOf, DE as de, valueName } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
@@ -23,7 +21,6 @@ const avg = (list) => sum(list) / list.length;
 const int = (x) => x.toLocaleString("en-US");
 const one = (x) => x.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const pct = (x) => `${one(x * 100)}%`;
-const averageOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field });
 const drillCount = (count) => fill(TEXTS.drillCount.other, { count });
 
 /**
@@ -363,7 +360,7 @@ test.describe("software end of life in a time zone far from UTC", () => {
 test.describe("learning tasks", () => {
     test("weather: Max instead of Average; rain days as % of row total", async ({ page }) => {
         await open(page, "data=weather&preset=0");
-        await chipMenu(page, averageOf("Mean °C"), "summarize");
+        await chipMenu(page, valueName("Mean °C", "average"), "summarize");
         await page.getByTestId("agg-max").click();
         const jan = weather.filter((x) => x.City === "Reykjavik" && x.Date.slice(5, 7) === "01");
         expect((await row(page, "Reykjavik"))[1]).toBe(one(Math.max(...jan.map((x) => x["Mean °C"]))));
@@ -459,7 +456,7 @@ test.describe("learning tasks", () => {
         expect((await row(page, "2026"))[7]).toBe(int(eol.filter((x) => x["EOL date"]?.startsWith("2026") && x.Category === "Server app").length));
 
         await open(page, "data=endoflife&preset=3");
-        await chipMenu(page, averageOf("Support years"), "summarize");
+        await chipMenu(page, valueName("Support years", "average"), "summarize");
         // the statistics under their heading in the level
         await expect(page.getByText(TEXTS.moreStatistics)).toBeVisible();
         await page.getByTestId("agg-median").click();
@@ -689,7 +686,7 @@ test.describe("what the real data showed (#21 to #26)", () => {
         await open(page, "data=weather&preset=0");
         const names = page.locator(".pk-table thead tr:last-child th.pk-colHeader");
         await expect(names).toHaveCount(1);
-        await expect(names).toHaveText(averageOf("Mean °C"));
+        await expect(names).toHaveText(valueName("Mean °C", "average"));
         await expect(names).toHaveAttribute("colspan", "13");
     });
 
@@ -725,7 +722,7 @@ test.describe("what the real data showed (#21 to #26)", () => {
         await page.getByTestId("export").click();
         // its "i" says so: on hover, the explanation of the format
         await page.getByTestId("setting-info-exportXlsx").hover();
-        await expect(page.locator(".pk-info-pop")).toContainText(menuDe.settingInfo.exportXlsx);
+        await expect(page.locator(".pk-info-pop")).toContainText(de.settingInfo.exportXlsx);
         const [xlsx] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-xlsx").click()]);
         const full = (await readSheet(await readFile(await xlsx.path()))).find((r) => r[0] === "High income")[2];
         expect(full.toFixed(3)).toBe((Number(cell.replace("%", "").replace(",", ".")) / 100).toFixed(3));

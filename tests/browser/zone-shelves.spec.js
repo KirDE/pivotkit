@@ -5,13 +5,11 @@
 // elsewhere, a pick that would change nothing disabled with its reason, Values taking a field again,
 // Filters asking for the field's filter first. After a pick the focus is on the new chip and the zones'
 // status line says what happened. Real pointer and keyboard input, the sales data.
-import { LABELS } from "../../packages/pivotkit-react/src/all-labels.js";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { animationsSettled, chips, drag, expect, openZones, pinFont, test, TEXTS, textOf } from "./fixtures.js";
+import { animationsSettled, chips, drag, expect, openZones, pinFont, test, TEXTS, textOf, DE, valueName } from "./fixtures.js";
 
 const { rows, cols, values: valueZone, filters } = TEXTS.zones;
 const moveNote = textOf("addMoves", { zone: cols });
-const valueName = (field, agg) => fill(TEXTS.core.valueName, { field, agg: TEXTS.core.aggregators[agg] });
 const sumRevenue = valueName("Revenue", "sum");
 const added = (field, zone) => fill(TEXTS.steps.added, { field, zone });
 
@@ -195,10 +193,10 @@ test.describe("+ Add in each zone", () => {
 
     test("German: its name and text", async ({ page }) => {
         await open(page, { url: "?data=sales&lang=de" });
-        await expect(page.getByTestId("add-field-rows")).toHaveAccessibleName(fill(LABELS.de.addFieldTo, { zone: LABELS.de.zones.rows }));
+        await expect(page.getByTestId("add-field-rows")).toHaveAccessibleName(fill(DE.addFieldTo, { zone: DE.zones.rows }));
         const menu = await addMenu(page, "rows");
-        await expect(menu.getByTestId("menu-head")).toHaveText(fill(LABELS.de.addTo, { zone: LABELS.de.zones.rows }));
-        await expect(menu.getByTestId("add-pick-Region-reason")).toHaveText(fill(LABELS.de.addAlready, { zone: LABELS.de.zones.rows }));
+        await expect(menu.getByTestId("menu-head")).toHaveText(fill(DE.addTo, { zone: DE.zones.rows }));
+        await expect(menu.getByTestId("add-pick-Region-reason")).toHaveText(fill(DE.addAlready, { zone: DE.zones.rows }));
     });
 
     test.describe("a touch screen", () => {
@@ -246,7 +244,12 @@ test.describe("an empty report on a phone", () => {
         await expect(page.getByTestId("add-field-rows")).toBeVisible();
         // its steps name + Add
         await expect(page.getByTestId("empty-state")).toContainText(TEXTS.emptySteps[0]);
-        await expect(page.locator('[data-zone="rows"] .pk-zone-hint')).toHaveText(TEXTS.zoneHints.rows);
+        await expect(page.getByTestId("empty-state")).toContainText(`+ ${TEXTS.addField}`);
+        for (const zone of ["rows", "cols", "values", "filters"]) {
+            const hint = page.locator(`[data-zone="${zone}"] .pk-zone-hint`);
+            await expect(hint).toHaveText(TEXTS.zoneHints[zone]);
+            await expect(hint).toContainText(TEXTS.addField);
+        }
         await page.getByTestId("add-field-rows").click();
         await page.locator(".pk-add-menu").getByTestId("add-pick-Region").click();
         await expect(page.getByTestId("chip-menu-Region")).toBeFocused();
@@ -446,6 +449,7 @@ test.describe("shelves", () => {
         // the section's hint mentions Add
         await page.getByTestId("zones-info").hover();
         await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.zonesHint);
+        await expect(page.locator(".pk-info-pop")).toContainText(TEXTS.addField);
     });
 
     test("wide, many fields: a full shelf keeps its half of the grid and its chips wrap inside it", async ({ page }) => {
@@ -490,6 +494,26 @@ test.describe("shelves", () => {
         // a field name stays whole
         await expect(page.getByTestId("chip-menu-Country").locator(".pk-chip-name")).toHaveJSProperty("scrollWidth", await page.getByTestId("chip-menu-Country").locator(".pk-chip-name").evaluate((el) => el.clientWidth));
     });
+});
+
+test.describe("Values on a touch screen", () => {
+    test.use({ hasTouch: true });
+
+    for (const [data, width, pinned] of [["countries", 790, false], ["weather&preset=0", 805, true]]) {
+        test(`the aggregate name fits beside the touch controls at ${width}px (#1894)`, async ({ page }) => {
+            await open(page, { url: `?data=${data}&lang=de&height=1600` });
+            if (pinned) await pinFont(page);
+            await page.locator(".pk-root").evaluate((el, w) => { el.style.width = w + "px"; }, width);
+            await animationsSettled(page);
+            const chip = page.locator('[data-zone="values"] .pk-chip');
+            const name = chip.locator(".pk-chip-name");
+            await expect(name).toBeVisible();
+            expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+            const targets = await chip.locator("button, .pk-handle").evaluateAll((els) => els.map((el) => Math.min(el.offsetWidth, el.offsetHeight)));
+            expect(targets.length).toBeGreaterThanOrEqual(3);
+            expect(Math.min(...targets)).toBeGreaterThanOrEqual(44);
+        });
+    }
 });
 
 test("a chip removed: the shelf that slides under the resting pointer opens no description", async ({ page }) => {

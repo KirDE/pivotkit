@@ -4,10 +4,8 @@
 import { readFile } from "node:fs/promises";
 import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
-import { TEXTS, test, expect, openZones, reviewShot, textOf, weatherLongName as cyclic } from "./fixtures.js";
+import { TEXTS, test, expect, openZones, reviewShot, textOf, weatherLongName as cyclic, DE as de } from "./fixtures.js";
 import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
 
 const combined = (labels) => fill(labels.dateYearsCombined, { years: "" }).trim();
 const weatherYears = (labels) => fill(labels.dateYearsCombined, { years: "2023–2025" });
@@ -31,7 +29,7 @@ for (const lang of ["en", "de"]) {
         await page.locator('[data-zone="cols"] [data-testid^="chip-menu-"]').click();
         await page.getByTestId("topic-group").click();
         const menu = page.locator(".pk-chip-menu");
-        const words = lang === "en" ? TEXTS : menuDe;
+        const words = lang === "en" ? TEXTS : de;
         const locale = lang === "en" ? "en-US" : "de-DE";
         const data = plural(words.groupDataRange, 1096, { lang, locale });
         await expect(menu).toContainText(lang === "en" ? fill(data, { range: "Jan 1, 2023 – Dec 31, 2025" }) : data.split("{range}")[0].trim());
@@ -68,7 +66,7 @@ test("cyclic chip IDs stay stable and downloaded headers omit display-only year 
     await page.getByTestId("topic-csv").click();
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()]);
     const text = await readFile(await download.path(), "utf8");
-    expect(text).not.toContain("combined");
+    expect(text).not.toContain(combined(TEXTS));
     expect(text).toContain("Date by month of year");
 });
 
@@ -98,7 +96,7 @@ test("one year by weekday: plain items, the year in the title #109", async ({ pa
     await page.getByTestId("topic-csv").click();
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()]);
     const text = await readFile(await download.path(), "utf8");
-    expect(text).not.toContain("only");
+    expect(text).not.toContain(textOf("dateYearOnly", { years: "" }).trim());
     expect(text).toMatch(/^\W?"?Weekday"?,/m);
     expect(text).toMatch(/^"?Mon"?,/m);
 });
@@ -144,7 +142,6 @@ test("enlarged summary retains cyclic context and Group introduction describes i
     await expect(menu).toHaveAccessibleDescription(/2023/);
 });
 
-
 test("computed date info alone keeps the user explanation switch available #109", async ({ page }) => {
     await page.goto("pages/element-views.html");
     const host = page.locator("#views");
@@ -188,7 +185,6 @@ test("single cyclic month shows observed non-Gregorian endpoints; the export kee
     expect(lines.some((line) => line.startsWith(jan))).toBe(true);
 });
 
-
 test("combined cyclic months display Gregorian grouping keys in other calendars; the export keeps the plain items #109", async ({ page }) => {
     const locale = "en-US-u-ca-islamic-civil";
     const view = {rows:["Month"], derived:[{name:"Month",field:"Date",by:"month"}], values:[{field:"Mean °C",agg:"average"}], formatting:{locale}, filters:[{field:"Date",type:"compare",op:">=",value:"2025-01-01"},{field:"Date",type:"compare",op:"<=",value:"2025-12-31"}]};
@@ -203,7 +199,7 @@ test("combined cyclic months display Gregorian grouping keys in other calendars;
     const text = await readFile(await download.path(), "utf8");
     // pivotkit-core's items and the field's plain name, as the command line and the server write them:
     // the keys' Gregorian months in the locale's language (#596)
-    expect(text).not.toContain("combined");
+    expect(text).not.toContain(combined(TEXTS));
     const [jan, dec] = await page.evaluate((loc) => [0, 11].map((m) => new Intl.DateTimeFormat(loc, {month: "short", calendar: "gregory", timeZone: "UTC"}).format(Date.UTC(2000, m, 1))), locale);
     expect(text).toContain(jan);
     expect(text).toContain(dec);

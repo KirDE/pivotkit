@@ -6,7 +6,7 @@ import { toViewFile } from "pivotkit-core";
 import { encodeViewLink } from "pivotkit-core/link";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
 import { en as unused } from "../../packages/pivotkit-react/src/unused-texts.js";
-import { captureClipboard, chips, expect, openZones, test, TEXTS, textOf, toolbar, watchConsole } from "./fixtures.js";
+import { captureClipboard, chips, expect, openZones, test, TEXTS, textOf, toolbar, watchConsole, valueName } from "./fixtures.js";
 
 const CHART_TITLE = `${TEXTS.chart}: Revenue by region`;
 const REMOVE_COUNTRY = textOf("removeField", { field: "Country" });
@@ -239,7 +239,7 @@ test.describe("sharing a view", () => {
         await page.getByTestId("load-switch").click();
         await expect.poll(() => new URL(page.url()).searchParams.get("data")).toBe("weather");
         await expect.poll(() => chips(page, "rows")).toEqual(["City"]);
-        await expect.poll(() => chips(page, "values")).toEqual([fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Sunshine h" })]);
+        await expect.poll(() => chips(page, "values")).toEqual([valueName("Sunshine h", "average")]);
     });
 
     test("a view file of a newer format is refused with the advice to update the application", async ({ page }) => {

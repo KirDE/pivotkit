@@ -63,7 +63,7 @@ test("data with dates ahead: Next names the years after the data's last date", a
     await menu.getByTestId("quick-next").click();
     await menu.getByTestId("quick-next-unit").selectOption("year");
     await menu.getByTestId("quick-next-count").fill("20");
-    await expect(menu.getByTestId("quick-next")).toHaveAccessibleDescription(new RegExp(`^${RegExp.escape(textOf("withRange", { text: "2026–2040", range: fill(TEXTS.noData.other, { range: "2041–2045" }) }))}`));
+    await expect(menu.getByTestId("quick-next")).toHaveAccessibleDescription(new RegExp(`^${RegExp.escape(`2026–2040 (${fill(TEXTS.noData.other, { range: "2041–2045" })})`)}`));
 });
 
 test.describe("a month grouping of the weather data, which end on Dec 31, 2025", () => {
@@ -89,7 +89,7 @@ test.describe("a month grouping of the weather data, which end on Dec 31, 2025",
     test("on Jan 2, 2026 Jan 1 has passed without rows: the checkbox warns and offers the count back", async ({ page }) => {
         const menu = await level(page, "2026-01-02");
         await menu.getByTestId("quick-last").click();
-        await expect(menu.getByTestId("quick-last-current").locator("..")).toHaveText(textOf("withRange", { text: TEXTS.quickCurrent.month, range: missing("Jan 2026") }));
+        await expect(menu.getByTestId("quick-last-current").locator("..")).toHaveText(`${TEXTS.quickCurrent.month} (${missing("Jan 2026")})`);
         await expect(menu.getByTestId("quick-last-from-latest")).toBeVisible();
     });
 

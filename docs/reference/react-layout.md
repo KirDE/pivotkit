@@ -120,7 +120,8 @@ tinted panel (`--pk-section-indent`, `--pk-section-bg`, `--pk-section-pad`). The
 the fold button when it folds or opens the zones. The Tab order is the fold button, the "i", Swap,
 then each zone's "i", its "+ Add" and its chips.
 
-Each zone is a shelf: its title, its "i" and "+ Add" on the left, its chips flowing beside them.
+Each zone is a shelf with its title, "i" and "+ Add" on the left. Chips flow beside them. On touch
+screens, Values needs 14.5em beside the title for the name and controls, or the chips move below.
 
 - From 640 px of the main area, the shelves form a 2×2 grid of equal halves: Filters and Columns
   on top, Rows and Values below. Below 640 px they stand in one column.
@@ -128,8 +129,8 @@ Each zone is a shelf: its title, its "i" and "+ Add" on the left, its chips flow
 - A chip never widens its shelf. The chips wrap inside it, so the drop targets stay in place.
 - A shelf narrower than 26em puts its title row above the chips, with "+ Add" at its right end.
   On a wider shelf, Rows and Columns still move the chips below the title if the widest chip would
-  not fit beside it. Filters and Values need 13em beside the title. Longer selections and
-  aggregation names shorten there.
+  not fit beside it. Filters and Values need 13em by default. Values uses the touch threshold
+  above on touch screens. Longer selections and aggregation names can shorten.
 - Each shelf has a frame (`--pk-zone-border`). While something is dragged, the frame turns
   into the dashed drop outline. Its width stays the same, so the shelves do not move.
 - "+ Add" (`addField`, named by `addFieldTo`) opens the zone's menu of every field. It loads with

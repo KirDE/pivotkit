@@ -21,7 +21,8 @@ import { ClearInput } from "./clear-input.jsx";
 import { HelpContext, guided } from "./help.js";
 import { Group, LayerContext } from "./popover.jsx";
 import { SettingInfo } from "./section.jsx";
-import { ChoiceItem, MENU_ITEM, MenuItem, MenuList, useMoreBelow } from "./levels.jsx";
+import { ChoiceItem, MENU_ITEM, MenuItem, MenuList } from "./levels.jsx";
+import { useMoreBelow } from "./use-more-below.js";
 import { rowName, searchEntries, searchHits } from "./menu-topics.js";
 
 /** @typedef {import("./levels.jsx").MenuChoice} MenuChoice */

@@ -1,7 +1,6 @@
 // Start over in the toolbar: a menu button after Undo and Redo with Reset and New, each saying what it
 // does or, while it does nothing, why; the menu button pattern by keyboard; New's note with Undo.
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
-import { TEXTS, chips, expect, test, textOf, toolbar } from "./fixtures.js";
+import { TEXTS, chips, expect, test, textOf, toolbar, DE as de } from "./fixtures.js";
 
 /** The test ids of the toolbar's buttons shown, in order. */
 const toolbarOrder = (page) =>

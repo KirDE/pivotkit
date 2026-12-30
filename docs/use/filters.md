@@ -60,6 +60,11 @@ alone (it shows when you point at a value or reach it with the keyboard, and alw
 screen). Each change applies at once. Each value shows its row count. Search finds a value in a long list. The list shows at most
 300 values at a time.
 
+If the field has more values than the [item limit](../concepts/limits.md), the menu says the list is
+incomplete. Search finds only listed values. Untick one to leave it out. **Only** is hidden and
+**Select none** is disabled because they need the full list. The chip says **Filtered** without
+a count. The menu leaves out counts for the whole field.
+
 The report remembers the values you left out, not the ones you kept, as Excel does. So a value that
 is new in later data shows up. **Pick all again** ticks every value again.
 
@@ -114,8 +119,8 @@ of your own on the grouping ("is from Jun") stays when you switch a year.
 ## Add rules { #value-filter }
 
 **Rules** are sentences that must all be true for an item to stay. Add one with a button under them.
-Its **×** takes it away. A line under each rule says what it keeps: "Keeps 7 of 12 months". A field
-takes up to 10 rules.
+Its **×** takes it away. With a complete list, each rule says what it keeps, such as "Keeps 7 of 12
+months". A field takes up to 10 rules.
 
 <figure markdown>
 <video controls muted playsinline preload="none" width="800" height="600" poster="../../assets/clips/filter-dates.png" aria-label="Video: keep the months from Jun to Aug 2024 with a rule" aria-describedby="clip-filter-dates">
@@ -153,7 +158,7 @@ Your browser cannot play this video. The caption below says what it shows.
       "Revenue as % of grand total", type the revenue, not 25 %.
     - **A total works within groups.** With a field above it on the same axis, a rule on the total
       applies within each item of that field, as top N does ([below](#top-n)).
-    - When a rule keeps nothing, its line says why and gives the range: "Keeps 0 of 12 months – the
+    - If a rule keeps nothing in a complete list, its line gives the range: "Keeps 0 of 12 months – the
       totals go from 13.4 (Jan) to 22.2 (Jul)". The summary turns red.
     - **Remove** beside Rules takes the rules off. The ticked values and the date range stay.
 
@@ -167,7 +172,7 @@ other.
 ![The rules of Country on the Nobel data: the name does not begin with united, and Also keep items without a value ticked with its 7 rows](../assets/screenshots/filter-blanks-light.png#only-light){ loading="lazy" width="1440" height="900" }
 ![The rules of Country on the Nobel data: the name does not begin with united, and Also keep items without a value ticked with its 7 rows](../assets/screenshots/filter-blanks-dark.png#only-dark){ loading="lazy" width="1440" height="900" }
 
-To show only the items without a value, choose **Select none** under Pick items and tick "(blank)".
+When the list is complete, choose **Select none** under Pick items and tick "(blank)" to show only items without a value.
 
 ## Top N { #top-n }
 
