@@ -127,7 +127,7 @@ Each zone is a shelf: its title, its "i" and "+ Add" on the left, its chips flow
 - A half is at least `--pk-shelf-min` wide. Where it would be narrower, the grid keeps one column.
 - A chip never widens its shelf. The chips wrap inside it, so the drop targets stay in place.
 - A shelf narrower than 26em puts its title row above the chips, with "+ Add" at its right end.
-  That happens on a phone and in the halves of a medium report.
+  On a wider shelf the chips still move below the title if the widest chip would not fit beside it.
 - Each shelf has a frame (`--pk-zone-border`). While something is dragged, the frame turns
   into the dashed drop outline. Its width stays the same, so the shelves do not move.
 - "+ Add" (`addField`, named by `addFieldTo`) opens the zone's menu of every field. It loads with

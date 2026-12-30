@@ -272,8 +272,8 @@
 
 .pk-chips {
     display: flex;
-    /* beside the head, never below it by its own width: only the head's full width moves it down */
-    flex: 1 1 0;
+    /* Move below the heading if the widest chip would lose its name beside it. */
+    flex: 1 1 min-content;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--pk-chip-gap);
