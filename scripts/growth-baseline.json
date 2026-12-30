@@ -2,7 +2,6 @@
     "docs": {
         "pages": {
             "docs/getting-started/kubernetes.md": [491],
-            "docs/model-data.md": [548],
             "docs/privacy.md": [513],
             "docs/reference/mcp.md": [886],
             "docs/reference/rest.md": [950],
@@ -190,7 +189,6 @@
         "packages/pivotkit-react/src/print-frame.js exports PRINT_LOAD_TIMEOUT",
         "packages/pivotkit-react/src/print-frame.js exports printParts",
         "packages/pivotkit-react/src/use-theme.js exports hostTheme",
-        "packages/pivotkit-react/src/view-ops.js exports isPick",
         "packages/pivotkit-report/src/report-css.js exports BAR_MIX",
         "packages/pivotkit-report/src/report-css.js exports PRINT_WIDE",
         "packages/pivotkit-report/src/report-css.js exports SCALE_MIX",

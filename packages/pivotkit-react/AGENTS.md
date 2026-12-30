@@ -28,8 +28,10 @@ Check a UI change in the playground: light and dark theme, wide and narrow.
 - Each concern of the report is a hook in its own file, `use-<concern>.js`. A new state or effect goes there, not into `Report`.
 - `use-steps.js` defines `commit()`, Undo, Redo and Reset.
 - `use-view-history.js` owns the view and its undo history, controlled or not.
-- Every view change is a pure function in `view-ops.js`.
-- Changes only the menus make go into `menu-ops.js`, which loads with the menus.
+- Every view change is a pure function: placing fields in `view-ops.js`, sort order in
+  `view-order.js`, the result in `view-display.js`. `view-ops.js` exports them all.
+- Changes only the menus make, such as filters, go into `menu-ops.js`, which loads with the menus.
+  `view-filters.js` reads and builds the filter entries.
 - Logic that needs no DOM lives in `.js` modules, tested with `node --test`.
 
 One module is the only place for each of these:
@@ -61,7 +63,7 @@ One module is the only place for each of these:
 | Importing ECharts | `echarts.js`, by name, as its own chunk. `report-run.js` adds only the SVG renderer |
 | Focus, Tab and Escape in a shadow root | `dom.js` |
 | Unique form field names | `useFormName` in `dom.js` |
-| Menu filters to core filters | `view-ops.js` (`ruleOp`, `opOf`, `pickFilter`) |
+| Menu filters to core filters | `view-filters.js` (`ruleOp`, `opOf`, `pickFilter`) |
 | Filter level and its sections | `filter-level.jsx`, `filter-summary.jsx`, `quick-choices.jsx`, `filter-rules.jsx` |
 
 ## First load and lazy chunks
