@@ -59,6 +59,25 @@ test.describe("a rule on the name and the blank items (nobel, Country: 7 laureat
         expect(blanks, "the snapshot has laureates without a country").toBeGreaterThan(0);
     });
 
+    for (const not of [false, true]) {
+        test(`a saved rule for ${not ? "nonblank" : "blank"} items can be removed without clearing the pick (#1850)`, async ({ page }) => {
+            const pick = { field: "Country", type: "in", items: ["Germany"], not: true, blanks: "include" };
+            const filters = [pick, { field: "Country", type: "blank", not }];
+            await openView(page, "nobel", { version: 2, rows: ["Country"], values: [{ agg: "count" }], filters });
+            await chipMenu(page, "Country", "filter");
+            const menu = page.locator(".pk-chip-menu");
+            const rule = menu.getByTestId("rule");
+            await expect(rule).toHaveAttribute("data-kind", "fixed");
+            await expect(rule).toContainText(`${not ? TEXTS.labelOps.notEquals : TEXTS.labelOps.equals} ${TEXTS.core.blank}`);
+            const kept = not ? countries.size - 1 : 1;
+            await expect(rule.getByTestId("rule-result")).toHaveText(textOf("ruleKeeps", { kept: n(kept), total: n(countries.size), noun: plural(TEXTS.nouns.item, countries.size, en) }));
+            await expect(menu.getByTestId("rules-blanks")).toHaveCount(0);
+            await menu.getByTestId(not ? "filter-remove-rules" : "rule-remove").click();
+            await expect(rule).toHaveCount(0);
+            await expect.poll(async () => sorted(await bodyRows(page))).toEqual(sorted([...shown((c) => c !== "germany"), [TEXTS.core.blank, n(blanks)]]));
+        });
+    }
+
     test("does not begin with, does not end with; Also keep items without a value adds the blank item, for every rule, and goes again", async ({ page }) => {
         await openView(page, "nobel", { rows: ["Country"], values: [{ agg: "count" }] });
         await chipMenu(page, "Country", "filter");

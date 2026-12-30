@@ -6,10 +6,18 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- A click on a pie or donut slice uses the row supplied by pivotkit-core
+  ([#1850](https://github.com/eizedev/pivotkit/issues/1850)).
+
 ### Fixed
 
 - On a tablet, **Show table** or **Show chart** folds the open zones when the result has too little
   room. A tip waits until there is room for it ([#1853](https://github.com/eizedev/pivotkit/issues/1853)).
+- The toolbar checks which buttons fit when the host changes a label without resizing the report
+  ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
+  [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
 
 ## [0.21.0] - 2026-12-29
 

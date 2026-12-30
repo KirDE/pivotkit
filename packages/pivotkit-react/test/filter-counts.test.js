@@ -20,7 +20,7 @@ test("one item rule reuses the list even with picks, totals and filters on other
     const rules = filtersOf(view, "Region", ["text"]);
     for (const limit of [1, 3]) {
         const { items } = fieldItems(data, "Region", { view, limits: { items: limit } });
-        const result = ruleItems(view, "Region", rules, [], items, () => assert.fail("listed the items again"));
+        const result = ruleItems(rules, [], items, () => assert.fail("listed the items again"));
         assert.equal(result.counts.get(rules[0]), limit === 1 ? 1 : 2);
     }
 });
@@ -30,12 +30,12 @@ test("a second item rule or a loaded blank filter must leave each rule's own cou
     const second = { ...text, op: "beginsWith", value: "W" };
     for (const extra of [second, { field: "Region", type: "blank" }]) {
         const view = norm({ rows: ["Region"], filters: [text, extra] });
-        const rules = filtersOf(view, "Region", ["text"]);
+        const rules = filtersOf(view, "Region", ["text", "blank"]);
         const list = (filters) => fieldItems(data, "Region", { view: { ...view, filters } }).items;
         const items = list(view.filters);
         assert.ok(items.every((i) => !i.kept));
-        const { counts } = ruleItems(view, "Region", rules, [], items, list);
-        assert.deepEqual([...counts.values()], extra === second ? [2, 1] : [2]);
+        const { counts } = ruleItems(rules, [], items, list);
+        assert.deepEqual([...counts.values()], [2, 1]);
     }
 });
 
@@ -48,11 +48,11 @@ test("a quick choice and a rule on the years count independently", () => {
     const items = list(view.filters);
     const kept = (list) => list.filter((i) => i.kept).map((i) => i.value);
     assert.deepEqual(kept(items), []);
-    const { counts, choice, itemRules } = ruleItems(view, YEAR, rules, quick, items, list);
+    const { counts, choice, itemRules } = ruleItems(rules, quick, items, list);
     assert.equal(itemRules, 1);
     assert.equal(counts.get(rules[0]), 1);
     assert.deepEqual(kept(choice), [2026]);
-    assert.equal(ruleItems(range, YEAR, [], quick, choice, () => assert.fail("listed the years again")).choice, choice);
+    assert.equal(ruleItems([], quick, choice, () => assert.fail("listed the years again")).choice, choice);
 });
 
 test("a loaded blank rule also counts separately from the quick choice (#1716)", () => {
@@ -64,7 +64,7 @@ test("a loaded blank rule also counts separately from the quick choice (#1716)",
     const quick = quickChoice(view, "Date", ruleKind(data, view, "Date")).filters;
     const list = (filters) => fieldItems(data, "Date", { view: { ...view, filters } }).items;
     const items = list(view.filters);
-    const { choice, itemRules } = ruleItems(view, "Date", [], quick, items, list);
+    const { choice, itemRules } = ruleItems(filtersOf(view, "Date", ["blank"]), quick, items, list);
     assert.equal(itemRules, 1);
     assert.ok(items.every((i) => !i.kept));
     assert.ok(choice.some((i) => i.kept));

@@ -285,7 +285,7 @@ A REST caller is a program, not a model, but the levels hold, and what they cann
 caller is the same: repeated requests can tell
 [how many rows hold a value](../privacy.md#personal-data) of any field it may filter by.
 
-[What reaches an AI model](../model-data.md#rest) shows the answers per token.
+Compare [REST responses by token](client-policies.md#rest).
 
 | Level | `GET /sources/{id}` | Findings | Results |
 | --- | --- | --- | --- |

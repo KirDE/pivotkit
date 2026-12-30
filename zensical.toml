@@ -80,6 +80,7 @@ nav = [
     { "Getting started: MCP server" = "getting-started/mcp.md" },
     { "pivotkit-server (REST)" = "reference/rest.md" },
     { "pivotkit-mcp" = "reference/mcp.md" },
+    { "Access rules for MCP and REST clients" = "reference/client-policies.md" },
     { "Data sources" = "reference/sources.md" },
     { "Named views" = "reference/named-views.md" },
     { "Code sources" = "reference/code-sources.md" },
@@ -174,6 +175,13 @@ pymdownx.snippets = { base_path = ["examples/playground/data", "docker"], check_
 # Pages that moved keep their address: the old page (and each of its sections, by its anchor) sends
 # the reader to the new place.
 [project.plugins.redirects.redirect_maps]
+"model-data.md#per-client" = "reference/client-policies.md#per-client"
+"model-data.md#stdio" = "reference/client-policies.md#stdio"
+"model-data.md#tokens" = "reference/client-policies.md#tokens"
+"model-data.md#oauth" = "reference/client-policies.md#oauth"
+"model-data.md#rest" = "reference/client-policies.md#rest"
+"model-data.md#__tabbed_2_1" = "reference/client-policies.md#__tabbed_1_1"
+"model-data.md#__tabbed_2_2" = "reference/client-policies.md#__tabbed_1_2"
 "reference/core.md#tocsvgrid-options" = "reference/core-export.md#tocsvgrid-options"
 "reference/core.md#tocsvbytesgrid-options" = "reference/core-export.md#tocsvbytesgrid-options"
 "reference/core.md#toxlsxgrid-options" = "reference/core-export.md#toxlsxgrid-options"
