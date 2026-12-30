@@ -3,8 +3,7 @@
 // placed against the window, so no ancestor of their layer may clip. The layout inside the report
 // clips instead. Checked for the filter from the field list, a chip menu, the Views and Export menus,
 // in a report lower than the window with the field low in its list.
-import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { expect, test, TEXTS, toolbar } from "./fixtures.js";
+import { expect, test, toolbar, valueName } from "./fixtures.js";
 
 /** The ancestors of the popover (up to the document, across a shadow root) that clip their content. */
 const clippingAncestors = (locator) =>
@@ -108,7 +107,7 @@ const wholeOnTop = (locator) =>
 
 // A host page can put a fixed bar above the report's own layer. Put it across the middle of
 // the description, without covering the button. The pointer must be able to reach the description.
-const population = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Population" });
+const population = valueName("Population", "sum");
 for (const [part, selector] of [
     ["field", '.pk-field[data-field="Population"] .pk-info'],
     ["chip", `.pk-chip[data-chip=${JSON.stringify(population)}] .pk-info`],

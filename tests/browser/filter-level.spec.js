@@ -5,13 +5,9 @@
 // result without its reason, items ticked yet "left out", a native select over the menu.
 import { readFileSync } from "node:fs";
 import { encodeViewLink } from "pivotkit-core/link";
-import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, tableRows, test, textOf } from "./fixtures.js";
+import { SNAPSHOT_DAY, TEXTS, chipMenu, expect, tableRows, test, textOf, DE as de, capital, valueName } from "./fixtures.js";
 import { unpack } from "../../examples/playground/data/sources.js";
 import { fill, plural } from "../../packages/pivotkit-react/src/labels.js";
-import { de as firstDe } from "../../packages/pivotkit-react/src/labels-de.js";
-import { de as menuDe } from "../../packages/pivotkit-react/src/menu-labels-de.js";
-
-const de = { ...firstDe, ...menuDe };
 
 const load = (name) => unpack(JSON.parse(readFileSync(new URL(`../../examples/playground/data/${name}.json`, import.meta.url), "utf8")));
 const weather = load("weather");
@@ -33,7 +29,7 @@ const avgByMonth = (years) => MONTHS.map((_m, i) => {
     return rows.reduce((a, r) => a + r["Mean °C"], 0) / rows.length;
 });
 
-const average = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.average, field: "Mean °C" });
+const average = valueName("Mean °C", "average");
 const weatherDates = `${day(firstDay)} – ${day(lastDay)}`;
 const allMonths = textOf("summaryAll", { total: 12, noun: TEXTS.nouns.month.other });
 const someMonths = (shown, total = 12) => textOf("summarySome", { shown, total, noun: TEXTS.nouns.month.other });
@@ -41,7 +37,6 @@ const combined = (years) => textOf("yearsAll", { years });
 const only2025 = textOf("yearsOne", { year: 2025 });
 const from = (value) => fill(TEXTS.compareShort[">="], { value });
 const twoYears = fill(TEXTS.compareShort.between, { from: 2024, to: 2025 });
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const lastChoice = (unit, count) => capital(plural(TEXTS.relativeMore.last[unit], count, { lang: "en", locale: "en-US" }));
 // The unit picker shows the words after the count in each plural choice.
 const units = (t) => ["month", "quarter", "year"].map((unit) => t.relativeMore.last[unit].other.split("{count}")[1].trim());
@@ -165,7 +160,9 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         await expect(menu.getByTestId("tail-list")).toHaveCount(0);
         await menu.getByTestId("tail-toggle").click();
         await expect(menu.getByTestId("tail-list").locator("input:checked")).toHaveCount(24);
-        await expect(menu.locator(".pk-filter-level")).not.toContainText("left out by a rule");
+        for (const template of [TEXTS.summaryRules.one, TEXTS.summaryRules.other]) {
+            await expect(menu.locator(".pk-filter-level")).not.toContainText(new RegExp(template.split("{items}").map(RegExp.escape).join("\\d+")));
+        }
         // counted back from the latest record: the same two years are 2024 and 2025, and This year (2025) is offered
         await anchor.selectOption("latest");
         await expect(badge(page, MONTH)).toHaveText(textOf("relativeTo", { text: fill(TEXTS.relative.years, { count: yearsN }), end: 2025 }));
@@ -211,9 +208,8 @@ test.describe("the Filter level on data that end before today (weather, to Dec 3
         // the i: the total is the month's Grand Total over all cities and the data's dates
         await menu.getByTestId("rule-info").click();
         const info = menu.getByTestId("rule-info-text");
-        await expect(info).toContainText("The total is the month’s Grand Total");
-        await expect(info).toContainText([textOf("scopeItems", { count: 14, field: "City" }), textOf("scopeDates", { range: weatherDates })].join(TEXTS.listAnd));
-        await expect(info).toContainText("not a single cell");
+        const scope = [textOf("scopeItems", { count: 14, field: "City" }), textOf("scopeDates", { range: weatherDates })].join(TEXTS.listAnd);
+        await expect(info).toHaveText(fill(TEXTS.ruleInfo.total, { noun: TEXTS.nouns.month.one, nouns: TEXTS.nouns.month.other, measure: average, scope }));
         // the other way round every month stays
         await menu.getByTestId("value-filter-op").selectOption("<");
         await expect(menu.getByTestId("rule-result")).toHaveText(textOf("ruleKeeps", { kept: 12, total: 12, noun: TEXTS.nouns.month.other }));

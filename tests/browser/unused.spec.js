@@ -5,23 +5,21 @@
 // (defaultView, a controlled view, the element's default-view) is warned about too, once per view (#83).
 import { test as plain } from "@playwright/test";
 import { fill } from "../../packages/pivotkit-react/src/labels.js";
-import { de as labelsDe } from "../../packages/pivotkit-react/src/labels-de.js";
-import { en } from "../../packages/pivotkit-react/src/unused-texts.js";
-import { de } from "../../packages/pivotkit-react/src/unused-texts-de.js";
-import { chipMenu, expect, openSaveAs, openZones, test, TEXTS, textOf, toolbar } from "./fixtures.js";
+import { chipMenu, expect, openSaveAs, openZones, test, TEXTS, textOf, toolbar, DE, valueName } from "./fixtures.js";
 
+const en = TEXTS.unused;
+const de = DE.unused;
 const ONE_UNUSED = fill(TEXTS.unusedParts.one, { count: 1 });
 const TWO_UNUSED = fill(TEXTS.unusedParts.other, { count: 2 });
 const NINE_UNUSED = fill(TEXTS.unusedParts.other, { count: 9 });
-const TWO_UNUSED_DE = fill(labelsDe.unusedParts.other, { count: 2 });
+const TWO_UNUSED_DE = fill(DE.unusedParts.other, { count: 2 });
 const MONEY_WARNING = fill(en.codes.unknownFormat, { value: "money" });
 
 const item = (texts, subject, text) => fill(texts.item, { subject, text });
 const scaleWarning = (texts) => item(texts, "Quakes", texts.codes.colorScaleColors);
 const legendWarning = (texts) => item(texts, texts.sections.chart, fill(texts.codes.unknownSetting, { setting: texts.settings.legend, value: "left" }));
 const missingRow = (field) => item(en, field, fill(en.codes.unknownFieldHere, { dropped: en.dropped.rows }));
-const sumOf = (field) => fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field });
-const unitsAt = (n) => fill(en.position, { subject: sumOf("Units"), n, part: TEXTS.zones.values });
+const unitsAt = (n) => fill(en.position, { subject: valueName("Units", "sum"), n, part: TEXTS.zones.values });
 
 /** A view for the sales data with a value whose colour scale has one colour and a legend place the chart does not know. */
 const VIEW = {
@@ -93,7 +91,7 @@ test("the warning folds by its title, with the mouse and the keyboard, and stays
     await paste(page, { rows: ["Region"], values: [{ field: "Units", agg: "sum", format: "money" }] });
     await expect(warning.getByTestId("unused-title")).toHaveText(ONE_UNUSED);
     await expect(warning.locator("details")).toHaveAttribute("open", "");
-    await expect(warning.getByTestId("unused-item")).toContainText(item(en, sumOf("Units"), MONEY_WARNING));
+    await expect(warning.getByTestId("unused-item")).toContainText(item(en, valueName("Units", "sum"), MONEY_WARNING));
     // dismissed, it goes, and the focus goes to what follows it, not back to the top of the report
     await page.getByTestId("dismiss-issues").click();
     await expect(warning).toHaveCount(0);
@@ -112,7 +110,7 @@ test("in German, the warning and its lines are German", async ({ page }) => {
     await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED_DE);
     await expect(warning.getByTestId("unused-item").first()).toContainText(scaleWarning(de));
     await expect(warning.getByTestId("unused-item").nth(1)).toContainText(legendWarning(de));
-    await expect(warning.getByTestId("unused-path").first()).toContainText(`${labelsDe.unusedPath} values[0].conditional.colors`);
+    await expect(warning.getByTestId("unused-path").first()).toContainText(`${DE.unusedPath} values[0].conditional.colors`);
 });
 
 // a host that did not deploy the chunks, or a connection that drops: the core's short messages stay
@@ -223,12 +221,12 @@ test.describe("the host's own view (#83)", () => {
             const warning = report.getByTestId("view-issues");
             await expect(warning.getByTestId("unused-title")).toHaveText(TWO_UNUSED);
             await expect(warning.getByTestId("unused-item").first()).toContainText(missingRow("Hostname"));
-            await expect(warning.getByTestId("unused-item").nth(1)).toContainText(item(en, sumOf("Cost"), MONEY_WARNING));
+            await expect(warning.getByTestId("unused-item").nth(1)).toContainText(item(en, valueName("Cost", "sum"), MONEY_WARNING));
             // no status note said it: the live region does
             await expect(report.getByTestId("unused-live")).toHaveText(TWO_UNUSED);
             // the value with the unknown format, its format chosen by hand: its line goes
             await openZones(page);
-            await report.getByTestId(`chip-menu-${sumOf("Cost")}`).click();
+            await report.getByTestId(`chip-menu-${valueName("Cost", "sum")}`).click();
             await report.locator(".pk-chip-menu").getByTestId("menu-remove").click();
             await expect(warning.getByTestId("unused-title")).toHaveText(ONE_UNUSED);
         });

@@ -1,9 +1,8 @@
 // What pivotkit-element loads after its first load (#546): the German first-load texts before the first
 // render of a German report, the tips' table after the first render, the rules only the menus match
 // with the menus. Each spec holds the chunk back (page.route) to see the report while it waits.
-import { de } from "../../packages/pivotkit-react/src/labels-de.js";
 import { test as plain } from "@playwright/test";
-import { expect, test, TEXTS, watchConsole } from "./fixtures.js";
+import { expect, test, TEXTS, watchConsole, DE as de } from "./fixtures.js";
 
 /**
  * Holds back the requests whose path matches `pattern` until release() is called; `requests` counts
@@ -43,8 +42,10 @@ const recordWords = () => {
     };
 };
 
-/** Words only the English first-load texts have. */
-const ENGLISH = /\b(Rows|Columns|Values|Pivot report|Fields|Loading)\b/;
+/** A mix of languages can be visible for just one render, before the next assertion runs. */
+const wordsOf = (...texts) => new RegExp(`(?<!\\p{L})(?:${texts.map(RegExp.escape).join("|")})(?!\\p{L})`, "u");
+const ENGLISH = wordsOf(TEXTS.zones.rows, TEXTS.zones.cols, TEXTS.zones.values, TEXTS.report, TEXTS.fields, TEXTS.loadingMenu.replace(/…$/, ""));
+const GERMAN = wordsOf(de.zones.rows, de.zones.cols, de.report);
 
 test("a German report waits for its texts: no English word before them, then German; an English one never loads them", async ({ page }) => {
     await page.addInitScript(recordWords);
@@ -60,7 +61,7 @@ test("a German report waits for its texts: no English word before them, then Ger
     await expect(tickets.locator(".pk-root")).not.toHaveAttribute("lang", /./);
     german.release();
     await expect(tickets.getByRole("region", { name: de.report })).toBeVisible();
-    await expect(tickets.locator('[aria-label="Zeilen"]')).toBeVisible();
+    await expect(tickets.getByRole("region", { name: de.zones.rows, exact: true })).toBeVisible();
     const words = await page.evaluate(() => window.__words.tickets);
     expect(words.length).toBeGreaterThan(1);
     expect(words.filter((w) => ENGLISH.test(w))).toEqual([]);
@@ -82,14 +83,14 @@ test("a report that changes its language keeps the old texts until the new ones 
     await expect.poll(() => german.requests).toBe(1);
     // waiting: the report stays as it was, in English, with its table
     await expect(host.locator(".pk-root")).toHaveAttribute("lang", "en");
-    await expect(host.locator('[aria-label="Rows"]')).toBeVisible();
+    await expect(host.getByRole("region", { name: TEXTS.zones.rows, exact: true })).toBeVisible();
     await expect(host.getByTestId("skeleton")).toHaveCount(0);
     german.release();
     await expect(host.locator(".pk-root")).toHaveAttribute("lang", "de");
-    await expect(host.locator('[aria-label="Zeilen"]')).toBeVisible();
+    await expect(host.getByRole("region", { name: de.zones.rows, exact: true })).toBeVisible();
     // every state in between was one language: English words without German ones, or German alone
     const words = await page.evaluate(() => window.__words.views);
-    expect(words.filter((w) => ENGLISH.test(w) && /\b(Zeilen|Spalten|Pivot-Bericht)\b/.test(w))).toEqual([]);
+    expect(words.filter((w) => ENGLISH.test(w) && GERMAN.test(w))).toEqual([]);
 });
 
 /** What a browser logs for the request this test aborts: Chromium's words, Firefox's. */
@@ -104,7 +105,7 @@ plain("when the German texts cannot load, the German report shows in English and
     await page.goto("pages/element-two.html", { waitUntil: "domcontentloaded" });
     const tickets = page.locator("#tickets");
     await expect(tickets.getByRole("region", { name: TEXTS.report })).toBeVisible();
-    await expect(tickets.locator('[aria-label="Rows"]')).toBeVisible();
+    await expect(tickets.getByRole("region", { name: TEXTS.zones.rows, exact: true })).toBeVisible();
     // the report says which language its texts are in
     await expect(tickets.locator(".pk-root")).toHaveAttribute("lang", "en");
     expect(warnings.filter((w) => /the de texts did not load, English stands in/.test(w))).toHaveLength(1);

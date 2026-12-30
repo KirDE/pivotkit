@@ -3,12 +3,11 @@
 // only); pie, donut and heatmap keep their item tooltip. The Display setting "All series" (#106,
 // chart.tooltip "axis") shows every series wherever the pointer is. Real pointer input: the positions
 // come from the chart's own layout (getItemLayout, convertToPixel), not from fixed fractions.
-import { fill } from "../../../packages/pivotkit-react/src/labels.js";
-import { TEXTS, expect, test, untilStable } from "../fixtures.js";
+import { TEXTS, expect, test, untilStable, valueName } from "../fixtures.js";
 import { ROWS, VIEW, EAST, NORTH, HARDWARE, SERVICES, SOFTWARE, VALUES, mount, pointOf, barMiddle, between, linePoint, sliceMiddle, cellMiddle, hover, settled, tooltipOf } from "./report.js";
 
 const totalLine = (value) => `${TEXTS.chartTotal} ${value}`;
-const sumRevenue = fill(TEXTS.core.valueName, { agg: TEXTS.core.aggregators.sum, field: "Revenue" });
+const sumRevenue = valueName("Revenue", "sum");
 
 /** The visual states of a bar (ECharts' "emphasis" when it lights up, "blur" when it fades). */
 const statesOf = (chartEl, series, index) =>
