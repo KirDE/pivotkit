@@ -68,7 +68,7 @@ export function useFitHeight(root, main, grow, checkLow) {
             // The span tracks the CSS minimum even in a taller result. A render can replace any of
             // these nodes, or change the fold without a resize. Compare them without reading layout.
             const parts = [el, m, ...m.children, m.querySelector(".pk-least")];
-            if (!grow && el.dataset.pkSize !== "wide") parts.push(m.querySelector("thead"), m.querySelector("[data-kind=tip]"));
+            if (!grow) parts.push(m.querySelector("thead"), m.querySelector("[data-kind=tip]"));
             const next = [...parts, el.dataset.pkSize, el.dataset.pkLayout, el.dataset.pkEnlarged];
             if (w.seen.length === next.length && w.seen.every((v, i) => v === next[i])) {
                 return;
@@ -87,22 +87,22 @@ export function useFitHeight(root, main, grow, checkLow) {
 }
 
 /**
- * A phone or tablet needs room for a header and one row, or a chart at its least height with
+ * A report at a fixed height needs room for a header and one row, or a chart at its least height with
  * half of that left for the open zones. Give the result a tip's place first (a notice stays), then
  * offer to fold the zones. Count the room the button and tip take now so a resize can bring them back in
  * reverse order.
  * @param {HTMLElement} main
  * @param {HTMLElement} result
  * @param {number} least  the result's least height
- * @param {boolean} tablet  a medium report at a fixed height
+ * @param {boolean} low  a medium or wide report at a fixed height
  */
-function fitResult(main, result, least, tablet) {
+function fitResult(main, result, least, low) {
     const button = /** @type {HTMLElement | null} */ (main.querySelector(".pk-show-result"));
     const head = result.querySelector("thead");
     const tip = /** @type {HTMLElement | null} */ (main.querySelector("[data-kind=tip]:only-child"));
     let spare = Infinity;
-    // A tablet in landscape can still need the tip's place for its first row after the zones fold.
-    if (button || (tablet && tip)) {
+    // A low report can still need the tip's place for its first row after the zones fold.
+    if (button || (low && tip)) {
         const back = button?.offsetHeight ? button.offsetHeight + parseFloat(getComputedStyle(main).rowGap) : 0;
         const room = result.clientHeight + back + (tip?.parentElement?.clientHeight ?? 0);
         if (head) {
@@ -132,7 +132,7 @@ function measureFit(el, m, f, grow) {
     // Read the CSS value rather than the span's offsetHeight: a fraction of a pixel rounds up.
     const least = parseFloat(getComputedStyle(result).getPropertyValue("--pk-result-least")) || 0;
     const size = el.dataset.pkSize;
-    fitResult(m, result, least, !grow && size === "medium");
+    fitResult(m, result, least, !grow && size !== "narrow");
     // the content of the column with the result at its least height; the rest of the root around it
     const needMain = m.scrollHeight - result.offsetHeight + Math.ceil(least);
     const need = el.offsetHeight - m.clientHeight + needMain;

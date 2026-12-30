@@ -22,7 +22,7 @@ All notable changes to `pivotkit-element` are documented in this file. The forma
 - Changing a toolbar label on `<pivot-report>` moves buttons into or out of **More** as needed,
   even when the element stays the same width ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
   [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
-- On a tablet, **Show table** or **Show chart** folds the open zones when the result has too little
+- At a fixed height, **Show table** or **Show chart** folds the open zones when the result has too little
   room. A tip waits until there is room for it ([#1853](https://github.com/eizedev/pivotkit/issues/1853)).
 
 ## [0.21.0] - 2026-12-29

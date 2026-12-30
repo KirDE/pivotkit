@@ -1,7 +1,8 @@
 // The empty report in a height of the host's (#1547): where its zones stand one below the other, each
 // is one line, so the first step is in view without scrolling, and the first result after it. Wide
-// reports, and those that grow, keep the zones' hints, the picture and the tip. On a phone or tablet, a report
-// opened with a view behaves the same once its zones are open (#1851).
+// reports, and those that grow, keep the zones' hints, the picture and the tip. Below the wide class, a report
+// opened with a view behaves the same once its zones are open (#1851). At any width, open zones that leave
+// no room for the result bring Show table or Show chart (#1853).
 import { DE as de, TEXTS, chips, drag, expect, pinFont, test, untilStable } from "./fixtures.js";
 
 /** What of the start screen and the zones is in view, once the report has settled. */
@@ -219,6 +220,38 @@ test.describe("a touch screen", () => {
             await expect(chart).toBeInViewport({ ratio: 1 });
         });
     }
+
+    for (const [width, height, shown] of [[1280, 390, "table"], [1280, 390, "both"], [1100, 450, "chart"]]) {
+        test(`a wide report of ${width} × ${height} offers to fold zones opened by hand when its ${shown} does not fit (#1853)`, async ({ page }) => {
+            await page.setViewportSize({ width: 1400, height: 800 });
+            await page.goto(`?data=sales&height=${height}&lang=de`);
+            await pinFont(page);
+            await page.addStyleTag({ content: `.pk-root { width: ${width}px; }` });
+            await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", "wide");
+            if (shown !== "table") await page.getByTestId(`show-${shown}`).tap();
+            const summary = page.getByTestId("layout-summary");
+            await expect(summary).toHaveAttribute("aria-expanded", "false");
+            await summary.tap();
+            const show = page.getByRole("button", { name: shown === "chart" ? de.showChart : de.showTable });
+            await expect(show).toBeInViewport({ ratio: 1 });
+            await show.tap();
+            await expect(summary).toBeFocused();
+            await expect(summary).toHaveAttribute("aria-expanded", "false");
+            const result = shown === "chart" ? page.getByTestId("pivot-chart") : page.getByTestId("pivot-table").locator("tbody td").first();
+            await expect(result).toBeInViewport(shown === "chart" ? {} : { ratio: 1 });
+        });
+    }
+
+    test("a wide report with room for a row beside its open zones shows no button (#1853)", async ({ page }) => {
+        await page.goto("?data=sales&height=600&lang=de");
+        await pinFont(page);
+        await page.addStyleTag({ content: ".pk-root { width: 1280px; }" });
+        const summary = page.getByTestId("layout-summary");
+        await expect(summary).toHaveAttribute("aria-expanded", "false");
+        await summary.tap();
+        await expect(page.getByTestId("pivot-table").locator("tbody td").first()).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole("button", { name: de.showTable })).toBeHidden();
+    });
 
     test("390 px: a tip waits for room instead of taking the chart's while the zones are open (#1851)", async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 1100 });
