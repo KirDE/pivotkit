@@ -222,21 +222,11 @@ export function drawChart(instance, root, chart, refs) {
     const style = chartStyle(root);
     // the series of the summary and the hints, not computed a second time
     const option = toEChartsOption(result, { theme: chartThemeFrom(style), locale, labels: labels.core, maxCategories: chart.maxCategories, series, chart: drawAs ?? undefined, colorMap: colorMapFor(colorMap, themeName) });
-    // categoryTotals keeps only positive totals. Carry the original category through the later
-    // merge of small slices, even when two categories have the same label (#1773).
-    const entries = series?.series ?? [];
-    const pie = option.series[0];
-    if (pie?.type === "pie" && entries.length) {
-        let next = 0;
-        series.totals[entries[0].valueIndex].forEach((value, row) => {
-            if (value > 0) pie.data[next++].rowIndex = row;
-        });
-    }
     // a new option draws new marks: the element under the pointer is reported again when it moves
     refs.hover.current = null;
     refs.tapped.current = null;
     // each series' value: a stack's total only where the values add up (chart-tooltip.js valueAddsUp)
-    const values = entries.map((/** @type {any} */ x) => result.view.values[x.valueIndex]);
+    const values = (series?.series ?? []).map((/** @type {any} */ x) => result.view.values[x.valueIndex]);
     // the reference lines (chart-tooltip.js chartLines): the tooltip names them, the text
     // alternative says them, and the Display menu learns which ones the drawn chart can draw
     const lines = series ? chartLines(result, { series, chart: drawAs, labels, locale }) : null;

@@ -194,12 +194,12 @@ export function toEChartsOption(result, options) {
     const itemTooltip = { trigger: "item", valueFormatter, shareFormatter };
     const mark = markSettings(theme, titleRoom, chart.valueLabels, fmt, valueTitle);
     if (slices) {
-        const data = categoryTotals(s, firstValue, colorOf);
+        const data = categoryTotals(s, firstValue, colorOf, { slices });
         const other = options.labels?.otherSlices ?? DEFAULT_LABELS.otherSlices;
         return { ...base, ...title, tooltip: itemTooltip, ...legendPart, series: [pieSeries(data, mark, chart, room, shareFormatter, other)] };
     }
     if (chart.type === "treemap") {
-        const data = categoryTotals(s, firstValue, colorOf, theme.colors ?? []).filter((d) => !isHidden(d.name));
+        const data = categoryTotals(s, firstValue, colorOf, { slices, palette: theme.colors ?? [] }).filter((d) => !isHidden(d.name));
         return { ...base, ...title, tooltip: itemTooltip, series: [treemapSeries(data, mark, textStyle.fontSize)] };
     }
     if (chart.type === "heatmap") {
@@ -286,11 +286,12 @@ export function toEChartsOption(result, options) {
  * @param {ReturnType<typeof toSeries>} s
  * @param {number} vi  the value the slices or tiles show
  * @param {ReturnType<typeof colorLookup>} colorOf
- * @param {string[]} [palette]  the treemap's fallback colours
+ * @param {{ slices: boolean, palette?: string[] }} options  the treemap's fallback colours are in palette
  */
-function categoryTotals(s, vi, colorOf, palette = []) {
+function categoryTotals(s, vi, colorOf, { slices, palette = [] }) {
     return s.categories
-        .map((name, i) => ({ name, value: s.totals[vi] ? s.totals[vi][i] : null }))
+        // A click needs the category before totals are dropped or slices merged. Names can repeat.
+        .map((name, rowIndex) => ({ name, value: s.totals[vi]?.[rowIndex] ?? null, ...(slices ? { rowIndex } : {}) }))
         .filter((d) => typeof d.value === "number" && d.value > 0)
         .map((d, i) => {
             const color = colorOf(d.name, i) ?? (palette.length ? palette[i % palette.length] : null);

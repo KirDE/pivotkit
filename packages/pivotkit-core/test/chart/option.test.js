@@ -57,10 +57,23 @@ test("a pie is a whole circle, a donut a ring; both use the row totals and a leg
     assert.deepEqual(toEChartsOption(r, { chart: { type: "donut" }, theme: { donutRadius: ["50%", "60%"] } }).series[0].radius, ["50%", "60%"]);
 });
 
-test("pie uses the row totals and drops empty slices", () => {
+test("a pie uses row totals across columns and identifies their source rows", () => {
     const pie = toEChartsOption(r, { chart: { type: "pie" } });
     assert.equal(pie.series[0].type, "pie");
-    assert.deepEqual(pie.series[0].data, [{ name: "North", value: 10 }, { name: "South", value: 8 }, { name: "West", value: 4 }, { name: "(blank)", value: 6 }]);
+    assert.deepEqual(pie.series[0].data, [{ name: "North", value: 10, rowIndex: 0 }, { name: "South", value: 8, rowIndex: 1 }, { name: "West", value: 4, rowIndex: 2 }, { name: "(blank)", value: 6, rowIndex: 3 }]);
+});
+
+test("pie and donut slices keep the source row across skipped totals and identical labels (#1850)", () => {
+    const rows = ["(blank)", "A", "B", "C", "D", null].map((Region, i) => ({ Region, Units: [10, null, -7, 0, 9, 10][i] }));
+    const result = computePivot(encode(rows), { rows: ["Region"], values: [{ field: "Units", agg: "sum" }] });
+    const series = toSeries(result);
+    for (const type of ["pie", "donut"]) {
+        const slices = toEChartsOption(result, { chart: { type }, series }).series[0].data;
+        assert.deepEqual(slices.map((d) => d.name), ["(blank)", "D", "(blank)"]);
+        assert.deepEqual(slices.map((d) => series.categoryPaths[d.rowIndex]), [["(blank)"], ["D"], [null]]);
+    }
+    const tiles = toEChartsOption(result, { chart: { type: "treemap" }, series }).series[0].data;
+    assert.ok(tiles.every((tile) => !Object.hasOwn(tile, "rowIndex")));
 });
 
 test("a pie, a donut and a heatmap with a field on Columns name their series by the value, not by the first column (#537)", () => {
