@@ -189,8 +189,6 @@
         "packages/pivotkit-react/src/import-ui.jsx exports PREVIEW_ROWS",
         "packages/pivotkit-react/src/info.jsx exports FieldDescription",
         "packages/pivotkit-react/src/labels.js exports REMOVED_LABELS",
-        "packages/pivotkit-react/src/levels.jsx exports openerOf",
-        "packages/pivotkit-react/src/levels.jsx exports tabLeaves",
         "packages/pivotkit-react/src/menu-ops.js exports isWholeYear",
         "packages/pivotkit-react/src/menu-topics.js exports FORMAT_CHOICES",
         "packages/pivotkit-react/src/menu-topics.js exports MORE_FORMATS",

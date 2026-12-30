@@ -10,7 +10,7 @@ import { CATALOG, relativeDateRange } from "pivotkit-core";
 import { useFormName } from "./dom.js";
 import { Icon } from "./icons.jsx";
 import { fill, plural } from "./labels.js";
-import { useLater } from "./levels.jsx";
+import { useLater } from "./use-applied-text.js";
 import { NumberField, Radio, fieldKeys, readNumber } from "./menu-fields.jsx";
 import { dayMs, dayText, isoDay, namedUntil, periodText, rangeShare, todayIn, yearText } from "./names.js";
 import { numberText } from "./numbers.js";
