@@ -70,14 +70,14 @@ restart.
 | `clientCredentials.clientSecret` or `.assertion` | - | One of the two, as a secret reference |
 | `clientCredentials.scope`, `.audience`, `.resource` | none | Sent with the token request |
 | `tokenExchange.issuer` | the server's only issuer | The issuer whose people this exchange serves, one of [`auth.issuers`](sign-in.md#issuers); required when there are several. A person of another issuer does not see the source (`SOURCE_NOT_FOUND`), and their token never goes to this token endpoint |
-| `tokenExchange.tokenUrl` | the `token_endpoint` of that issuer's metadata | An `https://` address; the metadata's endpoint must be on the issuer's own origin. The metadata is read under the server's issuer rules: an issuer on a private address needs `auth.intranet: true` ([OAuth 2.1](mcp.md#oauth)) |
+| `tokenExchange.tokenUrl` | the `token_endpoint` of that issuer's metadata | An `https://` address; the metadata's endpoint must be on the issuer's own origin. The metadata is read under the server's issuer rules: an issuer on a private address needs `auth.intranet: true` ([OAuth 2.1](mcp-http.md#oauth)) |
 | `tokenExchange.clientId`, `.clientSecret` | - | pivotkit's confidential client (`client_secret_basic`) |
 | `tokenExchange.audience` or `.resource` | - | The backend the exchanged token is for; at least one |
 | `tokenExchange.scope` | none | The scopes asked for; ask for the narrowest |
 | `tokenExchange.maxAgeSeconds` | 300 | The longest an exchanged token is reused, 1 to 86400 |
 | `.intranet` (both OAuth kinds) | `false` | The token endpoint may be on a loopback or private address |
 
-A token exchange needs `auth.mode: "oauth"` (see [sign-in](mcp.md#oauth)). With `auth.mode`
+A token exchange needs `auth.mode: "oauth"` (see [sign-in](mcp-http.md#oauth)). With `auth.mode`
 `token` or `none`, the server does not start with one.
 
 A token exchange works only for a signed-in person: a caller whose token has a subject
@@ -268,7 +268,7 @@ settings change, so check the current documentation of your provider's version.
     - Switch on **Standard token exchange** on pivotkit's client. The client must be confidential
       and in the same realm as the backend's client.
     - The person's token must hold pivotkit's resource, which pivotkit checks (`auth.resource`).
-      The audience mapper of the [Keycloak sign-in](mcp.md#oauth) puts it there.
+      The audience mapper of the [Keycloak sign-in](mcp-http.md#oauth) puts it there.
     - The person's token must also hold pivotkit's client id, because Keycloak exchanges a token
       only for a client in its `aud`. A second audience mapper adds it.
     - The `audience` is the backend's client id. Keycloak does not take the `resource` parameter.

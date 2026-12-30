@@ -302,7 +302,7 @@ shape in `policy.profiles`. A caller gets one profile, the first of these that n
    ways. A restricted model client stays restricted, and a trusted client's profile applies to
    everyone using it.
 3. The first entry of `auth.groupProfiles` whose group the person's token carries
-   ([groups](mcp.md#groups)). When the token's groups are unknown, only step 5 follows. Without
+   ([groups](mcp-http.md#groups)). When the token's groups are unknown, only step 5 follows. Without
    step 5, the answer is 403 `NOT_ALLOWED`.
 4. The one profile its OAuth scopes name (`auth.scopeProfiles`). Scopes that name two different
    profiles name none.
@@ -310,7 +310,7 @@ shape in `policy.profiles`. A caller gets one profile, the first of these that n
 
 Without any of these, a caller gets the sources' own policy, never more. With `auth.groupProfiles`,
 a signed-in person whom none of these names gets 403 `NOT_ALLOWED` instead
-([groups](mcp.md#groups), `defaultProfile` below). Profiles are never merged.
+([groups](mcp-http.md#groups), `defaultProfile` below). Profiles are never merged.
 
 The server lays the profile over each source's policy:
 
@@ -580,7 +580,7 @@ limits with counts of its own (`mcp.rateLimit`, `mcp.concurrency`, see [MCP](mcp
 
 The server holds at most 256 connections, and 32 per address (`http.maxConnectionsPerAddress`, none
 by default with `http.trustProxy`). It closes the connection of a client that stalls: 5 seconds for
-its headers, 60 without reading a waiting answer (`http.answerIdleMs`). [MCP](mcp.md#http) has the
+its headers, 60 without reading a waiting answer (`http.answerIdleMs`). [MCP](mcp-http.md#http) has the
 details. On a network you do not trust, put a reverse proxy in front.
 
 ### The output directory { #output-limits }
@@ -867,8 +867,8 @@ example in Task Manager, ends it at once.
 | `http.enable` | `["rest"]`, plus `"mcp"` when installed | What `serve` serves |
 | `http.trustProxy` | false | Read the client's address from `X-Forwarded-For` (the last entry) for the limits and the log's `address` (the proxy is then `peerAddress`, [correlation with the proxy](operations.md#correlation)) |
 | `log.level`, `log.format`, `log.address` | info, auto, on | The log's level, its format (text on a terminal, JSON otherwise) and whether lines name the client's address. Flags `--log`, `--log-format`, `--log-address`. Variables `PIVOTKIT_LOG_LEVEL`, `PIVOTKIT_LOG_FORMAT`, `PIVOTKIT_LOG_ADDRESS` ([operations](operations.md#settings)) |
-| `http.maxConnectionsPerAddress` | 32, none with `http.trustProxy` | Connections one address may hold (loopback excepted), counted by the socket's peer. `0` switches the bound off. Raise it where many clients share one address without a proxy, such as an office behind one NAT ([MCP](mcp.md#http) has the details) |
-| `http.answerIdleMs` | 60000 | How long a client may stop reading a waiting answer before the server closes its connection (30000 to 3600000). `0`: no limit, and a client that hangs keeps its connection ([MCP](mcp.md#http) has the details) |
+| `http.maxConnectionsPerAddress` | 32, none with `http.trustProxy` | Connections one address may hold (loopback excepted), counted by the socket's peer. `0` switches the bound off. Raise it where many clients share one address without a proxy, such as an office behind one NAT ([MCP](mcp-http.md#http) has the details) |
+| `http.answerIdleMs` | 60000 | How long a client may stop reading a waiting answer before the server closes its connection (30000 to 3600000). `0`: no limit, and a client that hangs keeps its connection ([MCP](mcp-http.md#http) has the details) |
 | `http.graceMs` | 25000 | How long a stop waits for running requests |
 | `output.create` | true | [Create the output directory](#output-limits) at start if missing |
 | `output.maxFiles`, `output.maxMb` | 1000, 1024 | [Limits on files and MiB](#output-limits) for reports and drafts |

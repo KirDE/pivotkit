@@ -361,7 +361,7 @@ With OAuth, the MCP endpoint and the REST service are two resources with their o
 
 The provider must put `https://reports.example.com/api/v1` into the `aud` of tokens for the REST
 service. In Keycloak that is an audience mapper, in Entra ID the application ID URI.
-[MCP: OAuth](mcp.md#oauth) has provider examples. The image must reach the issuer over HTTPS.
+[MCP: OAuth](mcp-http.md#oauth) has provider examples. The image must reach the issuer over HTTPS.
 
 Until the server has loaded an issuer's keys, that issuer's tokens get 503. `/readyz` answers 503
 while no issuer is loaded. With [more than one issuer](sign-in.md#issuers) it waits for one only, so

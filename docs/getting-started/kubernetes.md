@@ -320,7 +320,7 @@ The images of the CronJob and the sidecar are third-party images pinned by tag. 
 ```
 
 The Ingress sends everything on the host to the Service. The one process serves all of it: `/mcp`,
-`/api/v1`, `/openapi.json`, the `/.well-known/` addresses of [OAuth](../reference/mcp.md#oauth),
+`/api/v1`, `/openapi.json`, the `/.well-known/` addresses of [OAuth](../reference/mcp-http.md#oauth),
 `/downloads/` and, where it is on, `/docs/`.
 
 These answer without a token:
@@ -420,7 +420,7 @@ Cluster addresses are private ones, so something inside the cluster needs a sett
 A backend, a token endpoint or an issuer may have a certificate from an internal certificate
 authority. The server then needs that authority's certificate in `NODE_EXTRA_CA_CERTS`. That is a
 file of PEM certificates, which the server reads when it starts
-([the network](../reference/sources.md#http-network), [OAuth 2.1](../reference/mcp.md#oauth)).
+([the network](../reference/sources.md#http-network), [OAuth 2.1](../reference/mcp-http.md#oauth)).
 
 1. Put the file into a ConfigMap. A certificate is public, so a ConfigMap is enough. A Secret
    works the same way, with `secret` instead of `configMap` in the volume.

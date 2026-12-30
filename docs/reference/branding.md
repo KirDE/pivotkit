@@ -147,7 +147,7 @@ out keeps pivotkit's blue.
 | --- | --- |
 | The [viewer page](records.md#records-viewer) | its buttons and links, and the report in it: tabs, buttons, focus rings, the field drop zones and the tips |
 | The [download pages](delivery.md) | the Download button and its focus ring |
-| The [MCP page](mcp.md#http) at `/` | its links, the endpoint's frame and the focus ring |
+| The [MCP page](mcp-http.md#http) at `/` | its links, the endpoint's frame and the focus ring |
 
 - Only the accent changes. The report's zone, chart and warning colours stay, and so do the pages'
   backgrounds and fonts.

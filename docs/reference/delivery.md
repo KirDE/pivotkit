@@ -161,7 +161,7 @@ subject. It does not tell who it is for, and two links of one person cannot be t
 ID tokens must be signed with a key from the issuer's key set: its `jwksUri`, else the metadata's
 `jwks_uri` on the issuer's origin, as for access tokens (RS256, ES256 and the like). Tokens signed
 with the client secret (HS256) are not accepted. The issuer's metadata, keys and token endpoint are
-requested under the rules of [the server's issuer](mcp.md#oauth), so an issuer on a private address
+requested under the rules of [the server's issuer](mcp-http.md#oauth), so an issuer on a private address
 needs `auth.intranet: true`.
 
 Someone signed in as another account gets 403 "You are signed in as a different account than the one
@@ -183,7 +183,7 @@ downloaded the report earlier, look in the downloads of the browser you used. Ot
 made the report to make it again."
 
 A download that breaks off counts as the one download too, also when the person paused it for more
-than [`http.answerIdleMs`](mcp.md#http), a minute by default. Only the same browser can repeat it,
+than [`http.answerIdleMs`](mcp-http.md#http), a minute by default. Only the same browser can repeat it,
 until two minutes after the click. Whoever comes back later needs a new link.
 
 The POST must come from the link's own page. Its `Origin` is `http.publicUrl`'s origin: the page is

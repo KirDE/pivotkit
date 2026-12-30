@@ -523,7 +523,7 @@ gets at each level, and how to set them per client.
   browser before you drop it into the folder.
 - **Connections**: at most 256 at once, 16 of them kept for loopback clients, and 32 per address
   where clients reach the port directly. A client has 5 seconds for its headers, and one
-  that stops reading its answer loses the connection after 60 seconds, or `http.answerIdleMs` ([the bounds](reference/mcp.md#http), [limits](reference/rest.md#limits)).
+  that stops reading its answer loses the connection after 60 seconds, or `http.answerIdleMs` ([the bounds](reference/mcp-http.md#http), [limits](reference/rest.md#limits)).
   Behind a proxy, the proxy must guard the connections, and only the proxy may reach the port.
 - **Resources**: worker threads compute the reports under a memory and a time limit, and a run over
   it is stopped. At most a few run at once. pivotkit-core's [limits](concepts/limits.md) apply, with
@@ -688,7 +688,7 @@ Each release's image is signed with cosign (keyless) and has provenance and SBOM
 
 The REST service and the MCP server make requests to other servers only where the operator's
 configuration names the address. [Network requests](#network) lists them.
-[OAuth](reference/mcp.md#oauth) has the issuer's rules.
+[OAuth](reference/mcp-http.md#oauth) has the issuer's rules.
 
 Every request to a source, the issuer, an upload store or an OpenAPI document by URL goes through
 the same guarded request, `guardedFetch` in pivotkit-server. So a caller or a model cannot point the
@@ -709,7 +709,7 @@ server at an address:
 - An IP address written in a source's address needs `httpSources.allowIpLiterals`. A backend's token
   endpoint follows the same switch ([backend sign-in](reference/http-auth.md#http-auth)). An upload
   store's address is refused as an IP address always. The issuer follows its own rules
-  ([OAuth](reference/mcp.md#oauth)).
+  ([OAuth](reference/mcp-http.md#oauth)).
 - The operator types the OpenAPI document's address on the command line. That address may be
   private.
 - Each request has its own connection and uses no proxy of the environment, so no proxy connects
@@ -880,7 +880,7 @@ image and carries none. No page allows inline script or style without its hash
 | The [viewer page](#viewer-page), `/live/<source>` | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` |
 | The [download pages](reference/delivery.md) | `default-src 'none'; style-src <hash>; script-src <hash>; img-src data:; form-action 'self'; frame-ancestors 'none'` |
 | A report file, from a download link or the [REST service](reference/rest.md#downloads) | `sandbox; default-src 'none'` |
-| The [MCP page](reference/mcp.md#http) at `/` | `default-src 'none'; style-src <hash>; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` |
+| The [MCP page](reference/mcp-http.md#http) at `/` | `default-src 'none'; style-src <hash>; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` |
 | The [documentation](reference/container.md#docs) under `/docs/`, each page and file | `default-src 'none'; script-src 'self' <hash>; style-src 'self' 'unsafe-hashes' <hash>; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'` |
 
 - `<hash>` is the hash of the page's own style or script. The style holds the operator's

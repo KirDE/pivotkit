@@ -95,15 +95,15 @@ What a provider must do:
 | None: a static token | Tested in CI | One token, or several named ones |
 | The server's checks of OAuth tokens | Tested in CI | Tokens of a test issuer: metadata, keys, challenges and refused tokens, several issuers, and the [viewer page](reference/records.md#records-viewer)'s sign-in against a local provider. No real provider |
 | Authentik | Tested by hand | MCP over HTTP with a real sign-in, REST with client credentials, per-person backend tokens: [#448](https://github.com/eizedev/pivotkit/issues/448), tested at commit f3cde815. The viewer page's sign-in in Chromium: [#997](https://github.com/eizedev/pivotkit/pull/997). Two providers in `auth.issuers`: [#1001](https://github.com/eizedev/pivotkit/pull/1001#issuecomment-7237333558) |
-| Keycloak | Documented, not tested | [Keycloak](reference/mcp.md#oauth) |
-| Microsoft Entra ID | Documented, not tested | [Microsoft Entra ID](reference/mcp.md#oauth). Per-person backend tokens are not supported, see [below](#backend-sign-in) |
+| Keycloak | Documented, not tested | [Keycloak](reference/mcp-http.md#oauth) |
+| Microsoft Entra ID | Documented, not tested | [Microsoft Entra ID](reference/mcp-http.md#oauth). Per-person backend tokens are not supported, see [below](#backend-sign-in) |
 | Okta, Auth0, Google | Not tested | Check them against the requirements above |
 
 A page of your own that reads [live rows](reference/live-rows.md) from another origin was not tested
 in a browser. CI tests the components' network code against a real pivotkit-server, and the CORS
 preflight from Node.
 
-The settings are in [OAuth 2.1](reference/mcp.md#oauth), with an example for Keycloak and Microsoft
+The settings are in [OAuth 2.1](reference/mcp-http.md#oauth), with an example for Keycloak and Microsoft
 Entra ID, in [REST sign-in](reference/sign-in.md#auth) and, for a static token, in
 [tokens and keys](reference/tokens.md#credentials). Authentik needs a signing key, a scope mapping
 and a public client: [Sign-in with Authentik](reference/sign-in.md#authentik).

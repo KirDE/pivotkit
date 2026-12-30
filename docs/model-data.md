@@ -402,7 +402,7 @@ How a profile combines with a source's policy:
 
 ### OAuth: clients, groups and scopes { #oauth }
 
-With [OAuth](reference/mcp.md#oauth) a caller gets the first profile of these that names one:
+With [OAuth](reference/mcp-http.md#oauth) a caller gets the first profile of these that names one:
 
 1. Its OAuth client's profile (`auth.clientProfiles`, by `azp` or `client_id`). A client's profile
    wins over the person's groups. So a cloud assistant's client stays restricted whoever uses it,
