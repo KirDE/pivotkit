@@ -112,7 +112,7 @@ warns where neither holds. While a source's file cannot be looked up, no file is
 - The output directory may not lie inside one, nor hold one: a model could read unseen reports.
 - A hard link is refused unless `files.hardLinks` is true.
 - A file that is missing, outside the directories or replaced while it is read gets one answer,
-  `FILE_NOT_AVAILABLE` ([how the server checks a file](../security.md#mcp)).
+  `FILE_NOT_AVAILABLE` ([how the server checks a file](../server-security.md#mcp)).
 
 ### Data in the request { #data }
 
@@ -395,7 +395,7 @@ start, in `check-config` and on each HTML render. An unknown placeholder, a file
 non-regular file prevents startup. A missing file gives a startup warning and a `PROBLEM` in
 `check-config`. Only HTML renders using it fail with `SOURCE_UNAVAILABLE`.
 
-Waiting drafts have [their own cap](rest-settings.md#output-limits). At start and hourly, either active [age limit](../privacy.md#retention)
+Waiting drafts have [their own cap](rest-settings.md#output-limits). At start and hourly, either active [age limit](../privacy-output.md#retention)
 also removes uncounted temporary files from interrupted writes after one hour. Zero disables a limit.
 
 [pivotkit-server](rest-settings.md#settings) also reads `rest.*` and `http.enable`. pivotkit-mcp ignores both.
@@ -556,5 +556,5 @@ write a view from its fields, validate and use the suggestions, render or link, 
 
 ## Security { #security }
 
-See [Security: the MCP server](../security.md#mcp) for what the server protects against and what it
+See [Security: the MCP server](../server-security.md#mcp) for what the server protects against and what it
 does not.

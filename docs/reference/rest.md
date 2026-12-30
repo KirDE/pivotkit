@@ -356,7 +356,7 @@ curl -s -o report.xlsx -H "Authorization: Bearer $ETL_TOKEN" \
     - The server refuses a JSON body nested deeper than 64 levels before it parses it. It refuses a
       multipart body with more than two parts before it reads the parts.
     - The server parses a JSON body in its main thread. A `data: true` token is trusted with that
-      time and memory ([security](../security.md#rest)).
+      time and memory ([security](../server-security.md#rest)).
     - The server's import limits (`limits.rows`, `limits.importCells`, `limits.fileBytes`) apply as
       to a file source. The server reads a file in a worker under `compute.timeMs` and
       `compute.memoryMb`.
@@ -551,5 +551,5 @@ the calls and the setup.
 
 ## Security { #security }
 
-See [Security: the REST service](../security.md#rest) for what the service protects against and what
+See [Security: the REST service](../server-security.md#rest) for what the service protects against and what
 it does not, and [Privacy](../privacy.md) for what an operator decides about the data it serves.

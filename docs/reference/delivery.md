@@ -468,4 +468,4 @@ reports get no links, or download links (signed in) fail after the person signs 
 ## Reports and drafts in the output directory { #output-directory }
 
 Reports stay in the output directory after their link expired. What deletes them, and how long
-schedule drafts that wait for approval stay, is in [reports and retention](../privacy.md#retention).
+schedule drafts that wait for approval stay, is in [reports and retention](../privacy-output.md#retention).

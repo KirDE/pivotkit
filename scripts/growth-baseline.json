@@ -2,9 +2,7 @@
     "docs": {
         "pages": {
             "docs/getting-started/kubernetes.md": [491],
-            "docs/model-data.md": [548],
-            "docs/privacy.md": [513],
-            "docs/security.md": [923]
+            "docs/model-data.md": [548]
         },
         "totalLines": 27125
     },

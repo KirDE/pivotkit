@@ -64,7 +64,7 @@ Where the application allows it, the panel has an **Export** menu with two group
       "Copied 1,000 of 4,212 rows".
     - A copy says what it gave, such as "Copied 25 rows: …". The notes show above the open panel.
     - In the CSV for Excel, text a spreadsheet would run as a formula gets a `'`. In a copy it gets one
-      only where the formula stands at the start of the text. See [security](../security.md#exports).
+      only where the formula stands at the start of the text. See [security](../file-security.md#exports).
 
 !!! note "For developers"
     - `drillDown` turns the panel off.

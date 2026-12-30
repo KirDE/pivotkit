@@ -55,7 +55,7 @@ then the file, then the variable.
       `X-Forwarded-For`, else the socket's peer
     - `peerAddress`, the socket's peer, where it differs (behind a proxy, the proxy)
 
-    An address is personal data ([privacy](../privacy.md#logs)). `off` leaves both out:
+    An address is personal data ([privacy](../privacy-output.md#logs)). `off` leaves both out:
     `"log": { "address": "off" }`, `--log-address off` or `PIVOTKIT_LOG_ADDRESS=off`.
 
 `started` names the format it chose (`logFormat`), so a log that suddenly reads as text or JSON
@@ -87,7 +87,7 @@ A line written while a request or tool call runs adds its scope:
 | --- | --- |
 | `requestId` | 11 random characters, the same on every line of the request, in its `X-Request-Id` answer header and in its error ([correlation](#correlation)) |
 | `traceId` | 32 hex characters: the trace id of a valid W3C `traceparent` header, else a new one |
-| `upstreamRequestId` | The `X-Request-Id` the request came with (a proxy's id), 1 to 128 letters, digits and `_ . : + / = -`. Any other value is not logged. The caller or a proxy chooses it, so it can hold a user id or a session id. No setting leaves it out ([privacy](../privacy.md#logs)) |
+| `upstreamRequestId` | The `X-Request-Id` the request came with (a proxy's id), 1 to 128 letters, digits and `_ . : + / = -`. Any other value is not logged. The caller or a proxy chooses it, so it can hold a user id or a session id. No setting leaves it out ([privacy](../privacy-output.md#logs)) |
 | `address` | The client as best known, unless `log.address` is `off`. With `http.trustProxy`, the last entry of `X-Forwarded-For`, or `invalid` when that is no IP address (the request is never put on the proxy's address). Without it, the socket's peer |
 | `peerAddress` | The socket's peer, where it differs from `address` (behind a trusted proxy, the proxy) |
 
@@ -477,7 +477,7 @@ fields this way:
 
 A line has no span id: `traceId` joins it to a trace, not to a span. `address`, `peerAddress`,
 `upstreamRequestId` and, with [`audit.subject`](#audit-subject), `subject` can hold personal data
-([privacy](../privacy.md#logs)). `log.address` `off` leaves out the two addresses. Drop the others at
+([privacy](../privacy-output.md#logs)). `log.address` `off` leaves out the two addresses. Drop the others at
 the collector where you do not need them.
 
 The OpenTelemetry Collector's `filelog` receiver does the mapping with these operators. On
@@ -597,4 +597,4 @@ at the same time.
 
 ## Privacy { #privacy }
 
-What the log holds about people, and how long to keep it, is on the [privacy page](../privacy.md#logs).
+What the log holds about people, and how long to keep it, is on the [privacy page](../privacy-output.md#logs).
