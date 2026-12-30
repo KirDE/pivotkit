@@ -27,6 +27,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 - The toolbar checks which buttons fit when the host changes a label without resizing the report
   ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
   [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
+- On a tablet, **Show table** or **Show chart** folds the open zones when the result has too little
+  room. A tip waits until there is room for it ([#1853](https://github.com/eizedev/pivotkit/issues/1853)).
 
 ## [0.21.0] - 2026-12-29
 
