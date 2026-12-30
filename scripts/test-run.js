@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isMain } from "./is-main.js";
+import { npmCommand } from "./npm-command.js";
 import { RUN_ENV, liveOwner, runPrefix, sweptLog, tempRoot } from "../tests/temp-dir.js";
 
 /**
@@ -37,8 +38,8 @@ export function leftovers(run, dir = tempRoot()) {
  */
 function program([name, ...args], env) {
     if (name === "node") return [process.execPath, args, false];
-    if (name === "npm" && env.npm_execpath) return [process.execPath, [env.npm_execpath, ...args], false];
-    return [name, args, process.platform === "win32"];
+    const [file, argv] = name === "npm" ? npmCommand(args, env) : [name, args];
+    return [file, argv, file === name && process.platform === "win32"];
 }
 
 /**
