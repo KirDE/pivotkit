@@ -6,6 +6,12 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- The toolbar checks which buttons fit when the host changes a label without resizing the report
+  ([#1843](https://github.com/eizedev/pivotkit/issues/1843),
+  [#1844](https://github.com/eizedev/pivotkit/pull/1844), thanks @KirDE).
+
 ## [0.21.0] - 2026-12-29
 
 ### Added
