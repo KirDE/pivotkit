@@ -1,7 +1,13 @@
 /* ---- touch screens: the small controls get a hit area a finger finds (44 px) ---- */
 
 @media (pointer: coarse) {
-    .pk-root :is(.pk-chip-x, .pk-info, .pk-field-menu, .pk-handle, .pk-tip-x, .pk-toast-x, .pk-issues-x, .pk-th-sort, .pk-zone-add) {
+    /* Each half of the grid needs room for a chip's grip, info and remove controls, plus its
+       type, name, badges and menu. Keep the shelves in one column until both halves fit. */
+    :where(.pk-root) {
+        --pk-shelf-min: calc(3 * var(--pk-target-touch) + 14em);
+    }
+
+    .pk-root :is(.pk-chip-x, .pk-info, .pk-handle, .pk-th-sort, .pk-zone-add) {
         min-width: var(--pk-target-touch);
         min-height: var(--pk-target-touch);
     }
@@ -23,7 +29,8 @@
     /* every button and row a finger taps: the buttons, the tabs, the zones' heading, a chip, a
        choice of segments, a search row, a menu's rows (in levels or not), the quiet text buttons, a
        section's fold, a value's row in a filter and the help's All questions. A finger's size,
-       whatever text they hold (#72) */
+       whatever text they hold (#72). Keep the buttons here: a host can set min-height on its
+       buttons after this sheet (#1084). */
     .pk-root :is(.pk-btn, .pk-icon-btn, .pk-tab, .pk-section-fold, .pk-chip-label, .pk-segmented > button, .pk-search, .pk-option, .pk-level-back, .pk-action, .pk-link, .pk-fsection-toggle, .pk-value > label, .pk-help-all) {
         min-height: var(--pk-target-touch);
     }

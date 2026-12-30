@@ -115,9 +115,31 @@ test("top N: its own badge on the chip and a note that totals cover the shown it
     await expect(page.getByTestId("tip-top")).toHaveText(fill(TEXTS.tips.top, { field: "Country", count: 2 }));
 });
 
+// The longest badges of the end-of-life templates: "Top 10" and a sort, "15 of 45".
+const badgeChips = [[1, "Product"], [0, "EOL date by year"]];
+
+async function expectReadableChip(page, field, message = field) {
+    const chip = page.locator(`[data-zone="rows"] .pk-chip[data-chip="${field}"]`);
+    const text = chip.locator(".pk-chip-label .pk-btn-text");
+    // measured once the layout has settled (the report measures its least height after the first render)
+    const measure = () => text.evaluate((el) => {
+        const t = el.getBoundingClientRect();
+        const box = el.closest(".pk-chip").getBoundingClientRect();
+        const badges = [...el.querySelectorAll(".pk-badge-text")];
+        const name = el.querySelector(".pk-chip-name");
+        return {
+            badges: badges.length > 0 && badges.every((b) => b.getBoundingClientRect().right <= t.right + 0.5 && b.scrollWidth <= b.clientWidth),
+            inChip: t.right <= box.right + 0.5,
+            // a name that does not fit ends in an ellipsis, and some of it is always there
+            name: name.clientWidth >= 20 && (name.scrollWidth <= name.clientWidth || getComputedStyle(name).textOverflow === "ellipsis")
+        };
+    });
+    await expect.poll(measure, { message }).toEqual({ badges: true, inChip: true, name: true });
+    return chip;
+}
+
 test("a chip on a phone keeps its badges whole and a few characters of the field's name", async ({ page }) => {
-    // the chips with the longest badges of the end-of-life templates: "Top 10" and a sort, "15 of 45"
-    for (const [preset, field] of [[1, "Product"], [0, "EOL date by year"]]) {
+    for (const [preset, field] of badgeChips) {
         for (const [width, lang] of [[390, "en"], [320, "en"], [390, "de"], [320, "de"]]) {
             // a report high enough for its stacked zones open, in a window that holds it (no page
             // scrollbar takes width from the chips)
@@ -126,23 +148,27 @@ test("a chip on a phone keeps its badges whole and a few characters of the field
             await pinFont(page);
             // the stacked zones of a phone need more room than some of these reports have: opened by hand
             await openZones(page);
-            const text = page.locator(`[data-zone="rows"] .pk-chip[data-chip="${field}"] .pk-chip-label .pk-btn-text`);
-            // measured once the layout has settled (the report measures its least height after the first render)
-            const measure = () => text.evaluate((el) => {
-                const t = el.getBoundingClientRect();
-                const chip = el.closest(".pk-chip").getBoundingClientRect();
-                const badges = [...el.querySelectorAll(".pk-badge-text")];
-                const name = el.querySelector(".pk-chip-name");
-                return {
-                    badges: badges.length > 0 && badges.every((b) => b.getBoundingClientRect().right <= t.right + 0.5 && b.scrollWidth <= b.clientWidth),
-                    inChip: t.right <= chip.right + 0.5,
-                    // a name that does not fit ends in an ellipsis, and some of it is always there
-                    name: name.clientWidth >= 20 && (name.scrollWidth <= name.clientWidth || getComputedStyle(name).textOverflow === "ellipsis")
-                };
-            });
-            await expect.poll(measure, { message: `preset ${preset}, ${width} px, ${lang}` }).toEqual({ badges: true, inChip: true, name: true });
+            await expectReadableChip(page, field, `preset ${preset}, ${width} px, ${lang}`);
         }
     }
+});
+
+test.describe("a touch tablet", () => {
+    test.use({ hasTouch: true });
+
+    test("a chip keeps its name and numeric badge alongside its touch controls (#1866)", async ({ page }) => {
+        for (const [preset, field] of badgeChips) {
+            await page.goto(`?data=endoflife&preset=${preset}&lang=de&height=1000`);
+            await page.addStyleTag({ content: ".pk-root { width: 960px; }" });
+            await expect(page.locator(".pk-root")).toHaveAttribute("data-pk-size", "medium");
+            await pinFont(page);
+            await openZones(page);
+            const chip = await expectReadableChip(page, field);
+            const targets = await chip.locator("button, .pk-handle").evaluateAll((els) => els.map((el) => Math.min(el.offsetWidth, el.offsetHeight)));
+            expect(targets.length).toBeGreaterThanOrEqual(3);
+            expect(Math.min(...targets)).toBeGreaterThanOrEqual(44);
+        }
+    });
 });
 
 test("Rows without Values: a note says what to do; one value column is not stretched", async ({ page }) => {
