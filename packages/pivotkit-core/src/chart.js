@@ -41,6 +41,9 @@ import { CHART_VALUE_LABELS, SLICE_CHART_TYPES } from "./view.js";
 /** Room (px) the title takes above the chart: its line and 16 px below it (32 px at 16 px). */
 const roomOfTitle = (titleSize) => titleSize + 16;
 
+/** Width in px of the scrolling column beside the chart. */
+const RIGHT_LEGEND_ROOM = 160;
+
 /**
  * Where the legend of a chart goes and the room it takes, from `chart.legend`: "auto" above the
  * chart when `auto` (more than one series, a pie), "bottom", "right" (a scrolling column), "off".
@@ -58,7 +61,7 @@ function legendOf(setting, auto, top, textStyle) {
     }
     // A column on the right, one line at the top or bottom (at least what a 14 px line takes).
     if (where === "right") {
-        room.right = 160;
+        room.right = RIGHT_LEGEND_ROOM;
         return { legend: { type: "scroll", orient: "vertical", right: 0, top: top + 8, bottom: 8, textStyle }, room };
     }
     if (where === "bottom") {
