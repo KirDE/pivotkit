@@ -83,7 +83,7 @@ const PICKER_MIN = 13;
  * with a search field and a listbox (the arrow keys move, Enter picks, Escape closes); the first
  * FILTER_LIST_MAX matches are listed. For lists too long for a native select.
  */
-function ItemPicker({ items, value, onChange, label, testId, labels, locale }) {
+function ItemPicker({ items, truncated, value, onChange, label, testId, labels, locale }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [active, setActive] = useState(0);
@@ -181,7 +181,7 @@ function ItemPicker({ items, value, onChange, label, testId, labels, locale }) {
                     {matching.length ? null : <li className="pk-hint pk-picker-none">{labels.pickerNone}</li>}
                 </ul>
                 <p className="pk-hint pk-picker-count" aria-live="polite" data-testid="picker-count">
-                    {fill(labels.pickerMatch, { count: found.length.toLocaleString(locale), total: items.length.toLocaleString(locale) })}
+                    {truncated ? labels.searchListed : fill(labels.pickerMatch, { count: found.length.toLocaleString(locale), total: items.length.toLocaleString(locale) })}
                 </p>
             </Popover>
         </span>
@@ -269,7 +269,7 @@ function ItemRule({ rule, ctx, apply, unset, first }) {
         const listed = items.filter((i) => typeof i.value === "number");
         const own = s[key] !== "" && !listed.some((i) => String(i.value) === s[key]);
         if (listed.length >= PICKER_MIN && !narrow) {
-            return <ItemPicker items={own ? [{ value: Number(s[key]), label: s[key], count: 0 }, ...listed] : listed} value={s[key]} onChange={(v) => change({ [key]: v })} label={label} testId={testId} labels={labels} locale={locale} />;
+            return <ItemPicker truncated={ctx.truncated} items={own ? [{ value: Number(s[key]), label: s[key], count: 0 }, ...listed] : listed} value={s[key]} onChange={(v) => change({ [key]: v })} label={label} testId={testId} labels={labels} locale={locale} />;
         }
         return (
             <select name={`${formName}-${key}`} value={s[key]} onChange={(e) => change({ [key]: e.target.value })} aria-label={label} data-testid={testId}>
@@ -474,6 +474,15 @@ function FixedRule({ rule, ctx }) {
     );
 }
 
+/** An applied rule needs the whole list for a count. A draft still says when it will apply. */
+function RuleResult({ result }) {
+    return result ? (
+        <p className={`pk-hint pk-rule-result${result.kept === 0 ? " pk-rule-result-empty" : ""}`} data-testid="rule-result">
+            {result.text}
+        </p>
+    ) : null;
+}
+
 const ROWS = { item: ItemRule, total: TotalRule, name: NameRule, fixed: FixedRule };
 
 /**
@@ -483,7 +492,7 @@ const ROWS = { item: ItemRule, total: TotalRule, name: NameRule, fixed: FixedRul
  * choice, when set, stands first as a line to read. `focusFirst`: opened from the search, the focus
  * on the first row (or the first button).
  */
-export function RuleEditor({ ctx, rules, focusFirst, quickLine, results, blanks }) {
+export function RuleEditor({ ctx, rules, focusFirst, quickLine, resultOf, blanks }) {
     const { view, field, labels, locale, commit, note, fk, nameKind, noun } = ctx;
     const { explain } = useContext(HelpContext);
     const lang = { lang: labels.lang, locale };
@@ -630,7 +639,6 @@ export function RuleEditor({ ctx, rules, focusFirst, quickLine, results, blanks 
                 }
             }
         };
-        const result = rule ? results.get(rule) : null;
         const open = info === i;
         const infoId = `${gen}-${i}`;
         return (
@@ -651,9 +659,7 @@ export function RuleEditor({ ctx, rules, focusFirst, quickLine, results, blanks 
                         <Icon name="x" size={14} />
                     </button>
                 </span>
-                <p className={`pk-hint pk-rule-result${result && result.kept === 0 ? " pk-rule-result-empty" : ""}`} data-testid="rule-result">
-                    {result ? result.text : labels.ruleIncomplete}
-                </p>
+                <RuleResult result={rule ? resultOf(rule) : { text: labels.ruleIncomplete }} />
                 {open ? (
                     <p className="pk-rule-info-text" id={infoId} data-testid="rule-info-text">
                         {infoText(rule, kind)}

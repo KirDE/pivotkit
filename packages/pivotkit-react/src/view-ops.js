@@ -62,7 +62,7 @@ export const emptyPick = (field) => pickFilter(field, []);
 export const isPick = (f) => f.type === "in";
 
 /** Whether a pick drops nothing (emptyPick). */
-export const isEmptyPick = (f) => isPick(f) && f.not === true && f.items.length === 0 && f.blanks === "include";
+const isEmptyPick = (f) => isPick(f) && f.not === true && f.items.length === 0 && f.blanks === "include";
 export const same = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
 
 const clamp = (i, n) => (Number.isInteger(i) ? Math.max(0, Math.min(i, n)) : n);
@@ -575,9 +575,14 @@ export function sameRef(a, b) {
     return Boolean(a && b) && a.agg === b.agg && (a.field === null || b.field === null ? a.field === b.field : same(a.field, b.field));
 }
 
-/** True when a field has a filter that removes something. */
-export function isFiltered(view, field) {
-    return filtersOf(view, field).some((f) => !isEmptyPick(f));
+/**
+ * True when a field has a filter that removes something.
+ * @param {any} view
+ * @param {string} field
+ * @param {string[]} [types]  only count filters of these types
+ */
+export function isFiltered(view, field, types) {
+    return filtersOf(view, field, types).some((f) => !isEmptyPick(f));
 }
 
 /** Collapses or expands one group of an axis. */

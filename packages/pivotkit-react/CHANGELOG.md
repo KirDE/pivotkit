@@ -6,6 +6,13 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- When a field has more values than the filter can list, both menus say so. They hide **Only**,
+  disable **Select none** and say that search covers only listed values. The chip keeps its filter icon
+  and says **Filtered** without a count
+  ([#1836](https://github.com/eizedev/pivotkit/issues/1836)).
+
 ## [0.21.0] - 2026-12-29
 
 ### Added
