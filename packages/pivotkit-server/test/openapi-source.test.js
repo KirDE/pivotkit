@@ -291,6 +291,11 @@ test("source-from-openapi: the command prints the block on stdout and the review
         [[fixturePath("platform.json"), "--operation="], /--operation needs a value/],
         [[fixturePath("platform.json"), "--operation", "--id", "vms"], /--operation needs a value/],
         [[fixturePath("platform.json"), "--operation", "a", "--operation", "b"], /given twice/],
+        [[fixturePath("platform.json"), "--operation=listVms", "--id=a", "--id", "b"], /--id is given twice/],
+        [[fixturePath("platform.json"), "--operation=listVms", "--id=a", "--id="], /--id needs a value/],
+        [[fixturePath("platform.json"), "--operation=--id"], /no operation with the id "--id"/],
+        [[fixturePath("platform.json"), "--"], /unknown option "--"/],
+        [[fixturePath("platform.json"), "--other=x=y"], /unknown option "--other=x=y"/],
         [[fixturePath("platform.json"), "--operation", "listVms", "--allow-remote"], /unknown option "--allow-remote"/],
         [[fixturePath("platform.json"), "--operation", "createVm"], /is a POST/],
         [[join(tempDir(), "missing.json"), "--operation", "x"], /cannot read ".*missing\.json": ENOENT/]
@@ -309,6 +314,17 @@ test("source-from-openapi: the command prints the block on stdout and the review
     // the command list of the main help keeps a space between each command and its text
     const main = runBin(["--help"]);
     assert.match(main.stdout, /\n {2}source-from-openapi <file\|url> +Propose/);
+});
+
+test("source-from-openapi: a single dash may start the document name or a flag's value", () => {
+    const cwd = tempDir();
+    writeFileSync(join(cwd, "-open-api.json"), fixture("platform.json"));
+    writeFileSync(join(cwd, "-config.json"), "{}");
+    const result = runBin(["source-from-openapi", "--config", "-config.json", "-open-api.json", "--operation=listVms"], { cwd });
+    const expected = generate(PLATFORM, "listVms");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, `${JSON.stringify(expected.config, null, 2)}\n`);
+    assert.equal(result.stderr, operatorText(expected));
 });
 
 test("source-from-openapi: a file is read up to 5 MiB from the open file, and must be UTF-8", async () => {
