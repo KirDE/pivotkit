@@ -130,7 +130,7 @@ Visit the [start page](index.md), [try a sample report](demo.md), [learn with re
 ## AI clients (MCP) { #mcp }
 
 - [Connect an AI client](getting-started/mcp.md) and [find an MCP tool](reference/mcp.md).
-- [Control what each field reveals](reference/mcp.md#policy) and [set rules per client](model-data.md#per-client).
+- [Control what each field reveals](reference/mcp.md#policy) and [set rules per client](reference/client-policies.md#per-client).
 - [Check what a client can read outside pivotkit](model-data.md#beyond-policy) and [protect the MCP server](security.md#mcp).
 - [Check when a source was read](reference/rest.md#source-list) or [send data with a request](reference/mcp.md#data).
 - [Return a small result without saving a file](reference/mcp.md#inline-only).
