@@ -80,7 +80,7 @@ Give the token to its users the way you hand out secrets.
 ## Configuration and token { #config }
 
 The configuration is a ConfigMap mounted at `/config`, where the image reads
-`/config/pivotkit.json`. Its keys are those of [the REST service](../reference/rest.md#running) and
+`/config/pivotkit.json`. Its keys are those of [the REST service](../reference/rest-settings.md#settings) and
 [the MCP server](../reference/mcp.md#configuration):
 
 ```yaml
@@ -193,7 +193,7 @@ alone becomes an OOM kill of the whole pod.
 ```
 
 The Ingress sends everything on the host to the Service. The one process serves all of it: `/mcp`,
-`/api/v1`, `/openapi.json`, the `/.well-known/` addresses of [OAuth](../reference/mcp.md#oauth),
+`/api/v1`, `/openapi.json`, the `/.well-known/` addresses of [OAuth](../reference/mcp-http.md#oauth),
 `/downloads/` and, where it is on, `/docs/`.
 
 These answer without a token:
@@ -280,7 +280,7 @@ Other features need more egress:
 - An [HTTP source](../reference/sources.md#http) needs the addresses of its backend on port 443, as
   the issuer does.
 - It also needs the addresses of its token endpoint when it signs in with client credentials or a token exchange. See
-  [backend sign-in](../reference/sources.md#http-auth).
+  [backend sign-in](../reference/http-auth.md#http-auth).
 
 Cluster addresses are private ones, so something inside the cluster needs a setting:
 
@@ -293,7 +293,7 @@ Cluster addresses are private ones, so something inside the cluster needs a sett
 A backend, a token endpoint or an issuer may have a certificate from an internal certificate
 authority. The server then needs that authority's certificate in `NODE_EXTRA_CA_CERTS`. That is a
 file of PEM certificates, which the server reads when it starts
-([the network](../reference/sources.md#http-network), [OAuth 2.1](../reference/mcp.md#oauth)).
+([the network](../reference/sources.md#http-network), [OAuth 2.1](../reference/mcp-http.md#oauth)).
 
 1. Put the file into a ConfigMap. A certificate is public, so a ConfigMap is enough. A Secret
    works the same way, with `secret` instead of `configMap` in the volume.

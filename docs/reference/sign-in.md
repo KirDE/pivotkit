@@ -12,12 +12,12 @@ This page is for the people who run pivotkit-server and connect it to a sign-in 
 - [Sign in from the command line](#sign-in-cli): `pivotkit login`, and what the operator sets up.
 - [Authentik step by step](#authentik): a provider for the MCP endpoint and the REST service.
 
-The OAuth keys of the MCP endpoint are in [OAuth 2.1](mcp.md#oauth). The tokens the server makes
+The OAuth keys of the MCP endpoint are in [OAuth 2.1](mcp-http.md#oauth). The tokens the server makes
 itself are in [Tokens and keys](tokens.md#credentials).
 
 ## Sign-in { #auth }
 
-The modes are the [MCP server's](mcp.md#auth), from the same `auth` settings:
+The modes are the [MCP server's](mcp-http.md#auth), from the same `auth` settings:
 
 | Mode | How | 401 answers with |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ With OAuth, the REST service is a protected resource of its own:
 - `rest.audience` replaces the default. Keep `rest.resource` in the list if tokens issued for it
   should still work:
   `"rest": { "audience": ["https://reports.example.com/api/v1", "<other client id>"] }`.
-- The issuer's settings are the MCP endpoint's ([OAuth 2.1](mcp.md#oauth)), including
+- The issuer's settings are the MCP endpoint's ([OAuth 2.1](mcp-http.md#oauth)), including
   `auth.intranet` for an issuer on a private address.
 - `auth.mode: "oauth"` needs `auth.resource`, also when only REST is on. `rest.resource` takes its
   default from it.
@@ -54,11 +54,11 @@ A token without the required scopes gets 403 `INSUFFICIENT_SCOPE` with
 
 A person whose token does not carry their groups gets 403 `NOT_ALLOWED` without a challenge, since
 signing in again with more scopes would not help. This applies with `auth.groupProfiles` and no
-`auth.defaultProfile` ([groups](mcp.md#groups)). The `refused` log line of a 403 for groups names
+`auth.defaultProfile` ([groups](mcp-http.md#groups)). The `refused` log line of a 403 for groups names
 the client.
 
 The metadata lists the required scopes, and the sources' scopes with `auth.offerSourceScopes: true`
-([which scopes](mcp.md#scopes)). An empty `GET /sources` for a token without the sources' scopes has
+([which scopes](mcp-http.md#scopes)). An empty `GET /sources` for a token without the sources' scopes has
 a `hint`.
 
 Set `auth.requireTyp: "at+jwt"` where the provider marks its access tokens so (RFC 9068). The server
@@ -129,7 +129,7 @@ download sign-in use, because the server names only the first one to clients:
 - If the first issuer never loads, for example because its metadata names another `issuer`, the
   resource metadata keeps naming it once another issuer is loaded. Its people get 503
   `AUTH_NOT_READY`. Its `warn` line, with its `issuer`, repeats on every retry and gives the cause.
-- A [token exchange](sources.md#http-auth) serves the people of one issuer, named in
+- A [token exchange](http-auth.md#http-auth) serves the people of one issuer, named in
   `tokenExchange.issuer`. A person of another issuer does not see the source.
 - `check-config` lists each issuer with its own audience and scopes.
 
@@ -233,7 +233,7 @@ provider lists it or lists no scopes. `--scope` replaces both.
 
     - The device code endpoint is `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/devicecode`
       ([device code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)).
-      The server's issuer names the tenant, as for the [MCP endpoint](mcp.md#oauth).
+      The server's issuer names the tenant, as for the [MCP endpoint](mcp-http.md#oauth).
     - Set **Allow public client flows** to **Yes** under the app registration's advanced settings
       ([desktop app registration](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration)).
     - Ask for the API's `.default` scope and `offline_access`:
@@ -248,7 +248,7 @@ provider lists it or lists no scopes. `--scope` replaces both.
       ([authentication flows](https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-authentication-flows)).
     - A person in more than 200 groups gets no `groups` claim, only a marker
       ([claims](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)).
-      See [groups](mcp.md#groups).
+      See [groups](mcp-http.md#groups).
 
 Labels and defaults change between releases of the providers. These notes follow their
 documentation and source code as of November 2026. Decode an access token of your own to see what
@@ -386,7 +386,7 @@ Both scripts keep no refresh token. Run them again when the access token expires
 ## Authentik step by step { #authentik }
 
 With OAuth, the MCP endpoint takes access tokens of your identity provider instead of static tokens.
-It works with any provider that issues JWT access tokens. [OAuth 2.1](mcp.md#oauth) has
+It works with any provider that issues JWT access tokens. [OAuth 2.1](mcp-http.md#oauth) has
 every key. With [Authentik](https://goauthentik.io/):
 
 1. Under **Customization > Property Mappings**, create a **Scope Mapping**. Give it the **Scope name**

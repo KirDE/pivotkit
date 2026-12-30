@@ -59,13 +59,15 @@ npx -y pivotkit-mcp --config pivotkit-mcp.json --http --auth token
 | Topic | Page |
 | --- | --- |
 | Set it up in Claude Code, Claude Desktop, VS Code, for a team, in PowerShell Universal | [Getting started: MCP server](https://pivotkit.eize.dev/getting-started/mcp/) |
-| Tools, exposure policy, configuration, errors, logging, HTTP, authentication | [pivotkit-mcp reference](https://pivotkit.eize.dev/reference/mcp/) |
+| Tools, exposure policy, configuration, errors, logging | [pivotkit-mcp reference](https://pivotkit.eize.dev/reference/mcp/) |
+| HTTP, authentication | [MCP over HTTP](https://pivotkit.eize.dev/reference/mcp-http/) |
 | Every name the package exports | [JavaScript exports](https://pivotkit.eize.dev/reference/service-exports/#mcp) |
 | Reports as links that expire, bound to the person's sign-in, or in your own store | [Download links](https://pivotkit.eize.dev/reference/delivery/) |
 | Run it with pivotkit-server on Kubernetes, sign-in with Authentik | [Kubernetes](https://pivotkit.eize.dev/getting-started/kubernetes/) |
 | Update it together with pivotkit-server, the plugin, and what changes between releases | [Upgrading](https://pivotkit.eize.dev/getting-started/upgrading/#update) |
-| What the model and its provider receive at each level, and how to set it per client | [What reaches an AI model](https://pivotkit.eize.dev/model-data/) |
-| What it protects against and what not | [Security: the MCP server](https://pivotkit.eize.dev/security/#mcp) |
+| What the model and its provider receive at each level | [What reaches an AI model](https://pivotkit.eize.dev/model-data/) |
+| Set it per client | [Access rules for MCP and REST clients](https://pivotkit.eize.dev/reference/client-policies/) |
+| What it protects against and what not | [Security: the MCP server](https://pivotkit.eize.dev/server-security/#mcp) |
 | Changes | [CHANGELOG](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-mcp/CHANGELOG.md) |
 
 ## License

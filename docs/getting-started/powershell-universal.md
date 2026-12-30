@@ -65,7 +65,7 @@ The configuration, `D:\pivotkit\pivotkit.json`:
 
 The profile `psu` has `results: true`: PSU's token may download results as files, with every value
 of every field that is not hidden, whatever level the field has
-([profiles](../reference/rest.md#profiles)).
+([profiles](../reference/rest-settings.md#profiles)).
 
 Relative paths start at the configuration file's folder. `pivotkit-server check-config --config
 D:\pivotkit\pivotkit.json` prints what the server would expose. It also says which file or folder is
@@ -177,7 +177,7 @@ runs.
 To stop the service, NSSM first sends Ctrl+C. The server then lets running requests finish for up
 to `http.graceMs`, 25 seconds by default. NSSM waits 1500 ms by default, then ends the process.
 `AppStopMethodConsole 30000` gives it 30 seconds. CI does not test this stop on Windows
-([stopping](../reference/rest.md#running)).
+([stopping](../reference/rest-settings.md#stopping)).
 
 Set the account before `nssm start pivotkit`. Without `ObjectName`, the service runs as LocalSystem.
 
@@ -234,7 +234,7 @@ The server listens on 127.0.0.1, so only IIS reaches it.
 
 Set `http.trustProxy` only when ARR writes the client's address into `X-Forwarded-For`. The server
 then counts refused tokens per client and logs the client's address. See
-[behind a reverse proxy](../reference/rest.md#running).
+[behind a reverse proxy](../reference/rest-settings.md#proxy).
 
 ARR ends a request that takes longer than its **Time-out**, in the same **Server Proxy Settings**.
 Keep it longer than `compute.queueMs` + `compute.timeMs`, which is 40 seconds with the defaults, so
