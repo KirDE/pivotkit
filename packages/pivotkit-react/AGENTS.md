@@ -44,7 +44,9 @@ One module is the only place for each of these:
 | Where Show me's card goes | `help-place.js` |
 | Chart settings topics | `chart-topics.js` |
 | Row folding choices in the Table and Chart settings | `menu-fold.js` |
-| Menu topics, levels and search | `menu-topics.js` |
+| Menu topic types and exports | `menu-topics.js` |
+| Field, value and toolbar topics | `axis-topics.js`, `value-topics.js`, `toolbar-topics.js` |
+| Levels, keyboard navigation and search | `level-menu.jsx`, `menu-keys.js`, `menu-search.js` |
 | Actions on a chart point | `point-actions.js` |
 | Toolbar overflow into "More" | `overflow.js` (`OVERFLOW_ORDER`, `MORE_GROUPS`) |
 | Tabs Table and Chart with their settings | `view-tabs.jsx` |
