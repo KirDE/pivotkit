@@ -6,6 +6,11 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- A click on a pie or donut slice uses the row supplied by pivotkit-core
+  ([#1850](https://github.com/eizedev/pivotkit/issues/1850)).
+
 ### Fixed
 
 - The toolbar checks which buttons fit when the host changes a label without resizing the report

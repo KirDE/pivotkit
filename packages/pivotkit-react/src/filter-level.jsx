@@ -229,7 +229,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     // what each rule on the items keeps, by itself
     const { counts: itemResults, choice, itemRules: ruleCount } = useMemo(() => {
         const list = (filters) => itemsOf(encoded, field, { view: { ...view, filters }, locale, labels: labels.core, limits })?.items ?? [];
-        return ruleItems(view, field, itemRules, quick.filters, info?.items ?? [], list);
+        return ruleItems(itemRules, quick.filters, info?.items ?? [], list);
     }, [encoded, view, field, locale, labels, limits, info]); // eslint-disable-line react-hooks/exhaustive-deps
     if (!info || !totals) {
         return null;
@@ -344,7 +344,7 @@ export function FilterLevel({ view, field, encoded, types, labels, locale, commi
     const ctx = { view, field, types, labels, locale, commit, note, back, fk, nameKind, say, textOn: textOn(encoded, field), numbers: isNumberField(encoded, field), timeZone, hint, items: info.items, expandedDates: expandedDateField(fk.item, span), noun, scope, quickFilters: quick.filters, focusQuick, act, keepBlanks, keepSections, releaseSections };
     // "Also keep items without a value": for a field with blank items and a rule on its items (the quick choice among them)
     const blankRows = info.items.find((i) => i.value === null)?.count ?? 0;
-    const blanks = blankRows > 0 && (itemRules.length > 0 || quick.filters.length > 0) ? { rows: blankRows, on: keepBlanks } : null;
+    const blanks = blankRows > 0 && keepBlanks !== null ? { rows: blankRows, on: keepBlanks } : null;
     const picksOpen = openPicks ?? !anyRule;
     const rulesOpen = openRules ?? anyRule;
     // on a phone one section at a time

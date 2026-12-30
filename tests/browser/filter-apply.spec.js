@@ -47,20 +47,26 @@ for (const [edit, total] of [["unchanged", "2"], ["A", "8"], ["", "10"]]) {
     });
 }
 
-test("clearing a name rule at once and then applying keeps the other rule", async ({ page }) => {
-    await page.goto("pages/host.html");
-    const filters = ["C", "B"].map((value) => ({ field: "Place", type: "text", op: "contains", not: true, value }));
-    await mountReport(page, { id: "saved", rows, view: { values: [{ field: "Sales", agg: "sum" }], filters }, height: 810 });
-    const scope = page.locator("#saved");
-    await openZones(scope);
-    await scope.getByTestId("field-menu-Place").click();
-    await page.getByTestId("field-filter-Place").click();
-    const menu = page.locator(".pk-filter-popover");
-    await menu.getByTestId("clear-input").click();
-    await expect.poll(() => tableRows(scope)).toEqual([[TEXTS.core.grandTotal, "10"]]);
-    await menu.getByTestId("filter-apply").click();
-    await expect(menu).toHaveCount(0);
-    const changed = await page.evaluate(() => window.__views.at(-1));
-    expect(changed.filters.map((f) => f.value)).toEqual(["B"]);
-    expect(await tableRows(scope)).toEqual([[TEXTS.core.grandTotal, "10"]]);
-});
+for (const edit of ["", "A"]) {
+    test(`clearing a name rule ${edit ? "and replacing it " : ""}keeps the other rule`, async ({ page }) => {
+        await page.goto("pages/host.html");
+        const filters = ["C", "B"].map((value) => ({ field: "Place", type: "text", op: "contains", not: true, value }));
+        await mountReport(page, { id: "saved", rows, view: { values: [{ field: "Sales", agg: "sum" }], filters }, height: 810 });
+        const scope = page.locator("#saved");
+        await openZones(scope);
+        await scope.getByTestId("field-menu-Place").click();
+        await page.getByTestId("field-filter-Place").click();
+        const menu = page.locator(".pk-filter-popover");
+        await menu.getByTestId("clear-input").click();
+        await expect.poll(() => tableRows(scope)).toEqual([[TEXTS.core.grandTotal, "10"]]);
+        if (edit) await menu.getByTestId("filter-condition-text").fill(edit);
+        await menu.getByTestId("filter-apply").click();
+        await expect(menu).toHaveCount(0);
+        const changed = await page.evaluate(() => window.__views.at(-1));
+        expect(changed.filters.map((f) => f.value)).toEqual(edit ? [edit, "B"] : ["B"]);
+        expect(await tableRows(scope)).toEqual([[TEXTS.core.grandTotal, edit ? "8" : "10"]]);
+        await scope.getByTestId("field-menu-Place").click();
+        await page.getByTestId("field-filter-Place").click();
+        await expect(menu.getByTestId("filter-condition-text")).toHaveValue(edit || "B");
+    });
+}

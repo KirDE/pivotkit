@@ -10,11 +10,19 @@ export function removeOldDeclarations(dir) {
     const types = join(dir, "types");
     const src = join(dir, "src");
     if (!lstatSync(types).isDirectory() || !lstatSync(src).isDirectory()) throw new Error("Expected src and types directories");
-    for (const entry of readdirSync(types, { recursive: true, withFileTypes: true })) {
-        if (!entry.isFile() || !entry.name.endsWith(".d.ts")) continue;
-        const path = join(entry.parentPath, entry.name);
-        const base = join(src, relative(types, path).slice(0, -".d.ts".length));
-        if (![".js", ".jsx", ".ts", ".tsx", ".d.ts"].some((suffix) => existsSync(base + suffix))) unlinkSync(path);
+    visit(types);
+
+    function visit(folder) {
+        // Recursive readdir can descend through a directory link even with withFileTypes.
+        for (const entry of readdirSync(folder, { withFileTypes: true })) {
+            const path = join(folder, entry.name);
+            if (entry.isDirectory()) {
+                visit(path);
+            } else if (entry.isFile() && entry.name.endsWith(".d.ts")) {
+                const base = join(src, relative(types, path).slice(0, -".d.ts".length));
+                if (![".js", ".jsx", ".ts", ".tsx", ".d.ts"].some((suffix) => existsSync(base + suffix))) unlinkSync(path);
+            }
+        }
     }
 }
 
