@@ -87,29 +87,32 @@ export function useFitHeight(root, main, grow, checkLow) {
 }
 
 /**
- * A report at a fixed height needs room for a header and one row, or a chart at its least height with
- * half of that left for the open zones. Give the result a tip's place first (a notice stays), then
- * offer to fold the zones. Count the room the button and tip take now so a resize can bring them back in
- * reverse order.
+ * A report at a fixed height needs room for a header and one row, or for a chart: at its least height
+ * with half of that left for the open zones, in a wide report at half its least height. Give the
+ * result a tip's place first (a notice stays), then offer to fold the zones. Count the room the button
+ * and tip take now so a resize can bring them back in reverse order.
  * @param {HTMLElement} main
  * @param {HTMLElement} result
  * @param {number} least  the result's least height
- * @param {boolean} low  a medium or wide report at a fixed height
+ * @param {string | undefined} size  the width class
+ * @param {boolean} grow  the report may grow past its box
  */
-function fitResult(main, result, least, low) {
+function fitResult(main, result, least, size, grow) {
     const button = /** @type {HTMLElement | null} */ (main.querySelector(".pk-show-result"));
     const head = result.querySelector("thead");
     const tip = /** @type {HTMLElement | null} */ (main.querySelector("[data-kind=tip]:only-child"));
     let spare = Infinity;
     // A low report can still need the tip's place for its first row after the zones fold.
-    if (button || (low && tip)) {
+    if (button || (tip && !grow && size !== "narrow")) {
         const back = button?.offsetHeight ? button.offsetHeight + parseFloat(getComputedStyle(main).rowGap) : 0;
         const room = result.clientHeight + back + (tip?.parentElement?.clientHeight ?? 0);
         if (head) {
             spare = room - head.offsetHeight - (result.querySelector("tr[data-r]")?.clientHeight ?? 0);
         } else if (result.querySelector(".pk-chart")) {
-            spare = room - least;
-            if (button) spare += (main.querySelector(".pk-zones")?.clientHeight ?? 0) - least / 2;
+            const zones = main.querySelector(".pk-zones")?.clientHeight ?? 0;
+            // a wide chart shrinks before its zones scroll (narrow.css)
+            if (size === "wide") spare = room - least / 2;
+            else spare = button ? room + zones - 1.5 * least : room - least;
         }
     }
     main.toggleAttribute("data-pk-cramped", button !== null && spare < 0);
@@ -132,7 +135,7 @@ function measureFit(el, m, f, grow) {
     // Read the CSS value rather than the span's offsetHeight: a fraction of a pixel rounds up.
     const least = parseFloat(getComputedStyle(result).getPropertyValue("--pk-result-least")) || 0;
     const size = el.dataset.pkSize;
-    fitResult(m, result, least, !grow && size !== "narrow");
+    fitResult(m, result, least, size, grow);
     // the content of the column with the result at its least height; the rest of the root around it
     const needMain = m.scrollHeight - result.offsetHeight + Math.ceil(least);
     const need = el.offsetHeight - m.clientHeight + needMain;

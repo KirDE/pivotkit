@@ -84,7 +84,7 @@
 }
 
 /* The open zones scroll before they push the tabs out of the report, whether the shelves stack
-   or sit side by side. Keep a chart without a table beside it at its least height until Show chart
+   or sit side by side. Below the wide class, keep the chart at its least height until Show chart
    takes its place. */
 .pk-root[data-pk-building] {
     & .pk-zone-section {
@@ -95,7 +95,7 @@
         overflow: auto;
     }
 
-    & .pk-main:not([data-pk-cramped]) .pk-result:has(.pk-chart):not(:has(thead)) {
+    &:not([data-pk-size="wide"]) .pk-main:not([data-pk-cramped]) .pk-result:has(.pk-chart) {
         flex: 1 0 var(--pk-result-least);
     }
 }
