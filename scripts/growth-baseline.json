@@ -1,12 +1,6 @@
 {
     "docs": {
-        "pages": {
-            "docs/privacy.md": [513],
-            "docs/reference/mcp.md": [886],
-            "docs/reference/rest.md": [950],
-            "docs/reference/sources.md": [890],
-            "docs/security.md": [923]
-        },
+        "pages": {},
         "totalLines": 27125
     },
     "functions": {

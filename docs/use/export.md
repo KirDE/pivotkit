@@ -239,7 +239,7 @@ separator, the decimal mark and dates with a time differ.
 
 The CSV for Excel can have more quotes around its texts, and it leaves out invisible characters that turn the direction of text. Inside a text, a `'` is rare: it
 stands only where a spreadsheet could start a new cell with a formula, as in `Meet;'=2+3`.
-[Security](../security.md#exports) has the exact rules.
+[Security](../file-security.md#exports) has the exact rules.
 
 The copies get the `'` at the start of a text, as you paste them into a spreadsheet. The Excel file
 needs none: it writes text as text. The HTML report and the SVG write every text as text, never as

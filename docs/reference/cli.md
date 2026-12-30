@@ -98,7 +98,7 @@ read as JSON text, so give a file whose name starts with `{` as `./{name}.json`.
 | `--numbers full\|shown` | render | For `csv` and `json`, locally and with a server, `full` (the default) keeps 15 significant digits. CSV always rounds percentages and "Show values as" calculations as in the table. `shown` rounds numbers to the precision the view shows. Only a local run with `shown` warns how many non-zero values round to 0 (`shownZeros`). With `--strict` this warning gives exit 1. |
 | `--flat-header` | render | `csv`: one header row instead of one per column field. Each column says its labels joined with ` / `, without the value's name when the view has one value. Works with a server too. |
 | `--bom auto\|on\|off` | render | `csv`: a byte order mark first, so Excel reads the file as UTF-8. `auto`: in a file of `-o`, not on stdout, where a program would read it as part of the first header. |
-| `--formula-guard on\|off` | render | `csv`: a `'` before text a spreadsheet would run as a formula ([the rules](../security.md#exports)). `on` is the default. `off` writes every text as it is, for a database or another program. Do not open such a file in Excel. Only without a server: a server always guards. |
+| `--formula-guard on\|off` | render | `csv`: a `'` before text a spreadsheet would run as a formula ([the rules](../file-security.md#exports)). `on` is the default. `off` writes every text as it is, for a database or another program. Do not open such a file in Excel. Only without a server: a server always guards. |
 | `--suggest` | render, describe | A [draft view from the data's fields](cli-layout.md){ #a-view-from-the-datas-fields }. |
 | `--rows`, `--cols <field>` | render, describe `--suggest` | A field on the rows or the columns, outer first; repeat the flag for the next level. |
 | `--values <agg:field>` | | `sum:Revenue`, `"average:Mean °C"`, `count` (the rows), or a field alone (a number summed, an identifier or another type counted). Repeatable. |
@@ -329,7 +329,7 @@ pivotkit render sales.pivotkit.json --source sales -o sales.xlsx
   `params`. `pivotkit sources` lists such a source with `(needs: customer)`. Give the values with
   `--param customer=acme`, once per parameter. They go with the source as `params`, as typed. The
   server reads a number or `true`/`false` from the text where the parameter is one.
-- **Render** needs a token whose [policy profile](rest.md#profiles) has `results: true`, or, on a
+- **Render** needs a token whose [policy profile](rest-settings.md#profiles) has `results: true`, or, on a
   server without sign-in, `results: true` in the server's or the source's policy. Without it, the
   server answers 403 `NOT_ALLOWED` and the CLI says so (exit 2). Validate, describe and
   sources work with any token.
@@ -520,7 +520,7 @@ What a CSV cannot carry stays different from the data the view was made on:
 
 - A row without any value is skipped.
 - Text is trimmed, and its line breaks are read as spaces.
-- Text a spreadsheet would run as a formula carries a [`'`](../security.md#exports), except in the unchanged CSV.
+- Text a spreadsheet would run as a formula carries a [`'`](../file-security.md#exports), except in the unchanged CSV.
 
 The JSON of Source data keeps all of it. The files hold wall-clock dates without a time zone. Give
 `--time-zone` and `--now` for a report that is the same on every run.
@@ -538,7 +538,7 @@ The JSON of Source data keeps all of it. The files hold wall-clock dates without
   the run a time limit:
   `timeout 60 pivotkit describe upload.xlsx --limit unpackedBytes=104857600` (`timeout` is GNU
   coreutils, `gtimeout` on macOS with Homebrew's coreutils). See
-  [Untrusted workbooks](../security.md#untrusted-workbooks).
+  [Untrusted workbooks](../file-security.md#untrusted-workbooks).
 - **Output** goes to a new temporary file next to the target, then replaces it, so there is no
   half-written file. A link, a directory or another non-regular file at the target is never
   replaced. For stdout, leave out `-o` (`-o /dev/stdout` is a device). The directory is not created.

@@ -48,7 +48,7 @@ Content-Security-Policy works.
 | --- | --- |
 | What it reads and refuses, sizes, measurements | [Plugins: pivotkit-xlsx](https://pivotkit.eize.dev/reference/plugins/#pivotkit-xlsx) |
 | Types, notes, limits and errors of a loaded table | [Loading files](https://pivotkit.eize.dev/reference/import/) |
-| Security of loaded files | [Security](https://pivotkit.eize.dev/security/#loaded-files-are-untrusted-input) |
+| Security of loaded files | [Views and files](https://pivotkit.eize.dev/file-security/#loaded-files-are-untrusted-input) |
 | Changes | [CHANGELOG](https://github.com/eizedev/pivotkit/blob/main/packages/pivotkit-xlsx/CHANGELOG.md) |
 
 ## License

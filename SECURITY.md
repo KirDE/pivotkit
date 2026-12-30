@@ -26,7 +26,7 @@ Report a way to:
   `pivotkit-cli --allow-dir` names, or a resource from an HTML report
 - make an exported CSV, XLSX, HTML report or SVG dangerous to open, with the exceptions below for CSV
 - make the server send a request it should not, known as SSRF, past the address rules in
-  [Security](https://pivotkit.eize.dev/security/#http-sources): through an HTTP source, a parameter,
+  [Server security](https://pivotkit.eize.dev/server-security/#http-sources): through an HTTP source, a parameter,
   an upload store or the issuer's metadata
 - leak a token, a backend's secret or a download link into a result, a log line, an error or a page
 - open a download link as someone other than the person it belongs to, after it expired, or a second
@@ -42,7 +42,7 @@ Two things about CSV are outside that promise on purpose:
   program, so a spreadsheet can run a text in it as a formula. A file from the menus has a name that ends
   in `-unchanged.csv`. The other two take the name they are given. The application or the server's
   operator can turn the menus' entry off.
-- What [Security](https://pivotkit.eize.dev/security/#exports) lists as not covered by the guard.
+- What [Views and files](https://pivotkit.eize.dev/file-security/#exports) lists as not covered by the guard.
 
 Every other CSV guards such texts. The same page has the rules.
 

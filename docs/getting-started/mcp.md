@@ -181,7 +181,7 @@ The token is then on that command line. While the command runs, other users of t
 it in the process list. Your shell keeps it in its history. Claude Code stores it in its
 configuration either way.
 
-For sign-in with your identity provider, see [OAuth](../reference/mcp.md#oauth). Tests by hand
+For sign-in with your identity provider, see [OAuth](../reference/mcp-http.md#oauth). Tests by hand
 ran with Authentik. Keycloak and Microsoft Entra ID have setup notes but no test. Other OAuth 2.1 /
 OpenID Connect providers may work; nothing describes them. Scopes then decide who sees which source
 and who may use which tool.
@@ -189,7 +189,7 @@ and who may use which tool.
 
 Some providers, Authentik for example, have no dynamic client registration. There you create a
 client yourself and give it to Claude Code with `--client-id` and `--callback-port`. See
-[a client registered in advance](../reference/mcp.md#preregistered-client).
+[a client registered in advance](../reference/mcp-http.md#preregistered-client).
 
 A policy profile can apply per token, OAuth client, group or scope. With it, a cloud assistant gets
 less than a model on your own hardware. See [profiles over HTTP](../reference/client-policies.md#tokens).

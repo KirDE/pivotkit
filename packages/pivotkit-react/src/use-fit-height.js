@@ -86,6 +86,9 @@ export function useFitHeight(root, main, grow, checkLow) {
     return fit;
 }
 
+/** What rounded heights can differ by in fitResult (px). */
+const ROUNDING = 2;
+
 /**
  * A report at a fixed height needs room for a header and one row, or for a chart: at its least height
  * with half of that left for the open zones, in a wide report at half its least height. Give the
@@ -115,8 +118,11 @@ function fitResult(main, result, least, size, grow) {
             else spare = button ? room + zones - 1.5 * least : room - least;
         }
     }
-    main.toggleAttribute("data-pk-cramped", button !== null && spare < 0);
-    main.toggleAttribute("data-pk-defer", tip !== null && spare < tip.offsetHeight);
+    // The heights above are rounded, so the same room can measure 1 px more once the button or the tip
+    // is away. What stepped aside comes back only with room beyond that, or it would come and go forever.
+    const slack = (/** @type {string} */ mark) => (main.hasAttribute(mark) ? ROUNDING : 0);
+    main.toggleAttribute("data-pk-cramped", button !== null && spare < slack("data-pk-cramped"));
+    main.toggleAttribute("data-pk-defer", tip !== null && spare < tip.offsetHeight + slack("data-pk-defer"));
 }
 
 /**
