@@ -9,7 +9,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, 
 import { join } from "node:path";
 import { ConfigError, checkConfig, serve, validateOptions } from "pivotkit-server";
 import { IMAGE_PATHS, STATE_ENV, builtInConfig, configFrom, prepareHttpServe } from "pivotkit-server/internal";
-import { BY_REGION, call, factsOf, POSIX, runBin, tempDir, workspace } from "./helpers.js";
+import { BY_REGION, call, factsOf, POSIX, restServer, runBin, tempDir, workspace } from "./helpers.js";
 
 const ROOT = process.getuid?.() === 0;
 const OPEN = "0.0.0.0";
@@ -30,8 +30,12 @@ const valueOf = (path) => readFileSync(path, "utf8").replace(/\n$/, "");
 
 /** serve() off loopback on a free port with its log kept as parsed lines. */
 async function openServer(options, { env = {}, stateDir = null } = {}) {
+    // A refused port can already have made the state files. Keep the creation lines from that
+    // start too, just as a second start with the same state directory keeps the files.
     const log = [];
-    const server = await serve({ ...options, http: { host: OPEN, port: 0, enable: ["rest"], ...options.http } }, { env, stateDir, stderr: { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) } });
+    const stderr = { write: (t) => log.push(...String(t).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))) };
+    const listen = (settings) => serve(settings, { env, stateDir, stderr });
+    const server = await restServer({ ...options, http: { host: OPEN, ...options.http } }, { listen });
     return { ...server, log, api: `http://127.0.0.1:${server.port}/api/v1` };
 }
 
@@ -226,6 +230,20 @@ test("a start that finds the secret file another start is still writing (empty, 
         assert.equal(valueOf(options.auth?.tokens?.[0].file ?? ""), value);
     } finally {
         clearTimeout(later);
+    }
+});
+
+test("the state fixture retries a port fetch refuses and keeps the first start's creation log", async (t) => {
+    const { dir, state } = setup();
+    t.mock.method(globalThis, "fetch", async () => {
+        throw new TypeError("fetch failed", { cause: new Error("bad port") });
+    }, { times: 1 });
+    const server = await openServer({ sources, baseDir: dir }, { stateDir: state });
+    try {
+        assert.equal((await call(`${server.api}/sources`)).status, 401);
+        assert.equal(server.log.filter((line) => line.message?.startsWith('created the token "admin"')).length, 1);
+    } finally {
+        await server.close();
     }
 });
 
@@ -498,16 +516,15 @@ test("token show: not made before the first start (exit 1, nothing made), then t
 
 test("PIVOTKIT_TOKEN set while auth is none on loopback: the start and check-config say so; the mode stays none", async () => {
     const dir = workspace();
-    const lines = [];
     const env = { PIVOTKIT_TOKEN: "a-test-token-that-is-long-enough-0123456789" };
-    const server = await serve({ sources: { sales: { file: "data/sales.csv" } }, http: { port: 0, enable: ["rest"] }, log: { format: "json" }, baseDir: dir }, { env, stderr: { write: (t) => lines.push(...String(t).trim().split("\n").map((l) => JSON.parse(l))) } });
+    const server = await restServer({ sources: { sales: { file: "data/sales.csv" } }, log: { format: "json" }, baseDir: dir }, { env });
     try {
         assert.equal(server.context.options.auth?.mode ?? "none", "none");
-        assert.equal((await call(`${server.url}/api/v1/sources`)).status, 200, "no token needed: the mode is not switched");
+        assert.equal((await call(`${server.api}/sources`)).status, 200, "no token needed: the mode is not switched");
     } finally {
         await server.close();
     }
-    const said = lines.filter((l) => l.level === "warn").map((l) => l.msg);
+    const said = server.log.filter((l) => l.level === "warn").map((l) => l.msg);
     assert.ok(said.includes("PIVOTKIT_TOKEN is set but auth is none; use --auth token (or auth.mode token)"), JSON.stringify(said));
     const text = factsOf((await checkConfig({ sources: { sales: { file: "data/sales.csv" } }, baseDir: dir }, { http: true, env, name: "pivotkit-server", tokenEnv: "PIVOTKIT_TOKEN", rest: true })).text);
     assert.match(text, /^WARNING \([^)]+\): PIVOTKIT_TOKEN is set but auth is none; use --auth token \(or auth\.mode token\)$/m);

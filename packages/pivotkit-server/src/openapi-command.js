@@ -1,7 +1,8 @@
 /*
  * The runner loads this module only for pivotkit-server source-from-openapi.
  * It reads the flags and branding, writes the proposed block to stdout and tells the
- * operator on stderr what to review. The reader and generator live in openapi-source.js.
+ * operator on stderr what to review. The reader and generators live behind
+ * openapi-source.js.
  */
 
 import { readFile } from "node:fs/promises";
