@@ -166,19 +166,23 @@ test.describe("a touch screen", () => {
         });
     }
 
-    for (const [width, height] of [[768, 640], [844, 390], [1000, 390]]) {
+    for (const [width, height, rail] of [[768, 640], [844, 390], [1000, 390, true]]) {
         test(`a medium report of ${width} × ${height} offers to fold its zones when the result does not fit (#1853)`, async ({ page }) => {
             await page.goto(`?data=sales&height=${height}&lang=de`);
             await pinFont(page);
-            // The report itself, not the window. At 1000 px the shelves stand side by side.
+            // Keep the report's width when the skeleton gives way to the report.
+            await page.addStyleTag({ content: `.pk-root { width: ${width}px; }` });
             const root = page.locator(".pk-root");
-            await root.evaluate((el, w) => (el.style.width = `${w}px`), width);
             await expect(root).toHaveAttribute("data-pk-size", "medium");
+            // Collapsing the field list leaves enough room for two columns of shelves.
+            if (rail) await page.getByTestId("collapse-fields").tap();
             const summary = page.getByTestId("layout-summary");
             const showTable = page.getByRole("button", { name: de.showTable });
             await expect(summary).toHaveAttribute("aria-expanded", "false");
             await summary.tap();
             await expect(showTable).toBeInViewport({ ratio: 1 });
+            const columns = () => root.locator(".pk-zone").evaluateAll((zones) => new Set(zones.map((zone) => zone.getBoundingClientRect().left)).size);
+            await expect.poll(columns).toBe(rail ? 2 : 1);
             await showTable.tap();
             await expect(summary).toBeFocused();
             await expect(summary).toHaveAttribute("aria-expanded", "false");
