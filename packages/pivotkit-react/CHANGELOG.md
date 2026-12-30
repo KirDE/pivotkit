@@ -22,8 +22,8 @@ All notable changes to `pivotkit-react` are documented in this file. The format 
   took it away ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1871](https://github.com/eizedev/pivotkit/pull/1871), thanks @KirDE).
 - After clearing a name rule with **×**, a new one takes its place. The field's filter popover
   opens on it, not on the next rule ([#1850](https://github.com/eizedev/pivotkit/issues/1850), [#1867](https://github.com/eizedev/pivotkit/pull/1867), thanks @KirDE).
-- On a touch screen, the zones stay in one column until both halves have room for a field name beside
-  its badges ([#1866](https://github.com/eizedev/pivotkit/issues/1866),
+- On a touch screen, the zones stay in one column until both halves have room for the start of a field
+  name beside its badges ([#1866](https://github.com/eizedev/pivotkit/issues/1866),
   [#1877](https://github.com/eizedev/pivotkit/pull/1877), thanks @KirDE).
 - On a touch screen, chips in Values move below the heading before their name is cut, at more widths
   ([#1894](https://github.com/eizedev/pivotkit/issues/1894), [#1895](https://github.com/eizedev/pivotkit/pull/1895), thanks @KirDE).
