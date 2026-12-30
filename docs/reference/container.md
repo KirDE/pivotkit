@@ -394,8 +394,9 @@ The [viewer page](records.md#records-viewer) of live links runs in the image as 
 ## Kubernetes { #kubernetes }
 
 [Kubernetes](../getting-started/kubernetes.md) has a complete example manifest and explains it: the
-pod's security settings, probes with `Host: localhost`, getting data files into `/data`, memory per
-worker, Service, Ingress, NetworkPolicy and sign-in with an identity provider.
+pod's security settings, probes with `Host: localhost`, memory per worker, Service, Ingress,
+NetworkPolicy and sign-in with an identity provider. See also
+[getting data files into `/data`](../getting-started/kubernetes-data.md#data).
 
 ## Check the image { #verify }
 

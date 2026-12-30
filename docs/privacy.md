@@ -487,8 +487,8 @@ An MCP client sends what the model sees (descriptions, findings, inline results)
 provider. What the policy shows a model is what that provider receives. That includes the titles
 and descriptions of [named views](reference/named-views.md#views). A view that uses a field hidden from
 the caller is not listed ([what a caller learns of a view](reference/named-views.md#views)).
-[What reaches an AI model](model-data.md) shows it per level and per client. See also
-[Security: the MCP server](security.md#mcp).
+Compare [what reaches a model at each level](model-data.md#levels) and
+[per client](reference/client-policies.md#per-client). See also [MCP security](security.md#mcp).
 
 The policy limits what pivotkit hands the model, not what the client reaches by other means. Over
 stdio, a client with file or shell tools can read the report and source files, and a client with a

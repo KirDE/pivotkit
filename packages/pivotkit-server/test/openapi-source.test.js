@@ -387,6 +387,7 @@ test("source-from-openapi: only the runner imports the command and only the comm
     const importers = (name) => files.filter((f) => readFileSync(new URL(String(f), dir), "utf8").includes(name));
     assert.deepEqual(importers("openapi-command.js"), ["runner.js"]);
     assert.deepEqual(importers("openapi-source.js"), ["openapi-command.js"]);
+    assert.deepEqual(importers("openapi-source/"), ["openapi-source.js"]);
 });
 
 test("source-from-openapi: a refusal prints no terminal escape from the document", () => {

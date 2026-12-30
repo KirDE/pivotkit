@@ -1,6 +1,6 @@
 /*
  * A backend's sign-in for HTTP sources (sources.<id>.http.auth or httpSources.backends.<name>.auth,
- * compiled by options/http.js backendAuthOf): what headers pivotkit's request to the backend carries.
+ * compiled by options/http-auth.js backendAuthOf): what headers pivotkit's request to the backend carries.
  *
  *   header             a static header from a secret reference, read on every request (rotation)
  *   clientCredentials  an OAuth access token for pivotkit itself (RFC 6749 4.4), with a client secret
@@ -553,7 +553,7 @@ function exchangeOf(options, source) {
 
 /**
  * The issuer whose people a source's token exchange serves. It is the value the options check
- * settled (options/http.js exchangeIssuerOf, compiled into the source's HttpSettings.auth), so the
+ * settled (options/http-auth.js exchangeIssuerOf, compiled into the source's HttpSettings.auth), so the
  * default and the check live in one place. A source the check did not compile throws: a wrong
  * answer here would show the source to another issuer's people.
  * @param {import("../config.js").ServerOptions} options
