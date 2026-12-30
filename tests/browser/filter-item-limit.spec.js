@@ -4,9 +4,9 @@ import { mountReport } from "./chart/report.js";
 
 const rows = [{ Place: "A", Sales: 2 }, { Place: "B", Sales: 4 }, { Place: "C", Sales: 8 }];
 
-async function report(page, items, filters = []) {
+async function report(page, items, filters = [], data = rows, fields = ["Place"]) {
     await page.goto("pages/host.html");
-    await mountReport(page, { id: "limited", rows, view: { rows: ["Place"], filters, values: [{ field: "Sales", agg: "sum" }] }, height: 810, props: { limits: { items } } });
+    await mountReport(page, { id: "limited", rows: data, view: { rows: fields, filters, values: [{ field: "Sales", agg: "sum" }] }, height: 810, props: { limits: { items } } });
     const scope = page.locator("#limited");
     await openZones(scope);
     return scope;
@@ -27,7 +27,10 @@ test("an incomplete list says so and keeps individual checkboxes, with no count 
     await expect(picks).toHaveText(TEXTS.pickItems);
     await menu.getByTestId("level-back").click();
     await expect(menu.getByTestId("topic-state-filter")).toHaveText(`● ${TEXTS.stateFiltered}`);
-    await expect(scope.locator('[data-chip="Place"] .pk-badge-text')).toHaveCount(0);
+    const badge = scope.locator('[data-chip="Place"] .pk-badge-text');
+    await expect(badge).toHaveText(TEXTS.filtered);
+    await expect(badge.locator("svg")).toBeVisible();
+    await expect(scope.getByTestId("chip-menu-Place")).toHaveAccessibleName(new RegExp(TEXTS.stateFiltered));
 });
 
 test("Add to Filters also identifies an incomplete list before Apply", async ({ page }) => {
@@ -36,11 +39,13 @@ test("Add to Filters also identifies an incomplete list before Apply", async ({ 
     await page.getByTestId("field-filter-Place").click();
     const menu = page.locator(".pk-filter-popover");
     await expect(menu.getByTestId("filter-selected")).toHaveText(TEXTS.partialList);
+    await expect(menu.getByTestId("filter-search")).toHaveAccessibleName(TEXTS.searchListed);
     await expect(menu.locator(".pk-only")).toHaveCount(0);
     await expect(menu.getByTestId("select-none")).toBeDisabled();
     await menu.getByRole("checkbox", { name: /^B/ }).uncheck();
     await menu.getByTestId("filter-apply").click();
     await expect.poll(() => tableRows(scope)).toEqual([[TEXTS.core.grandTotal, "10"]]);
+    await expect(scope.locator('[data-zone="filters"] [data-chip="Place"] .pk-badge-text')).toHaveText(TEXTS.filtered);
 });
 
 test("a rule can keep just the unlisted value without saying that it keeps none", async ({ page }) => {
@@ -77,4 +82,38 @@ test("Only still keeps one value when the field fits the limit exactly", async (
     await first.hover();
     await first.locator(".pk-only").click();
     await expect.poll(() => tableRows(scope)).toEqual([["A", "2"], [TEXTS.core.grandTotal, "2"]]);
+});
+
+test("search only covers listed values, including those past the first 300 shown", async ({ page }) => {
+    const data = Array.from({ length: 700 }, (_, i) => ({ Place: "P" + String(i).padStart(3, "0"), Sales: 1 }));
+    await report(page, 400, [], data);
+    await chipMenu(page, "Place", "filter");
+    const menu = page.locator(".pk-chip-menu");
+    const search = menu.getByTestId("filter-search");
+    await expect(search).toHaveAccessibleName(TEXTS.searchListed);
+    await expect(menu.locator(".pk-value-label")).toHaveCount(300);
+    await expect(menu.locator(".pk-values-more")).toHaveCount(0);
+    await search.fill("P399");
+    await expect(menu.locator(".pk-value-label")).toHaveText(["P399"]);
+    await search.fill("P699");
+    await expect(menu.locator(".pk-value-label")).toHaveCount(0);
+});
+
+test("the rules count only the listed values they leave out", async ({ page }) => {
+    await report(page, 2, [{ field: "Place", type: "text", op: "contains", value: "C" }]);
+    await chipMenu(page, "Place", "filter");
+    const menu = page.locator(".pk-chip-menu");
+    await menu.getByTestId("section-picks").click();
+    await expect(menu.getByTestId("tail-toggle")).toContainText(textOf("listedCount", { count: 2 }));
+});
+
+test("the scope of a total omits the count on another axis whose list is incomplete", async ({ page }) => {
+    const data = rows.map((row) => ({ ...row, Group: "North" }));
+    await report(page, 2, [], data, ["Group", "Place"]);
+    await chipMenu(page, "Group", "filter");
+    const menu = page.locator(".pk-chip-menu");
+    await openRules(menu);
+    await menu.getByTestId("rule-add-total").click();
+    await menu.getByTestId("rule-info").click();
+    await expect(menu.getByTestId("rule-info-text")).toContainText(textOf("scopeAll", { field: "Place" }));
 });

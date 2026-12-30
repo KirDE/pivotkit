@@ -6,27 +6,65 @@ All notable changes to `pivotkit-core` are documented in this file. The format i
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-29
+
 ### Added
 
+- `readFile` takes `decimal` to pick the decimal mark of number columns by name or position, as `retype` does.
+  A reader plugin has to pass it to `createTable`, or the choice has no effect for its format
+  ([#953](https://github.com/eizedev/pivotkit/issues/953),
+  [#1708](https://github.com/eizedev/pivotkit/pull/1708), thanks @KirDE).
 - `decorateOption` can take a text model in `metrics` to fit labels on reference lines and high and
-  low points ([#955](https://github.com/eizedev/pivotkit/issues/955)).
+  low points ([#955](https://github.com/eizedev/pivotkit/issues/955),
+  [#1748](https://github.com/eizedev/pivotkit/pull/1748), thanks @KirDE).
+- `decorateOption` can place the labels of high and low points from the drawn bars with `barModel`
+  ([#954](https://github.com/eizedev/pivotkit/issues/954),
+  [#1735](https://github.com/eizedev/pivotkit/pull/1735), thanks @KirDE).
 
 ### Changed
 
 - `encode` uses less temporary storage when it checks an array of rows for column names that
-  differ only in case ([#187](https://github.com/eizedev/pivotkit/issues/187)).
+  differ only in case ([#187](https://github.com/eizedev/pivotkit/issues/187),
+  [#1820](https://github.com/eizedev/pivotkit/pull/1820), thanks @KirDE).
 
 ### Fixed
 
 - Negative `bytes` keep their minus sign in locales that use digits other than 0–9, except when
-  the amount rounds to zero ([#1757](https://github.com/eizedev/pivotkit/issues/1757)).
+  the amount rounds to zero ([#1757](https://github.com/eizedev/pivotkit/issues/1757),
+  [#1761](https://github.com/eizedev/pivotkit/pull/1761), thanks @KirDE).
+- Treemap tiles measure text in the chart's font on screen and in SVG reports. Narrow tiles keep a
+  shorter name or the full value where it fits
+  ([#955](https://github.com/eizedev/pivotkit/issues/955),
+  [#1739](https://github.com/eizedev/pivotkit/pull/1739), thanks @KirDE).
+- A rolling month, quarter or year keeps the right rows even when its cutoff falls in the first
+  or last month a JavaScript `Date` can represent ([#1795](https://github.com/eizedev/pivotkit/issues/1795),
+  [#1799](https://github.com/eizedev/pivotkit/pull/1799), thanks @KirDE).
+- A chart stacked to 100% starts its value axis at zero again when you hide the last series with
+  a negative value ([#1816](https://github.com/eizedev/pivotkit/issues/1816),
+  [#1818](https://github.com/eizedev/pivotkit/pull/1818), thanks @KirDE).
+- XLSX exports keep the scale of compact numbers and the numeric months and padding of dates
+  with non-Latin digits ([#1826](https://github.com/eizedev/pivotkit/issues/1826),
+  [#1829](https://github.com/eizedev/pivotkit/pull/1829), thanks @KirDE).
+- Imported values and notes, descriptions and issue paths keep whole characters at the text limit.
+  View file messages quote long format versions and field types briefly
+  ([#904](https://github.com/eizedev/pivotkit/issues/904),
+  [#1726](https://github.com/eizedev/pivotkit/pull/1726), thanks @KirDE).
+- Cutting a long value between the two halves of an emoji no longer triggers a warning about removed
+  control characters ([#1721](https://github.com/eizedev/pivotkit/issues/1721),
+  [#1726](https://github.com/eizedev/pivotkit/pull/1726), thanks @KirDE).
+- Reports can count values rounded to zero with the export's own rounding rules without
+  serializing the grid again ([#1691](https://github.com/eizedev/pivotkit/issues/1691),
+  [#1702](https://github.com/eizedev/pivotkit/pull/1702), thanks @KirDE).
 - Guarded CSV, TSV and XLSX leave out the direction characters U+206A to U+206F, as imports do.
-  JSON and CSV with `formulaGuard: false` keep them.
+  JSON and CSV with `formulaGuard: false` keep them
+  ([#1600](https://github.com/eizedev/pivotkit/pull/1600), thanks @KirDE).
 - Cancel works between columns while the CSV and JSON readers find the types and convert the values.
   A plugin's `createTable().finish()` stays synchronous
-  ([#1561](https://github.com/eizedev/pivotkit/issues/1561)).
+  ([#1561](https://github.com/eizedev/pivotkit/issues/1561),
+  [#1593](https://github.com/eizedev/pivotkit/pull/1593), thanks @KirDE).
 - `toGrid` no longer stops with `RangeError: Maximum call stack size exceeded` for a table with more than
-  about 120,000 merged cells ([#1680](https://github.com/eizedev/pivotkit/issues/1680)).
+  about 120,000 merged cells ([#1680](https://github.com/eizedev/pivotkit/issues/1680),
+  [#1681](https://github.com/eizedev/pivotkit/pull/1681), thanks @9jaDevo).
 
 ## [0.17.0] - 2026-12-28
 
@@ -1155,7 +1193,8 @@ First release.
   a cell, so a UI can leave a blank cell without rows unclickable.
 - `grid.showAs`: per value its "show values as" type, or null.
 
-[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.17.0...HEAD
+[Unreleased]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.18.0...HEAD
+[0.18.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.17.0...pivotkit-core@0.18.0
 [0.17.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.16.1...pivotkit-core@0.17.0
 [0.16.1]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.16.0...pivotkit-core@0.16.1
 [0.16.0]: https://github.com/eizedev/pivotkit/compare/pivotkit-core@0.15.1...pivotkit-core@0.16.0

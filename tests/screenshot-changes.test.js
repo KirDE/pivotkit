@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { decodePng, differingPixels } from "../scripts/png.js";
+import { screenshotPng } from "../scripts/screenshot-png.js";
 import { baselines, changedPictures, issueBody, MAX_BASELINES, mergeEntries, planLine, stillListed } from "../scripts/screenshot-changes.js";
 
 /** CRC-32 of the PNG specification, for the chunks written below. */
@@ -38,7 +39,7 @@ const paeth = (a, b, c) => {
  * @param {number} channels  3 RGB, 4 RGBA
  * @param {number[][]} rows
  */
-function png(width, channels, rows, { colour = channels === 4 ? 6 : 2, filters = [0, 1, 2, 3, 4] } = {}) {
+function png(width, channels, rows, { colour = channels === 4 ? 6 : 2, filters = [0, 1, 2, 3, 4], level = -1 } = {}) {
     const stride = width * channels;
     const lines = rows.map((row, y) => {
         const filter = filters[y % filters.length];
@@ -56,11 +57,25 @@ function png(width, channels, rows, { colour = channels === 4 ? 6 : 2, filters =
     header.writeUInt32BE(width, 0);
     header.writeUInt32BE(rows.length, 4);
     header.set([8, colour, 0, 0, 0], 8);
-    return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.from(lines.flat()))), chunk("IEND", Buffer.alloc(0))]);
+    return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.from(lines.flat()), { level })), chunk("IEND", Buffer.alloc(0))]);
 }
 
 /** A grey gradient of `width` x `height` RGB pixels, with a different value in every channel. */
 const gradient = (width, height) => Array.from({ length: height }, (_, y) => Array.from({ length: width * 3 }, (_, x) => (x * 7 + y * 13) % 256));
+
+test("a screenshot keeps every channel of every pixel and never grows", async () => {
+    const row = Array.from({ length: 1024 }, (_, i) => (i * 13) % 256);
+    for (const channels of [3, 4]) {
+        const input = png(256, channels, Array(32).fill(row.slice(0, 256 * channels)), { level: 0 });
+        const output = await screenshotPng(input);
+        assert.ok(output.length < input.length);
+        const before = decodePng(input);
+        const after = decodePng(output);
+        assert.deepEqual(after, before);
+    }
+    const tiny = png(1, 3, [[1, 2, 3]]);
+    assert.equal(await screenshotPng(tiny), tiny);
+});
 
 test("decodePng reads RGB and RGBA through every filter type", () => {
     const rows = gradient(6, 10);

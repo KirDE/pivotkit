@@ -1,0 +1,125 @@
+/* chart */
+
+/* the table and the chart side by side (#51): the table's share is --pk-split, the divider between */
+.pk-both {
+    display: grid;
+    grid-template-columns: minmax(0, var(--pk-split, 50%)) var(--pk-split-w) minmax(0, 1fr);
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.pk-both-part {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+
+.pk-both-divider {
+    position: relative;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+/* a line in the middle of the divider (--pk-split-w); stronger while pointed at, dragged or focused */
+.pk-both-divider::before {
+    content: "";
+    position: absolute;
+    /* a 1 px line in the middle, whatever the divider's width */
+    inset: 0 calc(50% - 0.5px);
+    background: var(--pk-border);
+}
+
+.pk-both-divider:is(:hover, :focus-visible, :active)::before {
+    /* 3 px wide */
+    inset: 0 calc(50% - 1.5px);
+    background: var(--pk-accent);
+}
+
+/* a grip in the middle says the line can be dragged */
+.pk-both-divider::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 5px;
+    height: 28px;
+    border-radius: var(--pk-radius-xs);
+    background: var(--pk-border-strong);
+    translate: -50% -50%;
+}
+
+.pk-both-divider:focus-visible {
+    outline: var(--pk-focus-width) solid var(--pk-focus);
+    outline-offset: calc(-1 * var(--pk-focus-width));
+    border-radius: var(--pk-radius-xs);
+}
+
+/* on a touch screen the line takes a finger's width */
+@media (pointer: coarse) {
+    .pk-both {
+        grid-template-columns: minmax(0, var(--pk-split, 50%)) var(--pk-split-w-touch) minmax(0, 1fr);
+    }
+
+    .pk-both-divider::before {
+        /* 2 px wide */
+        inset: 0 calc(50% - 1px);
+    }
+}
+
+.pk-chart-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pk-space-4);
+    flex: 1;
+    min-width: 0;
+    padding: var(--pk-space-5);
+}
+
+.pk-chart-box {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+/* the zoom slider by keyboard (chart-legend.js zoomKeyProps sets its place, and lets the mouse pass
+   through): its ring shows where the keys act */
+.pk-zoom-keys {
+    border-radius: var(--pk-radius-sm);
+}
+
+.pk-zoom-keys:focus-visible {
+    outline: var(--pk-focus-width) solid var(--pk-focus);
+    outline-offset: var(--pk-focus-offset);
+}
+
+/* exactly the box: a canvas taller than its box is cut at the bottom (axes, a pie's lower half) */
+/* where a clicked point's menu opens (chart.jsx: moved to the point): no size, nothing to see */
+.pk-point-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.pk-chart {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    animation: pk-fade-in calc(var(--pk-duration) * 1.4) ease-out;
+}
+
+/* the chart takes the focus back from a point's menu (#53), so the report's keys work on; it is no tab
+   stop and nothing to operate: no ring */
+.pk-chart:focus {
+    outline: none;
+}
+
+.pk-chart-note {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--pk-muted);
+}

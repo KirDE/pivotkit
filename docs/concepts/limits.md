@@ -36,6 +36,8 @@ everything dense (rows x columns) **before** it allocates it, and stops with an 
 `LIMITS` holds the defaults. Every function that takes `options.limits` merges your values over
 them, and so does the `limits` prop or property of the UI. A file people load in the UI has limits
 of its own, `importLimits`, merged key by key over `limits` ([below](#limits-of-a-loaded-file)).
+The UI ignores a prop it cannot write as JSON, such as one with a BigInt: then the defaults hold, and a
+console warning names the prop.
 
 There are two kinds of limits:
 
@@ -187,7 +189,7 @@ They also count against limits of their own, `REPORT_LIMITS`:
 Before it parses them, the command line reads a view file of at most 4 MB and a template of at most
 1 MB. It reads data files up to `fileBytes` ([pivotkit-cli](../reference/cli.md#files)).
 
-pivotkit-server reads a print template of at most 1 MiB. A source's [named views](../reference/sources.md#views)
+pivotkit-server reads a print template of at most 1 MiB. A source's [named views](../reference/named-views.md#views)
 count against two limits of their own:
 
 - 100 views per source, in the configuration and its folder together
@@ -228,10 +230,10 @@ Measured in Node 26 on arm64. Numbers of `rows` to `cacheEntries` added on 2026-
   `work` bounds what they cost.
 - `cacheEntries`: A derived column takes 12 bytes per row, so 16 entries of a million rows stay at
   about 200 MB.
-- `fileBytes`, `importCells`: A loaded table keeps each value twice until it is encoded, as read and
-  as typed. The encoded columns keep it once more. A CSV file of 100 MiB or 10 million values is
-  about what a tab handles without slowing to a crawl. A workbook's shared strings and formats take
-  memory too, so they count. [Measured](../reference/plugins.md#pivotkit-xlsx): 94,000 rows x 20 columns.
+- For CSV, the defaults of 100 MiB (`fileBytes`) and 10 million values (`importCells`) aim to keep
+  the tab responsive. Each value takes space as read, as typed and again when encoded. Excel's
+  shared strings and formats count too. [Previewing a 100 MB workbook](../reference/plugins.md#pivotkit-xlsx)
+  took 585 to 787 MB of extra resident memory per browser before encoding.
 - `textLength`: Excel's own limit per cell. Longer text in a CSV file is more likely an error.
 - `repeatedText`: Cells that name one text share it in memory. A copy or a CSV file of the table holds
   it once per cell, up to about 2.3 GB at the default. 500,000 rows with ten labels of 55 characters

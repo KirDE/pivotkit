@@ -61,8 +61,9 @@ screen). Each change applies at once. Each value shows its row count. Search fin
 300 values at a time.
 
 If the field has more values than the [item limit](../concepts/limits.md), the menu says the list is
-incomplete. You can untick listed values to leave them out. **Only** is hidden and **Select none**
-is disabled because they need the full list. The menu omits item counts for picks and rules.
+incomplete. Search finds only listed values. Untick one to leave it out. **Only** is hidden and
+**Select none** is disabled because they need the full list. The chip says **Filtered** without
+a count. The menu leaves out counts for the whole field.
 
 The report remembers the values you left out, not the ones you kept, as Excel does. So a value that
 is new in later data shows up. **Pick all again** ticks every value again.

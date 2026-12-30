@@ -13,6 +13,7 @@ import { RENDER_FORMATS } from "pivotkit-report";
 import { FILE_WARNINGS, REST_BASE } from "pivotkit-node/rest";
 import { VERSION } from "../context.js";
 import { presentedInput, presentedOutput } from "../present.js";
+import { conflictText } from "../present-schemas.js";
 import { PROBLEM_CODES } from "./problem.js";
 import { multipartInputSchema } from "./multipart.js";
 import { REST_ROUTES } from "./routes.js";
@@ -31,7 +32,7 @@ const PROBLEMS = Object.freeze({
     403: "Not allowed: a scope missing, files by path, a host or origin refused, or (rows) no person, no right or a field below show.",
     404: "No such source or route.",
     405: "The route does not take this method (METHOD_NOT_ALLOWED). The Allow header lists the methods it takes.",
-    409: "The server cannot do this. Render: no output directory (NO_OUTPUT). Link: no link page for the source, or data sent in the request (NO_LINK). Schedule draft: a source that cannot have a schedule (NOT_SCHEDULABLE), or no room in the output directory (NO_OUTPUT).",
+    409: "The operation conflicts with the current state of the source or the server.",
     413: "A limit: the body, the file, the data sent, the result or (rows) the rows or cells are too large.",
     415: "The body is not JSON (or multipart/form-data with data, where allowed), or the file's format is not read.",
     422: "The file cannot be read, or (file route) the view has errors.",
@@ -197,10 +198,14 @@ const readsData = (route) => route.answer !== "view";
  * test/openapi.test.js checks the 409s, 405s and 502s against the server's answers.
  * @param {(typeof REST_ROUTES)[number]} route
  */
-function errorsOf(route) {
+function problemRefs(route) {
     const base = Object.hasOwn(OWN_ROUTES, route.answer) ? OWN_ROUTES[/** @type {keyof typeof OWN_ROUTES} */ (route.answer)].errors : KIND_ERRORS[kindOf(route)];
     const statuses = [...base, ...(route.conflicts ? [409] : []), ...EVERY_ROUTE];
-    return readsData(route) ? statuses : statuses.filter((s) => !READ_STATUSES.includes(s));
+    const errors = readsData(route) ? statuses : statuses.filter((s) => !READ_STATUSES.includes(s));
+    return Object.fromEntries(errors.map((status) => {
+        const $ref = `#/components/responses/Problem${status}`;
+        return [status, status === 409 ? { $ref, description: conflictText(route.operation) } : { $ref }];
+    }));
 }
 
 /**
@@ -220,7 +225,7 @@ function ownOperation(route, security) {
         requestBody: { required: true, content: { "application/json": { schema: { $ref: `#/components/schemas/${own.schema}Input` }, example: route.example.input } } },
         responses: {
             200: { description: own.ok, content: { "application/json": { schema: { $ref: `#/components/schemas/${own.schema}Output` }, example: route.example.output } } },
-            ...Object.fromEntries(errorsOf(route).map((status) => [status, { $ref: `#/components/responses/Problem${status}` }]))
+            ...problemRefs(route)
         }
     };
 }
@@ -360,7 +365,7 @@ export function openApiDocument(options = {}) {
                 : {}),
             responses: {
                 200: route.answer === "file" ? { description: `The file (${Object.keys(RENDER_FORMATS).join(", ")}), as an attachment.`, headers: FILE_HEADERS, content: okContent } : { description: okTextOf(route), content: okContent },
-                ...Object.fromEntries(errorsOf(route).map((s) => [s, { $ref: `#/components/responses/Problem${s}` }]))
+                ...problemRefs(route)
             }
         };
     }

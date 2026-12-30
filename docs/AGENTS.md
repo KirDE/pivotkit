@@ -26,7 +26,8 @@ its "Docs and changelogs" section first.
   `node scripts/clips-drift.js` lists the commits since the clips were last checked; `--checked` records the check.
   Record a clip again only when the way the report works changed in what it shows (drag and drop, where the
   export buttons are, a new layout), never for a text, file name or colour: each recording stays in the history.
-- Facts in `docs/compare.md` are linked and dated. Check them again when they change.
+- Link and date facts in `docs/compare.md` and `docs/compare-tasks.md`. Check them again when they
+  change. Both pages have rows about pivotkit.
 - Docs name no version of pivotkit. `tests/ci.test.js` lists the few exceptions.
 
 ## READMEs and build output

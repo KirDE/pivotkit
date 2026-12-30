@@ -20,7 +20,7 @@ const GROUPS = ["fields", "filter", "table", "chart", "values", "export"].map((k
 const answerSteps = (id) => HELP_TOPICS.find((topic) => topic.id === id).steps;
 const stepOf = (n, m, lang = "en") => fill(HELP_TEXTS[lang].stepOf, { n, m });
 const ZONES = { rows: TEXTS.zones.rows, columns: TEXTS.zones.cols, values: TEXTS.zones.values, zonesTitle: TEXTS.zonesTitle };
-const ADD_TO_ROWS = fill(CARD.addToRows.en, { addToRows: textOf("addTo", { zone: TEXTS.zones.rows }) });
+const ADD_TO_ROWS = fill(CARD.addToZone.en, { addToZone: textOf("addTo", { zone: TEXTS.zones.rows }) });
 
 const PHONE = { width: 390, height: 844 };
 /** The ring's colour in each theme (styles.css: --pk-guide-ring). */
@@ -169,7 +169,7 @@ async function walk(page, id, theme = "light") {
         if (originRing) expect({ ...originRing, colour: rgbOf(originRing.colour) }, `${id}: step ${n}: the origin's ring`).toEqual({ style: "dashed", colour: ORIGIN[theme], aroundMarked: false });
         // from the step after one that names an origin, every step draws its ring (#1452), but for one
         // that marks the origin or a control in it, and in a menu that covers the origin and has no head
-        // to carry the ring (an Export sheet on a phone)
+        // to carry the ring (a wide menu over its button in a short window)
         if (origin && !(await marked.evaluate(ringless))) await expect(page.getByTestId("help-origin"), `${id}: step ${n}: the origin's ring`).toHaveCount(1);
         origin ||= (await page.locator("[data-pk-guide-origin]").count()) > 0;
         // one step: no count
@@ -288,10 +288,11 @@ test("a question opens its answer as a level with Back: steps, Show me, the docs
     await page.getByTestId("help-top-n").click();
     await expect(page.getByTestId("help-title")).toHaveText(HELP_TEXTS.en.questions["top-n"]);
     await expect(page.getByTestId("help-title")).toBeFocused();
-    const [, openRows, chooseTop] = answerSteps("top-n");
+    const [, openRows, chooseTop, applyTop] = answerSteps("top-n");
     await expect(page.getByTestId("help-steps").getByRole("listitem")).toHaveText([
         fill(openRows.en, { rows: TEXTS.zones.rows }),
-        fill(chooseTop.en, { topItems: TEXTS.topN, top10: textOf("topBadge", { count: 10 }) })
+        fill(chooseTop.en, { topItems: TEXTS.topN }),
+        fill(applyTop.en, { top10: textOf("topBadge", { count: 10 }) })
     ]);
     await expect(page.getByTestId("help-show")).toHaveText(HELP_TEXTS.en.showMe);
     const docs = page.getByTestId("help-docs");
@@ -692,6 +693,67 @@ for (const [size, viewport] of [["1280 px", { width: 1280, height: 900 }], ["390
     }
 }
 
+/** Walk to the actual choice, with the last card's words from the answer. */
+async function showTopTen(page) {
+    await openHelp(page);
+    await page.getByTestId("help-top-n").click();
+    const answer = await page.getByTestId("help-steps").getByRole("listitem").last().textContent();
+    await page.getByTestId("help-show").click();
+    await page.getByTestId("help-do").click();
+    await expect(page.getByTestId("topic-top")).toHaveAttribute("data-pk-guided", "");
+    await page.getByTestId("help-do").click();
+    await expect(page.locator("[data-pk-guided]").getByTestId("top-10")).toBeEnabled();
+    await expect(page.getByTestId("top-10")).toBeFocused();
+    await expect(page.getByTestId("help-card-text")).toHaveText(answer);
+}
+
+for (const lang of ["en", "de"]) {
+    test(`Top 10: Show me offers the last click without applying it, and Undo takes it back, ${lang} (#1174)`, async ({ page }) => {
+        await open(page, `&lang=${lang}`, "sales");
+        await showTopTen(page);
+        const act = page.getByTestId("help-do");
+        const ten = page.getByTestId("top-10");
+        await expect(ten).not.toBeChecked();
+        await expect(page.getByTestId("help-done")).toHaveText(HELP_TEXTS[lang].done);
+        await expect(act).toHaveText(HELP_TEXTS[lang].doIt);
+        await expect(page.getByTestId("undo")).toBeDisabled();
+        await act.click();
+        await expect(ten).toBeChecked();
+        await expect(page.getByTestId("help-card")).toHaveCount(0);
+        await expect(page.getByTestId("top-badge")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        await page.getByTestId("undo").click();
+        await expect(page.getByTestId("top-badge")).toHaveCount(0);
+        await expect(page.getByTestId("undo")).toBeDisabled();
+    });
+}
+
+test("Top 10: the reader can choose another count and Done leaves it alone (#1174)", async ({ page }) => {
+    await open(page, "", "sales");
+    await showTopTen(page);
+    const three = page.getByTestId("top-3");
+    await three.check();
+    await expect(page.getByTestId("help-card")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await showTopTen(page);
+    await page.getByTestId("help-done").click();
+    await expect(page.getByTestId("help-card")).toHaveCount(0);
+    await expect(three).toBeChecked();
+});
+
+for (const key of ["Space", "Enter"]) {
+    test(`Top 10: ${key} applies the marked choice and ends the guide (#1174)`, async ({ page }) => {
+        await open(page, "", "sales");
+        await showTopTen(page);
+        await page.keyboard.press(key);
+        await expect(page.getByTestId("top-10")).toBeChecked();
+        await expect(page.getByTestId("top-badge")).toBeVisible();
+        await expect(page.getByTestId("help-card")).toHaveCount(0);
+    });
+}
+
 test("sorting by the numbers: Show me's last step marks the one entry the step names, Largest … first (H1 of the review)", async ({ page }) => {
     await open(page);
     await page.getByTestId("help").click();
@@ -859,6 +921,34 @@ test("on a phone: the answer says first what is folded away or in More; opening 
     await expect(page.getByTestId("help-steps").getByRole("listitem").first()).toHaveText(fill(answerSteps("share")[0].en, { views: TEXTS.views, more: TEXTS.more }));
 });
 
+test("on a phone the origin ring follows the name of the toolbar sheet, then the nested title (#1161)", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    const head = page.getByTestId("menu-head");
+    for (const [question, name] of [["export", TEXTS.exportLabel], ["share", TEXTS.more], ["legend", TEXTS.chartSettings]]) {
+        await open(page);
+        await openHelp(page);
+        if (question === "legend") await page.getByTestId("help-all").click();
+        await page.getByTestId(`help-${question}`).click();
+        await page.getByTestId("help-show").click();
+        await page.getByTestId("help-do").click();
+        if (question === "legend") {
+            await expect(page.getByTestId("view-settings")).toHaveAttribute("data-pk-guided", "");
+            await page.getByTestId("help-do").click();
+            await expect(page.getByTestId("chart-types")).toBeVisible();
+        }
+        await expect(head).toHaveText(name);
+        await expect.poll(() => onOrigin(page, '.pk-sheet [data-testid="menu-head"]')).toBe(true);
+        await expect.poll(() => judge(page)).toBe("ok");
+        if (question === "share") {
+            await page.getByTestId("help-do").click();
+            await expect(head).toHaveCount(0);
+            await expect.poll(() => onOrigin(page, '.pk-sheet [data-testid="level-title"]')).toBe(true);
+        }
+        await page.keyboard.press("Escape");
+        await expect(page.getByTestId("help-origin")).toHaveCount(0);
+    }
+});
+
 test("on a phone: Show me finds the entry behind the rows of Start over, Data and Views in More (#1414)", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await open(page, "&import", "sales");
@@ -901,6 +991,79 @@ test("on a phone: Show me finds the entry behind the rows of Start over, Data an
     await page.getByTestId("new-report").click();
     await expect(page.getByTestId("empty-state")).toBeVisible();
     await through("start-over", "more-start-over", "reset");
+});
+
+for (const lang of ["en", "de"]) {
+    test(`an empty report links to adding a field and back to the question and search, ${lang} (#1174)`, async ({ page }) => {
+        if (lang === "de") await page.setViewportSize(PHONE);
+        await open(page, `&start=empty&lang=${lang}`);
+        await openHelp(page);
+        const question = (id) => HELP_TOPICS.find((topic) => topic.id === id).question[lang];
+        const add = page.getByTestId("help-add-first");
+        const title = page.getByTestId("help-title");
+        const back = page.getByTestId("help-back");
+        await page.getByTestId("help-all").click();
+        for (const id of ["filter", "top-n", "drill-down", "move-field", "remove-field"]) {
+            const row = page.getByTestId(`help-${id}`);
+            await row.click();
+            await expect(page.getByTestId("help-none")).toBeVisible();
+            await expect(page.getByTestId("help-show")).toHaveCount(0);
+            await expect(add).toHaveAccessibleName(question("add-field"));
+            await add.click();
+            await expect(title).toHaveText(question("add-field"));
+            await expect(title).toBeFocused();
+            expect(await back.getAttribute("aria-label")).toContain(question(id));
+            await page.keyboard.press("Escape");
+            await expect(title).toHaveText(question(id));
+            await expect(add).toBeFocused();
+            await back.click();
+            await expect(row).toBeFocused();
+        }
+        await back.click();
+        const search = page.getByTestId("help-search");
+        await search.fill(question("percent"));
+        await page.getByTestId("help-percent").click();
+        await add.press("Enter");
+        await expect(title).toHaveText(question("add-field"));
+        await back.click();
+        await expect(add).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(search).toHaveValue(question("percent"));
+        await expect(page.getByTestId("help-percent")).toBeFocused();
+        await page.keyboard.press("Enter");
+        await add.click();
+        const steps = await page.getByTestId("help-steps").innerText();
+        await page.getByTestId("help-show").click();
+        await expect(page.getByTestId("help-card")).toBeVisible();
+        await expect(page.getByTestId("empty-state")).toBeVisible();
+        // On a phone the guide opens the field drawer first.
+        if (lang === "de") await page.getByTestId("help-do").click();
+        const marked = page.locator("[data-pk-guided]");
+        await expect(marked).toHaveAttribute("data-testid", /^field-menu-/);
+        await page.getByTestId("help-do").click();
+        await expect(marked).toHaveAttribute("data-testid", /^field-values-/);
+        const choice = await marked.innerText();
+        expect(steps).toContain(choice);
+        await expect(page.getByTestId("help-card-text")).toContainText(choice);
+        await marked.click();
+        await expect(page.getByTestId("help-card")).toHaveCount(0);
+        await openHelp(page);
+        await page.getByTestId("help-percent").click();
+        await expect(page.getByTestId("help-show")).toBeVisible();
+        await expect(add).toHaveCount(0);
+    });
+}
+
+test("no link to adding a field without the question or without fields (#1174)", async ({ page }) => {
+    await page.goto("pages/host.html");
+    const host = page.locator("#missing");
+    for (const [rows, builtIn] of [[[{ Amount: 1 }], ["filter"]], [[], true]]) {
+        await mountReport(page, { id: "missing", rows, view: {}, height: 600, props: { helpTopics: { builtIn } } });
+        await host.getByTestId("help").click();
+        await host.getByTestId("help-filter").click();
+        await expect(host.getByTestId("help-none")).toBeVisible();
+        await expect(host.getByTestId("help-add-first")).toHaveCount(0);
+    }
 });
 
 test("where there is nothing to show, one sentence says so instead of Show me", async ({ page }) => {

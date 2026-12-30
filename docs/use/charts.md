@@ -10,7 +10,9 @@ the table back.
 
 - The items of Rows are the categories along the axis.
 - Each item of Columns and each value is a series.
-- Pick the type in **Chart settings** next to the tabs.
+- Pick the type in **Chart settings** next to the tabs. [Chart settings](chart-settings.md) also has
+  the value labels, the legend, the title, reference lines and
+  [high and low points](chart-settings.md#high-and-low-points){ #high-and-low-points }.
 - With the table shown, the same button reads **Table settings**. It holds the totals, **Expand all**
   and **Collapse all**.
 
@@ -82,9 +84,9 @@ report: the report itself, field list included, is at least 1,024 pixels wide.
 
 - Each tile shows its name in bold and its value below it, at its top left, in one text colour.
 - A tile too light for that text is drawn darker, just enough for it to read.
-- A name wider than its tile ends in "…" after at least 4 characters; a value that does not fit is
-  left out. A tile with less room, or lower than a line, shows no text; on a phone that is most small
-  tiles. Point at or tap a tile for both.
+- A name wider than its tile ends in "…". If even the first letter and "…" are too wide, the tile
+  shows just the value when it fits. Values are never shortened. Point at or tap a tile to see its
+  full name and value.
 - A row with a total of 0 or less gets no tile.
 - The colours only tell the tiles apart. They do not stand for a value.
 - The text's colour, size and weight, its padding and the contrast are tokens ([Theming](../reference/theming.md#chart-colours)).
@@ -108,10 +110,6 @@ type you pick stays.
 | Lines or an area over categories without an order, such as countries or teams | "Lines connect points into a trend. For categories such as countries, bars fit better." with **Switch to Bars**. The tip does not show for dates, number ranges or a custom order such as the seasons. Nor does it show when the dates are on Columns: then the next tip offers to swap. |
 | More than 8 series, or lines with the dates on Columns | **Swap rows and columns**. It also sits in the heading row of the zones. |
 | More than 50 categories | The chart draws at most 50, with a note that always shows. |
-
-## Display settings
-
-In [Chart settings](chart-settings.md#display-settings), choose value labels, a legend, a title and more.
 
 ## Many slices without a legend { #many-slices }
 
@@ -170,11 +168,6 @@ bars and areas of sums and counts, the values that add up. An area is stacked by
 - A hidden series does not count. The other parts share the stack.
 - A stack with parts below zero does not fill the axis: its parts above and below zero share the
   100 %, and the axis runs from -100 %. A stack that adds up to nothing gets no bar.
-
-## Reference lines
-
-[Compare the values with their average, a trend over time or a target](chart-settings.md#reference-lines).
-[Mark high and low points](chart-settings.md#high-and-low-points){ #high-and-low-points } to see the highest and lowest value of each series.
 
 ## Read the chart
 

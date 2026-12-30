@@ -105,8 +105,9 @@ function stateWords(state, view, labels, locale, kept) {
  */
 function Badges({ state, view, labels, locale, kept }) {
     const parts = [];
-    if (state.summary && !kept) {
-        const text = fill(labels.filterSummary, { shown: state.summary.shown.toLocaleString(locale), total: state.summary.total.toLocaleString(locale) });
+    const badge = state.picked && !kept;
+    if (badge) {
+        const text = state.summary ? fill(labels.filterSummary, { shown: state.summary.shown.toLocaleString(locale), total: state.summary.total.toLocaleString(locale) }) : labels.filtered;
         parts.push(
             <span key="filter" className="pk-chip-badge pk-badge-text" aria-hidden="true">
                 <Icon name="filter" size={12} />
@@ -120,7 +121,7 @@ function Badges({ state, view, labels, locale, kept }) {
         const more = state.rules.length - 1;
         parts.push(
             <span key="rules" className="pk-chip-badge pk-badge-text pk-badge-condition" data-testid="rule-badge" aria-hidden="true">
-                {state.summary && !kept ? null : <Icon name="filter" size={12} />}
+                {badge ? null : <Icon name="filter" size={12} />}
                 <span className="pk-badge-cut">{state.rules[0]}</span>
                 {more ? <span>{` +${more.toLocaleString(locale)}`}</span> : null}
             </span>
@@ -415,6 +416,7 @@ function focusChip(root, name, index, departure, entries) {
     }
     const target = /** @type {HTMLElement} */ (chips[Math.min(index, chips.length - 1)] ?? zone);
     target.focus({ preventScroll: true });
+    if (root && root.scrollHeight > root.clientHeight) target.scrollIntoView({ block: "nearest" });
 }
 
 /**

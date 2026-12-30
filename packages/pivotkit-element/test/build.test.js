@@ -181,6 +181,10 @@ test("what runs only after a click in a menu, or on a drawn chart, is not in the
         return new Set([...seen].flatMap((f) => Object.keys(out[f].inputs)));
     };
     const first = closure("index.js");
+    // A screen reader only needs drag announcements during a drag.
+    const moves = "src/dnd-moves.js";
+    assert.ok(!first.has(moves), "drag moves are in the first load");
+    assert.ok(Object.values(out).some((chunk) => chunk.entryPoint === "src/dnd-run.js" && Object.hasOwn(chunk.inputs, moves)), "drag moves are missing from the drag module");
     const menus = closure("menus.js");
     const chart = closure("echarts.js");
     // the menus' view changes and the filter's summary, sharing (copy, download, load a view), the
@@ -348,6 +352,13 @@ test("every file dist/index.js imports for its effects is listed in sideEffects"
     assert.ok(bare.length > 0, "dist/index.js imports no file for its effects: the check would prove nothing");
     for (const file of bare) {
         assert.ok(listed.some((re) => re.test(file)), `${file} is imported by dist/index.js for its effects but not listed in sideEffects`);
+    }
+});
+
+test("chart choices load with their language, the long names only with the HTML report (#930)", () => {
+    const code = Object.entries(groups).map(([group, files]) => [group, text(files)]);
+    for (const [word, group] of [["Horizontal bars", "initial"], ["Gestapelte Balken", "lang"], ["combo chart", "report"], ["Balkendiagramm", "report"]]) {
+        assert.deepEqual(code.filter(([, js]) => js.includes(word)).map(([name]) => name), [group], word);
     }
 });
 

@@ -18,7 +18,7 @@ import { Popover } from "./popover.jsx";
 import { filtersOf, isFiltered, itemKey, ruleOp, selectedItems } from "./view-ops.js";
 import { RULE_OPS, conditionKind, isNumberField, searchItems, setItemFilter, setLabelFilter, storedNumberText, textOn } from "./menu-ops.js";
 
-/** Values listed at once; the search finds the others. */
+/** Values shown at once. Search covers only the list returned by fieldItems. */
 export const FILTER_LIST_MAX = 300;
 
 /** A value as a key of the set of values picked. */
@@ -40,6 +40,7 @@ export function ValueList({ items, truncated, selected, onChange, labels, locale
     const [query, setQuery] = useState("");
     // one name for the list's checkboxes, as a form's list of choices has
     const name = useFormName();
+    const search = truncated ? labels.searchListed : labels.searchValues;
     const matching = searchItems(items, query);
     const inList = tail ? matching.filter((i) => !tail.isOut(i)) : matching;
     const out = tail ? matching.filter((i) => tail.isOut(i)) : [];
@@ -86,8 +87,8 @@ export function ValueList({ items, truncated, selected, onChange, labels, locale
         <>
             <label className="pk-search">
                 <Icon name="search" />
-                <span className="pk-sr">{labels.searchValues}</span>
-                <ClearInput type="search" value={query} placeholder={labels.searchValues} onChange={setQuery} clearLabel={labels.clearText} data-autofocus={autoFocus ? "" : undefined} data-testid="filter-search" />
+                <span className="pk-sr">{search}</span>
+                <ClearInput type="search" value={query} placeholder={search} onChange={setQuery} clearLabel={labels.clearText} data-autofocus={autoFocus ? "" : undefined} data-testid="filter-search" />
             </label>
             <div className="pk-filter-actions">
                 <button type="button" className="pk-action" onClick={() => setAll(true)} data-testid="select-all">
@@ -106,7 +107,7 @@ export function ValueList({ items, truncated, selected, onChange, labels, locale
             <div className="pk-filter-body">
                 <ul className="pk-values" role="list">
                     {shown.map((i) => row(i, false))}
-                    {inList.length > shown.length ? (
+                    {!truncated && inList.length > shown.length ? (
                         <li className="pk-hint pk-values-more">{fill(labels.valuesShown, { shown: shown.length, total: inList.length.toLocaleString(locale) })}</li>
                     ) : null}
                     {out.length && tail ? tail.render(out, (i) => row(i, true), matching !== items /* searchItems gives the list itself without a search */) : null}

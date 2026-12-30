@@ -12,9 +12,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import sharp from "sharp";
 import { filesUnder, root } from "./source-files.js";
 
 const docs = join(root, "docs");
+
+test("the start page's video poster keeps every pixel at fewer bytes (#1433)", async () => {
+    const home = readFileSync(join(docs, "index.md"), "utf8");
+    assert.match(home, /<video\b[^>]*\bposter="assets\/clips\/tour\.webp"/);
+    const poster = (type) => readFileSync(join(docs, "assets", "clips", `tour.${type}`));
+    const png = poster("png");
+    const webp = poster("webp");
+    assert.ok(webp.length < png.length);
+    const pixels = (bytes) => sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual(await pixels(webp), await pixels(png));
+});
+
 const FIGURE = /<figure\b[^>]*>([\s\S]*?)<\/figure>/g;
 const attr = (tag, name) => tag.match(new RegExp(`\\b${name}(?:="([^"]*)")?(?=[\\s>])`))?.[1] ?? (new RegExp(`\\b${name}(?=[\\s>=])`).test(tag) ? "" : undefined);
 
